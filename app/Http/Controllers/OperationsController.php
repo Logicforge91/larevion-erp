@@ -9,6 +9,10 @@ use App\Models\Student;
 use App\Models\User;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 use Throwable;
 
@@ -21,18 +25,75 @@ class OperationsController extends Controller
         return ['front-office', 'hr', 'payroll', 'library', 'transport', 'hostel', 'inventory', 'lms', 'communication', 'health', 'events', 'certificates', 'id-cards', 'reports', 'help-desk', 'settings'];
     }
 
-    public function index(string $module): View { return $this->render($module, $this->moduleConfig($module)['default']); }
+    public function index(string $module): View
+    {
+        return $this->render($module, $this->moduleConfig($module)['default']);
+    }
 
-    public function show(string $module, string $screen): View { return $this->render($module, $screen); }
+    public function show(string $module, string $screen): View
+    {
+        return $this->render($module, $screen);
+    }
+
+    public function storeUser(Request $request): RedirectResponse
+    {
+        $this->authorizeUserManagement($request);
+        $school = $this->workspace->current();
+        abort_unless($school->exists, 403, 'Select an active school workspace before creating users.');
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'role' => ['required', Rule::in(['teacher', 'principal', 'accountant', 'hr'])],
+            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
+        ]);
+
+        $school->users()->create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'role' => $data['role'],
+            'password' => $data['password'],
+            'is_active' => true,
+        ]);
+
+        return redirect()->route('school-admin.operations.screen', ['module' => 'settings', 'screen' => 'users'])->with('status', 'User account created. Share the login details securely.');
+    }
+
+    public function updateUserStatus(Request $request, User $user): RedirectResponse
+    {
+        $this->authorizeUserManagement($request);
+        $school = $this->workspace->current();
+        abort_unless((int) $user->school_id === (int) $school->getKey(), 404);
+        abort_if($request->user()->is($user), 422, 'You cannot disable your own account.');
+        abort_if($user->role === 'school_admin' && $request->user()->role !== 'super_admin', 403);
+
+        $data = $request->validate(['is_active' => ['required', 'boolean']]);
+        if (! $data['is_active'] && $user->role === 'school_admin') {
+            $activeAdministrators = $school->users()->where('role', 'school_admin')->where('is_active', true)->count();
+            abort_if($activeAdministrators <= 1, 422, 'The last active school administrator cannot be disabled.');
+        }
+
+        $user->update(['is_active' => $data['is_active']]);
+
+        return back()->with('status', $data['is_active'] ? 'User account enabled.' : 'User account disabled.');
+    }
 
     private function render(string $module, string $screen): View
     {
         $config = $this->moduleConfig($module);
         abort_unless(isset($config['screens'][$screen]), 404);
+        if ($module === 'settings' && $screen === 'users') {
+            abort_unless(auth()->check(), 401);
+            abort_unless(in_array(auth()->user()->role, ['school_admin', 'super_admin'], true), 403);
+        }
         $school = $this->workspace->current();
         $rows = $this->rows($module, $screen, $school);
 
-        return view('operations.index', ['school' => $school, 'module' => $module, 'screen' => $screen, 'moduleConfig' => $config, 'screenConfig' => $config['screens'][$screen], 'stats' => $this->stats($module, $rows), 'columns' => $this->columns($module), 'rows' => $rows, 'fields' => $this->fields($module, $screen), 'detailBlocks' => $this->detailBlocks($module, $screen), 'reportCategories' => [], 'reportFilters' => [], 'settingsSections' => [], 'permissionMatrix' => [], 'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()), 'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module]);
+        $columns = $module === 'settings' && $screen === 'users'
+            ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
+            : $this->columns($module);
+
+        return view('operations.index', ['school' => $school, 'module' => $module, 'screen' => $screen, 'moduleConfig' => $config, 'screenConfig' => $config['screens'][$screen], 'stats' => $this->stats($module, $rows), 'columns' => $columns, 'rows' => $rows, 'fields' => $this->fields($module, $screen), 'detailBlocks' => $this->detailBlocks($module, $screen), 'reportCategories' => [], 'reportFilters' => [], 'settingsSections' => [], 'permissionMatrix' => [], 'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()), 'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module]);
     }
 
     private function moduleConfig(string $module): array
@@ -57,12 +118,15 @@ class OperationsController extends Controller
         ];
         abort_unless(isset($catalog[$module]), 404);
         $catalog[$module]['screens'] = collect($catalog[$module]['screens'])->mapWithKeys(fn ($screen, $key) => [$key => is_array($screen) ? self::screen($screen[0], $screen[1]) : self::screen($screen)])->all();
+
         return $catalog[$module];
     }
 
     private static function screen(string $label, string $kind = 'list'): array
     {
-        return ['label' => $label, 'title' => $label, 'kind' => $kind, 'action' => match ($kind) { 'form' => 'Save changes', 'detail' => 'Edit record', 'workflow' => 'Continue workflow', 'calendar' => 'Create event', default => 'Add record' }, 'description' => 'Manage this module with permission-aware workflows and live school data.'];
+        return ['label' => $label, 'title' => $label, 'kind' => $kind, 'action' => match ($kind) {
+            'form' => 'Save changes', 'detail' => 'Edit record', 'workflow' => 'Continue workflow', 'calendar' => 'Create event', default => 'Add record'
+        }, 'description' => 'Manage this module with permission-aware workflows and live school data.'];
     }
 
     private function stats(string $module, array $rows): array
@@ -98,6 +162,15 @@ class OperationsController extends Controller
                     'owner' => ucfirst(str_replace('_', ' ', $user->role)),
                     'updated' => optional($user->updated_at)->format('d M Y') ?: '—',
                     'status' => 'Active',
+                ])->all(),
+                $module === 'settings' && $screen === 'users' => $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->orderBy('name')->limit(200)->get()->map(fn (User $user): array => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'detail' => $user->email,
+                    'owner' => ucfirst(str_replace('_', ' ', $user->role)),
+                    'updated' => $user->last_login_at?->format('d M Y H:i') ?: 'Never',
+                    'status' => $user->is_active ? 'Active' : 'Disabled',
+                    'can_disable' => ! auth()->user()->is($user) && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
                 ])->all(),
                 $module === 'settings' && $screen === 'branches' => $school->branches()->latest('name')->limit(100)->get()->map(fn ($branch): array => [
                     'name' => $branch->name,
@@ -154,5 +227,11 @@ class OperationsController extends Controller
     private function detailBlocks(string $module, string $screen): array
     {
         return [['label' => 'Record', 'value' => ucfirst(str_replace('-', ' ', $screen))], ['label' => 'Owner', 'value' => 'School operations team'], ['label' => 'Last updated', 'value' => '—'], ['label' => 'Audit trail', 'value' => 'Available to permitted users']];
+    }
+
+    private function authorizeUserManagement(Request $request): void
+    {
+        abort_unless($request->user(), 401);
+        abort_unless(in_array($request->user()->role, ['school_admin', 'super_admin'], true), 403);
     }
 }

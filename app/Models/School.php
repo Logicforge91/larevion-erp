@@ -27,6 +27,11 @@ class School extends Model
         return $this->hasMany(Branch::class);
     }
 
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
     public function academicYears(): HasMany
     {
         return $this->hasMany(AcademicYear::class);

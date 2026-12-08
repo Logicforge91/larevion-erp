@@ -11,8 +11,9 @@
 </head>
 <body class="account-auth">
     <main class="account-auth-card"><span class="vendor-eyebrow">Larevion ERP</span><h1>Sign in</h1><p>Use your school or platform account to continue.</p>
+        @if (session('status'))<div class="account-auth-error" role="status">{{ session('status') }}</div>@endif
         @if ($errors->any())<div class="account-auth-error" role="alert">{{ $errors->first() }}</div>@endif
-        <form class="account-auth-form" method="POST" action="{{ route('login.store') }}">@csrf
+        <form class="account-auth-form" method="POST" action="{{ route('login.store', request()->query('intended') ? ['intended' => request()->query('intended')] : []) }}">@csrf
             <label>Email address<input type="email" name="email" value="{{ old('email') }}" required autocomplete="email" autofocus></label>
             <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
             <label><span><input type="checkbox" name="remember" value="1"> Keep me signed in</span></label>

@@ -31,11 +31,12 @@ class VendorAuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        if (! Auth::attempt($credentials + ['is_active' => true], $request->boolean('remember'))) {
             return back()->withErrors(['email' => 'These credentials do not match our records.'])->onlyInput('email');
         }
 
         $request->session()->regenerate();
+        $request->user()->forceFill(['last_login_at' => now()])->save();
 
         if ($request->user()->role !== 'vendor' || ! $request->user()->vendor()->exists()) {
             Auth::logout();
@@ -83,6 +84,7 @@ class VendorAuthController extends Controller
             return $user;
         });
 
+        $user->forceFill(['last_login_at' => now()])->save();
         Auth::login($user);
         $request->session()->regenerate();
 
