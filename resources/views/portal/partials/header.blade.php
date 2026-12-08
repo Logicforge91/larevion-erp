@@ -2,7 +2,7 @@
     <div class="portal-header-context">
         <button class="portal-menu-button" id="portalOpen" type="button" aria-controls="portalSidebar" aria-expanded="false" aria-label="Open navigation"><svg class="icon"><use href="#icon-menu"/></svg></button>
         <span class="portal-header-school">NA</span>
-        <span><small>Northbridge Academy</small><strong>{{ $portal['portalLabel'] }}</strong></span>
+        <span><small>{{ $portal['school'] }}</small><strong>{{ $portal['portalLabel'] }}</strong></span>
     </div>
     <div class="portal-header-actions">
         <button class="portal-icon-button" type="button" aria-label="Notifications" data-portal-toast="Notifications opened"><svg class="icon icon-sm"><use href="#icon-bell"/></svg><i></i></button>
