@@ -1,14 +1,3 @@
-@php
-    $schools = [
-        ['id' => 1, 'name' => 'Northbridge Academy', 'branch' => 'Northbridge', 'students' => '1,240', 'plan' => 'Enterprise', 'status' => 'active', 'updated' => 'Today, 09:42'],
-        ['id' => 2, 'name' => 'Riverside College', 'branch' => 'Riverside', 'students' => '986', 'plan' => 'Professional', 'status' => 'active', 'updated' => 'Yesterday'],
-        ['id' => 3, 'name' => 'Hillcrest School', 'branch' => 'Northbridge', 'students' => '742', 'plan' => 'Professional', 'status' => 'pending', 'updated' => '18 Oct 2026'],
-        ['id' => 4, 'name' => 'Lakeside Primary', 'branch' => 'Lakeside', 'students' => '518', 'plan' => 'Starter', 'status' => 'inactive', 'updated' => '16 Oct 2026'],
-        ['id' => 5, 'name' => 'Greenfield Academy', 'branch' => 'Riverside', 'students' => '1,104', 'plan' => 'Enterprise', 'status' => 'approved', 'updated' => '14 Oct 2026'],
-        ['id' => 6, 'name' => 'Cedar Grove School', 'branch' => 'Lakeside', 'students' => '386', 'plan' => 'Starter', 'status' => 'active', 'updated' => '12 Oct 2026'],
-    ];
-    $statusLabels = ['active' => 'Active', 'pending' => 'Pending', 'inactive' => 'Inactive', 'approved' => 'Approved'];
-@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
@@ -125,18 +114,14 @@
                             <label for="filter-branch">Branch</label>
                             <select id="filter-branch" data-filter-branch>
                                 <option value="">All branches</option>
-                                <option value="Northbridge">Northbridge</option>
-                                <option value="Riverside">Riverside</option>
-                                <option value="Lakeside">Lakeside</option>
+                                @foreach (collect($schools)->pluck('branch')->filter()->unique() as $branch)<option value="{{ $branch }}">{{ $branch }}</option>@endforeach
                             </select>
                         </div>
                         <div class="listing-filter">
                             <label for="filter-plan">Subscription</label>
                             <select id="filter-plan" data-filter-plan>
                                 <option value="">All plans</option>
-                                <option value="Enterprise">Enterprise</option>
-                                <option value="Professional">Professional</option>
-                                <option value="Starter">Starter</option>
+                                <option value="—">Not configured</option>
                             </select>
                         </div>
                         <button class="listing-reset" type="button" data-filter-reset>Reset filters</button>
@@ -146,7 +131,7 @@
                         <div><strong data-record-count>{{ count($schools) }} records</strong><span data-selection-count hidden>0 selected</span></div>
                         <div class="listing-meta-actions">
                             <label class="bulk-action-select" data-bulk-controls hidden><span class="sr-only">Bulk action</span><select data-bulk-action><option value="">Bulk actions</option><option value="archive">Archive selected</option><option value="activate">Activate selected</option><option value="delete">Delete selected</option></select><button class="ui-button ui-button--outline" type="button" data-bulk-apply>Apply</button></label>
-                            <span class="listing-hint">{{ count($schools) }} schools across 3 branches</span>
+                            <span class="listing-hint">{{ count($schools) }} schools across {{ collect($schools)->pluck('branch')->filter()->unique()->count() }} branches</span>
                         </div>
                     </div>
 

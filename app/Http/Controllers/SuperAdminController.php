@@ -2,15 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
 
 class SuperAdminController extends Controller
 {
+    public function __construct(private readonly SchoolWorkspace $workspace)
+    {
+    }
+
     public function show(string $module): View
     {
+        $school = $this->workspace->current();
         $pages = [
             'create-school' => ['eyebrow' => 'School Management', 'title' => 'Create school', 'description' => 'Register a new school, configure its first branch and invite the initial administrator.', 'action' => null],
-            'school-details' => ['eyebrow' => 'School Management', 'title' => 'Northbridge Academy', 'description' => 'Review the school profile, branches, users, subscription and recent activity.', 'action' => 'Edit school'],
+            'school-details' => ['eyebrow' => 'School Management', 'title' => $school->name ?: 'School details', 'description' => 'Review the school profile, branches, users, subscription and recent activity.', 'action' => 'Edit school'],
             'school-approvals' => ['eyebrow' => 'School Management', 'title' => 'School approvals', 'description' => 'Review registration requests and validate submitted documents before approval.', 'action' => null],
             'plans' => ['eyebrow' => 'Subscription', 'title' => 'Subscription plans', 'description' => 'Configure pricing, features and usage limits available to schools.', 'action' => 'Create plan'],
             'subscriptions' => ['eyebrow' => 'Subscription', 'title' => 'Subscriptions', 'description' => 'Track school plans, renewal dates and payment health across the platform.', 'action' => 'Export subscriptions'],
@@ -28,6 +34,7 @@ class SuperAdminController extends Controller
         return view('super-admin.module', [
             'module' => $module,
             'page' => $pages[$module],
+            'school' => $school,
         ]);
     }
 }

@@ -68,6 +68,7 @@ class AdmissionController extends Controller
             'waitingList' => [],
             'pipeline' => $this->pipeline($school),
             'academicYear' => $this->academicYear($school),
+            'classOptions' => $school->exists ? $school->academicClasses()->orderBy('name')->pluck('name')->all() : [],
         ], $extra));
     }
 

@@ -57,6 +57,7 @@ class AcademicController extends Controller
             'subjects' => $this->subjects($subjects, $school),
             'allocations' => $this->allocations($school),
             'curriculum' => [],
+            'curriculumSummary' => ['completion' => 0, 'completed' => 0, 'units' => 0],
             'calendarEvents' => [],
             'promotionStudents' => $promotionStudents,
             'academicYear' => $academicYear,

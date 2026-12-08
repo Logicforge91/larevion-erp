@@ -37,6 +37,12 @@ class AttendanceController extends Controller
         $school = $this->workspace->current();
         $date = today();
         $records = $school->exists ? $school->attendanceRecords()->with('student:id,first_name,last_name,class_name,section,roll_number')->whereDate('attendance_date', $date)->get() : collect();
+        $academicYears = $school->exists ? $school->academicYears()->orderByDesc('starts_on')->pluck('name')->all() : [];
+        $academicYear = $academicYears[0] ?? 'No academic year configured';
+        $branches = $school->exists ? $school->branches()->orderBy('name')->pluck('name')->all() : [];
+
+        $monthlyDays = $this->monthlyDays($school);
+        $monthlyRates = collect($monthlyDays)->map(fn (array $day): float => (float) rtrim($day['rate'], '%'));
 
         return view('attendance.index', [
             'school' => $school,
@@ -45,6 +51,9 @@ class AttendanceController extends Controller
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'attendanceDate' => $date->format('d F Y'),
             'attendanceDateInput' => $date->toDateString(),
+            'academicYear' => $academicYear,
+            'academicYearOptions' => $academicYears,
+            'branchOptions' => $branches,
             'className' => $records->first()?->student?->class_name ?: 'No class selected',
             'section' => $records->first()?->student?->section ?: '—',
             'classOptions' => $school->exists ? $school->students()->whereNotNull('class_name')->distinct()->orderBy('class_name')->pluck('class_name')->all() : [],
@@ -57,14 +66,18 @@ class AttendanceController extends Controller
                 'absent' => $records->where('status', 'absent')->count(),
                 'leave' => $records->where('status', 'leave')->count(),
                 'total' => $school->exists ? $school->students()->count() : 0,
+                'rate' => $records->count() > 0 ? round(($records->whereIn('status', ['present', 'late'])->count() / $records->count()) * 100, 1) : 0,
             ],
             'dailyClasses' => $this->dailyClasses($records),
-            'monthlyDays' => $this->monthlyDays($school),
+            'monthlyDays' => $monthlyDays,
+            'monthlySummary' => ['average' => $monthlyRates->isNotEmpty() ? round($monthlyRates->avg(), 1) : 0, 'below' => $monthlyRates->filter(fn (float $rate): bool => $rate < 90)->count(), 'days' => count($monthlyDays), 'best' => 'No class comparison available'],
             'staffAttendance' => [],
             'correctionRequests' => [],
             'leaveApprovals' => [],
             'reportRows' => $this->reportRows($school),
             'notificationHistory' => [],
+            'reportTrend' => $monthlyDays,
+            'actionCounts' => ['corrections' => 0, 'notifications' => 0, 'leave' => 0],
         ]);
     }
 
