@@ -1,90 +1,225 @@
 <?php
 
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\AdmissionController;
 use App\Http\Controllers\AcademicController;
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AdmissionController;
+use App\Http\Controllers\Api\SchoolAdmin\AcademicController as ApiAcademicController;
+use App\Http\Controllers\Api\SchoolAdmin\AdmissionController as ApiAdmissionController;
+use App\Http\Controllers\Api\SchoolAdmin\AdmissionEnquiryController as ApiAdmissionEnquiryController;
+use App\Http\Controllers\Api\SchoolAdmin\AttendanceController as ApiAttendanceController;
+use App\Http\Controllers\Api\SchoolAdmin\FinanceController as ApiFinanceController;
+use App\Http\Controllers\Api\SchoolAdmin\ReportController as ApiReportController;
+use App\Http\Controllers\Api\SchoolAdmin\SettingsController as ApiSettingsController;
+use App\Http\Controllers\Api\SchoolAdmin\StudentController as ApiStudentController;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\Platform\TenantController;
+use App\Http\Controllers\Api\V1\TenantSettingsController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExaminationController;
 use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\OperationsController;
+use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PublicSchoolController;
 use App\Http\Controllers\SchoolAdminController;
 use App\Http\Controllers\SchoolManagementController;
 use App\Http\Controllers\StudentController;
-use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\SuperAdminController;
+use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\UiKitController;
+use App\Http\Controllers\VendorAuthController;
 use App\Http\Controllers\VendorController;
-use App\Http\Controllers\MarketplaceController;
-use App\Http\Controllers\PortalController;
+use App\Http\Middleware\EnsureSchoolAccess;
+use App\Services\SchoolAdmin\ReportService;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+Route::prefix('api/v1')->group(function (): void {
+    Route::prefix('auth')->group(function (): void {
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+        Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+        Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
+        Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:5,1');
+        Route::post('/mfa/verify', [AuthController::class, 'verifyMfa'])->middleware('throttle:5,1');
+        Route::middleware(['auth.token', 'auth'])->group(function (): void {
+            Route::post('/logout', [AuthController::class, 'logout']);
+            Route::post('/logout-all', [AuthController::class, 'logoutAll']);
+            Route::get('/me', [AuthController::class, 'me']);
+            Route::get('/sessions', [AuthController::class, 'sessions']);
+            Route::delete('/sessions/{id}', [AuthController::class, 'deleteSession']);
+            Route::post('/change-password', [AuthController::class, 'changePassword']);
+            Route::post('/mfa/enable', [AuthController::class, 'enableMfa']);
+            Route::post('/switch-tenant', [AuthController::class, 'switchTenant']);
+        });
+    });
+    Route::prefix('platform/tenants')->middleware(['auth', 'role:super_admin'])->group(function (): void {
+        Route::get('/', [TenantController::class, 'index']);
+        Route::post('/', [TenantController::class, 'store']);
+        Route::get('/{tenant}', [TenantController::class, 'show']);
+        Route::patch('/{tenant}', [TenantController::class, 'update']);
+        Route::post('/{tenant}/activate', [TenantController::class, 'activate']);
+        Route::post('/{tenant}/suspend', [TenantController::class, 'suspend']);
+        Route::post('/{tenant}/terminate', [TenantController::class, 'terminate']);
+        Route::get('/{tenant}/export', [TenantController::class, 'export']);
+    });
+    Route::middleware(['auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+        Route::get('/tenant/settings', [TenantSettingsController::class, 'index']);
+        Route::patch('/tenant/settings', [TenantSettingsController::class, 'update']);
+    });
+});
+
+Route::get('/', [DashboardController::class, 'index'])->middleware(['auth', 'role:super_admin'])->name('dashboard');
+Route::get('/login', [AccountController::class, 'loginForm'])->name('login');
+Route::post('/login', [AccountController::class, 'authenticate'])->middleware('throttle:5,1')->name('login.store');
+Route::post('/logout', [AccountController::class, 'logout'])->middleware('auth')->name('account.logout');
+Route::get('/vendor/login', [VendorAuthController::class, 'loginForm'])->name('vendor.login');
+Route::post('/vendor/login', [VendorAuthController::class, 'login'])->middleware('throttle:5,1')->name('vendor.login.store');
+Route::get('/vendor/register', [VendorAuthController::class, 'registerForm'])->name('vendor.register');
+Route::post('/vendor/register', [VendorAuthController::class, 'register'])->middleware('throttle:10,1')->name('vendor.register.store');
 
 Route::get('/ui-kit', [UiKitController::class, 'index'])->name('ui-kit');
-Route::get('/schools', [SchoolManagementController::class, 'index'])->name('schools.index');
-Route::get('/vendor', [VendorController::class, 'index'])->name('vendor.dashboard');
-Route::get('/vendor/{screen}', [VendorController::class, 'show'])
-    ->whereIn('screen', VendorController::screens())
-    ->name('vendor.screen');
+Route::get('/schools', [SchoolManagementController::class, 'index'])->middleware(['auth', 'role:super_admin'])->name('schools.index');
+Route::middleware(['auth', 'vendor.access'])->group(function (): void {
+    Route::get('/vendor', [VendorController::class, 'index'])->name('vendor.dashboard');
+    Route::get('/vendor/{screen}', [VendorController::class, 'show'])
+        ->whereIn('screen', VendorController::screens())
+        ->name('vendor.screen');
+    Route::post('/vendor/products', [VendorController::class, 'storeProduct'])->name('vendor.products.store');
+    Route::post('/vendor/inventory-adjustments', [VendorController::class, 'adjustStock'])->name('vendor.inventory-adjustments.store');
+    Route::patch('/vendor/order-items/{item}', [VendorController::class, 'updateOrderItem'])->name('vendor.order-items.update');
+    Route::put('/vendor/profile', [VendorController::class, 'updateProfile'])->name('vendor.profile.update');
+    Route::put('/vendor/bank-details', [VendorController::class, 'updateBankDetails'])->name('vendor.bank-details.update');
+});
 Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marketplace.home');
 Route::get('/marketplace/{screen}', [MarketplaceController::class, 'show'])
     ->whereIn('screen', MarketplaceController::screens())
     ->name('marketplace.screen');
-Route::get('/parent-portal', [PortalController::class, 'parent'])->name('parent.portal');
-Route::get('/parent-portal/{screen}', [PortalController::class, 'parentScreen'])
-    ->whereIn('screen', PortalController::parentScreens())
-    ->name('parent.screen');
-Route::get('/student-portal', [PortalController::class, 'student'])->name('student.portal');
-Route::get('/student-portal/{screen}', [PortalController::class, 'studentScreen'])
-    ->whereIn('screen', PortalController::studentScreens())
-    ->name('student.screen');
-Route::get('/teacher-portal', [PortalController::class, 'teacher'])->name('teacher.portal');
-Route::get('/teacher-portal/{screen}', [PortalController::class, 'teacherScreen'])
-    ->whereIn('screen', PortalController::teacherScreens())
-    ->name('teacher.screen');
-Route::get('/school-admin', [SchoolAdminController::class, 'index'])->name('school-admin.dashboard');
-Route::get('/school-admin/admissions', [AdmissionController::class, 'index'])->name('school-admin.admissions.index');
-Route::get('/school-admin/admissions/create', [AdmissionController::class, 'create'])->name('school-admin.admissions.create');
-Route::get('/school-admin/admissions/enquiries/create', [AdmissionController::class, 'createEnquiry'])->name('school-admin.admissions.enquiries.create');
-Route::get('/school-admin/admissions/applications/{application}', [AdmissionController::class, 'details'])->name('school-admin.admissions.details');
-Route::get('/school-admin/admissions/receipts/{application}', [AdmissionController::class, 'receipt'])->name('school-admin.admissions.receipt');
-Route::get('/school-admin/admissions/{screen}', [AdmissionController::class, 'show'])->whereIn('screen', [
-    'enquiries', 'applications', 'approvals', 'waiting-list',
-])->name('school-admin.admissions.screen');
-Route::get('/school-admin/students', [StudentController::class, 'index'])->name('school-admin.students.index');
-Route::get('/school-admin/students/create', [StudentController::class, 'create'])->name('school-admin.students.create');
-Route::get('/school-admin/students/{admissionNumber}', [StudentController::class, 'show'])->name('school-admin.students.show');
-Route::get('/school-admin/academics', [AcademicController::class, 'index'])->name('school-admin.academics.index');
-Route::get('/school-admin/academics/{screen}', [AcademicController::class, 'show'])->whereIn('screen', [
-    'academic-year', 'terms', 'classes', 'sections', 'subjects', 'allocation', 'curriculum', 'calendar', 'promotion',
-])->name('school-admin.academics.screen');
-Route::get('/school-admin/attendance', [AttendanceController::class, 'index'])->name('school-admin.attendance.index');
-Route::get('/school-admin/attendance/student', [AttendanceController::class, 'student'])->name('school-admin.attendance.student');
-Route::get('/school-admin/attendance/{screen}', [AttendanceController::class, 'show'])->whereIn('screen', [
-    'daily', 'monthly', 'staff', 'corrections', 'leave-approvals', 'reports', 'notification-history',
-])->name('school-admin.attendance.screen');
-Route::get('/school-admin/timetable', [TimetableController::class, 'index'])->name('school-admin.timetable.index');
-Route::get('/school-admin/timetable/class', [TimetableController::class, 'class'])->name('school-admin.timetable.class');
-Route::get('/school-admin/examinations', [ExaminationController::class, 'index'])->name('school-admin.examinations.index');
-Route::get('/school-admin/examinations/{screen}', [ExaminationController::class, 'show'])->whereIn('screen', [
-    'dashboard', 'create', 'timetable', 'marks', 'grades', 'verification', 'publishing', 'report-card', 'performance',
-])->name('school-admin.examinations.screen');
-Route::get('/school-admin/finance', [FinanceController::class, 'index'])->name('school-admin.finance.index');
-Route::get('/school-admin/finance/{screen}', [FinanceController::class, 'show'])->whereIn('screen', [
-    'dashboard', 'categories', 'structure', 'collection', 'invoice', 'receipt', 'outstanding', 'refunds', 'scholarships',
-    'income', 'expenses', 'accounts', 'reconciliation', 'reports',
-])->name('school-admin.finance.screen');
-Route::get('/school-admin/modules/{module}', [OperationsController::class, 'index'])
-    ->whereIn('module', OperationsController::modules())
-    ->name('school-admin.operations.index');
-Route::get('/school-admin/modules/{module}/{screen}', [OperationsController::class, 'show'])
-    ->whereIn('module', OperationsController::modules())
-    ->where('screen', '[a-z0-9-]+')
-    ->name('school-admin.operations.screen');
+Route::post('/marketplace/cart', [MarketplaceController::class, 'addToCart'])->name('marketplace.cart.store');
+Route::post('/marketplace/checkout', [MarketplaceController::class, 'checkout'])->middleware('auth')->name('marketplace.checkout.store');
+Route::get('/school-site/{slug?}', [PublicSchoolController::class, 'index'])
+    ->where('slug', '[a-z0-9-]+')
+    ->name('school.public');
+Route::middleware(['auth', 'role:parent'])->group(function (): void {
+    Route::get('/parent-portal', [PortalController::class, 'parent'])->name('parent.portal');
+    Route::get('/parent-portal/{screen}', [PortalController::class, 'parentScreen'])
+        ->whereIn('screen', PortalController::parentScreens())
+        ->name('parent.screen');
+});
+Route::middleware(['auth', 'role:student'])->group(function (): void {
+    Route::get('/student-portal', [PortalController::class, 'student'])->name('student.portal');
+    Route::get('/student-portal/{screen}', [PortalController::class, 'studentScreen'])
+        ->whereIn('screen', PortalController::studentScreens())
+        ->name('student.screen');
+});
+Route::middleware(['auth', 'role:teacher'])->group(function (): void {
+    Route::get('/teacher-portal', [PortalController::class, 'teacher'])->name('teacher.portal');
+    Route::get('/teacher-portal/{screen}', [PortalController::class, 'teacherScreen'])
+        ->whereIn('screen', PortalController::teacherScreens())
+        ->name('teacher.screen');
+});
+Route::get('/principal-portal', [PortalController::class, 'principal'])->middleware(['auth', 'role:principal'])->name('principal.portal');
+Route::get('/accountant-portal', [PortalController::class, 'accountant'])->middleware(['auth', 'role:accountant'])->name('accountant.portal');
+Route::get('/hr-portal', [PortalController::class, 'hr'])->middleware(['auth', 'role:hr'])->name('hr.portal');
+Route::middleware(['auth', 'role:school_admin,super_admin'])->group(function (): void {
+    Route::get('/school-admin', [SchoolAdminController::class, 'index'])->name('school-admin.dashboard');
+    Route::get('/school-admin/admissions', [AdmissionController::class, 'index'])->name('school-admin.admissions.index');
+    Route::get('/school-admin/admissions/create', [AdmissionController::class, 'create'])->name('school-admin.admissions.create');
+    Route::get('/school-admin/admissions/enquiries/create', [AdmissionController::class, 'createEnquiry'])->name('school-admin.admissions.enquiries.create');
+    Route::get('/school-admin/admissions/applications/{application}', [AdmissionController::class, 'details'])->name('school-admin.admissions.details');
+    Route::get('/school-admin/admissions/receipts/{application}', [AdmissionController::class, 'receipt'])->name('school-admin.admissions.receipt');
+    Route::get('/school-admin/admissions/{screen}', [AdmissionController::class, 'show'])->whereIn('screen', [
+        'enquiries', 'applications', 'approvals', 'waiting-list',
+    ])->name('school-admin.admissions.screen');
+    Route::get('/school-admin/students', [StudentController::class, 'index'])->name('school-admin.students.index');
+    Route::get('/school-admin/students/create', [StudentController::class, 'create'])->name('school-admin.students.create');
+    Route::get('/school-admin/students/{admissionNumber}', [StudentController::class, 'show'])->name('school-admin.students.show');
+    Route::get('/school-admin/academics', [AcademicController::class, 'index'])->name('school-admin.academics.index');
+    Route::get('/school-admin/academics/{screen}', [AcademicController::class, 'show'])->whereIn('screen', [
+        'academic-year', 'terms', 'classes', 'sections', 'subjects', 'allocation', 'curriculum', 'calendar', 'promotion',
+    ])->name('school-admin.academics.screen');
+    Route::get('/school-admin/attendance', [AttendanceController::class, 'index'])->name('school-admin.attendance.index');
+    Route::get('/school-admin/attendance/student', [AttendanceController::class, 'student'])->name('school-admin.attendance.student');
+    Route::get('/school-admin/attendance/{screen}', [AttendanceController::class, 'show'])->whereIn('screen', [
+        'daily', 'monthly', 'staff', 'corrections', 'leave-approvals', 'reports', 'notification-history',
+    ])->name('school-admin.attendance.screen');
+    Route::get('/school-admin/timetable', [TimetableController::class, 'index'])->name('school-admin.timetable.index');
+    Route::get('/school-admin/timetable/class', [TimetableController::class, 'class'])->name('school-admin.timetable.class');
+    Route::get('/school-admin/timetable/teacher', [TimetableController::class, 'teacher'])->name('school-admin.timetable.teacher');
+    Route::get('/school-admin/timetable/substitution', [TimetableController::class, 'substitution'])->name('school-admin.timetable.substitution');
+    Route::get('/school-admin/examinations', [ExaminationController::class, 'index'])->name('school-admin.examinations.index');
+    Route::get('/school-admin/examinations/{screen}', [ExaminationController::class, 'show'])->whereIn('screen', [
+        'dashboard', 'create', 'timetable', 'marks', 'grades', 'verification', 'publishing', 'report-card', 'performance',
+    ])->name('school-admin.examinations.screen');
+    Route::get('/school-admin/finance', [FinanceController::class, 'index'])->name('school-admin.finance.index');
+    Route::get('/school-admin/finance/{screen}', [FinanceController::class, 'show'])->whereIn('screen', [
+        'dashboard', 'categories', 'structure', 'collection', 'invoice', 'receipt', 'outstanding', 'refunds', 'scholarships',
+        'income', 'expenses', 'accounts', 'reconciliation', 'reports',
+    ])->name('school-admin.finance.screen');
+    Route::get('/school-admin/modules/settings/users', [OperationsController::class, 'show'])
+        ->middleware('auth')
+        ->defaults('module', 'settings')
+        ->defaults('screen', 'users')
+        ->name('school-admin.users.index');
+    Route::post('/school-admin/modules/settings/users', [OperationsController::class, 'storeUser'])
+        ->middleware('auth')
+        ->name('school-admin.users.store');
+    Route::patch('/school-admin/modules/settings/users/{user}', [OperationsController::class, 'updateUserStatus'])
+        ->whereNumber('user')
+        ->middleware('auth')
+        ->name('school-admin.users.status');
+    Route::get('/school-admin/modules/{module}', [OperationsController::class, 'index'])
+        ->whereIn('module', OperationsController::modules())
+        ->name('school-admin.operations.index');
+    Route::get('/school-admin/modules/{module}/{screen}', [OperationsController::class, 'show'])
+        ->whereIn('module', OperationsController::modules())
+        ->where('screen', '[a-z0-9-]+')
+        ->name('school-admin.operations.screen');
+});
+
+Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['auth', EnsureSchoolAccess::class])->group(function (): void {
+    Route::apiResource('students', ApiStudentController::class)->names('api.students');
+
+    Route::apiResource('admission-applications', ApiAdmissionController::class)
+        ->except(['destroy'])
+        ->parameters(['admission-applications' => 'application'])
+        ->names('api.admission-applications');
+    Route::post('admission-applications/{application}/decision', [ApiAdmissionController::class, 'decide'])->name('api.admission-applications.decision');
+    Route::apiResource('admission-enquiries', ApiAdmissionEnquiryController::class)
+        ->parameters(['admission-enquiries' => 'enquiry'])
+        ->names('api.admission-enquiries');
+
+    Route::get('academic/years', [ApiAcademicController::class, 'years'])->name('api.academic.years');
+    Route::get('academic/terms', [ApiAcademicController::class, 'terms'])->name('api.academic.terms');
+    Route::get('academic/classes', [ApiAcademicController::class, 'classes'])->name('api.academic.classes');
+    Route::post('academic/classes', [ApiAcademicController::class, 'storeClass'])->name('api.academic.classes.store');
+    Route::get('academic/sections', [ApiAcademicController::class, 'sections'])->name('api.academic.sections');
+    Route::get('academic/subjects', [ApiAcademicController::class, 'subjects'])->name('api.academic.subjects');
+    Route::post('academic/subjects', [ApiAcademicController::class, 'storeSubject'])->name('api.academic.subjects.store');
+    Route::get('academic/allocations', [ApiAcademicController::class, 'allocations'])->name('api.academic.allocations');
+    Route::post('academic/allocations', [ApiAcademicController::class, 'storeAllocation'])->name('api.academic.allocations.store');
+
+    Route::get('attendance', [ApiAttendanceController::class, 'index'])->name('api.attendance.index');
+    Route::post('attendance', [ApiAttendanceController::class, 'store'])->name('api.attendance.store');
+    Route::post('attendance/{attendance}/submit', [ApiAttendanceController::class, 'submit'])->whereNumber('attendance')->name('api.attendance.submit');
+    Route::post('attendance/{attendance}/approve', [ApiAttendanceController::class, 'approve'])->whereNumber('attendance')->name('api.attendance.approve');
+    Route::delete('attendance/{attendance}', [ApiAttendanceController::class, 'destroy'])->whereNumber('attendance')->name('api.attendance.destroy');
+
+    Route::get('fee-invoices', [ApiFinanceController::class, 'index'])->name('api.fee-invoices.index');
+    Route::post('fee-invoices', [ApiFinanceController::class, 'store'])->name('api.fee-invoices.store');
+    Route::get('fee-invoices/{invoice}', [ApiFinanceController::class, 'show'])->whereNumber('invoice')->name('api.fee-invoices.show');
+    Route::put('fee-invoices/{invoice}', [ApiFinanceController::class, 'update'])->whereNumber('invoice')->name('api.fee-invoices.update');
+    Route::post('fee-invoices/{invoice}/payments', [ApiFinanceController::class, 'payment'])->whereNumber('invoice')->name('api.fee-invoices.payment');
+
+    Route::get('reports', [ApiReportController::class, 'index'])->name('api.reports.index');
+    Route::get('reports/{category}', [ApiReportController::class, 'show'])->whereIn('category', ReportService::CATEGORIES)->name('api.reports.show');
+    Route::get('settings', [ApiSettingsController::class, 'index'])->name('api.settings.index');
+    Route::put('settings', [ApiSettingsController::class, 'update'])->name('api.settings.update');
+});
 
 Route::redirect('/super-admin/schools', '/schools')->name('super-admin.schools');
 
-Route::get('/super-admin/{module}', [SuperAdminController::class, 'show'])->whereIn('module', [
-    'create-school', 'school-details', 'school-approvals', 'plans', 'subscriptions', 'transactions',
-    'vendors', 'commissions', 'settlements', 'support-tickets', 'audit-logs', 'settings',
+Route::get('/super-admin/{module}', [SuperAdminController::class, 'show'])->middleware(['auth', 'role:super_admin'])->whereIn('module', [
+    'create-school', 'school-details', 'branches', 'school-approvals', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
+    'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
+    'users', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
 ])->name('super-admin.module');

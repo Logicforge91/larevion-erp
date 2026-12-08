@@ -37,6 +37,30 @@
             localStorage.setItem('larevion-theme', dark ? 'dark' : 'light');
         });
 
+        const closeHeaderMenus = () => document.querySelectorAll('.header-menu.is-open').forEach((menu) => {
+            menu.classList.remove('is-open');
+            menu.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false');
+        });
+
+        document.querySelectorAll('[data-header-menu-toggle]').forEach((button) => button.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const menu = button.closest('.header-menu');
+            const open = menu.classList.toggle('is-open');
+            document.querySelectorAll('.header-menu.is-open').forEach((other) => {
+                if (other !== menu) {
+                    other.classList.remove('is-open');
+                    other.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false');
+                }
+            });
+            button.setAttribute('aria-expanded', String(open));
+        }));
+        document.addEventListener('click', (event) => { if (!event.target.closest('.header-menu')) closeHeaderMenus(); });
+        document.querySelectorAll('[data-language]').forEach((button) => button.addEventListener('click', () => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('lang', button.dataset.language);
+            window.location.assign(url.toString());
+        }));
+
         document.addEventListener('keydown', (event) => {
             if (event.key === '/') {
                 const target = document.activeElement;
@@ -45,7 +69,7 @@
                     document.querySelector('.search-box input').focus();
                 }
             }
-            if (event.key === 'Escape') setSidebarOpen(false);
+            if (event.key === 'Escape') { setSidebarOpen(false); closeHeaderMenus(); }
         });
     })();
 </script>

@@ -2,24 +2,42 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
 
 class SuperAdminController extends Controller
 {
+    public function __construct(private readonly SchoolWorkspace $workspace)
+    {
+    }
+
     public function show(string $module): View
     {
+        $school = $this->workspace->current();
         $pages = [
             'create-school' => ['eyebrow' => 'School Management', 'title' => 'Create school', 'description' => 'Register a new school, configure its first branch and invite the initial administrator.', 'action' => null],
-            'school-details' => ['eyebrow' => 'School Management', 'title' => 'Northbridge Academy', 'description' => 'Review the school profile, branches, users, subscription and recent activity.', 'action' => 'Edit school'],
+            'school-details' => ['eyebrow' => 'School Management', 'title' => $school->name ?: 'School details', 'description' => 'Review the school profile, branches, users, subscription and recent activity.', 'action' => 'Edit school'],
+            'branches' => ['eyebrow' => 'School Management', 'title' => 'Branches', 'description' => 'Review school branches, contacts, status and tenant assignments.', 'action' => 'Add branch'],
             'school-approvals' => ['eyebrow' => 'School Management', 'title' => 'School approvals', 'description' => 'Review registration requests and validate submitted documents before approval.', 'action' => null],
             'plans' => ['eyebrow' => 'Subscription', 'title' => 'Subscription plans', 'description' => 'Configure pricing, features and usage limits available to schools.', 'action' => 'Create plan'],
             'subscriptions' => ['eyebrow' => 'Subscription', 'title' => 'Subscriptions', 'description' => 'Track school plans, renewal dates and payment health across the platform.', 'action' => 'Export subscriptions'],
+            'invoices' => ['eyebrow' => 'Subscription', 'title' => 'Invoices', 'description' => 'Review subscription invoices, due dates, payment status and downloadable documents.', 'action' => 'Export invoices'],
             'transactions' => ['eyebrow' => 'Subscription', 'title' => 'Transactions', 'description' => 'Review payment activity, gateways, amounts and settlement status.', 'action' => 'Export transactions'],
+            'coupons' => ['eyebrow' => 'Subscription', 'title' => 'Coupons', 'description' => 'Manage promotional codes, eligibility, validity periods and redemption status.', 'action' => 'Create coupon'],
             'vendors' => ['eyebrow' => 'Vendor Management', 'title' => 'All vendors', 'description' => 'Manage vendor profiles, product catalogues, sales performance and status.', 'action' => 'Add vendor'],
+            'vendor-approvals' => ['eyebrow' => 'Vendor Management', 'title' => 'Vendor approvals', 'description' => 'Review vendor onboarding, documents, compliance and approval decisions.', 'action' => null],
+            'categories' => ['eyebrow' => 'Vendor Management', 'title' => 'Categories', 'description' => 'Organize marketplace products and manage category visibility.', 'action' => 'Add category'],
             'commissions' => ['eyebrow' => 'Vendor Management', 'title' => 'Commission management', 'description' => 'Create rules and filter commission rates by category and vendor.', 'action' => 'Add commission rule'],
             'settlements' => ['eyebrow' => 'Vendor Management', 'title' => 'Settlements', 'description' => 'Approve vendor payouts with a clear view of gross amount, deductions and net amount.', 'action' => 'Export settlements'],
+            'products' => ['eyebrow' => 'Marketplace', 'title' => 'Products', 'description' => 'Review approved marketplace products, categories, vendors and publishing status.', 'action' => 'Export products'],
+            'orders' => ['eyebrow' => 'Marketplace', 'title' => 'Orders', 'description' => 'Monitor marketplace orders, fulfilment, cancellations and delivery status.', 'action' => 'Export orders'],
+            'returns' => ['eyebrow' => 'Marketplace', 'title' => 'Returns', 'description' => 'Review return requests, exchanges and supporting evidence.', 'action' => null],
+            'refunds' => ['eyebrow' => 'Marketplace', 'title' => 'Refunds', 'description' => 'Review refund requests, payment references and approval status.', 'action' => null],
+            'users' => ['eyebrow' => 'Administration', 'title' => 'Users', 'description' => 'Manage platform users, workspace access, activation and suspension.', 'action' => 'Invite user'],
+            'roles-permissions' => ['eyebrow' => 'Administration', 'title' => 'Roles & permissions', 'description' => 'Configure role, tenant, branch and record-level access policies.', 'action' => 'Create role'],
             'support-tickets' => ['eyebrow' => 'Administration', 'title' => 'Support tickets', 'description' => 'Resolve school and vendor requests with a focused conversation workspace.', 'action' => 'New ticket'],
             'audit-logs' => ['eyebrow' => 'Administration', 'title' => 'Audit logs', 'description' => 'Trace platform changes by user, tenant, action and timestamp.', 'action' => 'Export audit log'],
+            'notifications' => ['eyebrow' => 'Administration', 'title' => 'Notifications', 'description' => 'Manage platform announcements, delivery status and notification templates.', 'action' => 'Create notification'],
             'settings' => ['eyebrow' => 'Administration', 'title' => 'Global settings', 'description' => 'Control platform branding, integrations, communications and security policies.', 'action' => 'Save changes'],
         ];
 
@@ -28,6 +46,7 @@ class SuperAdminController extends Controller
         return view('super-admin.module', [
             'module' => $module,
             'page' => $pages[$module],
+            'school' => $school,
         ]);
     }
 }

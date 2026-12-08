@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0F172A">
-        <title>{{ $screenConfig['title'] }} — Northbridge Academy Marketplace</title>
+        <title>{{ $screenConfig['title'] }} — {{ $school->name ?: 'School' }} Marketplace</title>
         <script>
             (() => { try { const saved = localStorage.getItem('larevion-theme'); document.documentElement.dataset.theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (error) { document.documentElement.dataset.theme = 'light'; } })();
         </script>

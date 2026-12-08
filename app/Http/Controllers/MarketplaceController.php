@@ -2,71 +2,203 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\InventoryAdjustment;
+use App\Models\MarketplaceOrder;
+use App\Models\Vendor;
+use App\Models\VendorProduct;
 use App\Support\MarketplaceNavigation;
+use App\Support\SchoolWorkspace;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class MarketplaceController extends Controller
 {
-    public function __construct(private readonly MarketplaceNavigation $navigation)
-    {
-    }
+    public function __construct(private readonly MarketplaceNavigation $navigation, private readonly SchoolWorkspace $workspace) {}
 
     public static function screens(): array
     {
-        return [
-            'catalogue', 'categories', 'products', 'product-details', 'vendor-storefront', 'wishlist',
-            'cart', 'checkout', 'payment-confirmation', 'orders', 'order-tracking', 'returns', 'invoices', 'support',
-        ];
+        return ['catalogue', 'categories', 'products', 'product-details', 'vendor-storefront', 'wishlist', 'cart', 'checkout', 'payment-confirmation', 'orders', 'order-tracking', 'returns', 'invoices', 'support'];
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        return $this->render('home');
+        return $this->render($request, 'home');
     }
 
-    public function show(string $screen): View
+    public function show(Request $request, string $screen): View
     {
-        return $this->render($screen);
+        return $this->render($request, $screen);
     }
 
-    private function render(string $screen): View
+    public function addToCart(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['product_id' => ['required', 'integer'], 'quantity' => ['nullable', 'integer', 'min:1', 'max:100']]);
+        $product = $this->catalogueQuery()->whereKey($data['product_id'])->firstOrFail();
+        $quantity = ($request->session()->get('marketplace_cart.'.$product->id, 0)) + ($data['quantity'] ?? 1);
+        abort_if($quantity > $product->stock_quantity, 422, 'The requested quantity exceeds available stock.');
+        $request->session()->put('marketplace_cart.'.$product->id, $quantity);
+
+        return redirect()->route('marketplace.screen', ['screen' => 'cart'])->with('status', 'Product added to your cart.');
+    }
+
+    public function checkout(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->school_id, 403, 'Sign in with a school account to place an order.');
+        $data = $request->validate([
+            'delivery_address' => ['required', 'string', 'max:2000'],
+            'payment_method' => ['required', 'in:invoice,bank_transfer'],
+        ]);
+        $cart = $request->session()->get('marketplace_cart', []);
+        abort_if(empty($cart), 422, 'Your cart is empty.');
+
+        $order = DB::transaction(function () use ($cart, $data, $user): MarketplaceOrder {
+            $products = VendorProduct::query()->whereIn('id', array_keys($cart))->with('vendor')->lockForUpdate()->get()->keyBy('id');
+            abort_unless($products->count() === count($cart), 422, 'One or more products are no longer available.');
+
+            $subtotal = 0.0;
+            $lines = [];
+            foreach ($cart as $productId => $quantity) {
+                $product = $products->get((int) $productId);
+                abort_unless($product && $product->status === 'active' && $product->vendor->status === 'active', 422, 'A product in your cart is no longer available.');
+                abort_if((int) $quantity < 1 || (int) $quantity > $product->stock_quantity, 422, 'A product in your cart no longer has enough stock.');
+                $gross = round((float) $product->price * (int) $quantity, 2);
+                $commission = round($gross * (float) $product->vendor->commission_rate / 100, 2);
+                $lines[] = ['product' => $product, 'quantity' => (int) $quantity, 'gross' => $gross, 'commission' => $commission];
+                $subtotal += $gross;
+            }
+
+            $order = MarketplaceOrder::query()->create([
+                'school_id' => $user->school_id,
+                'buyer_user_id' => $user->id,
+                'order_number' => 'ORD-'.now()->format('Ymd').'-'.Str::upper(Str::random(8)),
+                'status' => 'new',
+                'subtotal' => $subtotal,
+                'total' => $subtotal,
+                'delivery_address' => $data['delivery_address'],
+                'payment_method' => $data['payment_method'],
+            ]);
+
+            foreach ($lines as $line) {
+                $product = $line['product'];
+                $product->decrement('stock_quantity', $line['quantity']);
+                $order->items()->create([
+                    'vendor_id' => $product->vendor_id,
+                    'vendor_product_id' => $product->id,
+                    'quantity' => $line['quantity'],
+                    'unit_price' => $product->price,
+                    'commission_amount' => $line['commission'],
+                    'vendor_amount' => $line['gross'] - $line['commission'],
+                    'status' => 'new',
+                ]);
+                InventoryAdjustment::query()->create([
+                    'vendor_id' => $product->vendor_id,
+                    'vendor_product_id' => $product->id,
+                    'user_id' => $user->id,
+                    'quantity_change' => -$line['quantity'],
+                    'quantity_before' => $product->stock_quantity + $line['quantity'],
+                    'quantity_after' => $product->stock_quantity,
+                    'reason' => 'Marketplace order '.$order->order_number,
+                ]);
+            }
+
+            return $order;
+        });
+
+        $request->session()->forget('marketplace_cart');
+
+        return redirect()->route('marketplace.screen', ['screen' => 'payment-confirmation'])->with('order_number', $order->order_number);
+    }
+
+    private function render(Request $request, string $screen): View
     {
         $screens = $this->catalog();
         abort_unless(isset($screens[$screen]), 404);
+
+        $school = $this->workspace->current();
+
+        $query = $this->catalogueQuery();
+        $productModels = $query->with('vendor')->orderBy('name')->get();
+        $products = $productModels->map(fn (VendorProduct $product): array => $this->productCard($product))->all();
+        $cart = $request->session()->get('marketplace_cart', []);
+        $cartItems = $productModels->whereIn('id', array_map('intval', array_keys($cart)))->map(fn (VendorProduct $product): array => [
+            'product' => $this->productCard($product),
+            'quantity' => (int) $cart[$product->id],
+            'lineTotal' => '₹'.number_format((float) $product->price * (int) $cart[$product->id], 2),
+        ])->values()->all();
+        $categories = $productModels->groupBy('category')->map(fn ($items, $category): array => ['name' => $category, 'description' => 'School-ready products', 'count' => $items->count(), 'tone' => 'purple', 'icon' => 'store'])->values()->all();
+        $orders = $request->user()?->school_id
+            ? MarketplaceOrder::query()->where('school_id', $request->user()->school_id)->where('buyer_user_id', $request->user()->id)->latest()->get()->map(fn (MarketplaceOrder $order): array => ['number' => $order->order_number, 'status' => ucfirst($order->status), 'amount' => '₹'.number_format((float) $order->total, 2)])->all()
+            : [];
 
         return view('marketplace.index', [
             'screen' => $screen,
             'screenConfig' => $screens[$screen],
             'navigationGroups' => $this->navigation->groups(),
-            'products' => $this->products(),
-            'categories' => $this->categories(),
-            'storeCategories' => $this->storeCategories(),
-            'sampleProducts' => $this->sampleProducts(),
-            'orders' => $this->orders(),
-            'cartItems' => $this->cartItems(),
-            'vendor' => $this->vendor(),
-            'stats' => $this->stats(),
+            'school' => $school,
+            'products' => $products,
+            'categories' => $categories,
+            'storeCategories' => $categories,
+            'sampleProducts' => $products,
+            'orders' => $orders,
+            'cartItems' => $cartItems,
+            'cartTotal' => collect($cartItems)->sum(fn (array $item): float => (float) str_replace([',', '₹'], '', $item['lineTotal'])),
+            'vendor' => ['name' => 'Vendor storefronts', 'initials' => 'VS', 'rating' => 'New', 'reviews' => '0', 'products' => (string) count($products), 'schools' => '0', 'response' => '—', 'description' => 'Products from active marketplace vendors.'],
+            'stats' => $this->stats($school),
+            'activeProduct' => $products[0] ?? ['name' => 'No product selected', 'category' => '—', 'vendor' => '—', 'price' => '—', 'regular' => '—', 'rating' => 'New', 'reviews' => '0 reviews', 'sku' => '—', 'availability' => '—', 'imageTone' => 'purple', 'tag' => 'No listing'],
         ]);
+    }
+
+    private function catalogueQuery(): Builder
+    {
+        return VendorProduct::query()
+            ->where('status', 'active')
+            ->where('stock_quantity', '>', 0)
+            ->where('is_school_eligible', true)
+            ->whereHas('vendor', fn (Builder $query): Builder => $query->where('status', 'active'));
+    }
+
+    private function productCard(VendorProduct $product): array
+    {
+        return [
+            'id' => $product->id,
+            'name' => $product->name,
+            'category' => $product->category,
+            'vendor' => $product->vendor->business_name,
+            'price' => '₹'.number_format((float) $product->price, 2),
+            'regular' => '',
+            'rating' => 'New',
+            'reviews' => '0',
+            'sku' => $product->sku,
+            'availability' => $product->stock_quantity.' in stock',
+            'imageTone' => 'purple',
+            'tag' => 'School-ready',
+            'detail' => $product->vendor->business_name.' · '.$product->sku,
+        ];
     }
 
     private function catalog(): array
     {
         return [
-            'home' => $this->screen('School Store', 'home', 'School-approved books, uniforms and stationery.'),
-            'catalogue' => $this->screen('School-specific product catalogue', 'catalogue', 'Browse products curated for Northbridge Academy and its active branches.'),
-            'categories' => $this->screen('Category listing', 'categories', 'Explore learning, stationery, uniforms and school essentials by category.'),
+            'home' => $this->screen('School Store', 'home', 'School-approved products available to this workspace.'),
+            'catalogue' => $this->screen('School-specific product catalogue', 'catalogue', 'Browse products curated for the current school and its active branches.'),
+            'categories' => $this->screen('Category listing', 'categories', 'Explore available marketplace categories.'),
             'products' => $this->screen('Product listing', 'products', 'Compare products with filters for category, vendor, price and availability.'),
-            'product-details' => $this->screen('Product details', 'product-detail', 'Review product information, school eligibility, delivery and vendor policies.'),
-            'vendor-storefront' => $this->screen('Vendor storefront', 'vendor', 'Explore the complete catalogue and service profile for a trusted marketplace vendor.'),
-            'wishlist' => $this->screen('Wishlist', 'wishlist', 'Save products for later and keep your school purchase planning in one place.'),
-            'cart' => $this->screen('Shopping cart', 'cart', 'Review selected products, quantities, delivery branches and order totals.'),
-            'checkout' => $this->screen('Checkout', 'checkout', 'Confirm delivery details, billing information and payment method.'),
-            'payment-confirmation' => $this->screen('Payment confirmation', 'confirmation', 'Your school marketplace payment and order request have been received.'),
-            'orders' => $this->screen('My orders', 'orders', 'View recent school purchases, order status and downloadable documents.'),
-            'order-tracking' => $this->screen('Order tracking', 'tracking', 'Follow fulfilment milestones from vendor confirmation to school delivery.'),
-            'returns' => $this->screen('Return and refund requests', 'returns', 'Create a return or refund request and monitor approval progress.'),
-            'invoices' => $this->screen('Invoice download', 'invoices', 'Download itemized tax invoices for school finance and procurement records.'),
-            'support' => $this->screen('Customer support', 'support', 'Get help with products, payments, delivery, returns and marketplace access.'),
+            'product-details' => $this->screen('Product details', 'product-detail', 'Review product information, eligibility, delivery and vendor policies.'),
+            'vendor-storefront' => $this->screen('Vendor storefront', 'vendor', 'Explore the catalogue and service profile for a marketplace vendor.'),
+            'wishlist' => $this->screen('Wishlist', 'wishlist', 'Save products for later.'),
+            'cart' => $this->screen('Shopping cart', 'cart', 'Review selected products, quantities and order totals.'),
+            'checkout' => $this->screen('Checkout', 'checkout', 'Confirm delivery, billing and payment details.'),
+            'payment-confirmation' => $this->screen('Payment confirmation', 'confirmation', 'Review marketplace payment and order status.'),
+            'orders' => $this->screen('My orders', 'orders', 'View purchases and order status.'),
+            'order-tracking' => $this->screen('Order tracking', 'tracking', 'Follow fulfilment milestones.'),
+            'returns' => $this->screen('Return and refund requests', 'returns', 'Create and monitor return or refund requests.'),
+            'invoices' => $this->screen('Invoice download', 'invoices', 'Download marketplace invoices.'),
+            'support' => $this->screen('Customer support', 'support', 'Get help with products, payments, delivery and access.'),
         ];
     }
 
@@ -75,79 +207,19 @@ class MarketplaceController extends Controller
         return compact('title', 'kind', 'description');
     }
 
-    private function stats(): array
+    private function stats($school): array
     {
-        return [
-            ['value' => '84', 'label' => 'School-ready products', 'hint' => 'Curated for your classes', 'tone' => 'purple'],
-            ['value' => '12', 'label' => 'Active vendors', 'hint' => 'Verified school partners', 'tone' => 'blue'],
-            ['value' => '3', 'label' => 'Delivery branches', 'hint' => 'Northbridge locations', 'tone' => 'green'],
-            ['value' => '2', 'label' => 'Orders in progress', 'hint' => 'Track fulfilment status', 'tone' => 'orange'],
-        ];
-    }
+        $products = $this->catalogueQuery()->count();
+        $vendors = Vendor::query()->where('status', 'active')->count();
+        $orders = $school->exists
+            ? MarketplaceOrder::query()->where('school_id', $school->id)->whereIn('status', ['new', 'processing', 'shipped'])->count()
+            : 0;
 
-    private function categories(): array
-    {
         return [
-            ['name' => 'Books & learning', 'count' => '42 products', 'description' => 'Textbooks, workbooks and reference materials', 'icon' => 'book', 'tone' => 'purple'],
-            ['name' => 'Stationery', 'count' => '28 products', 'description' => 'Classroom supplies and student essentials', 'icon' => 'report', 'tone' => 'blue'],
-            ['name' => 'Science & STEM', 'count' => '18 products', 'description' => 'Kits, models and practical learning tools', 'icon' => 'chart', 'tone' => 'green'],
-            ['name' => 'Uniforms', 'count' => '16 products', 'description' => 'Daily wear, sportswear and accessories', 'icon' => 'users', 'tone' => 'orange'],
-            ['name' => 'Technology', 'count' => '12 products', 'description' => 'Devices, peripherals and digital resources', 'icon' => 'settings', 'tone' => 'purple'],
-            ['name' => 'School supplies', 'count' => '24 products', 'description' => 'Office, activity and campus supplies', 'icon' => 'store', 'tone' => 'blue'],
-        ];
-    }
-
-    private function storeCategories(): array
-    {
-        return [
-            ['name' => 'Books', 'count' => '12 school-approved picks', 'icon' => 'book', 'tone' => 'purple'],
-            ['name' => 'Uniforms', 'count' => '8 styles and sizes', 'icon' => 'users', 'tone' => 'blue'],
-            ['name' => 'Stationery', 'count' => '24 classroom essentials', 'icon' => 'report', 'tone' => 'green'],
-            ['name' => 'Bags', 'count' => '10 everyday options', 'icon' => 'store', 'tone' => 'orange'],
-        ];
-    }
-
-    private function sampleProducts(): array
-    {
-        return [
-            ['name' => 'Textbook bundle', 'price' => '₹1,499', 'detail' => 'Class 10 essentials', 'vendor' => 'Sample school store', 'imageTone' => 'purple', 'tag' => 'Sample product'],
-            ['name' => 'School uniform', 'price' => '₹899', 'detail' => 'Daily wear · All sizes', 'vendor' => 'Sample school store', 'imageTone' => 'blue', 'tag' => 'Sample product'],
-            ['name' => 'Stationery kit', 'price' => '₹399', 'detail' => 'Ready for every class', 'vendor' => 'Sample school store', 'imageTone' => 'green', 'tag' => 'Sample product'],
-            ['name' => 'School backpack', 'price' => '₹749', 'detail' => 'Durable everyday carry', 'vendor' => 'Sample school store', 'imageTone' => 'orange', 'tag' => 'Sample product'],
-        ];
-    }
-
-    private function products(): array
-    {
-        return [
-            ['name' => 'Grade 10 Physics Kit', 'category' => 'Science & STEM', 'vendor' => 'LearnWell Supplies', 'price' => '₹2,400', 'regular' => '₹2,800', 'rating' => '4.9', 'reviews' => '28 reviews', 'sku' => 'PHY-KIT-010', 'availability' => 'In stock', 'imageTone' => 'purple', 'tag' => 'School pick'],
-            ['name' => 'A4 Ruled Notebook Pack', 'category' => 'Stationery', 'vendor' => 'Campus Cart', 'price' => '₹420', 'regular' => '₹480', 'rating' => '4.8', 'reviews' => '64 reviews', 'sku' => 'NOTE-A4-020', 'availability' => 'In stock', 'imageTone' => 'blue', 'tag' => 'Best seller'],
-            ['name' => 'Senior School Backpack', 'category' => 'School supplies', 'vendor' => 'EduGear Partners', 'price' => '₹1,850', 'regular' => '₹2,100', 'rating' => '4.7', 'reviews' => '19 reviews', 'sku' => 'BAG-SEN-014', 'availability' => 'Only 8 left', 'imageTone' => 'green', 'tag' => 'New'],
-            ['name' => 'Mathematics Workbook Set', 'category' => 'Books & learning', 'vendor' => 'LearnWell Supplies', 'price' => '₹780', 'regular' => '₹900', 'rating' => '4.9', 'reviews' => '41 reviews', 'sku' => 'MATH-WB-010', 'availability' => 'In stock', 'imageTone' => 'orange', 'tag' => 'Curriculum aligned'],
-            ['name' => 'House Sports T-shirt', 'category' => 'Uniforms', 'vendor' => 'Active Campus', 'price' => '₹650', 'regular' => '₹750', 'rating' => '4.6', 'reviews' => '12 reviews', 'sku' => 'SPORT-TEE-04', 'availability' => 'In stock', 'imageTone' => 'blue', 'tag' => 'School uniform'],
-            ['name' => 'Classroom Robotics Starter Kit', 'category' => 'Science & STEM', 'vendor' => 'FutureLab Works', 'price' => '₹4,200', 'regular' => '₹4,800', 'rating' => '4.8', 'reviews' => '16 reviews', 'sku' => 'ROBO-START-01', 'availability' => 'Pre-order', 'imageTone' => 'purple', 'tag' => 'STEM choice'],
-        ];
-    }
-
-    private function vendor(): array
-    {
-        return ['name' => 'LearnWell Supplies', 'initials' => 'LS', 'rating' => '4.9', 'reviews' => '128', 'products' => '42', 'schools' => '18', 'response' => 'Under 2 hours', 'description' => 'Trusted supplier of curriculum-aligned learning resources, classroom kits and school essentials.'];
-    }
-
-    private function orders(): array
-    {
-        return [
-            ['number' => 'ORD-2026-2048', 'date' => '21 Oct 2026', 'vendor' => 'LearnWell Supplies', 'items' => 'Grade 10 Physics Kit · 10 items', 'amount' => '₹84,000', 'status' => 'Processing', 'tone' => 'information', 'progress' => 52],
-            ['number' => 'ORD-2026-2032', 'date' => '19 Oct 2026', 'vendor' => 'Campus Cart', 'items' => 'A4 Ruled Notebook Pack · 6 items', 'amount' => '₹2,520', 'status' => 'Shipped', 'tone' => 'active', 'progress' => 78],
-            ['number' => 'ORD-2026-2018', 'date' => '17 Oct 2026', 'vendor' => 'EduGear Partners', 'items' => 'Senior School Backpack · 24 items', 'amount' => '₹44,400', 'status' => 'Delivered', 'tone' => 'approved', 'progress' => 100],
-        ];
-    }
-
-    private function cartItems(): array
-    {
-        return [
-            ['product' => $this->products()[0], 'quantity' => 10, 'branch' => 'North campus', 'lineTotal' => '₹24,000'],
-            ['product' => $this->products()[1], 'quantity' => 6, 'branch' => 'North campus', 'lineTotal' => '₹2,520'],
+            ['value' => (string) $products, 'label' => 'School-ready products', 'hint' => 'Available vendor listings', 'tone' => 'purple'],
+            ['value' => (string) $vendors, 'label' => 'Active vendors', 'hint' => 'Approved marketplace accounts', 'tone' => 'blue'],
+            ['value' => (string) ($school->branches_count ?? 0), 'label' => 'Delivery branches', 'hint' => 'Current school workspace', 'tone' => 'green'],
+            ['value' => (string) $orders, 'label' => 'Orders in progress', 'hint' => 'Current school orders', 'tone' => 'orange'],
         ];
     }
 }

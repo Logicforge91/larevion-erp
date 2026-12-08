@@ -2,14 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicClass;
+use App\Models\AcademicSection;
+use App\Models\AcademicTerm;
+use App\Models\AcademicYear;
 use App\Models\School;
+use App\Models\Student;
+use App\Models\Subject;
+use App\Models\SubjectAllocation;
 use App\Support\SchoolAdminNavigation;
+use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
 
 class AcademicController extends Controller
 {
-    public function __construct(private readonly SchoolAdminNavigation $navigation)
-    {
+    public function __construct(
+        private readonly SchoolAdminNavigation $navigation,
+        private readonly SchoolWorkspace $workspace,
+    ) {
     }
 
     public function index(): View
@@ -24,78 +34,162 @@ class AcademicController extends Controller
 
     private function render(string $screen): View
     {
-        $school = new School([
-            'name' => 'Northbridge Academy',
-            'branches_count' => 3,
-            'students_count' => 1240,
-            'staff_count' => 86,
-        ]);
+        $school = $this->workspace->current();
+        $students = $school->exists ? $school->students()->select(['id', 'class_name', 'section', 'status'])->get() : collect();
+        $years = $school->exists ? $school->academicYears()->withCount('terms')->orderByDesc('starts_on')->get() : collect();
+        $classes = $school->exists ? $school->academicClasses()->withCount('sections')->get() : collect();
+        $sections = $school->exists ? AcademicSection::query()->where('school_id', $school->getKey())->with('academicClass:id,name,capacity')->get() : collect();
+        $subjects = $school->exists ? $school->subjects()->where('is_active', true)->orderBy('name')->get() : collect();
+        $currentYear = $years->firstWhere('is_current', true);
+        $promotionStudents = $this->promotionStudents($students);
+        $academicYear = $currentYear?->name ?? 'No academic year configured';
+        $calendarMonth = now()->startOfMonth();
 
         return view('academic.index', [
             'school' => $school,
             'screen' => $screen,
             'activeSidebarKey' => 'academics',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
-            'years' => [
-                ['name' => '2026 / 27', 'start' => '01 Jan 2026', 'end' => '31 Dec 2026', 'terms' => '3 terms', 'status' => 'Current', 'tone' => 'active'],
-                ['name' => '2025 / 26', 'start' => '01 Jan 2025', 'end' => '31 Dec 2025', 'terms' => '3 terms', 'status' => 'Completed', 'tone' => 'information'],
-                ['name' => '2024 / 25', 'start' => '01 Jan 2024', 'end' => '31 Dec 2024', 'terms' => '3 terms', 'status' => 'Archived', 'tone' => 'inactive'],
+            'years' => $this->years($years),
+            'terms' => $this->terms($school),
+            'classes' => $this->classes($classes, $students),
+            'sections' => $this->sections($sections, $students),
+            'subjects' => $this->subjects($subjects, $school),
+            'allocations' => $this->allocations($school),
+            'curriculum' => [],
+            'curriculumSummary' => ['completion' => 0, 'completed' => 0, 'units' => 0],
+            'calendarEvents' => [],
+            'promotionStudents' => $promotionStudents,
+            'academicYear' => $academicYear,
+            'academicYearOptions' => $years->pluck('name')->values()->all(),
+            'calendarMonth' => ['label' => $calendarMonth->format('F Y'), 'days' => $calendarMonth->daysInMonth, 'year' => $academicYear],
+            'academicStats' => [
+                'currentYear' => $academicYear,
+                'activeTerms' => $currentYear?->terms_count ?? 0,
+                'instructionalDays' => '—',
+                'calendarEvents' => 0,
             ],
-            'terms' => [
-                ['name' => 'Term 1', 'year' => '2026 / 27', 'start' => '01 Jan 2026', 'end' => '31 Mar 2026', 'status' => 'Completed', 'tone' => 'information'],
-                ['name' => 'Term 2', 'year' => '2026 / 27', 'start' => '01 Apr 2026', 'end' => '30 Jun 2026', 'status' => 'Completed', 'tone' => 'information'],
-                ['name' => 'Term 3', 'year' => '2026 / 27', 'start' => '01 Jul 2026', 'end' => '31 Dec 2026', 'status' => 'Active', 'tone' => 'active'],
-                ['name' => 'Term 1', 'year' => '2025 / 26', 'start' => '01 Jan 2025', 'end' => '31 Mar 2025', 'status' => 'Closed', 'tone' => 'inactive'],
+            'classStats' => [
+                'active' => $classes->where('is_active', true)->count(),
+                'capacity' => $classes->sum('capacity'),
+                'enrolled' => $students->where('status', 'active')->count(),
+                'sections' => $sections->count(),
             ],
-            'classes' => [
-                ['name' => 'Grade 8', 'code' => 'G08', 'sections' => '2', 'capacity' => '60', 'enrolled' => '54', 'teacher' => 'Ms. Priyanka Perera', 'status' => 'Active', 'tone' => 'active'],
-                ['name' => 'Grade 9', 'code' => 'G09', 'sections' => '2', 'capacity' => '60', 'enrolled' => '57', 'teacher' => 'Mr. Daniel Silva', 'status' => 'Active', 'tone' => 'active'],
-                ['name' => 'Grade 10', 'code' => 'G10', 'sections' => '2', 'capacity' => '60', 'enrolled' => '58', 'teacher' => 'Ms. Anjali Fernando', 'status' => 'Active', 'tone' => 'active'],
-                ['name' => 'Grade 11', 'code' => 'G11', 'sections' => '3', 'capacity' => '90', 'enrolled' => '82', 'teacher' => 'Mr. Ruwan Jayasuriya', 'status' => 'Active', 'tone' => 'active'],
-                ['name' => 'Grade 12', 'code' => 'G12', 'sections' => '2', 'capacity' => '60', 'enrolled' => '48', 'teacher' => 'Ms. Nadeesha Silva', 'status' => 'Active', 'tone' => 'active'],
-            ],
-            'sections' => [
-                ['name' => '10-A', 'class' => 'Grade 10', 'students' => '30 / 30', 'teacher' => 'Ms. Anjali Fernando', 'room' => 'B-204', 'status' => 'Full', 'tone' => 'warning'],
-                ['name' => '10-B', 'class' => 'Grade 10', 'students' => '28 / 30', 'teacher' => 'Mr. Daniel Silva', 'room' => 'B-205', 'status' => '2 places', 'tone' => 'active'],
-                ['name' => '9-A', 'class' => 'Grade 9', 'students' => '29 / 30', 'teacher' => 'Ms. Priyanka Perera', 'room' => 'B-103', 'status' => '1 place', 'tone' => 'active'],
-                ['name' => '9-B', 'class' => 'Grade 9', 'students' => '28 / 30', 'teacher' => 'Mrs. Maya Silva', 'room' => 'B-104', 'status' => '2 places', 'tone' => 'active'],
-                ['name' => '8-A', 'class' => 'Grade 8', 'students' => '27 / 30', 'teacher' => 'Mr. Ruwan Dias', 'room' => 'A-201', 'status' => '3 places', 'tone' => 'active'],
-            ],
-            'subjects' => [
-                ['code' => 'MAT-10', 'name' => 'Mathematics', 'type' => 'Core', 'marks' => '100', 'classes' => 'Grades 8–12', 'status' => 'Active', 'tone' => 'active'],
-                ['code' => 'SCI-10', 'name' => 'Science', 'type' => 'Core', 'marks' => '100', 'classes' => 'Grades 8–10', 'status' => 'Active', 'tone' => 'active'],
-                ['code' => 'ENG-10', 'name' => 'English Language', 'type' => 'Core', 'marks' => '100', 'classes' => 'Grades 8–12', 'status' => 'Active', 'tone' => 'active'],
-                ['code' => 'HIS-10', 'name' => 'History', 'type' => 'Core', 'marks' => '100', 'classes' => 'Grades 8–11', 'status' => 'Active', 'tone' => 'active'],
-                ['code' => 'ICT-10', 'name' => 'Information Technology', 'type' => 'Elective', 'marks' => '100', 'classes' => 'Grades 10–12', 'status' => 'Active', 'tone' => 'active'],
-                ['code' => 'ART-10', 'name' => 'Visual Arts', 'type' => 'Elective', 'marks' => '100', 'classes' => 'Grades 8–11', 'status' => 'Draft', 'tone' => 'pending'],
-            ],
-            'allocations' => [
-                ['class' => '10-A', 'subject' => 'Mathematics', 'code' => 'MAT-10', 'teacher' => 'Ms. Anjali Fernando', 'periods' => '5 / week', 'status' => 'Allocated', 'tone' => 'approved'],
-                ['class' => '10-A', 'subject' => 'Science', 'code' => 'SCI-10', 'teacher' => 'Ms. Priyanka Perera', 'periods' => '4 / week', 'status' => 'Allocated', 'tone' => 'approved'],
-                ['class' => '10-B', 'subject' => 'English Language', 'code' => 'ENG-10', 'teacher' => 'Mrs. Maya Silva', 'periods' => '4 / week', 'status' => 'Allocated', 'tone' => 'approved'],
-                ['class' => '9-A', 'subject' => 'History', 'code' => 'HIS-10', 'teacher' => 'Mr. Ruwan Jayasuriya', 'periods' => '3 / week', 'status' => 'Allocated', 'tone' => 'approved'],
-                ['class' => '11-A', 'subject' => 'Information Technology', 'code' => 'ICT-10', 'teacher' => 'Mr. Alex Silva', 'periods' => '4 / week', 'status' => 'Needs review', 'tone' => 'pending'],
-            ],
-            'curriculum' => [
-                ['subject' => 'Mathematics', 'class' => 'Grade 10', 'units' => '12', 'completed' => '9', 'progress' => '75%', 'review' => '18 Oct 2026', 'teacher' => 'Ms. Anjali Fernando', 'tone' => 'blue'],
-                ['subject' => 'Science', 'class' => 'Grade 10', 'units' => '10', 'completed' => '8', 'progress' => '80%', 'review' => '20 Oct 2026', 'teacher' => 'Ms. Priyanka Perera', 'tone' => 'green'],
-                ['subject' => 'English Language', 'class' => 'Grade 10', 'units' => '8', 'completed' => '5', 'progress' => '63%', 'review' => '17 Oct 2026', 'teacher' => 'Mrs. Maya Silva', 'tone' => 'purple'],
-                ['subject' => 'History', 'class' => 'Grade 10', 'units' => '9', 'completed' => '7', 'progress' => '78%', 'review' => '19 Oct 2026', 'teacher' => 'Mr. Ruwan Jayasuriya', 'tone' => 'orange'],
-            ],
-            'calendarEvents' => [
-                ['date' => '04', 'month' => 'Nov', 'title' => 'Term 3 begins', 'type' => 'Academic', 'tone' => 'blue'],
-                ['date' => '13', 'month' => 'Nov', 'title' => 'Deepavali holiday', 'type' => 'Holiday', 'tone' => 'orange'],
-                ['date' => '21', 'month' => 'Nov', 'title' => 'Parent-teacher meeting', 'type' => 'Event', 'tone' => 'purple'],
-                ['date' => '03', 'month' => 'Dec', 'title' => 'Sports day', 'type' => 'Event', 'tone' => 'green'],
-                ['date' => '14', 'month' => 'Dec', 'title' => 'Term 3 assessments', 'type' => 'Examination', 'tone' => 'blue'],
-            ],
-            'promotionStudents' => [
-                ['name' => 'Student A', 'admission' => 'ADM-001', 'class' => '10-A', 'attendance' => '94.8%', 'average' => '86%', 'eligible' => true],
-                ['name' => 'Student B', 'admission' => 'ADM-002', 'class' => '10-B', 'attendance' => '91.2%', 'average' => '79%', 'eligible' => true],
-                ['name' => 'Student C', 'admission' => 'ADM-003', 'class' => '10-A', 'attendance' => '88.4%', 'average' => '72%', 'eligible' => true],
-                ['name' => 'Student D', 'admission' => 'ADM-004', 'class' => '10-A', 'attendance' => '76.5%', 'average' => '58%', 'eligible' => false],
-                ['name' => 'Student E', 'admission' => 'ADM-005', 'class' => '10-B', 'attendance' => '96.1%', 'average' => '91%', 'eligible' => true],
-            ],
+            'allocationSummary' => $this->allocationSummary($school),
+            'promotionEligible' => $promotionStudents->where('eligible', true)->count(),
         ]);
+    }
+
+    private function years($years): array
+    {
+        return $years->map(fn (AcademicYear $year): array => [
+            'name' => $year->name,
+            'start' => $year->starts_on?->format('d M Y') ?: '—',
+            'end' => $year->ends_on?->format('d M Y') ?: '—',
+            'terms' => $year->terms_count.' terms',
+            'status' => $year->is_current ? 'Current' : 'Archived',
+            'tone' => $year->is_current ? 'active' : 'information',
+        ])->all();
+    }
+
+    private function terms(School $school): array
+    {
+        if (! $school->exists) {
+            return [];
+        }
+
+        return AcademicTerm::query()->where('school_id', $school->getKey())->with('academicYear:id,name')->orderBy('starts_on')->get()->map(fn (AcademicTerm $term): array => [
+            'name' => $term->name,
+            'year' => $term->academicYear?->name ?? '—',
+            'start' => $term->starts_on?->format('d M Y') ?: '—',
+            'end' => $term->ends_on?->format('d M Y') ?: '—',
+            'status' => ucfirst($term->status),
+            'tone' => $term->status === 'active' ? 'active' : 'information',
+        ])->all();
+    }
+
+    private function classes($classes, $students): array
+    {
+        return $classes->map(fn (AcademicClass $class): array => [
+            'name' => $class->name,
+            'code' => $class->code,
+            'sections' => (string) $class->sections_count,
+            'capacity' => (string) $class->capacity,
+            'enrolled' => (string) $students->where('class_name', $class->name)->where('status', 'active')->count(),
+            'teacher' => 'Not assigned',
+            'status' => $class->is_active ? 'Active' : 'Inactive',
+            'tone' => $class->is_active ? 'active' : 'inactive',
+        ])->all();
+    }
+
+    private function sections($sections, $students): array
+    {
+        return $sections->map(function (AcademicSection $section) use ($students): array {
+            $count = $students->where('class_name', $section->academicClass?->name)->where('section', $section->name)->where('status', 'active')->count();
+            $capacity = (int) ($section->academicClass?->capacity ?? 0);
+            $available = max($capacity - $count, 0);
+
+            return [
+                'name' => $section->name,
+                'class' => $section->academicClass?->name ?? '—',
+                'students' => $count.' / '.$capacity,
+                'teacher' => $section->class_teacher_id ? 'Assigned teacher' : 'Not assigned',
+                'room' => $section->room ?: 'Not assigned',
+                'status' => $available === 0 ? 'Full' : $available.' places',
+                'tone' => $available === 0 ? 'warning' : 'active',
+            ];
+        })->all();
+    }
+
+    private function subjects($subjects, School $school): array
+    {
+        $classesBySubject = $school->exists ? SubjectAllocation::query()->where('school_id', $school->getKey())->with('academicClass:id,name')->get()->groupBy('subject_id') : collect();
+
+        return $subjects->map(fn (Subject $subject): array => [
+            'code' => $subject->code,
+            'name' => $subject->name,
+            'type' => ucfirst($subject->type),
+            'marks' => (string) $subject->maximum_marks,
+            'classes' => $classesBySubject->get($subject->id, collect())->pluck('academicClass.name')->filter()->join(', ') ?: 'Not allocated',
+            'status' => $subject->is_active ? 'Active' : 'Inactive',
+            'tone' => $subject->is_active ? 'active' : 'inactive',
+        ])->all();
+    }
+
+    private function allocations(School $school): array
+    {
+        if (! $school->exists) {
+            return [];
+        }
+
+        return SubjectAllocation::query()->where('school_id', $school->getKey())->with(['academicClass:id,name', 'subject:id,name,code'])->orderBy('academic_class_id')->get()->map(fn (SubjectAllocation $allocation): array => [
+            'class' => $allocation->academicClass?->name ?? '—',
+            'subject' => $allocation->subject?->name ?? '—',
+            'code' => $allocation->subject?->code ?? '—',
+            'teacher' => $allocation->teacher_id ? 'Assigned teacher' : 'Not assigned',
+            'periods' => $allocation->periods_per_week.' / week',
+            'status' => $allocation->teacher_id ? 'Allocated' : 'Needs review',
+            'tone' => $allocation->teacher_id ? 'approved' : 'pending',
+        ])->all();
+    }
+
+    private function promotionStudents($students)
+    {
+        return $students->map(fn (Student $student): array => [
+            'name' => $student->full_name,
+            'admission' => $student->admission_number,
+            'class' => trim(($student->class_name ?? '').($student->section ? '-'.$student->section : '')) ?: 'Unassigned',
+            'attendance' => '—',
+            'average' => data_get($student->metadata, 'academic_average', '—'),
+            'eligible' => $student->status === 'active',
+        ]);
+    }
+
+    private function allocationSummary(School $school): array
+    {
+        $total = $school->exists ? SubjectAllocation::query()->where('school_id', $school->getKey())->count() : 0;
+        $complete = $school->exists ? SubjectAllocation::query()->where('school_id', $school->getKey())->whereNotNull('teacher_id')->count() : 0;
+
+        return ['total' => $total, 'complete' => $complete, 'rate' => $total > 0 ? round(($complete / $total) * 100) : 0];
     }
 }

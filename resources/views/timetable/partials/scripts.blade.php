@@ -17,9 +17,9 @@
         document.querySelector('[data-download-timetable]')?.addEventListener('click', () => { toast('PDF download prepared · use Save as PDF in the print dialog'); window.setTimeout(() => window.print(), 220); });
         document.querySelectorAll('[data-timetable-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.timetableToast)));
         document.querySelector('[data-scroll-conflicts]')?.addEventListener('click', () => document.querySelector('#timetable-conflicts')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-        document.querySelector('[data-save-timetable]')?.addEventListener('click', () => { const saved = document.querySelector('[data-timetable-saved]'); if (saved) saved.textContent = 'Last saved just now by Alex Silva'; toast('Timetable draft saved'); });
+        document.querySelector('[data-save-timetable]')?.addEventListener('click', () => { const saved = document.querySelector('[data-timetable-saved]'); if (saved) saved.textContent = 'Draft saved just now'; toast('Timetable draft saved'); });
         document.querySelector('[data-publish-timetable]')?.addEventListener('click', (event) => { document.querySelector('[data-timetable-status]').textContent = 'Published timetable'; event.currentTarget.innerHTML = '<svg class="icon icon-sm"><use href="#icon-check"/></svg> Published'; event.currentTarget.disabled = true; toast('Timetable published to the school portal'); });
-        document.querySelector('[data-reset-timetable]')?.addEventListener('click', () => toast('Sample timetable restored'));
+        document.querySelector('[data-reset-timetable]')?.addEventListener('click', () => toast('Timetable reset to the last saved state'));
         document.querySelectorAll('[data-open-subject-legend]').forEach((button) => button.addEventListener('click', () => toast('Subject color legend expanded')));
         document.querySelectorAll('[data-timetable-room]').forEach((room) => room.addEventListener('click', () => { document.querySelectorAll('[data-timetable-room]').forEach((item) => item.classList.remove('is-selected')); room.classList.add('is-selected'); toast(`${room.dataset.timetableRoom} selected`); }));
 

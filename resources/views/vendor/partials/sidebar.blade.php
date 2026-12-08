@@ -15,5 +15,5 @@
             </nav></div>
         @endforeach
     </div>
-    <div class="sidebar-bottom"><div class="help-card"><div class="help-icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></div><strong>Need a hand?</strong><p>Open vendor guidance, fulfilment tips and marketplace support.</p><a href="{{ route('vendor.screen', ['screen' => 'customer-support']) }}">Open support <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div><div class="side-user"><div class="avatar vendor-avatar">LS</div><div class="side-user-copy"><strong>Leah Stone</strong><span>Vendor administrator</span></div><svg class="icon icon-sm"><use href="#icon-settings"/></svg></div></div>
+    <div class="sidebar-bottom"><div class="help-card"><div class="help-icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></div><strong>Need a hand?</strong><p>Open vendor guidance, fulfilment tips and marketplace support.</p><a href="{{ route('vendor.screen', ['screen' => 'customer-support']) }}">Open support <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div><div class="side-user"><div class="avatar vendor-avatar">{{ $vendor['initials'] }}</div><div class="side-user-copy"><strong>{{ $vendor['name'] }}</strong><span>Vendor administrator</span></div><svg class="icon icon-sm"><use href="#icon-settings"/></svg></div></div>
 </aside>
