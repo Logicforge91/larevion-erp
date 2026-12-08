@@ -1,47 +1,64 @@
 <?php
 
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\AdmissionController;
 use App\Http\Controllers\AcademicController;
 use App\Http\Controllers\AccountController;
-use App\Http\Controllers\AttendanceController;
-use App\Http\Controllers\ExaminationController;
-use App\Http\Controllers\FinanceController;
-use App\Http\Controllers\OperationsController;
-use App\Http\Controllers\SchoolAdminController;
-use App\Http\Controllers\SchoolManagementController;
-use App\Http\Controllers\StudentController;
-use App\Http\Controllers\TimetableController;
-use App\Http\Controllers\SuperAdminController;
-use App\Http\Controllers\UiKitController;
-use App\Http\Controllers\VendorController;
-use App\Http\Controllers\MarketplaceController;
-use App\Http\Controllers\PortalController;
-use App\Http\Controllers\PublicSchoolController;
+use App\Http\Controllers\AdmissionController;
+use App\Http\Controllers\Api\SchoolAdmin\AcademicController as ApiAcademicController;
 use App\Http\Controllers\Api\SchoolAdmin\AdmissionController as ApiAdmissionController;
 use App\Http\Controllers\Api\SchoolAdmin\AdmissionEnquiryController as ApiAdmissionEnquiryController;
-use App\Http\Controllers\Api\SchoolAdmin\AcademicController as ApiAcademicController;
 use App\Http\Controllers\Api\SchoolAdmin\AttendanceController as ApiAttendanceController;
 use App\Http\Controllers\Api\SchoolAdmin\FinanceController as ApiFinanceController;
 use App\Http\Controllers\Api\SchoolAdmin\ReportController as ApiReportController;
 use App\Http\Controllers\Api\SchoolAdmin\SettingsController as ApiSettingsController;
 use App\Http\Controllers\Api\SchoolAdmin\StudentController as ApiStudentController;
+use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExaminationController;
+use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\MarketplaceController;
+use App\Http\Controllers\OperationsController;
+use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PublicSchoolController;
+use App\Http\Controllers\SchoolAdminController;
+use App\Http\Controllers\SchoolManagementController;
+use App\Http\Controllers\StudentController;
+use App\Http\Controllers\SuperAdminController;
+use App\Http\Controllers\TimetableController;
+use App\Http\Controllers\UiKitController;
+use App\Http\Controllers\VendorAuthController;
+use App\Http\Controllers\VendorController;
 use App\Http\Middleware\EnsureSchoolAccess;
+use App\Services\SchoolAdmin\ReportService;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+Route::get('/login', [AccountController::class, 'loginForm'])->name('login');
+Route::post('/login', [AccountController::class, 'authenticate'])->name('login.store');
 Route::post('/logout', [AccountController::class, 'logout'])->name('account.logout');
+Route::get('/vendor/login', [VendorAuthController::class, 'loginForm'])->name('vendor.login');
+Route::post('/vendor/login', [VendorAuthController::class, 'login'])->name('vendor.login.store');
+Route::get('/vendor/register', [VendorAuthController::class, 'registerForm'])->name('vendor.register');
+Route::post('/vendor/register', [VendorAuthController::class, 'register'])->name('vendor.register.store');
 
 Route::get('/ui-kit', [UiKitController::class, 'index'])->name('ui-kit');
 Route::get('/schools', [SchoolManagementController::class, 'index'])->name('schools.index');
-Route::get('/vendor', [VendorController::class, 'index'])->name('vendor.dashboard');
-Route::get('/vendor/{screen}', [VendorController::class, 'show'])
-    ->whereIn('screen', VendorController::screens())
-    ->name('vendor.screen');
+Route::middleware(['auth', 'vendor.access'])->group(function (): void {
+    Route::get('/vendor', [VendorController::class, 'index'])->name('vendor.dashboard');
+    Route::get('/vendor/{screen}', [VendorController::class, 'show'])
+        ->whereIn('screen', VendorController::screens())
+        ->name('vendor.screen');
+    Route::post('/vendor/products', [VendorController::class, 'storeProduct'])->name('vendor.products.store');
+    Route::post('/vendor/inventory-adjustments', [VendorController::class, 'adjustStock'])->name('vendor.inventory-adjustments.store');
+    Route::patch('/vendor/order-items/{item}', [VendorController::class, 'updateOrderItem'])->name('vendor.order-items.update');
+    Route::put('/vendor/profile', [VendorController::class, 'updateProfile'])->name('vendor.profile.update');
+    Route::put('/vendor/bank-details', [VendorController::class, 'updateBankDetails'])->name('vendor.bank-details.update');
+});
 Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marketplace.home');
 Route::get('/marketplace/{screen}', [MarketplaceController::class, 'show'])
     ->whereIn('screen', MarketplaceController::screens())
     ->name('marketplace.screen');
+Route::post('/marketplace/cart', [MarketplaceController::class, 'addToCart'])->name('marketplace.cart.store');
+Route::post('/marketplace/checkout', [MarketplaceController::class, 'checkout'])->middleware('auth')->name('marketplace.checkout.store');
 Route::get('/school-site/{slug?}', [PublicSchoolController::class, 'index'])
     ->where('slug', '[a-z0-9-]+')
     ->name('school.public');
@@ -137,7 +154,7 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
     Route::post('fee-invoices/{invoice}/payments', [ApiFinanceController::class, 'payment'])->whereNumber('invoice')->name('api.fee-invoices.payment');
 
     Route::get('reports', [ApiReportController::class, 'index'])->name('api.reports.index');
-    Route::get('reports/{category}', [ApiReportController::class, 'show'])->whereIn('category', \App\Services\SchoolAdmin\ReportService::CATEGORIES)->name('api.reports.show');
+    Route::get('reports/{category}', [ApiReportController::class, 'show'])->whereIn('category', ReportService::CATEGORIES)->name('api.reports.show');
     Route::get('settings', [ApiSettingsController::class, 'index'])->name('api.settings.index');
     Route::put('settings', [ApiSettingsController::class, 'update'])->name('api.settings.update');
 });
