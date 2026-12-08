@@ -20,7 +20,7 @@ class TenantService
     public function changeStatus(Tenant $tenant, string $status): Tenant
     {
         abort_if($tenant->status === 'terminated' && $status !== 'terminated', 409);
-        $tenant->forceFill(['status' => $status, 'terminated_at' => $status === 'terminated' ? now() : null])->save();
+        $tenant->forceFill(['status' => $status, 'suspension_reason' => null, 'terminated_at' => $status === 'terminated' ? now() : null])->save();
 
         return $tenant->refresh();
     }

@@ -9,6 +9,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        Schema::table('tenants', function (Blueprint $table): void {
+            $table->string('suspension_reason', 50)->nullable()->after('status');
+        });
         Schema::create('subscription_plans', function (Blueprint $table): void {
             $table->id();
             $table->string('code', 60)->unique();
@@ -34,6 +37,7 @@ return new class extends Migration
             $table->foreignId('subscription_plan_id')->constrained()->cascadeOnDelete();
             $table->string('metric', 100);
             $table->unsignedBigInteger('quantity');
+            $table->unsignedBigInteger('overage_unit_amount')->nullable();
             $table->timestamps();
             $table->unique(['subscription_plan_id', 'metric']);
         });
@@ -66,19 +70,11 @@ return new class extends Migration
             $table->timestamp('current_period_end')->nullable()->index();
             $table->timestamp('grace_ends_at')->nullable();
             $table->boolean('cancel_at_period_end')->default(false);
+            $table->boolean('suspended_by_billing')->default(false);
             $table->timestamp('canceled_at')->nullable();
             $table->timestamps();
             $table->index(['tenant_id', 'status']);
             $table->index(['school_id', 'status']);
-        });
-        Schema::create('subscription_items', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('subscription_id')->constrained()->cascadeOnDelete();
-            $table->string('description', 180);
-            $table->unsignedInteger('quantity')->default(1);
-            $table->unsignedBigInteger('unit_amount');
-            $table->unsignedBigInteger('total_amount');
-            $table->timestamps();
         });
         Schema::create('subscription_invoices', function (Blueprint $table): void {
             $table->id();
@@ -95,6 +91,17 @@ return new class extends Migration
             $table->timestamp('paid_at')->nullable();
             $table->timestamps();
             $table->index(['subscription_id', 'period_start']);
+            $table->unique(['subscription_id', 'period_start']);
+        });
+        Schema::create('subscription_items', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('subscription_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('subscription_invoice_id')->nullable()->constrained()->cascadeOnDelete();
+            $table->string('description', 180);
+            $table->unsignedInteger('quantity')->default(1);
+            $table->unsignedBigInteger('unit_amount');
+            $table->unsignedBigInteger('total_amount');
+            $table->timestamps();
         });
         Schema::create('subscription_payments', function (Blueprint $table): void {
             $table->id();
@@ -144,18 +151,42 @@ return new class extends Migration
             ['subscription_plan_id' => $starterId, 'metric' => 'users', 'quantity' => 25, 'created_at' => now(), 'updated_at' => now()],
             ['subscription_plan_id' => $starterId, 'metric' => 'branches', 'quantity' => 1, 'created_at' => now(), 'updated_at' => now()],
         ]);
+
+        $starter = DB::table('subscription_plans')->where('code', 'starter')->first();
+        DB::table('schools')->whereNotNull('tenant_id')->orderBy('id')->each(function (object $school) use ($starter): void {
+            $status = $school->status === 'active' ? 'active' : ($school->status === 'approved' ? 'pending_activation' : null);
+            if (! $status || DB::table('subscriptions')->where('school_id', $school->id)->exists()) {
+                return;
+            }
+            $now = now();
+            DB::table('subscriptions')->insert([
+                'tenant_id' => $school->tenant_id,
+                'school_id' => $school->id,
+                'subscription_plan_id' => $starter->id,
+                'billing_interval' => 'monthly',
+                'status' => $status,
+                'starts_at' => $status === 'active' ? $now : null,
+                'current_period_start' => $status === 'active' ? $now : null,
+                'current_period_end' => $status === 'active' ? $now->copy()->addMonth() : null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        });
     }
 
     public function down(): void
     {
         Schema::dropIfExists('subscription_usage');
         Schema::dropIfExists('subscription_payments');
-        Schema::dropIfExists('subscription_invoices');
         Schema::dropIfExists('subscription_items');
+        Schema::dropIfExists('subscription_invoices');
         Schema::dropIfExists('subscriptions');
         Schema::dropIfExists('subscription_coupons');
         Schema::dropIfExists('plan_limits');
         Schema::dropIfExists('plan_features');
         Schema::dropIfExists('subscription_plans');
+        Schema::table('tenants', function (Blueprint $table): void {
+            $table->dropColumn('suspension_reason');
+        });
     }
 };

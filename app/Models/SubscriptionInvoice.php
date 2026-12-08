@@ -24,4 +24,9 @@ class SubscriptionInvoice extends Model
     {
         return $this->hasMany(SubscriptionPayment::class);
     }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(SubscriptionItem::class, 'subscription_invoice_id');
+    }
 }

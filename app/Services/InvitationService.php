@@ -36,9 +36,10 @@ class InvitationService
                 TenantMembership::query()->create(['tenant_id' => $invitation->tenant_id, 'user_id' => $user->id, 'role' => $invitation->role, 'status' => 'active']);
                 $tenant = Tenant::query()->findOrFail($invitation->tenant_id);
                 if ($tenant->status === 'pending_activation') {
-                    $tenant->forceFill(['status' => 'active'])->save();
+                    $tenant->forceFill(['status' => 'active', 'suspension_reason' => null])->save();
                     School::query()->where('tenant_id', $tenant->id)->update(['status' => 'active']);
                     DB::table('school_subscriptions')->where('tenant_id', $tenant->id)->update(['status' => 'active', 'starts_at' => now(), 'updated_at' => now()]);
+                    app(SubscriptionService::class)->activatePendingForTenant($tenant);
                     $activatedSchool = School::query()->where('tenant_id', $tenant->id)->first();
                 } else {
                     $activatedSchool = null;

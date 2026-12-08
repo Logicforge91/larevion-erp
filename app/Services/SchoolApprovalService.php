@@ -64,7 +64,7 @@ class SchoolApprovalService
         abort_unless($school->tenant_id, 409, 'The school has not been provisioned.');
         $tenant = $school->tenant;
         abort_unless($tenant && ! in_array($tenant->status, ['terminated', 'pending_activation'], true), 409, 'The tenant cannot be activated before the owner accepts the invitation.');
-        $tenant->forceFill(['status' => $status])->save();
+        $tenant->forceFill(['status' => $status, 'suspension_reason' => $status === 'suspended' ? 'platform' : null])->save();
         DB::table('school_subscriptions')->where('school_id', $school->id)->update(['status' => $status, 'updated_at' => now()]);
         $school->forceFill(['status' => $status])->save();
         event($status === 'active' ? new SchoolActivated($school) : new SchoolSuspended($school));

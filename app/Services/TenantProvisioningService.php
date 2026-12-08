@@ -32,6 +32,7 @@ class TenantProvisioningService
                 ['school_id' => $school->id, 'key' => 'general.currency', 'value' => json_encode($school->currency), 'is_sensitive' => false, 'created_at' => now(), 'updated_at' => now()],
             ], ['school_id', 'key'], ['value', 'updated_at']);
             DB::table('school_subscriptions')->insert(['school_id' => $school->id, 'tenant_id' => $tenant->id, 'plan_code' => 'starter', 'status' => 'pending_activation', 'limits' => json_encode(['students' => 500, 'users' => 25, 'branches' => 1]), 'created_at' => now(), 'updated_at' => now()]);
+            app(SubscriptionService::class)->provisionPending($tenant, $school);
             $tenant->features()->createMany(collect(['admissions', 'students', 'attendance', 'finance', 'marketplace'])->map(fn (string $feature): array => ['feature' => $feature, 'enabled' => true])->all());
 
             return $tenant;
@@ -63,12 +64,25 @@ class TenantProvisioningService
                 'role' => 'owner',
                 'status' => 'active',
             ]);
-            School::query()->create([
+            $school = School::query()->create([
                 'tenant_id' => $tenant->getKey(),
                 'name' => $attributes['name'],
                 'slug' => $slug,
                 'status' => 'active',
             ]);
+            DB::table('school_subscriptions')->insert([
+                'school_id' => $school->id,
+                'tenant_id' => $tenant->id,
+                'plan_code' => 'starter',
+                'status' => 'active',
+                'limits' => json_encode($attributes['limits'] ?? ['students' => 500, 'users' => 25, 'branches' => 1]),
+                'starts_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $subscriptions = app(SubscriptionService::class);
+            $subscriptions->provisionPending($tenant, $school);
+            $subscriptions->activatePendingForTenant($tenant, false);
 
             return $tenant;
         });
