@@ -33,12 +33,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 Route::get('/login', [AccountController::class, 'loginForm'])->name('login');
-Route::post('/login', [AccountController::class, 'authenticate'])->name('login.store');
+Route::post('/login', [AccountController::class, 'authenticate'])->middleware('throttle:5,1')->name('login.store');
 Route::post('/logout', [AccountController::class, 'logout'])->name('account.logout');
 Route::get('/vendor/login', [VendorAuthController::class, 'loginForm'])->name('vendor.login');
-Route::post('/vendor/login', [VendorAuthController::class, 'login'])->name('vendor.login.store');
+Route::post('/vendor/login', [VendorAuthController::class, 'login'])->middleware('throttle:5,1')->name('vendor.login.store');
 Route::get('/vendor/register', [VendorAuthController::class, 'registerForm'])->name('vendor.register');
-Route::post('/vendor/register', [VendorAuthController::class, 'register'])->name('vendor.register.store');
+Route::post('/vendor/register', [VendorAuthController::class, 'register'])->middleware('throttle:10,1')->name('vendor.register.store');
 
 Route::get('/ui-kit', [UiKitController::class, 'index'])->name('ui-kit');
 Route::get('/schools', [SchoolManagementController::class, 'index'])->name('schools.index');

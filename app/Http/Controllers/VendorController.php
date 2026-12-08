@@ -230,13 +230,13 @@ class VendorController extends Controller
                 $orderItems->count(), $orderItems->where('status', 'processing')->count(), $orderItems->where('status', 'delivered')->count(), $orderItems->where('status', 'cancelled')->count(),
             ],
             'products' => [$vendor->products()->where('status', 'active')->count(), $vendor->products()->count(), $vendor->products()->whereColumn('stock_quantity', '<=', 'low_stock_threshold')->count(), $vendor->products()->distinct('category')->count('category')],
-            'inventory' => [$vendor->products()->sum('stock_quantity'), $vendor->products()->whereColumn('stock_quantity', '<=', 'low_stock_threshold')->count(), 1, $vendor->inventoryAdjustments()->count()],
+            'inventory' => [$vendor->products()->sum('stock_quantity'), $vendor->products()->whereColumn('stock_quantity', '<=', 'low_stock_threshold')->count(), 0, $vendor->inventoryAdjustments()->count()],
             'finance' => [$orderItems->sum('vendor_amount'), $orderItems->sum('commission_amount'), $orderItems->where('status', 'delivered')->sum('vendor_amount'), 0],
             default => [$vendor->products()->count(), $orderItems->count(), $orderItems->where('status', 'new')->count(), $orderItems->where('status', 'delivered')->count()],
         };
         $labels = match ($module) {
             'dashboard', 'orders' => ['Order items', 'Processing', 'Delivered', 'Cancelled'],
-            'products' => ['Active products', 'Catalogue views', 'Low stock', 'Categories'],
+            'products' => ['Active products', 'Products listed', 'Low stock', 'Categories'],
             'inventory' => ['Units in stock', 'Low stock items', 'Warehouses', 'Adjustments'],
             'finance' => ['Net earnings', 'Commissions', 'Delivered earnings', 'Next payout'],
             default => ['Total records', 'Active records', 'Pending records', 'Completed records'],

@@ -22,7 +22,7 @@ return new class extends Migration
             $table->string('tax_id', 80)->nullable();
             $table->string('bank_name')->nullable();
             $table->string('bank_account_holder')->nullable();
-            $table->string('bank_account_number')->nullable();
+            $table->text('bank_account_number')->nullable();
             $table->string('bank_routing_code', 40)->nullable();
             $table->decimal('commission_rate', 5, 2)->default(10);
             $table->string('status', 30)->default('pending')->index();

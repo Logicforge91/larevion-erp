@@ -8,11 +8,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MarketplaceOrder extends Model
 {
+    protected $hidden = ['delivery_address'];
+
     protected $fillable = ['school_id', 'buyer_user_id', 'order_number', 'status', 'subtotal', 'total', 'delivery_address', 'payment_method'];
 
     protected function casts(): array
     {
-        return ['subtotal' => 'decimal:2', 'total' => 'decimal:2'];
+        return ['subtotal' => 'decimal:2', 'total' => 'decimal:2', 'delivery_address' => 'encrypted'];
     }
 
     public function school(): BelongsTo
