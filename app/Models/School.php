@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class School extends Model
 {
     protected $fillable = [
         'name',
+        'tenant_id',
         'slug',
         'logo_path',
         'address',
@@ -21,6 +23,11 @@ class School extends Model
         'students_count',
         'staff_count',
     ];
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
 
     public function branches(): HasMany
     {

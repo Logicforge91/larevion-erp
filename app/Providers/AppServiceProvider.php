@@ -2,25 +2,32 @@
 
 namespace App\Providers;
 
-use App\View\Composers\SchoolAdminHeaderComposer;
+use App\Models\Tenant;
+use App\Models\TenantFeature;
+use App\Models\TenantMembership;
+use App\Models\TenantSetting;
+use App\Models\TenantUsage;
+use App\Policies\TenantPolicy;
+use App\Support\TenantContext;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\View;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
+        $this->app->scoped(TenantContext::class);
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        View::composer('school-admin.partials.header', SchoolAdminHeaderComposer::class);
+        Gate::policy(Tenant::class, TenantPolicy::class);
+        foreach ([TenantMembership::class, TenantSetting::class, TenantFeature::class, TenantUsage::class] as $model) {
+            $model::creating(function ($record): void {
+                if (! $record->tenant_id && app(TenantContext::class)->id()) {
+                    $record->tenant_id = app(TenantContext::class)->id();
+                }
+            });
+        }
     }
 }

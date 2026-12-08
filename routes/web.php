@@ -11,6 +11,9 @@ use App\Http\Controllers\Api\SchoolAdmin\FinanceController as ApiFinanceControll
 use App\Http\Controllers\Api\SchoolAdmin\ReportController as ApiReportController;
 use App\Http\Controllers\Api\SchoolAdmin\SettingsController as ApiSettingsController;
 use App\Http\Controllers\Api\SchoolAdmin\StudentController as ApiStudentController;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\Platform\TenantController;
+use App\Http\Controllers\Api\V1\TenantSettingsController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExaminationController;
@@ -30,6 +33,40 @@ use App\Http\Controllers\VendorController;
 use App\Http\Middleware\EnsureSchoolAccess;
 use App\Services\SchoolAdmin\ReportService;
 use Illuminate\Support\Facades\Route;
+
+Route::prefix('api/v1')->group(function (): void {
+    Route::prefix('auth')->group(function (): void {
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+        Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+        Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
+        Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:5,1');
+        Route::post('/mfa/verify', [AuthController::class, 'verifyMfa'])->middleware('throttle:5,1');
+        Route::middleware(['auth.token', 'auth'])->group(function (): void {
+            Route::post('/logout', [AuthController::class, 'logout']);
+            Route::post('/logout-all', [AuthController::class, 'logoutAll']);
+            Route::get('/me', [AuthController::class, 'me']);
+            Route::get('/sessions', [AuthController::class, 'sessions']);
+            Route::delete('/sessions/{id}', [AuthController::class, 'deleteSession']);
+            Route::post('/change-password', [AuthController::class, 'changePassword']);
+            Route::post('/mfa/enable', [AuthController::class, 'enableMfa']);
+            Route::post('/switch-tenant', [AuthController::class, 'switchTenant']);
+        });
+    });
+    Route::prefix('platform/tenants')->middleware(['auth', 'role:super_admin'])->group(function (): void {
+        Route::get('/', [TenantController::class, 'index']);
+        Route::post('/', [TenantController::class, 'store']);
+        Route::get('/{tenant}', [TenantController::class, 'show']);
+        Route::patch('/{tenant}', [TenantController::class, 'update']);
+        Route::post('/{tenant}/activate', [TenantController::class, 'activate']);
+        Route::post('/{tenant}/suspend', [TenantController::class, 'suspend']);
+        Route::post('/{tenant}/terminate', [TenantController::class, 'terminate']);
+        Route::get('/{tenant}/export', [TenantController::class, 'export']);
+    });
+    Route::middleware(['auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+        Route::get('/tenant/settings', [TenantSettingsController::class, 'index']);
+        Route::patch('/tenant/settings', [TenantSettingsController::class, 'update']);
+    });
+});
 
 Route::get('/', [DashboardController::class, 'index'])->middleware(['auth', 'role:super_admin'])->name('dashboard');
 Route::get('/login', [AccountController::class, 'loginForm'])->name('login');
