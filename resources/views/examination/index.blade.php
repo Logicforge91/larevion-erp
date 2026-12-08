@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#0F172A">
+        <title>Examinations — {{ $school->name }} · Larevion ERP</title>
+        <script>
+            (() => { try { const saved = localStorage.getItem('larevion-theme'); document.documentElement.dataset.theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (error) { document.documentElement.dataset.theme = 'light'; } })();
+        </script>
+        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @else
+            <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
+        @endif
+    </head>
+    <body class="school-admin-portal examination-module">
+        <a class="skip-link" href="#main-content">Skip to main content</a>
+        @include('school-admin.partials.icons')
+        <div class="app-shell">
+            @include('school-admin.partials.sidebar')
+            <div class="overlay" id="schoolAdminOverlay"></div>
+            <div class="main-panel">
+                @include('school-admin.partials.header')
+                @include('examination.partials.' . $screen)
+            </div>
+        </div>
+        @include('school-admin.partials.scripts')
+        @include('examination.partials.scripts')
+    </body>
+</html>
