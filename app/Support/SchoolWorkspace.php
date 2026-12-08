@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\School;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 final class SchoolWorkspace
 {
@@ -15,11 +16,21 @@ final class SchoolWorkspace
             return $school->loadCount(['branches', 'students']);
         }
 
+        try {
+            $school = School::query()->first();
+
+            if ($school) {
+                return $school->loadCount(['branches', 'students']);
+            }
+        } catch (Throwable) {
+            // Public/demo routes remain renderable while the database is offline.
+        }
+
         return new School([
-            'name' => 'Northbridge Academy',
-            'branches_count' => 3,
-            'students_count' => 1240,
-            'staff_count' => 86,
+            'name' => 'School workspace',
+            'branches_count' => 0,
+            'students_count' => 0,
+            'staff_count' => 0,
         ]);
     }
 }

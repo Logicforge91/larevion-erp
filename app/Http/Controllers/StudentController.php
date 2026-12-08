@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
+use App\Models\School;
+use App\Models\Student;
+use App\Models\SubjectAllocation;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
 
 class StudentController extends Controller
 {
-    public function __construct(private readonly SchoolAdminNavigation $navigation, private readonly SchoolWorkspace $workspace)
-    {
+    public function __construct(
+        private readonly SchoolAdminNavigation $navigation,
+        private readonly SchoolWorkspace $workspace,
+    ) {
     }
 
     public function index(): View
@@ -24,47 +30,192 @@ class StudentController extends Controller
 
     public function show(string $admissionNumber): View
     {
-        return $this->render('profile', ['student' => $this->student($admissionNumber)]);
+        return $this->render('profile', ['student' => $this->profile($this->workspace->current(), $admissionNumber)]);
     }
 
     private function render(string $screen, array $extra = []): View
     {
+        $school = $this->workspace->current();
+
         return view('student.index', array_merge([
-            'school' => $this->workspace->current(),
+            'school' => $school,
             'screen' => $screen,
             'activeSidebarKey' => 'students',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
-            'students' => [
-                ['name' => 'Student A', 'initials' => 'SA', 'admission_number' => 'ADM-001', 'class' => '10-A', 'status' => 'Active', 'tone' => 'active', 'roll_number' => '01'],
-                ['name' => 'Student B', 'initials' => 'SB', 'admission_number' => 'ADM-002', 'class' => '10-B', 'status' => 'Active', 'tone' => 'active', 'roll_number' => '02'],
-                ['name' => 'Student C', 'initials' => 'SC', 'admission_number' => 'ADM-003', 'class' => '9-A', 'status' => 'Active', 'tone' => 'active', 'roll_number' => '03'],
-                ['name' => 'Student D', 'initials' => 'SD', 'admission_number' => 'ADM-004', 'class' => '8-A', 'status' => 'Transferred', 'tone' => 'information', 'roll_number' => '12'],
-                ['name' => 'Student E', 'initials' => 'SE', 'admission_number' => 'ADM-005', 'class' => '9-B', 'status' => 'Active', 'tone' => 'active', 'roll_number' => '08'],
-                ['name' => 'Student F', 'initials' => 'SF', 'admission_number' => 'ADM-006', 'class' => '10-A', 'status' => 'Inactive', 'tone' => 'inactive', 'roll_number' => '19'],
-            ],
+            'students' => $this->students($school),
         ], $extra));
     }
 
-    private function student(string $admissionNumber): array
+    private function students(School $school): array
     {
-        $students = [
-            'ADM-001' => [
-                'name' => 'Student A', 'initials' => 'SA', 'admission_number' => 'ADM-001', 'class' => '10-A', 'section' => 'A', 'roll_number' => '01', 'academic_year' => '2026 / 27', 'status' => 'Active', 'tone' => 'active',
-                'date_of_birth' => '08 February 2010', 'gender' => 'Female', 'blood_group' => 'O+', 'admission_date' => '06 January 2022', 'phone' => '+94 77 120 4589', 'email' => 'student.a@example.com', 'address' => '18 Park Road, Colombo 05',
-                'attendance' => '94.8%', 'average' => '86%', 'outstanding' => '₹12,500', 'rank' => '04 / 32',
-                'guardians' => [['name' => 'Anoma Perera', 'relationship' => 'Mother', 'phone' => '+94 77 458 2109', 'email' => 'anoma.perera@example.com', 'primary' => true], ['name' => 'Ruwan Perera', 'relationship' => 'Father', 'phone' => '+94 71 204 8890', 'email' => 'ruwan.perera@example.com', 'primary' => false]],
-                'classHistory' => [['year' => '2026 / 27', 'class' => '10-A', 'status' => 'Current'], ['year' => '2025 / 26', 'class' => '9-A', 'status' => 'Completed'], ['year' => '2024 / 25', 'class' => '8-B', 'status' => 'Completed']],
-                'subjects' => [['name' => 'Mathematics', 'teacher' => 'Mr. Daniel', 'grade' => 'A', 'score' => '92%'], ['name' => 'Science', 'teacher' => 'Ms. Perera', 'grade' => 'A−', 'score' => '88%'], ['name' => 'English', 'teacher' => 'Mrs. Silva', 'grade' => 'B+', 'score' => '82%'], ['name' => 'History', 'teacher' => 'Mr. Jayasuriya', 'grade' => 'A', 'score' => '90%']],
-                'exams' => [['name' => 'Term 1 assessment', 'date' => '28 Mar 2026', 'marks' => '438 / 500', 'grade' => 'A'], ['name' => 'Mid-year examination', 'date' => '18 Jun 2026', 'marks' => '421 / 500', 'grade' => 'A−'], ['name' => 'Term 2 assessment', 'date' => '12 Sep 2026', 'marks' => '430 / 500', 'grade' => 'A']],
-                'invoices' => [['number' => 'INV-2026-1092', 'description' => 'Term 2 tuition fee', 'date' => '01 Jul 2026', 'amount' => '₹85,000', 'status' => 'Paid', 'tone' => 'approved'], ['number' => 'INV-2026-1284', 'description' => 'Transport fee · Term 3', 'date' => '01 Oct 2026', 'amount' => '₹12,500', 'status' => 'Outstanding', 'tone' => 'pending']],
-                'documents' => [['name' => 'Birth certificate', 'type' => 'PDF · 1.2 MB', 'updated' => '06 Jan 2022', 'status' => 'Verified', 'tone' => 'approved'], ['name' => 'Student photo', 'type' => 'JPG · 842 KB', 'updated' => '04 Jan 2026', 'status' => 'Current', 'tone' => 'information'], ['name' => 'Medical certificate', 'type' => 'PDF · 680 KB', 'updated' => '09 Jan 2026', 'status' => 'Verified', 'tone' => 'approved'], ['name' => 'Report card · Term 2', 'type' => 'PDF · 2.1 MB', 'updated' => '12 Sep 2026', 'status' => 'Uploaded', 'tone' => 'information']],
-                'transport' => ['route' => 'Route 04 · Colombo South', 'pickup' => 'Park Road stop · 07:10', 'dropoff' => 'Park Road stop · 15:45', 'vehicle' => 'NB-24 · Mrs. Fernando', 'status' => 'Assigned'],
-                'hostel' => ['status' => 'Day scholar', 'hostel' => 'Not allocated', 'room' => '—', 'bed' => '—'],
-                'library' => ['books' => [['title' => 'The Blue Umbrella', 'issued' => '08 Oct 2026', 'due' => '22 Oct 2026', 'status' => 'Due soon'], ['title' => 'A Brief History of Time', 'issued' => '02 Oct 2026', 'due' => '16 Oct 2026', 'status' => 'Overdue']], 'fines' => '₹150'],
-                'activity' => [['date' => 'Today, 09:42', 'title' => 'Attendance updated', 'copy' => 'Marked present for Mathematics period 1.', 'user' => 'Ms. Perera'], ['date' => 'Yesterday, 15:10', 'title' => 'Report card uploaded', 'copy' => 'Term 2 report card was added to Documents.', 'user' => 'Alex Silva'], ['date' => '18 Oct 2026', 'title' => 'Fee payment received', 'copy' => 'Transport fee payment was recorded.', 'user' => 'Finance team']],
-            ],
-        ];
+        if (! $school->exists) {
+            return [];
+        }
 
-        return $students[$admissionNumber] ?? $students['ADM-001'];
+        return $school->students()
+            ->select(['id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section', 'roll_number', 'status'])
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get()
+            ->map(fn (Student $student): array => [
+                'name' => $student->full_name,
+                'initials' => $this->initials($student->full_name),
+                'admission_number' => $student->admission_number,
+                'class' => trim(($student->class_name ?? '').($student->section ? '-'.$student->section : '')) ?: 'Unassigned',
+                'status' => ucfirst($student->status),
+                'tone' => $this->statusTone($student->status),
+                'roll_number' => (string) ($student->roll_number ?? '—'),
+            ])->all();
+    }
+
+    private function profile(School $school, string $admissionNumber): array
+    {
+        $record = $school->exists ? $school->students()->where('admission_number', $admissionNumber)->with('academicYear')->first() : null;
+
+        if (! $record) {
+            return $this->emptyProfile($admissionNumber);
+        }
+
+        $attendance = $record->attendanceRecords()->select(['status', 'attendance_date'])->get();
+        $present = $attendance->whereIn('status', ['present', 'late'])->count();
+        $absent = $attendance->where('status', 'absent')->count();
+        $late = $attendance->where('status', 'late')->count();
+        $totalAttendance = $attendance->count();
+        $invoices = $record->feeInvoices()->latest('due_date')->get();
+        $outstanding = $invoices->sum(fn ($invoice): float => max((float) $invoice->total - (float) $invoice->amount_paid, 0));
+        $allocations = SubjectAllocation::query()
+            ->where('school_id', $school->getKey())
+            ->whereHas('academicClass', fn ($query) => $query->where('name', $record->class_name))
+            ->with('subject:id,name,maximum_marks')
+            ->get();
+
+        return [
+            'name' => $record->full_name,
+            'initials' => $this->initials($record->full_name),
+            'admission_number' => $record->admission_number,
+            'class' => trim(($record->class_name ?? '').($record->section ? '-'.$record->section : '')) ?: 'Unassigned',
+            'section' => $record->section ?: '—',
+            'roll_number' => (string) ($record->roll_number ?? '—'),
+            'academic_year' => $record->academicYear?->name ?? '—',
+            'status' => ucfirst($record->status),
+            'tone' => $this->statusTone($record->status),
+            'date_of_birth' => $this->date($record->date_of_birth),
+            'gender' => $record->gender ?: '—',
+            'blood_group' => $record->blood_group ?: '—',
+            'admission_date' => $this->date($record->admission_date),
+            'phone' => $record->guardian_phone ?: '—',
+            'email' => $record->guardian_email ?: '—',
+            'address' => data_get($record->metadata, 'address', '—'),
+            'attendance' => $totalAttendance > 0 ? round(($present / $totalAttendance) * 100, 1).'%' : '—',
+            'attendance_present' => $present,
+            'attendance_absent' => $absent,
+            'attendance_late' => $late,
+            'attendance_total' => $totalAttendance,
+            'monthly_attendance' => $attendance->groupBy(fn ($item): string => $item->attendance_date?->format('F') ?: 'Unknown')->map(function ($month, string $name): array {
+                $monthTotal = $month->count();
+                $monthPresent = $month->whereIn('status', ['present', 'late'])->count();
+
+                return ['month' => $name, 'present' => $monthPresent, 'absent' => $month->where('status', 'absent')->count(), 'rate' => $monthTotal > 0 ? round(($monthPresent / $monthTotal) * 100).'%' : '0%'];
+            })->values()->all(),
+            'average' => data_get($record->metadata, 'academic_average', '—'),
+            'outstanding' => $this->money($outstanding, $school),
+            'rank' => data_get($record->metadata, 'class_rank', '—'),
+            'guardians' => $this->guardians($record),
+            'classHistory' => $record->academicYear ? [[
+                'year' => $record->academicYear->name,
+                'class' => trim(($record->class_name ?? '').($record->section ? '-'.$record->section : '')) ?: 'Unassigned',
+                'status' => 'Current',
+            ]] : [],
+            'subjects' => $allocations->map(fn (SubjectAllocation $allocation): array => [
+                'name' => $allocation->subject?->name ?? 'Unknown subject',
+                'teacher' => $allocation->teacher_id ? 'Assigned teacher' : 'Not assigned',
+                'grade' => '—',
+                'score' => '—',
+            ])->all(),
+            'exams' => [],
+            'invoices' => $invoices->map(fn ($invoice): array => [
+                'number' => $invoice->invoice_number,
+                'description' => data_get($invoice->items, '0.name', 'Fee invoice'),
+                'date' => $this->date($invoice->due_date),
+                'amount' => $this->money($invoice->total, $school),
+                'status' => ucfirst($invoice->status),
+                'tone' => $this->statusTone($invoice->status),
+            ])->all(),
+            'total_billed' => $this->money($invoices->sum('total'), $school),
+            'total_paid' => $this->money($invoices->sum('amount_paid'), $school),
+            'documents' => collect(data_get($record->metadata, 'documents', []))->map(fn (array $document): array => [
+                'name' => $document['name'] ?? 'Document',
+                'type' => $document['type'] ?? 'File',
+                'updated' => $document['updated'] ?? '—',
+                'status' => $document['status'] ?? 'Uploaded',
+                'tone' => 'information',
+            ])->all(),
+            'transport' => ['route' => 'Not assigned', 'pickup' => '—', 'dropoff' => '—', 'vehicle' => '—', 'status' => 'Not assigned'],
+            'hostel' => ['status' => 'Not allocated', 'hostel' => 'Not allocated', 'room' => '—', 'bed' => '—'],
+            'library' => ['books' => [], 'fines' => $this->money(0, $school)],
+            'activity' => AuditLog::query()->where('school_id', $school->getKey())->where('entity_type', Student::class)->where('entity_id', $record->getKey())->latest()->limit(10)->get()->map(fn (AuditLog $log): array => [
+                'date' => $log->created_at?->format('d M Y H:i'),
+                'title' => $log->action,
+                'copy' => 'Record activity',
+                'user' => 'System user',
+            ])->all(),
+        ];
+    }
+
+    private function emptyProfile(string $admissionNumber): array
+    {
+        return [
+            'name' => 'Student record', 'initials' => '—', 'admission_number' => $admissionNumber,
+            'class' => 'Unassigned', 'section' => '—', 'roll_number' => '—', 'academic_year' => '—',
+            'status' => 'Unavailable', 'tone' => 'inactive', 'date_of_birth' => '—', 'gender' => '—',
+            'blood_group' => '—', 'admission_date' => '—', 'phone' => '—', 'email' => '—', 'address' => '—',
+            'attendance' => '—', 'attendance_present' => 0, 'attendance_absent' => 0, 'attendance_late' => 0, 'attendance_total' => 0, 'monthly_attendance' => [],
+            'average' => '—', 'outstanding' => '—', 'total_billed' => '—', 'total_paid' => '—', 'rank' => '—', 'guardians' => [],
+            'classHistory' => [], 'subjects' => [], 'exams' => [], 'invoices' => [], 'documents' => [],
+            'transport' => ['route' => 'Not assigned', 'pickup' => '—', 'dropoff' => '—', 'vehicle' => '—', 'status' => 'Not assigned'],
+            'hostel' => ['status' => 'Not allocated', 'hostel' => 'Not allocated', 'room' => '—', 'bed' => '—'],
+            'library' => ['books' => [], 'fines' => '—'], 'activity' => [],
+        ];
+    }
+
+    private function guardians(Student $student): array
+    {
+        if (! $student->guardian_name) {
+            return [];
+        }
+
+        return [[
+            'name' => $student->guardian_name,
+            'initials' => $this->initials($student->guardian_name),
+            'relationship' => 'Guardian',
+            'phone' => $student->guardian_phone ?: '—',
+            'email' => $student->guardian_email ?: '—',
+            'primary' => true,
+        ]];
+    }
+
+    private function initials(string $name): string
+    {
+        return collect(explode(' ', trim($name)))->filter()->map(fn (string $part): string => strtoupper($part[0]))->take(2)->implode('') ?: '—';
+    }
+
+    private function statusTone(?string $status): string
+    {
+        return match ($status) {
+            'active', 'paid', 'approved', 'present' => 'active',
+            'pending', 'partial', 'late' => 'pending',
+            'inactive', 'transferred', 'overdue', 'rejected' => 'inactive',
+            default => 'information',
+        };
+    }
+
+    private function date($date): string
+    {
+        return $date?->format('d F Y') ?? '—';
+    }
+
+    private function money(float|int|string|null $amount, School $school): string
+    {
+        return ($school->currency === 'INR' || ! $school->currency ? '₹' : $school->currency.' ').number_format((float) $amount, 2);
     }
 }
