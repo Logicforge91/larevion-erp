@@ -211,8 +211,11 @@ class SchoolAdminNavigation
             ], route('school-admin.operations.index', ['module' => 'id-cards'])),
             $group('Marketplace', 'marketplace', 'marketplace', 'marketplace.view', 'marketplace', [$item('Vendors', 'marketplace-vendors', 'marketplace.view', 'marketplace'), $item('Products', 'products', 'marketplace.view', 'marketplace'), $item('Orders', 'orders', 'marketplace.view', 'marketplace')]),
             $group('Reports', 'reports', 'chart', 'reports.view', 'reports', [
-                $operationsItem('Academic', 'reports', 'categories'), $operationsItem('Financial', 'reports', 'filters'),
-                $operationsItem('Operational', 'reports', 'preview'), $operationsItem('PDF and Excel export', 'reports', 'export'),
+                $operationsItem('Report Center', 'reports', 'categories'), $operationsItem('Student Reports', 'reports', 'student-reports'),
+                $operationsItem('Attendance Reports', 'reports', 'attendance-reports'), $operationsItem('Academic Reports', 'reports', 'academic-reports'),
+                $operationsItem('Financial Reports', 'reports', 'financial-reports'), $operationsItem('HR & Payroll', 'reports', 'hr-payroll'),
+                $operationsItem('Transport Reports', 'reports', 'transport-reports'), $operationsItem('Inventory Reports', 'reports', 'inventory-reports'),
+                $operationsItem('Vendor Reports', 'reports', 'vendor-reports'), $operationsItem('Operational', 'reports', 'categories'), $operationsItem('Filters & export', 'reports', 'filters'),
             ], route('school-admin.operations.index', ['module' => 'reports'])),
             $group('Help desk', 'help-desk', 'question', 'help-desk.view', 'help-desk', [
                 $operationsItem('Ticket list', 'help-desk', 'tickets'), $operationsItem('Create ticket', 'help-desk', 'create-ticket'),
@@ -221,8 +224,14 @@ class SchoolAdminNavigation
             ], route('school-admin.operations.index', ['module' => 'help-desk'])),
             $group('Settings', 'settings', 'settings', 'settings.view', 'settings', [
                 $operationsItem('School Profile', 'settings', 'profile'), $operationsItem('Branding', 'settings', 'branding'),
-                $operationsItem('Permissions', 'settings', 'permissions'), $operationsItem('Roles', 'settings', 'roles'),
-                $operationsItem('Notifications', 'settings', 'notifications'), $operationsItem('Integrations', 'settings', 'integrations'),
+                $operationsItem('Branch management', 'settings', 'branches'), $operationsItem('Academic settings', 'settings', 'academic'),
+                $operationsItem('General settings', 'settings', 'general'), $operationsItem('Roles & permissions', 'settings', 'roles-permissions'),
+                $operationsItem('Permissions', 'settings', 'roles-permissions'),
+                $operationsItem('User management', 'settings', 'users'), $operationsItem('Payment settings', 'settings', 'payment'),
+                $operationsItem('Notification settings', 'settings', 'notifications'), $operationsItem('Document templates', 'settings', 'documents'),
+                $operationsItem('Custom fields', 'settings', 'custom-fields'), $operationsItem('Subscription', 'settings', 'subscription'),
+                $operationsItem('Security', 'settings', 'security'), $operationsItem('Data management', 'settings', 'data-management'),
+                $operationsItem('Audit logs', 'settings', 'audit-logs'),
             ], route('school-admin.operations.index', ['module' => 'settings'])),
         ];
     }
