@@ -4,25 +4,29 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\TenantSetting;
+use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TenantSettingsController extends Controller
 {
-    public function index(TenantContext $context): JsonResponse
+    public function index(TenantContext $context, Request $request, PermissionService $permissions): JsonResponse
     {
+        abort_unless($permissions->allows($request->user(), 'tenant.settings.view'), 403, 'Permission denied.');
+
         return response()->json(['data' => $context->get()->settings()->orderBy('key')->get()->mapWithKeys(fn (TenantSetting $setting): array => [$setting->key => $setting->is_sensitive ? ['configured' => filled($setting->value)] : $setting->value])]);
     }
 
-    public function update(Request $request, TenantContext $context): JsonResponse
+    public function update(Request $request, TenantContext $context, PermissionService $permissions): JsonResponse
     {
+        abort_unless($permissions->allows($request->user(), 'tenant.settings.update'), 403, 'Permission denied.');
         $data = $request->validate(['settings' => ['required', 'array', 'min:1'], 'settings.*.key' => ['required', 'string', 'max:100'], 'settings.*.value' => ['nullable'], 'settings.*.is_sensitive' => ['sometimes', 'boolean']]);
         $tenant = $context->get();
         foreach ($data['settings'] as $setting) {
             $tenant->settings()->updateOrCreate(['key' => $setting['key']], ['value' => $setting['value'], 'is_sensitive' => $setting['is_sensitive'] ?? false]);
         }
 
-        return $this->index($context);
+        return $this->index($context, $request, $permissions);
     }
 }

@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AuthService;
+use App\Services\InvitationService;
 use App\Services\LoginAction;
 use App\Services\MfaService;
 use App\Services\OtpService;
 use App\Services\PasswordResetService;
+use App\Services\PermissionService;
 use App\Services\SessionService;
+use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +23,45 @@ use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    public function invite(Request $request, InvitationService $invitations, PermissionService $permissions): JsonResponse
+    {
+        abort_unless($permissions->allows($request->user(), 'users.invite'), 403, 'Permission denied.');
+        $data = $request->validate(['email' => ['required', 'email'], 'role' => ['required', 'in:school_admin,principal,teacher,student,parent,accountant,hr']]);
+        abort_if($request->user()->role !== 'super_admin' && $data['role'] === 'school_admin', 403, 'Only a platform administrator can invite a school administrator.');
+        $tenantId = app(TenantContext::class)->id() ?? $request->user()->school?->tenant_id;
+
+        return response()->json(['data' => ['invitation_token' => $invitations->invite($data['email'], $data['role'], $tenantId, $request->user()->id)]], 201);
+    }
+
+    public function register(Request $request, InvitationService $invitations): JsonResponse
+    {
+        $data = $request->validate(['invitation_token' => ['required', 'string'], 'name' => ['required', 'string', 'max:150'], 'password' => ['required', 'string', 'min:12', 'confirmed']]);
+        $user = $invitations->accept($data['invitation_token'], $data['name'], $data['password']);
+
+        return response()->json(['data' => ['user' => $user], 'message' => 'Account created. Verify your email before signing in.'], 201);
+    }
+
+    public function verifyEmail(Request $request, string $id, string $hash): JsonResponse
+    {
+        $user = User::query()->findOrFail($id);
+        abort_unless(hash_equals(sha1($user->getEmailForVerification()), $hash), 403);
+        if (! $user->hasVerifiedEmail()) {
+            $user->markEmailAsVerified();
+        }
+
+        return response()->json(['message' => 'Email address verified.']);
+    }
+
+    public function resendVerification(Request $request): JsonResponse
+    {
+        if ($request->user()->hasVerifiedEmail()) {
+            return response()->json(['message' => 'Email address is already verified.']);
+        }
+        $request->user()->sendEmailVerificationNotification();
+
+        return response()->json(['message' => 'Verification link sent.']);
+    }
+
     public function login(Request $request, LoginAction $login): JsonResponse
     {
         $data = $request->validate(['login' => ['required', 'string', 'max:255'], 'password' => ['required', 'string']]);
@@ -60,7 +102,7 @@ class AuthController extends Controller
         $data = $request->validate(['email' => ['required', 'email']]);
         $status = $passwords->send($data['email']);
 
-        return response()->json(['message' => __($status)], $status === Password::ResetLinkSent ? 200 : 422);
+        return response()->json(['message' => 'If the account exists, a password reset link has been sent.']);
     }
 
     public function resetPassword(Request $request, PasswordResetService $passwords): JsonResponse
@@ -137,7 +179,7 @@ class AuthController extends Controller
     private function issueToken(Request $request, User $user): JsonResponse
     {
         $token = Str::random(64);
-        DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $user->school?->tenant_id, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $token), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $user->school?->tenant_id, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(30), 'created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(['data' => ['user' => $user, 'token' => $token, 'token_type' => 'Bearer']]);
     }

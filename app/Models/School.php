@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class School extends Model
 {
@@ -87,6 +88,26 @@ class School extends Model
     public function settings(): HasMany
     {
         return $this->hasMany(SchoolSetting::class);
+    }
+
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(SchoolContact::class);
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(SchoolDocument::class);
+    }
+
+    public function approvals(): HasMany
+    {
+        return $this->hasMany(SchoolApproval::class);
+    }
+
+    public function branding(): HasOne
+    {
+        return $this->hasOne(SchoolBranding::class);
     }
 
     public function auditLogs(): HasMany

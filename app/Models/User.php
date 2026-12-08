@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Models\Scopes\TenantScope;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
@@ -18,7 +19,7 @@ use Illuminate\Notifications\Notifiable;
 #[Fillable(['name', 'email', 'username', 'password', 'school_id', 'role', 'is_active', 'last_login_at'])]
 #[ScopedBy([TenantScope::class])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -53,5 +54,15 @@ class User extends Authenticatable
     public function tenantMemberships(): HasMany
     {
         return $this->hasMany(TenantMembership::class);
+    }
+
+    public function roleAssignments(): HasMany
+    {
+        return $this->hasMany(UserRole::class);
+    }
+
+    public function permissionOverrides(): HasMany
+    {
+        return $this->hasMany(UserPermission::class);
     }
 }

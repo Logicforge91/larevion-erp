@@ -19,8 +19,12 @@ class OtpService
     public function verify(User $user, string $code): bool
     {
         $key = 'auth:otp:'.$user->id;
-        $hash = Cache::pull($key);
+        $hash = Cache::get($key);
+        if (! is_string($hash) || ! hash_equals($hash, hash('sha256', $code))) {
+            return false;
+        }
+        Cache::forget($key);
 
-        return is_string($hash) && hash_equals($hash, hash('sha256', $code));
+        return true;
     }
 }
