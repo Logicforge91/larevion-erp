@@ -22,7 +22,7 @@ class DashboardController extends Controller
 
         try {
             $schools = School::query()->withCount('students')->latest('id')->get();
-            $pendingApprovals = AdmissionApplication::query()->where('status', 'pending')->count();
+            $pendingApprovals = AdmissionApplication::query()->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
         } catch (Throwable) {
             // Keep the dashboard available while the database is unavailable.
         }
@@ -53,6 +53,7 @@ class DashboardController extends Controller
             ['icon' => 'briefcase', 'tone' => 'purple', 'name' => 'HR Portal', 'description' => 'Support people operations and compliance.', 'platforms' => ['Web']],
             ['icon' => 'store', 'tone' => 'orange', 'name' => 'Vendor Portal', 'description' => 'Connect approved suppliers to schools.', 'platforms' => ['Web', 'Mobile']],
             ['icon' => 'marketplace', 'tone' => 'blue', 'name' => 'Marketplace', 'description' => 'Discover approved school resources and partners.', 'platforms' => ['Web', 'Mobile']],
+            ['icon' => 'school', 'tone' => 'purple', 'name' => 'School Public Website', 'description' => 'Publish school information, locations and admissions details.', 'platforms' => ['Responsive Web']],
         ];
     }
 }

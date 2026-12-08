@@ -6,8 +6,12 @@
         'Teacher Portal' => route('teacher.portal'),
         'Student Portal' => route('student.portal'),
         'Parent Portal' => route('parent.portal'),
+        'Principal Portal' => route('principal.portal'),
+        'Accountant Portal' => route('accountant.portal'),
+        'HR Portal' => route('hr.portal'),
         'Vendor Portal' => route('vendor.dashboard'),
         'Marketplace' => route('marketplace.home'),
+        'School Public Website' => route('school.public'),
         default => route('dashboard'),
     };
 @endphp

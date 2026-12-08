@@ -10,7 +10,22 @@ final class SchoolWorkspace
 {
     public function current(): School
     {
-        $school = Auth::user()?->school;
+        $user = Auth::user();
+        $requestedSchoolId = request()->integer('school_id');
+
+        if ($requestedSchoolId && $user && ($user->role === 'super_admin' || (int) $user->school_id === $requestedSchoolId)) {
+            try {
+                $selectedSchool = School::query()->find($requestedSchoolId);
+
+                if ($selectedSchool) {
+                    return $selectedSchool->loadCount(['branches', 'students']);
+                }
+            } catch (Throwable) {
+                // Fall back to the authenticated or first available school.
+            }
+        }
+
+        $school = $user?->school;
 
         if ($school) {
             return $school->loadCount(['branches', 'students']);

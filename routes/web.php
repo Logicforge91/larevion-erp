@@ -3,6 +3,7 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\AdmissionController;
 use App\Http\Controllers\AcademicController;
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\ExaminationController;
 use App\Http\Controllers\FinanceController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\UiKitController;
 use App\Http\Controllers\VendorController;
 use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PublicSchoolController;
 use App\Http\Controllers\Api\SchoolAdmin\AdmissionController as ApiAdmissionController;
 use App\Http\Controllers\Api\SchoolAdmin\AdmissionEnquiryController as ApiAdmissionEnquiryController;
 use App\Http\Controllers\Api\SchoolAdmin\AcademicController as ApiAcademicController;
@@ -28,6 +30,7 @@ use App\Http\Middleware\EnsureSchoolAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+Route::post('/logout', [AccountController::class, 'logout'])->name('account.logout');
 
 Route::get('/ui-kit', [UiKitController::class, 'index'])->name('ui-kit');
 Route::get('/schools', [SchoolManagementController::class, 'index'])->name('schools.index');
@@ -39,6 +42,9 @@ Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marke
 Route::get('/marketplace/{screen}', [MarketplaceController::class, 'show'])
     ->whereIn('screen', MarketplaceController::screens())
     ->name('marketplace.screen');
+Route::get('/school-site/{slug?}', [PublicSchoolController::class, 'index'])
+    ->where('slug', '[a-z0-9-]+')
+    ->name('school.public');
 Route::get('/parent-portal', [PortalController::class, 'parent'])->name('parent.portal');
 Route::get('/parent-portal/{screen}', [PortalController::class, 'parentScreen'])
     ->whereIn('screen', PortalController::parentScreens())
@@ -51,6 +57,9 @@ Route::get('/teacher-portal', [PortalController::class, 'teacher'])->name('teach
 Route::get('/teacher-portal/{screen}', [PortalController::class, 'teacherScreen'])
     ->whereIn('screen', PortalController::teacherScreens())
     ->name('teacher.screen');
+Route::get('/principal-portal', [PortalController::class, 'principal'])->name('principal.portal');
+Route::get('/accountant-portal', [PortalController::class, 'accountant'])->name('accountant.portal');
+Route::get('/hr-portal', [PortalController::class, 'hr'])->name('hr.portal');
 Route::get('/school-admin', [SchoolAdminController::class, 'index'])->name('school-admin.dashboard');
 Route::get('/school-admin/admissions', [AdmissionController::class, 'index'])->name('school-admin.admissions.index');
 Route::get('/school-admin/admissions/create', [AdmissionController::class, 'create'])->name('school-admin.admissions.create');
@@ -74,6 +83,8 @@ Route::get('/school-admin/attendance/{screen}', [AttendanceController::class, 's
 ])->name('school-admin.attendance.screen');
 Route::get('/school-admin/timetable', [TimetableController::class, 'index'])->name('school-admin.timetable.index');
 Route::get('/school-admin/timetable/class', [TimetableController::class, 'class'])->name('school-admin.timetable.class');
+Route::get('/school-admin/timetable/teacher', [TimetableController::class, 'teacher'])->name('school-admin.timetable.teacher');
+Route::get('/school-admin/timetable/substitution', [TimetableController::class, 'substitution'])->name('school-admin.timetable.substitution');
 Route::get('/school-admin/examinations', [ExaminationController::class, 'index'])->name('school-admin.examinations.index');
 Route::get('/school-admin/examinations/{screen}', [ExaminationController::class, 'show'])->whereIn('screen', [
     'dashboard', 'create', 'timetable', 'marks', 'grades', 'verification', 'publishing', 'report-card', 'performance',
@@ -134,6 +145,7 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
 Route::redirect('/super-admin/schools', '/schools')->name('super-admin.schools');
 
 Route::get('/super-admin/{module}', [SuperAdminController::class, 'show'])->whereIn('module', [
-    'create-school', 'school-details', 'school-approvals', 'plans', 'subscriptions', 'transactions',
-    'vendors', 'commissions', 'settlements', 'support-tickets', 'audit-logs', 'settings',
+    'create-school', 'school-details', 'branches', 'school-approvals', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
+    'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
+    'users', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
 ])->name('super-admin.module');

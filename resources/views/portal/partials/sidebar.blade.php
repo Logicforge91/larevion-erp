@@ -1,5 +1,5 @@
 @php
-    $portalHomeUrl = $role === 'parent' ? route('parent.portal') : ($role === 'student' ? route('student.portal') : route('teacher.portal'));
+    $portalHomeUrl = $portal['homeRoute'] ?? ($role === 'parent' ? route('parent.portal') : ($role === 'student' ? route('student.portal') : route('teacher.portal')));
     $portalScreenUrl = fn (string $target) => $target === 'dashboard' ? $portalHomeUrl : ($role === 'parent' ? route('parent.screen', ['screen' => $target]) : ($role === 'student' ? route('student.screen', ['screen' => $target]) : route('teacher.screen', ['screen' => $target])));
     $sidebarItems = $portal['screenNav'];
 @endphp
@@ -17,7 +17,7 @@
     <nav class="portal-side-nav">
         <span class="portal-side-nav__label">Workspace</span>
         @foreach ($sidebarItems as $item)
-            <a class="portal-side-link {{ $screen === $item['screen'] || ($screen === 'dashboard' && $loop->first) ? 'is-active' : '' }}" href="{{ $portalScreenUrl($item['screen']) }}">
+            <a class="portal-side-link {{ $screen === $item['screen'] || ($screen === 'dashboard' && $loop->first) ? 'is-active' : '' }}" href="{{ $item['href'] ?? $portalScreenUrl($item['screen']) }}">
                 <svg class="icon icon-sm"><use href="#icon-{{ $item['icon'] }}"/></svg><span>{{ $item['label'] }}</span>
                 @if ($loop->first)<i></i>@endif
             </a>

@@ -201,7 +201,7 @@
                 <div class="ui-modal__header"><div><p class="eyebrow">Quick create</p><h2 id="create-title">Add a school</h2></div><button class="ui-button ui-button--icon" type="button" data-create-close aria-label="Close form"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
                 <form class="listing-create-form" data-create-form>
                     <x-ui.input label="School name" name="school_name" placeholder="e.g. Westside Academy" required />
-                    <label class="ui-field"><span class="ui-field__label">Branch</span><select class="ui-field__input" name="branch" required><option value="">Choose a branch</option><option>Northbridge</option><option>Riverside</option><option>Lakeside</option></select></label>
+                    <label class="ui-field"><span class="ui-field__label">Branch</span><select class="ui-field__input" name="branch" required><option value="">Choose a branch</option>@foreach ($branchOptions as $branch)<option>{{ $branch }}</option>@endforeach</select></label>
                     <label class="ui-field"><span class="ui-field__label">Subscription plan</span><select class="ui-field__input" name="plan" required><option value="">Choose a plan</option><option>Enterprise</option><option>Professional</option><option>Starter</option></select></label>
                     <div class="ui-modal__actions"><x-ui.button variant="outline" type="button" data-create-close>Cancel</x-ui.button><x-ui.button type="submit">Create school</x-ui.button></div>
                 </form>

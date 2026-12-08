@@ -43,6 +43,8 @@ class StudentController extends Controller
             'activeSidebarKey' => 'students',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'students' => $this->students($school),
+            'classOptions' => $school->exists ? $school->students()->whereNotNull('class_name')->distinct()->orderBy('class_name')->pluck('class_name')->all() : [],
+            'statusOptions' => $school->exists ? $school->students()->whereNotNull('status')->distinct()->orderBy('status')->pluck('status')->map(fn (string $status): string => ucfirst($status))->all() : [],
         ], $extra));
     }
 
@@ -61,6 +63,7 @@ class StudentController extends Controller
                 'name' => $student->full_name,
                 'initials' => $this->initials($student->full_name),
                 'admission_number' => $student->admission_number,
+                'class_name' => $student->class_name ?: 'Unassigned',
                 'class' => trim(($student->class_name ?? '').($student->section ? '-'.$student->section : '')) ?: 'Unassigned',
                 'status' => ucfirst($student->status),
                 'tone' => $this->statusTone($student->status),

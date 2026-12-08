@@ -18,13 +18,17 @@ class TimetableController extends Controller
 
     public function class(): View { return $this->render(); }
 
-    private function render(): View
+    public function teacher(): View { return $this->render('teacher'); }
+
+    public function substitution(): View { return $this->render('substitution'); }
+
+    private function render(string $screen = 'class'): View
     {
         $school = $this->workspace->current();
         $academicYear = $school->exists ? ($school->academicYears()->where('is_current', true)->value('name') ?: 'No academic year configured') : 'No academic year configured';
 
         return view('timetable.index', [
-            'school' => $school, 'screen' => 'class', 'activeSidebarKey' => 'timetable',
+            'school' => $school, 'screen' => $screen, 'activeSidebarKey' => 'timetable',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'academicYear' => $academicYear,
             'academicYearOptions' => $school->exists ? $school->academicYears()->orderByDesc('starts_on')->pluck('name')->all() : [],

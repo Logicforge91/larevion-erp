@@ -2,9 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdmissionEnquiry;
+use App\Models\AttendanceRecord;
+use App\Models\FeeInvoice;
+use App\Models\Student;
+use App\Models\User;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
+use Throwable;
 
 class OperationsController extends Controller
 {
@@ -23,7 +29,10 @@ class OperationsController extends Controller
     {
         $config = $this->moduleConfig($module);
         abort_unless(isset($config['screens'][$screen]), 404);
-        return view('operations.index', ['school' => $this->workspace->current(), 'module' => $module, 'screen' => $screen, 'moduleConfig' => $config, 'screenConfig' => $config['screens'][$screen], 'stats' => $this->stats($module), 'columns' => $this->columns($module), 'rows' => [], 'fields' => $this->fields($module, $screen), 'detailBlocks' => $this->detailBlocks($module, $screen), 'reportCategories' => [], 'reportFilters' => [], 'settingsSections' => [], 'permissionMatrix' => [], 'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()), 'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module]);
+        $school = $this->workspace->current();
+        $rows = $this->rows($module, $screen, $school);
+
+        return view('operations.index', ['school' => $school, 'module' => $module, 'screen' => $screen, 'moduleConfig' => $config, 'screenConfig' => $config['screens'][$screen], 'stats' => $this->stats($module, $rows), 'columns' => $this->columns($module), 'rows' => $rows, 'fields' => $this->fields($module, $screen), 'detailBlocks' => $this->detailBlocks($module, $screen), 'reportCategories' => [], 'reportFilters' => [], 'settingsSections' => [], 'permissionMatrix' => [], 'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()), 'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module]);
     }
 
     private function moduleConfig(string $module): array
@@ -56,10 +65,80 @@ class OperationsController extends Controller
         return ['label' => $label, 'title' => $label, 'kind' => $kind, 'action' => match ($kind) { 'form' => 'Save changes', 'detail' => 'Edit record', 'workflow' => 'Continue workflow', 'calendar' => 'Create event', default => 'Add record' }, 'description' => 'Manage this module with permission-aware workflows and live school data.'];
     }
 
-    private function stats(string $module): array
+    private function stats(string $module, array $rows): array
     {
         $labels = ['Total records', 'Active records', 'Pending records', 'Completed records'];
-        return array_map(fn ($label, $index) => ['label' => $label, 'value' => '0', 'hint' => 'No records available', 'icon' => ['users', 'report', 'check', 'chart'][$index], 'tone' => ['indigo', 'green', 'orange', 'blue'][$index]], $labels, array_keys($labels));
+        $total = count($rows);
+        $active = collect($rows)->filter(fn (array $row): bool => in_array(strtolower((string) ($row['status'] ?? '')), ['active', 'approved', 'recorded'], true))->count();
+        $pending = collect($rows)->filter(fn (array $row): bool => in_array(strtolower((string) ($row['status'] ?? '')), ['pending', 'submitted', 'open'], true))->count();
+        $completed = collect($rows)->filter(fn (array $row): bool => in_array(strtolower((string) ($row['status'] ?? '')), ['completed', 'paid', 'closed'], true))->count();
+        $values = [$total, $active, $pending, $completed];
+
+        return array_map(fn ($label, $index) => ['label' => $label, 'value' => (string) $values[$index], 'hint' => $total ? 'Calculated from live school records' : 'No records available', 'icon' => ['users', 'report', 'check', 'chart'][$index], 'tone' => ['indigo', 'green', 'orange', 'blue'][$index]], $labels, array_keys($labels));
+    }
+
+    private function rows(string $module, string $screen, $school): array
+    {
+        if (! $school->exists) {
+            return [];
+        }
+
+        try {
+            return match (true) {
+                $module === 'front-office' && $screen === 'enquiries' => $school->admissionEnquiries()->latest()->limit(100)->get()->map(fn (AdmissionEnquiry $enquiry): array => [
+                    'name' => $enquiry->name,
+                    'detail' => $enquiry->contact ?: 'No contact recorded',
+                    'owner' => $enquiry->class_name ?: '—',
+                    'updated' => optional($enquiry->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $enquiry->status)),
+                ])->all(),
+                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->latest()->limit(100)->get()->map(fn (User $user): array => [
+                    'name' => $user->name,
+                    'detail' => $user->email,
+                    'owner' => ucfirst(str_replace('_', ' ', $user->role)),
+                    'updated' => optional($user->updated_at)->format('d M Y') ?: '—',
+                    'status' => 'Active',
+                ])->all(),
+                $module === 'settings' && $screen === 'branches' => $school->branches()->latest('name')->limit(100)->get()->map(fn ($branch): array => [
+                    'name' => $branch->name,
+                    'detail' => $branch->code,
+                    'owner' => $branch->address ?: 'No address recorded',
+                    'updated' => optional($branch->updated_at)->format('d M Y') ?: '—',
+                    'status' => $branch->is_active ? 'Active' : 'Inactive',
+                ])->all(),
+                $module === 'settings' && $screen === 'audit-logs' => $school->auditLogs()->latest()->limit(100)->get()->map(fn ($log): array => [
+                    'name' => $log->action,
+                    'detail' => trim(($log->entity_type ?: 'Record').' '.($log->entity_id ?: '')),
+                    'owner' => $log->user_id ? 'User #'.$log->user_id : 'System',
+                    'updated' => optional($log->created_at)->format('d M Y H:i') ?: '—',
+                    'status' => 'Recorded',
+                ])->all(),
+                $module === 'reports' && $screen === 'student-reports' => Student::query()->where('school_id', $school->getKey())->latest()->limit(100)->get()->map(fn (Student $student): array => [
+                    'name' => $student->full_name,
+                    'detail' => $student->admission_number,
+                    'owner' => trim(($student->class_name ?: '—').' · '.($student->section ?: '—')),
+                    'updated' => optional($student->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($student->status ?: 'inactive'),
+                ])->all(),
+                $module === 'reports' && $screen === 'attendance-reports' => AttendanceRecord::query()->where('school_id', $school->getKey())->with('student')->latest('attendance_date')->limit(100)->get()->map(fn (AttendanceRecord $record): array => [
+                    'name' => $record->student?->full_name ?: 'Student #'.$record->student_id,
+                    'detail' => optional($record->attendance_date)->format('d M Y').' · '.ucfirst($record->period),
+                    'owner' => ucfirst($record->status),
+                    'updated' => optional($record->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $record->workflow_status)),
+                ])->all(),
+                $module === 'reports' && $screen === 'financial-reports' => FeeInvoice::query()->where('school_id', $school->getKey())->with('student')->latest()->limit(100)->get()->map(fn (FeeInvoice $invoice): array => [
+                    'name' => $invoice->invoice_number,
+                    'detail' => $invoice->student?->full_name ?: 'Student #'.$invoice->student_id,
+                    'owner' => number_format((float) $invoice->total, 2),
+                    'updated' => optional($invoice->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($invoice->status),
+                ])->all(),
+                default => [],
+            };
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     private function columns(string $module): array

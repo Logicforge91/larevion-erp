@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Support\SchoolWorkspace;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Throwable;
 
 class PortalController extends Controller
 {
@@ -35,6 +36,12 @@ class PortalController extends Controller
     }
 
     public function teacher(): View { return $this->render('teacher'); }
+
+    public function principal(): View { return $this->render('principal'); }
+
+    public function accountant(): View { return $this->render('accountant'); }
+
+    public function hr(): View { return $this->render('hr'); }
 
     public function teacherScreen(string $screen): View
     {
@@ -73,11 +80,15 @@ class PortalController extends Controller
     private function selectedStudent(): ?Student
     {
         $school = $this->workspace->current();
-        return Student::query()
-            ->with(['school', 'branch', 'academicYear'])
-            ->when($school->exists, fn ($query) => $query->where('school_id', $school->getKey()))
-            ->orderBy('id')
-            ->first();
+        try {
+            return Student::query()
+                ->with(['school', 'branch', 'academicYear'])
+                ->when($school->exists, fn ($query) => $query->where('school_id', $school->getKey()))
+                ->orderBy('id')
+                ->first();
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private function screenMeta(string $role, string $screen): ?array
@@ -232,12 +243,101 @@ class PortalController extends Controller
             'parent' => $this->portalConfig('Parent Portal', 'Family space', $name, $initials, 'purple', 'Stay connected with the selected child.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->parentStats($student), $this->parentNav(), $schoolName),
             'student' => $this->portalConfig('Student Portal', 'Learner space', $studentName, $studentInitials, 'blue', 'Your classes, learning and school updates in one place.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->studentStats($student), $this->studentNav(), $schoolName),
             'teacher' => $this->portalConfig('Teacher Portal', 'Teaching space', $name, $initials, 'green', 'Plan lessons, support learners and stay on top of today.', ['name' => $name, 'class' => '—', 'initials' => $initials], $this->teacherStats(), $this->teacherNav(), $schoolName),
+            'principal' => $this->portalConfig('Principal Portal', 'Leadership space', $name, $initials, 'purple', 'Monitor school performance, attendance and outcomes.', ['name' => $name, 'class' => 'School leadership', 'initials' => $initials], $this->leadershipStats($school), $this->genericNav('principal'), $schoolName),
+            'accountant' => $this->portalConfig('Accountant Portal', 'Finance space', $name, $initials, 'orange', 'Manage collections, invoices and financial reporting.', ['name' => $name, 'class' => 'Finance team', 'initials' => $initials], $this->accountantStats($school), $this->genericNav('accountant'), $schoolName),
+            'hr' => $this->portalConfig('HR Portal', 'People space', $name, $initials, 'blue', 'Manage employee records, leave and payroll workflows.', ['name' => $name, 'class' => 'People operations', 'initials' => $initials], $this->hrStats($school), $this->genericNav('hr'), $schoolName),
         ];
     }
 
     private function portalConfig(string $label, string $eyebrow, string $name, string $initials, string $accent, string $copy, array $child, array $stats, array $nav, string $school): array
     {
-        return ['portalLabel' => $label, 'portalDescription' => $copy, 'eyebrow' => $eyebrow, 'name' => $name, 'greeting' => 'Welcome', 'welcomeCopy' => $copy, 'initials' => $initials, 'accent' => $accent, 'child' => $child, 'stats' => $stats, 'classes' => [], 'learning' => [], 'activity' => [], 'nav' => $nav['nav'], 'screenNav' => $nav['screenNav'], 'school' => $school];
+        $quickAccess = $label === 'Parent Portal' ? [
+            ['label' => 'Fees', 'hint' => 'Invoices and receipts', 'icon' => 'calculator'],
+            ['label' => 'Results', 'hint' => 'Marks and report cards', 'icon' => 'graduation'],
+            ['label' => 'Bus', 'hint' => 'Authorized transport', 'icon' => 'branch'],
+            ['label' => 'Leave', 'hint' => 'Requests and approvals', 'icon' => 'calendar'],
+            ['label' => 'Notices', 'hint' => 'School announcements', 'icon' => 'bell'],
+            ['label' => 'Store', 'hint' => 'Approved catalogue', 'icon' => 'store'],
+        ] : [];
+        $learning = match ($label) {
+            'Student Portal' => [
+                ['label' => 'Homework', 'hint' => 'Assignments and submissions', 'icon' => 'book', 'tone' => 'blue'],
+                ['label' => 'Courses', 'hint' => 'Lessons and progress', 'icon' => 'graduation', 'tone' => 'purple'],
+                ['label' => 'Exams', 'hint' => 'Schedules and results', 'icon' => 'report', 'tone' => 'orange'],
+                ['label' => 'Library', 'hint' => 'Books and reservations', 'icon' => 'book', 'tone' => 'green'],
+            ],
+            'Teacher Portal' => [
+                ['label' => 'Attendance', 'hint' => 'Mark class attendance', 'icon' => 'check', 'tone' => 'green'],
+                ['label' => 'Homework', 'hint' => 'Review submissions', 'icon' => 'book', 'tone' => 'blue'],
+                ['label' => 'Timetable', 'hint' => 'View teaching schedule', 'icon' => 'calendar', 'tone' => 'purple'],
+                ['label' => 'Marks entry', 'hint' => 'Enter and verify marks', 'icon' => 'report', 'tone' => 'orange'],
+            ],
+            'Principal Portal' => [
+                ['label' => 'Academics', 'hint' => 'Review school setup', 'icon' => 'graduation', 'tone' => 'purple'],
+                ['label' => 'Attendance', 'hint' => 'Monitor daily trends', 'icon' => 'check', 'tone' => 'green'],
+                ['label' => 'Examinations', 'hint' => 'Review outcomes', 'icon' => 'report', 'tone' => 'orange'],
+                ['label' => 'Reports', 'hint' => 'Open school reports', 'icon' => 'chart', 'tone' => 'blue'],
+            ],
+            'Accountant Portal' => [
+                ['label' => 'Collections', 'hint' => 'Review fee payments', 'icon' => 'check', 'tone' => 'green'],
+                ['label' => 'Invoices', 'hint' => 'Manage fee invoices', 'icon' => 'calculator', 'tone' => 'orange'],
+                ['label' => 'Reports', 'hint' => 'View financial reports', 'icon' => 'chart', 'tone' => 'purple'],
+                ['label' => 'Reconciliation', 'hint' => 'Match bank activity', 'icon' => 'report', 'tone' => 'blue'],
+            ],
+            'HR Portal' => [
+                ['label' => 'Employees', 'hint' => 'Manage employee records', 'icon' => 'users', 'tone' => 'blue'],
+                ['label' => 'Leave', 'hint' => 'Review leave workflows', 'icon' => 'calendar', 'tone' => 'orange'],
+                ['label' => 'Payroll', 'hint' => 'Run salary workflows', 'icon' => 'calculator', 'tone' => 'purple'],
+                ['label' => 'Reports', 'hint' => 'Open people reports', 'icon' => 'chart', 'tone' => 'green'],
+            ],
+            default => [],
+        };
+
+        return ['portalLabel' => $label, 'portalDescription' => $copy, 'eyebrow' => $eyebrow, 'name' => $name, 'greeting' => 'Welcome', 'welcomeCopy' => $copy, 'initials' => $initials, 'accent' => $accent, 'child' => $child, 'stats' => $stats, 'classes' => [], 'learning' => $learning, 'activity' => [], 'quickAccess' => $quickAccess, 'nav' => $nav['nav'], 'screenNav' => $nav['screenNav'], 'homeRoute' => $nav['homeRoute'] ?? null, 'profileRoute' => $nav['profileRoute'] ?? null, 'screenRoutes' => $nav['screenRoutes'] ?? [], 'quickRoute' => $nav['quickRoute'] ?? null, 'quickLabel' => $nav['quickLabel'] ?? null, 'school' => $school];
+    }
+
+    private function genericNav(string $role): array
+    {
+        $config = [
+            'principal' => ['home' => 'principal.portal', 'profile' => 'principal.portal', 'quick' => 'school-admin.academics.index', 'quickLabel' => 'Open academics', 'items' => [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard', 'href' => route('principal.portal')], ['label' => 'Academics', 'icon' => 'graduation', 'screen' => 'academics', 'href' => route('school-admin.academics.index')], ['label' => 'Attendance', 'icon' => 'check', 'screen' => 'attendance', 'href' => route('school-admin.attendance.index')], ['label' => 'Examinations', 'icon' => 'report', 'screen' => 'examinations', 'href' => route('school-admin.examinations.index')], ['label' => 'Reports', 'icon' => 'chart', 'screen' => 'reports', 'href' => route('school-admin.operations.index', ['module' => 'reports'])]]],
+            'accountant' => ['home' => 'accountant.portal', 'profile' => 'accountant.portal', 'quick' => 'school-admin.finance.index', 'quickLabel' => 'Open fee management', 'items' => [['label' => 'Dashboard', 'icon' => 'calculator', 'screen' => 'dashboard', 'href' => route('accountant.portal')], ['label' => 'Fees', 'icon' => 'calculator', 'screen' => 'fees', 'href' => route('school-admin.finance.index')], ['label' => 'Collection', 'icon' => 'check', 'screen' => 'collection', 'href' => route('school-admin.finance.screen', ['screen' => 'collection'])], ['label' => 'Reports', 'icon' => 'chart', 'screen' => 'reports', 'href' => route('school-admin.finance.screen', ['screen' => 'reports'])]]],
+            'hr' => ['home' => 'hr.portal', 'profile' => 'hr.portal', 'quick' => 'school-admin.operations.index', 'quickParams' => ['module' => 'hr'], 'quickLabel' => 'Open employee records', 'items' => [['label' => 'Dashboard', 'icon' => 'users', 'screen' => 'dashboard', 'href' => route('hr.portal')], ['label' => 'Employees', 'icon' => 'users', 'screen' => 'employees', 'href' => route('school-admin.operations.index', ['module' => 'hr'])], ['label' => 'Leave', 'icon' => 'calendar', 'screen' => 'leave', 'href' => route('school-admin.operations.screen', ['module' => 'hr', 'screen' => 'leave'])], ['label' => 'Payroll', 'icon' => 'calculator', 'screen' => 'payroll', 'href' => route('school-admin.operations.index', ['module' => 'payroll'])]]],
+        ][$role];
+
+        return ['nav' => array_slice($config['items'], 0, 4), 'screenNav' => $config['items'], 'homeRoute' => route($config['home']), 'profileRoute' => route($config['profile']), 'quickRoute' => route($config['quick'], $config['quickParams'] ?? []), 'quickLabel' => $config['quickLabel']];
+    }
+
+    private function leadershipStats($school): array
+    {
+        try {
+            $students = $school->exists ? $school->students()->count() : 0;
+            $attendance = $school->exists ? $school->attendanceRecords()->whereDate('attendance_date', today())->get() : collect();
+            $present = $attendance->whereIn('status', ['present', 'late'])->count();
+            return [['value' => (string) $students, 'label' => 'Students', 'hint' => 'Current school roster', 'icon' => 'student', 'tone' => 'purple'], ['value' => $attendance->count() ? round(($present / $attendance->count()) * 100).'%' : '—', 'label' => 'Attendance today', 'hint' => 'Recorded attendance', 'icon' => 'check', 'tone' => 'green'], ['value' => (string) ($school->exists ? $school->academicClasses()->count() : 0), 'label' => 'Classes', 'hint' => 'Academic setup', 'icon' => 'school', 'tone' => 'blue'], ['value' => (string) ($school->exists ? $school->admissionApplications()->count() : 0), 'label' => 'Applications', 'hint' => 'Admission pipeline', 'icon' => 'report', 'tone' => 'orange']];
+        } catch (Throwable) {
+            return $this->zeroPortalStats(['Students', 'Attendance today', 'Classes', 'Applications']);
+        }
+    }
+
+    private function accountantStats($school): array
+    {
+        try {
+            $invoices = $school->exists ? $school->feeInvoices()->get() : collect();
+            $currency = $school->currency ?: '₹';
+            return [['value' => (string) $invoices->count(), 'label' => 'Invoices', 'hint' => 'Recorded fee invoices', 'icon' => 'calculator', 'tone' => 'purple'], ['value' => $currency.number_format((float) $invoices->sum('amount_paid'), 2), 'label' => 'Collected', 'hint' => 'Recorded payments', 'icon' => 'check', 'tone' => 'green'], ['value' => $currency.number_format((float) $invoices->sum(fn ($invoice) => max(0, (float) $invoice->total - (float) $invoice->amount_paid)), 2), 'label' => 'Outstanding', 'hint' => 'Current balances', 'icon' => 'report', 'tone' => 'orange'], ['value' => (string) $invoices->where('status', 'overdue')->count(), 'label' => 'Overdue', 'hint' => 'Needs review', 'icon' => 'warning', 'tone' => 'blue']];
+        } catch (Throwable) {
+            return $this->zeroPortalStats(['Invoices', 'Collected', 'Outstanding', 'Overdue']);
+        }
+    }
+
+    private function hrStats($school): array
+    {
+        return [['value' => (string) ($school->staff_count ?? 0), 'label' => 'Employees', 'hint' => 'School staff records', 'icon' => 'users', 'tone' => 'purple'], ['value' => '0', 'label' => 'Open leave', 'hint' => 'No leave records', 'icon' => 'calendar', 'tone' => 'orange'], ['value' => '0', 'label' => 'Payroll run', 'hint' => 'No payroll records', 'icon' => 'calculator', 'tone' => 'green'], ['value' => '0', 'label' => 'Recruitment', 'hint' => 'No open requisitions', 'icon' => 'report', 'tone' => 'blue']];
+    }
+
+    private function zeroPortalStats(array $labels): array
+    {
+        return collect($labels)->map(fn ($label, $index) => ['value' => '0', 'label' => $label, 'hint' => 'No records available', 'icon' => ['report', 'check', 'school', 'users'][$index] ?? 'report', 'tone' => ['purple', 'green', 'blue', 'orange'][$index] ?? 'blue'])->all();
     }
 
     private function parentStats(?Student $student): array
