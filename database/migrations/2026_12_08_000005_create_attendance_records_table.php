@@ -8,6 +8,12 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // The table may have been created before the migration ledger was written
+        // if a previous migration run was interrupted after the DDL succeeded.
+        if (Schema::hasTable('attendance_records')) {
+            return;
+        }
+
         Schema::create('attendance_records', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
