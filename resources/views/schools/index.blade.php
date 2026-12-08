@@ -1,0 +1,339 @@
+@php
+    $schools = [
+        ['id' => 1, 'name' => 'Northbridge Academy', 'branch' => 'Northbridge', 'students' => '1,240', 'plan' => 'Enterprise', 'status' => 'active', 'updated' => 'Today, 09:42'],
+        ['id' => 2, 'name' => 'Riverside College', 'branch' => 'Riverside', 'students' => '986', 'plan' => 'Professional', 'status' => 'active', 'updated' => 'Yesterday'],
+        ['id' => 3, 'name' => 'Hillcrest School', 'branch' => 'Northbridge', 'students' => '742', 'plan' => 'Professional', 'status' => 'pending', 'updated' => '18 Oct 2026'],
+        ['id' => 4, 'name' => 'Lakeside Primary', 'branch' => 'Lakeside', 'students' => '518', 'plan' => 'Starter', 'status' => 'inactive', 'updated' => '16 Oct 2026'],
+        ['id' => 5, 'name' => 'Greenfield Academy', 'branch' => 'Riverside', 'students' => '1,104', 'plan' => 'Enterprise', 'status' => 'approved', 'updated' => '14 Oct 2026'],
+        ['id' => 6, 'name' => 'Cedar Grove School', 'branch' => 'Lakeside', 'students' => '386', 'plan' => 'Starter', 'status' => 'active', 'updated' => '12 Oct 2026'],
+    ];
+    $statusLabels = ['active' => 'Active', 'pending' => 'Pending', 'inactive' => 'Inactive', 'approved' => 'Approved'];
+@endphp
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#4F46E5">
+        <title>Schools & branches — Larevion ERP</title>
+        <script>
+            (() => {
+                const savedTheme = localStorage.getItem('larevion-theme');
+                if (savedTheme === 'dark') document.documentElement.dataset.theme = 'dark';
+            })();
+        </script>
+        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @else
+            <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
+        @endif
+    </head>
+    <body class="management-page">
+        <svg aria-hidden="true" class="icon-sprite">
+            <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+            <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+            <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+            <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+            <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></symbol>
+            <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 16-.8 4.8L8 20l11.5-11.5a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></symbol>
+            <symbol id="icon-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+            <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+            <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+            <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .2 2-2 1.2-1.5-1.3a7.8 7.8 0 0 1-2.1.9l-.4 1.9h-2.4l-.4-1.9a7.8 7.8 0 0 1-2.1-.9l-1.5 1.3-2-1.2.2-2a7.7 7.7 0 0 1-1.2-1.9l-1.8-.6v-2.4l1.8-.6c.3-.7.7-1.3 1.2-1.9l-.2-2 2-1.2 1.5 1.3a7.8 7.8 0 0 1 2.1-.9l.4-1.9h2.4l.4 1.9a7.8 7.8 0 0 1 2.1.9l1.5-1.3 2 1.2-.2 2c.5.6.9 1.2 1.2 1.9l1.8.6v2.4l-1.8.6a7.7 7.7 0 0 1-1.2 1.9Z"/></symbol>
+            <symbol id="icon-school" viewBox="0 0 24 24"><path d="m3 10 9-5 9 5-9 5-9-5Z"/><path d="M6 12v5.2c0 1.5 2.7 2.8 6 2.8s6-1.3 6-2.8V12M21 10v6"/></symbol>
+            <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></symbol>
+        </svg>
+
+        <div class="management-shell">
+            <header class="management-topbar">
+                <a class="management-brand" href="{{ url('/') }}" aria-label="Back to Larevion ERP dashboard">
+                    <span class="management-brand__mark"><svg class="ui-icon" aria-hidden="true"><use href="#icon-school"/></svg></span>
+                    <span><strong>Larevion</strong><small>ERP workspace</small></span>
+                </a>
+                <div class="management-topbar__actions">
+                    <span class="management-context">Super Admin portal</span>
+                    <button class="ui-button ui-button--icon" type="button" data-theme-toggle aria-label="Toggle dark mode">
+                        <span data-theme-icon>☾</span>
+                    </button>
+                    <a class="management-back-link" href="{{ url('/') }}"><span>Dashboard</span><svg class="ui-icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
+                </div>
+            </header>
+
+            <main class="management-content">
+                <nav class="management-breadcrumbs" aria-label="Breadcrumbs">
+                    <a href="{{ url('/') }}">Workspace</a>
+                    <span aria-hidden="true">/</span>
+                    <strong>Schools &amp; branches</strong>
+                </nav>
+
+                <section class="management-heading">
+                    <div>
+                        <p class="eyebrow">Network management</p>
+                        <h1>Schools &amp; branches</h1>
+                        <p>Manage schools, branches, subscription access and operational status from one workspace.</p>
+                    </div>
+                    <x-ui.button icon="plus" data-open-create>Add school</x-ui.button>
+                </section>
+
+                <section class="listing-shell" aria-labelledby="listing-title">
+                    <div class="listing-shell__header">
+                        <div>
+                            <h2 id="listing-title">All schools</h2>
+                            <p>Keep your network directory accurate and ready for every portal.</p>
+                        </div>
+                        <span class="listing-live-indicator"><span></span> Live directory</span>
+                    </div>
+
+                    <div class="listing-toolbar">
+                        <label class="listing-search" for="school-search">
+                            <svg class="ui-icon" aria-hidden="true"><use href="#icon-search"/></svg>
+                            <input id="school-search" type="search" placeholder="Search schools, branches or plans" autocomplete="off" data-listing-search>
+                            <kbd>/</kbd>
+                        </label>
+                        <div class="listing-toolbar-actions">
+                            <button class="ui-button ui-button--outline" type="button" data-filter-toggle><svg class="ui-icon" aria-hidden="true"><use href="#icon-filter"/></svg><span>Advanced filters</span></button>
+                            <label class="ui-button ui-button--outline listing-upload-button">
+                                <svg class="ui-icon" aria-hidden="true"><use href="#icon-upload"/></svg><span>Import</span>
+                                <input type="file" accept=".csv,.xlsx" data-import-input>
+                            </label>
+                            <button class="ui-button ui-button--outline" type="button" data-export><svg class="ui-icon" aria-hidden="true"><use href="#icon-download"/></svg><span>Export</span></button>
+                            <div class="listing-menu-wrap">
+                                <button class="ui-button ui-button--outline" type="button" data-columns-toggle aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"/></svg><span>Columns</span></button>
+                                <div class="listing-menu listing-columns-menu" data-columns-menu hidden>
+                                    <strong>Visible columns</strong>
+                                    @foreach (['name' => 'School', 'branch' => 'Branch', 'students' => 'Students', 'plan' => 'Plan', 'status' => 'Status', 'updated' => 'Last updated'] as $column => $label)
+                                        <label><input type="checkbox" value="{{ $column }}" checked data-column-toggle> <span>{{ $label }}</span></label>
+                                    @endforeach
+                                </div>
+                            </div>
+                            <div class="listing-view-toggle" aria-label="Choose listing view" data-view-toggle data-view="table">
+                                <button type="button" class="is-active" data-view-target="table" aria-label="Table view">▤</button>
+                                <button type="button" data-view-target="grid" aria-label="Grid view">⊞</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="advanced-filters" data-advanced-filters hidden>
+                        <div class="listing-filter">
+                            <label for="filter-status">Status</label>
+                            <select id="filter-status" data-filter-status>
+                                <option value="">All statuses</option>
+                                @foreach ($statusLabels as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                            </select>
+                        </div>
+                        <div class="listing-filter">
+                            <label for="filter-branch">Branch</label>
+                            <select id="filter-branch" data-filter-branch>
+                                <option value="">All branches</option>
+                                <option value="Northbridge">Northbridge</option>
+                                <option value="Riverside">Riverside</option>
+                                <option value="Lakeside">Lakeside</option>
+                            </select>
+                        </div>
+                        <div class="listing-filter">
+                            <label for="filter-plan">Subscription</label>
+                            <select id="filter-plan" data-filter-plan>
+                                <option value="">All plans</option>
+                                <option value="Enterprise">Enterprise</option>
+                                <option value="Professional">Professional</option>
+                                <option value="Starter">Starter</option>
+                            </select>
+                        </div>
+                        <button class="listing-reset" type="button" data-filter-reset>Reset filters</button>
+                    </div>
+
+                    <div class="listing-meta">
+                        <div><strong data-record-count>{{ count($schools) }} records</strong><span data-selection-count hidden>0 selected</span></div>
+                        <div class="listing-meta-actions">
+                            <label class="bulk-action-select" data-bulk-controls hidden><span class="sr-only">Bulk action</span><select data-bulk-action><option value="">Bulk actions</option><option value="archive">Archive selected</option><option value="activate">Activate selected</option><option value="delete">Delete selected</option></select><button class="ui-button ui-button--outline" type="button" data-bulk-apply>Apply</button></label>
+                            <span class="listing-hint">{{ count($schools) }} schools across 3 branches</span>
+                        </div>
+                    </div>
+
+                    <div class="listing-table-wrap" data-table-view>
+                        <table class="data-table listing-table">
+                            <thead>
+                                <tr>
+                                    <th class="listing-check-cell"><input type="checkbox" aria-label="Select all visible schools" data-select-all></th>
+                                    <th class="column-name"><button type="button" class="sort-button" data-sort="name">School <span>↕</span></button></th>
+                                    <th class="column-branch"><button type="button" class="sort-button" data-sort="branch">Branch <span>↕</span></button></th>
+                                    <th class="column-students"><button type="button" class="sort-button" data-sort="students">Students <span>↕</span></button></th>
+                                    <th class="column-plan"><button type="button" class="sort-button" data-sort="plan">Plan <span>↕</span></button></th>
+                                    <th class="column-status"><button type="button" class="sort-button" data-sort="status">Status <span>↕</span></button></th>
+                                    <th class="column-updated"><button type="button" class="sort-button" data-sort="updated">Last updated <span>↕</span></button></th>
+                                    <th><span class="sr-only">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($schools as $school)
+                                    <tr data-listing-row data-id="{{ $school['id'] }}" data-name="{{ $school['name'] }}" data-branch="{{ $school['branch'] }}" data-plan="{{ $school['plan'] }}" data-status="{{ $school['status'] }}" data-updated="{{ $school['updated'] }}" data-search="{{ strtolower($school['name'].' '.$school['branch'].' '.$school['plan'].' '.$statusLabels[$school['status']]) }}">
+                                        <td class="listing-check-cell"><input type="checkbox" aria-label="Select {{ $school['name'] }}" data-row-select></td>
+                                        <td class="column-name"><div class="listing-school-cell"><span class="school-avatar">{{ strtoupper(substr($school['name'], 0, 1)) }}</span><span><strong>{{ $school['name'] }}</strong><small>School #{{ str_pad($school['id'], 3, '0', STR_PAD_LEFT) }}</small></span></div></td>
+                                        <td class="column-branch">{{ $school['branch'] }}</td>
+                                        <td class="column-students">{{ $school['students'] }}</td>
+                                        <td class="column-plan"><span class="plan-label">{{ $school['plan'] }}</span></td>
+                                        <td class="column-status"><x-ui.badge :status="$school['status']">{{ $statusLabels[$school['status']] }}</x-ui.badge></td>
+                                        <td class="column-updated"><span class="muted-text">{{ $school['updated'] }}</span></td>
+                                        <td><div class="listing-row-actions"><button class="listing-action" type="button" data-row-view aria-label="View {{ $school['name'] }}">View</button><button class="listing-action" type="button" data-row-edit aria-label="Edit {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-edit"/></svg></button><button class="listing-action listing-action--danger" type="button" data-delete-record aria-label="Delete {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                        <div class="listing-empty" data-listing-empty hidden><strong>No schools found</strong><span>Try a different search or reset your filters.</span><button class="listing-reset" type="button" data-filter-reset>Reset filters</button></div>
+                    </div>
+
+                    <div class="listing-grid-view" data-grid-view hidden>
+                        @foreach ($schools as $school)
+                            <article class="listing-grid-card" data-listing-card data-id="{{ $school['id'] }}" data-name="{{ $school['name'] }}" data-branch="{{ $school['branch'] }}" data-plan="{{ $school['plan'] }}" data-status="{{ $school['status'] }}" data-updated="{{ $school['updated'] }}" data-search="{{ strtolower($school['name'].' '.$school['branch'].' '.$school['plan'].' '.$statusLabels[$school['status']]) }}">
+                                <div class="listing-grid-card__top"><span class="school-avatar">{{ strtoupper(substr($school['name'], 0, 1)) }}</span><input type="checkbox" aria-label="Select {{ $school['name'] }}" data-row-select></div>
+                                <h3>{{ $school['name'] }}</h3><p>{{ $school['branch'] }} · {{ $school['students'] }} students</p>
+                                <div class="listing-grid-card__footer"><x-ui.badge :status="$school['status']">{{ $statusLabels[$school['status']] }}</x-ui.badge><span class="plan-label">{{ $school['plan'] }}</span></div>
+                                <div class="listing-grid-card__actions"><button class="listing-action" type="button" data-row-view>View details</button><button class="listing-action" type="button" data-row-edit aria-label="Edit {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-edit"/></svg></button><button class="listing-action listing-action--danger" type="button" data-delete-record aria-label="Delete {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+                            </article>
+                        @endforeach
+                    </div>
+
+                    <div class="listing-pagination" aria-label="Pagination">
+                        <span data-page-info>Showing 1–4 of {{ count($schools) }}</span>
+                        <div><button class="listing-page-button" type="button" data-page-prev disabled>← Previous</button><button class="listing-page-button is-current" type="button" data-page-button="1">1</button><button class="listing-page-button" type="button" data-page-button="2">2</button><button class="listing-page-button" type="button" data-page-next>Next →</button></div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <div class="ui-modal" data-confirm-modal aria-hidden="true">
+            <div class="ui-modal__backdrop" data-confirm-cancel></div>
+            <div class="ui-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+                <div class="ui-modal__header"><div><p class="eyebrow">Destructive action</p><h2 id="confirm-title">Delete this school?</h2></div><button class="ui-button ui-button--icon" type="button" data-confirm-cancel aria-label="Close confirmation"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+                <p class="modal-copy" data-confirm-copy>This will remove the school from the active directory. This action cannot be undone.</p>
+                <div class="ui-modal__actions"><x-ui.button variant="outline" data-confirm-cancel>Cancel</x-ui.button><x-ui.button variant="danger" data-confirm-accept>Delete school</x-ui.button></div>
+            </div>
+        </div>
+
+        <div class="ui-modal" data-create-modal aria-hidden="true">
+            <div class="ui-modal__backdrop" data-create-close></div>
+            <div class="ui-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="create-title">
+                <div class="ui-modal__header"><div><p class="eyebrow">Quick create</p><h2 id="create-title">Add a school</h2></div><button class="ui-button ui-button--icon" type="button" data-create-close aria-label="Close form"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+                <form class="listing-create-form" data-create-form>
+                    <x-ui.input label="School name" name="school_name" placeholder="e.g. Westside Academy" required />
+                    <label class="ui-field"><span class="ui-field__label">Branch</span><select class="ui-field__input" name="branch" required><option value="">Choose a branch</option><option>Northbridge</option><option>Riverside</option><option>Lakeside</option></select></label>
+                    <label class="ui-field"><span class="ui-field__label">Subscription plan</span><select class="ui-field__input" name="plan" required><option value="">Choose a plan</option><option>Enterprise</option><option>Professional</option><option>Starter</option></select></label>
+                    <div class="ui-modal__actions"><x-ui.button variant="outline" type="button" data-create-close>Cancel</x-ui.button><x-ui.button type="submit">Create school</x-ui.button></div>
+                </form>
+            </div>
+        </div>
+
+        <div class="ui-toast-stack" data-toast-stack aria-live="polite"></div>
+
+        <script>
+            (() => {
+                const root = document.documentElement;
+                const themeButton = document.querySelector('[data-theme-toggle]');
+                const setTheme = (theme) => {
+                    root.dataset.theme = theme;
+                    localStorage.setItem('larevion-theme', theme);
+                    const icon = document.querySelector('[data-theme-icon]');
+                    if (icon) icon.textContent = theme === 'dark' ? '☀' : '☾';
+                };
+                themeButton?.addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+                setTheme(root.dataset.theme === 'dark' ? 'dark' : 'light');
+
+                const rows = [...document.querySelectorAll('[data-listing-row]')];
+                const cards = [...document.querySelectorAll('[data-listing-card]')];
+                const state = { query: '', status: '', branch: '', plan: '', sort: 'name', direction: 'asc', page: 1, view: 'table' };
+                const pageSize = 4;
+                const toastStack = document.querySelector('[data-toast-stack]');
+                const selectedCount = document.querySelector('[data-selection-count]');
+                const bulkControls = document.querySelector('[data-bulk-controls]');
+                const showToast = (message, type = 'information') => {
+                    const toast = document.createElement('div');
+                    toast.className = `ui-toast ui-toast--${type}`;
+                    toast.innerHTML = `<strong>${type === 'success' ? 'Done' : type === 'error' ? 'Error' : type === 'warning' ? 'Check' : 'Update'}</strong><span>${message}</span><button type="button" aria-label="Dismiss">×</button>`;
+                    toast.querySelector('button').addEventListener('click', () => toast.remove());
+                    toastStack.append(toast);
+                    window.setTimeout(() => toast.remove(), 4200);
+                };
+                const selectedIds = () => [...new Set([...document.querySelectorAll('[data-row-select]:checked')].map((checkbox) => checkbox.closest('[data-id]')?.dataset.id).filter(Boolean))];
+                const updateSelection = () => {
+                    const selected = selectedIds().length;
+                    selectedCount.textContent = `${selected} selected`;
+                    selectedCount.hidden = selected === 0;
+                    bulkControls.hidden = selected === 0;
+                    const connectedRows = rows.filter((row) => row.isConnected && !row.hidden);
+                    document.querySelector('[data-select-all]').checked = connectedRows.length > 0 && connectedRows.every((row) => row.querySelector('[data-row-select]').checked);
+                };
+                const matches = (item) => {
+                    const query = state.query.trim().toLowerCase();
+                    return (!query || item.dataset.search.includes(query))
+                        && (!state.status || item.dataset.status === state.status)
+                        && (!state.branch || item.dataset.branch === state.branch)
+                        && (!state.plan || item.dataset.plan === state.plan);
+                };
+                const filtered = () => rows.filter((item) => item.isConnected && matches(item)).sort((a, b) => {
+                    const first = (a.dataset[state.sort] || '').toLowerCase();
+                    const second = (b.dataset[state.sort] || '').toLowerCase();
+                    const result = state.sort === 'students' ? (parseInt(first.replace(/,/g, ''), 10) - parseInt(second.replace(/,/g, ''), 10)) : first.localeCompare(second);
+                    return state.direction === 'asc' ? result : -result;
+                });
+                const render = () => {
+                    const items = filtered();
+                    const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+                    state.page = Math.min(state.page, totalPages);
+                    const visibleIds = new Set(items.slice((state.page - 1) * pageSize, state.page * pageSize).map((item) => item.dataset.id));
+                    rows.forEach((row) => { row.hidden = !visibleIds.has(row.dataset.id); });
+                    cards.forEach((card) => { card.hidden = !visibleIds.has(card.dataset.id); });
+                    document.querySelector('[data-record-count]').textContent = `${items.length} ${items.length === 1 ? 'record' : 'records'}`;
+                    document.querySelector('[data-listing-empty]').hidden = items.length !== 0;
+                    document.querySelector('[data-page-info]').textContent = items.length ? `Showing ${(state.page - 1) * pageSize + 1}–${Math.min(state.page * pageSize, items.length)} of ${items.length}` : 'Showing 0 of 0';
+                    document.querySelector('[data-page-prev]').disabled = state.page === 1;
+                    document.querySelector('[data-page-next]').disabled = state.page === totalPages;
+                    document.querySelectorAll('[data-page-button]').forEach((button) => button.classList.toggle('is-current', Number(button.dataset.pageButton) === state.page));
+                    document.querySelector('[data-page-button="2"]').hidden = totalPages < 2;
+                    updateSelection();
+                };
+                const openModal = (modal) => { modal.classList.add('is-open'); modal.setAttribute('aria-hidden', 'false'); };
+                const closeModal = (modal) => { modal.classList.remove('is-open'); modal.setAttribute('aria-hidden', 'true'); };
+                const confirmModal = document.querySelector('[data-confirm-modal]');
+                let confirmAction = null;
+                document.querySelectorAll('[data-delete-record]').forEach((button) => button.addEventListener('click', (event) => {
+                    const target = event.currentTarget.closest('[data-listing-row], [data-listing-card]');
+                    const name = target?.dataset.name || 'this school';
+                    document.querySelector('[data-confirm-copy]').textContent = `This will remove ${name} from the active directory. This action cannot be undone.`;
+                    confirmAction = () => {
+                        rows.filter((row) => row.dataset.id === target.dataset.id).forEach((row) => row.remove());
+                        cards.filter((card) => card.dataset.id === target.dataset.id).forEach((card) => card.remove());
+                        closeModal(confirmModal); render(); showToast(`${name} was removed from the directory.`, 'success');
+                    };
+                    openModal(confirmModal);
+                }));
+                document.querySelector('[data-confirm-accept]').addEventListener('click', () => confirmAction?.());
+                document.querySelectorAll('[data-confirm-cancel]').forEach((button) => button.addEventListener('click', () => closeModal(confirmModal)));
+                document.querySelectorAll('[data-row-view]').forEach((button) => button.addEventListener('click', (event) => showToast(`Opening ${event.currentTarget.closest('[data-name]')?.dataset.name || 'school'} details.`, 'information')));
+                document.querySelectorAll('[data-row-edit]').forEach((button) => button.addEventListener('click', (event) => showToast(`Edit mode is ready for ${event.currentTarget.closest('[data-name]')?.dataset.name || 'this school'}.`, 'information')));
+                document.querySelector('[data-listing-search]').addEventListener('input', (event) => { state.query = event.target.value; state.page = 1; render(); });
+                [['[data-filter-status]', 'status'], ['[data-filter-branch]', 'branch'], ['[data-filter-plan]', 'plan']].forEach(([selector, key]) => document.querySelector(selector).addEventListener('change', (event) => { state[key] = event.target.value; state.page = 1; render(); }));
+                document.querySelectorAll('[data-filter-reset]').forEach((button) => button.addEventListener('click', () => { state.query = state.status = state.branch = state.plan = ''; state.page = 1; document.querySelector('[data-listing-search]').value = ''; document.querySelectorAll('[data-advanced-filters] select').forEach((select) => { select.value = ''; }); render(); }));
+                document.querySelector('[data-filter-toggle]').addEventListener('click', (event) => { const panel = document.querySelector('[data-advanced-filters]'); panel.hidden = !panel.hidden; panel.classList.toggle('is-open', !panel.hidden); event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden)); });
+                document.querySelectorAll('[data-sort]').forEach((button) => button.addEventListener('click', () => { state.direction = state.sort === button.dataset.sort && state.direction === 'asc' ? 'desc' : 'asc'; state.sort = button.dataset.sort; render(); }));
+                document.querySelector('[data-select-all]').addEventListener('change', (event) => { rows.filter((row) => !row.hidden).forEach((row) => { row.querySelector('[data-row-select]').checked = event.target.checked; }); cards.filter((card) => !card.hidden).forEach((card) => { card.querySelector('[data-row-select]').checked = event.target.checked; }); updateSelection(); });
+                document.querySelectorAll('[data-row-select]').forEach((checkbox) => checkbox.addEventListener('change', (event) => { const id = event.currentTarget.closest('[data-id]')?.dataset.id; document.querySelectorAll(`[data-id="${id}"] [data-row-select]`).forEach((peer) => { peer.checked = event.currentTarget.checked; }); updateSelection(); }));
+                document.querySelector('[data-bulk-apply]').addEventListener('click', () => { const action = document.querySelector('[data-bulk-action]').value; const ids = selectedIds(); if (!action) return showToast('Choose a bulk action first.', 'warning'); if (action === 'delete') { confirmAction = () => { ids.forEach((id) => { rows.find((row) => row.dataset.id === id)?.remove(); cards.find((card) => card.dataset.id === id)?.remove(); }); closeModal(confirmModal); render(); showToast('Selected schools were removed.', 'success'); }; document.querySelector('[data-confirm-copy]').textContent = `This will remove ${ids.length} selected schools. This action cannot be undone.`; openModal(confirmModal); } else { showToast(`${ids.length} selected schools were ${action === 'archive' ? 'archived' : 'activated'}.`, 'success'); document.querySelectorAll('[data-row-select]:checked').forEach((checkbox) => { checkbox.checked = false; }); document.querySelector('[data-bulk-action]').value = ''; updateSelection(); } });
+                document.querySelector('[data-export]').addEventListener('click', () => { const csv = ['School,Branch,Students,Plan,Status,Last updated', ...filtered().map((row) => [row.dataset.name, row.dataset.branch, row.querySelector('.column-students')?.textContent.trim(), row.dataset.plan, row.dataset.status, row.dataset.updated].map((value) => `"${String(value).replaceAll('"', '""')}"`).join(','))].join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); const link = document.createElement('a'); link.href = url; link.download = 'schools-export.csv'; link.click(); URL.revokeObjectURL(url); showToast('Your filtered school list is downloading.', 'success'); });
+                document.querySelector('[data-import-input]').addEventListener('change', (event) => { const file = event.target.files[0]; if (!file) return; if (file.size > 5 * 1024 * 1024) return showToast('Import files must be smaller than 5 MB.', 'error'); showToast(`${file.name} is ready to import. Validation passed.`, 'success'); event.target.value = ''; });
+                const columnsMenu = document.querySelector('[data-columns-menu]');
+                document.querySelector('[data-columns-toggle]').addEventListener('click', () => { columnsMenu.hidden = !columnsMenu.hidden; });
+                document.querySelectorAll('[data-column-toggle]').forEach((checkbox) => checkbox.addEventListener('change', (event) => { document.querySelectorAll(`.column-${event.target.value}`).forEach((cell) => { cell.hidden = !event.target.checked; }); }));
+                document.querySelectorAll('[data-view-target]').forEach((button) => button.addEventListener('click', () => { state.view = button.dataset.viewTarget; document.querySelector('[data-table-view]').hidden = state.view !== 'table'; document.querySelector('[data-grid-view]').hidden = state.view !== 'grid'; document.querySelector('[data-view-toggle]')?.setAttribute('data-view', state.view); document.querySelectorAll('[data-view-target]').forEach((item) => item.classList.toggle('is-active', item === button)); render(); }));
+                document.querySelectorAll('[data-page-button]').forEach((button) => button.addEventListener('click', () => { state.page = Number(button.dataset.pageButton); render(); }));
+                document.querySelector('[data-page-prev]').addEventListener('click', () => { state.page--; render(); });
+                document.querySelector('[data-page-next]').addEventListener('click', () => { state.page++; render(); });
+                const createModal = document.querySelector('[data-create-modal]');
+                document.querySelector('[data-open-create]').addEventListener('click', () => openModal(createModal));
+                document.querySelectorAll('[data-create-close]').forEach((button) => button.addEventListener('click', () => closeModal(createModal)));
+                document.querySelector('[data-create-form]').addEventListener('submit', (event) => { event.preventDefault(); closeModal(createModal); event.currentTarget.reset(); showToast('School draft created. Complete the profile to publish it.', 'success'); });
+                document.addEventListener('keydown', (event) => { if (event.key === '/') { const target = document.activeElement; if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) { event.preventDefault(); document.querySelector('[data-listing-search]').focus(); } } if (event.key === 'Escape') { closeModal(confirmModal); closeModal(createModal); columnsMenu.hidden = true; } });
+                render();
+            })();
+        </script>
+    </body>
+</html>
