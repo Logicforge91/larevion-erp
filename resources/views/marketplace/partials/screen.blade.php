@@ -4,11 +4,54 @@
     <div class="marketplace-breadcrumbs"><a href="{{ route('marketplace.home') }}">Marketplace</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
 
     @if($kind === 'home')
-        <section class="marketplace-hero"><div class="marketplace-hero__copy"><span class="marketplace-eyebrow"><svg class="icon icon-sm"><use href="#icon-school"/></svg>Northbridge Academy · 2026–27</span><h1>Everything your school needs, in one place.</h1><p>Shop curriculum-aligned products, school supplies and services from verified marketplace vendors.</p><div class="marketplace-hero__actions"><a class="ui-button ui-button--primary" href="{{ route('marketplace.screen', ['screen' => 'products']) }}">Browse products <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a><a class="ui-button ui-button--outline" href="{{ route('marketplace.screen', ['screen' => 'catalogue']) }}">View school catalogue</a></div><div class="marketplace-hero__trust"><span><svg class="icon icon-sm"><use href="#icon-check"/></svg>Verified vendors</span><span><svg class="icon icon-sm"><use href="#icon-check"/></svg>School pricing</span><span><svg class="icon icon-sm"><use href="#icon-check"/></svg>Invoice-ready orders</span></div></div><div class="marketplace-hero__visual"><div class="marketplace-hero-orbit marketplace-hero-orbit--one"></div><div class="marketplace-hero-orbit marketplace-hero-orbit--two"></div><div class="marketplace-hero-product"><span class="marketplace-product-art"><svg class="icon"><use href="#icon-book"/></svg></span><strong>School essentials</strong><small>Curated for your classes</small></div><span class="marketplace-floating-card marketplace-floating-card--top"><svg class="icon icon-sm"><use href="#icon-check"/></svg><span><strong>84 products</strong><small>School approved</small></span></span><span class="marketplace-floating-card marketplace-floating-card--bottom"><span class="marketplace-floating-avatar">LS</span><span><strong>Trusted vendors</strong><small>4.9 average rating</small></span></span></div></section>
-        <section class="marketplace-stat-grid" aria-label="Marketplace overview">@foreach($stats as $stat)<article><span class="marketplace-stat-icon marketplace-stat-icon--{{ $stat['tone'] }}"><svg class="icon"><use href="#icon-{{ $stat['tone'] === 'green' ? 'check' : ($stat['tone'] === 'orange' ? 'report' : 'store') }}"/></svg></span><div><strong>{{ $stat['value'] }}</strong><span>{{ $stat['label'] }}</span><small>{{ $stat['hint'] }}</small></div></article>@endforeach</section>
-        <section class="marketplace-section"><div class="marketplace-section-heading"><div><span class="marketplace-eyebrow">Made for your school</span><h2>Shop by category</h2><p>Find the right resources for every classroom and campus team.</p></div><a class="marketplace-text-link" href="{{ route('marketplace.screen', ['screen' => 'categories']) }}">View all categories <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div><div class="marketplace-category-grid">@foreach(array_slice($categories, 0, 4) as $category)<a class="marketplace-category-card marketplace-category-card--{{ $category['tone'] }}" href="{{ route('marketplace.screen', ['screen' => 'products']) }}"><span class="marketplace-category-icon"><svg class="icon"><use href="#icon-{{ $category['icon'] }}"/></svg></span><span><strong>{{ $category['name'] }}</strong><small>{{ $category['count'] }}</small></span><svg class="icon icon-sm marketplace-category-arrow"><use href="#icon-chevron-right"/></svg></a>@endforeach</div></section>
-        <section class="marketplace-section"><div class="marketplace-section-heading"><div><span class="marketplace-eyebrow">Popular this term</span><h2>Recommended for Northbridge</h2><p>Products selected from your school's most requested categories.</p></div><a class="marketplace-text-link" href="{{ route('marketplace.screen', ['screen' => 'products']) }}">Browse all products <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div><div class="marketplace-product-grid">@foreach(array_slice($products, 0, 4) as $product) @include('marketplace.partials.product-card', ['product' => $product]) @endforeach</div></section>
-        <section class="marketplace-vendor-spotlight"><div class="marketplace-vendor-spotlight__logo">LS</div><div><span class="marketplace-eyebrow">Vendor spotlight</span><h2>Meet LearnWell Supplies</h2><p>Curriculum-aligned products trusted by 18 schools with fast catalogue support.</p><div class="marketplace-vendor-meta"><span>★ <strong>4.9</strong> rating</span><span><strong>42</strong> products</span><span><strong>Under 2 hours</strong> response</span></div></div><a class="ui-button ui-button--outline" href="{{ route('marketplace.screen', ['screen' => 'vendor-storefront']) }}">View storefront</a></section>
+        <section class="marketplace-store-hero">
+            <div class="marketplace-store-hero__copy">
+                <span class="marketplace-store-eyebrow">BACK TO SCHOOL</span>
+                <h1>Everything for the academic year</h1>
+                <p>School-approved books, uniforms and stationery.</p>
+                <a class="marketplace-store-hero__action" href="{{ route('marketplace.screen', ['screen' => 'products']) }}">Explore products <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
+            </div>
+            <div class="marketplace-store-hero__visual" aria-hidden="true">
+                <span class="marketplace-store-hero__sun"></span>
+                <span class="marketplace-store-hero__paper marketplace-store-hero__paper--one"></span>
+                <span class="marketplace-store-hero__paper marketplace-store-hero__paper--two"></span>
+                <span class="marketplace-store-hero__book"><svg class="icon"><use href="#icon-book"/></svg></span>
+                <span class="marketplace-store-hero__pencil"></span>
+                <span class="marketplace-store-hero__badge">SCHOOL<br>READY</span>
+            </div>
+        </section>
+
+        <section class="marketplace-store-category-row" aria-label="Shop by category">
+            @foreach($storeCategories as $category)
+                <a class="marketplace-store-category marketplace-store-category--{{ $category['tone'] }}" href="{{ route('marketplace.screen', ['screen' => 'products']) }}">
+                    <span class="marketplace-store-category__icon"><svg class="icon"><use href="#icon-{{ $category['icon'] }}"/></svg></span>
+                    <span><strong>{{ $category['name'] }}</strong><small>{{ $category['count'] }}</small></span>
+                    <svg class="icon icon-sm marketplace-store-category__arrow"><use href="#icon-chevron-right"/></svg>
+                </a>
+            @endforeach
+        </section>
+
+        <section class="marketplace-store-products">
+            <div class="marketplace-section-heading">
+                <div><span class="marketplace-eyebrow">SAMPLE STORE</span><h2>School essentials</h2><p>Sample products and prices for the marketplace wireframe.</p></div>
+                <span class="marketplace-sample-note"><svg class="icon icon-sm"><use href="#icon-info"/></svg>Sample listings</span>
+            </div>
+            <div class="marketplace-product-grid marketplace-store-product-grid">
+                @foreach($sampleProducts as $product)
+                    <article class="marketplace-store-product-card">
+                        <div class="marketplace-store-product-media marketplace-store-product-media--{{ $product['imageTone'] }}">
+                            <span class="marketplace-store-sample-badge">{{ $product['tag'] }}</span>
+                            <span class="marketplace-store-product-art"><svg class="icon"><use href="#icon-{{ $product['imageTone'] === 'green' ? 'report' : ($product['imageTone'] === 'orange' ? 'store' : ($product['imageTone'] === 'blue' ? 'users' : 'book')) }}"/></svg></span>
+                        </div>
+                        <div class="marketplace-store-product-card__body">
+                            <small>{{ $product['detail'] }}</small>
+                            <h3>{{ $product['name'] }}</h3>
+                            <div class="marketplace-store-product-card__footer"><strong>{{ $product['price'] }}</strong><button class="marketplace-store-add-button" type="button" data-marketplace-toast="{{ $product['name'] }} added to cart">Add to cart</button></div>
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        </section>
     @else
         <section class="marketplace-page-heading"><div><span class="marketplace-eyebrow"><svg class="icon icon-sm"><use href="#icon-store"/></svg>School marketplace</span><h1>{{ $screenConfig['title'] }}</h1><p>{{ $screenConfig['description'] }}</p></div><div class="marketplace-heading-actions">
             @if(in_array($kind, ['products', 'catalogue', 'categories'], true))<button class="ui-button ui-button--outline" type="button" data-marketplace-toast="Saved products opened"><svg class="icon icon-sm"><use href="#icon-check"/></svg>Saved items</button>@endif

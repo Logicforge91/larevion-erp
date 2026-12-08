@@ -56,6 +56,10 @@ class OperationsController extends Controller
             'rows' => $this->rows($module),
             'fields' => $this->fields($module, $screen),
             'detailBlocks' => $this->detailBlocks($module, $screen),
+            'reportCategories' => $this->reportCategories(),
+            'reportFilters' => $this->reportFilters(),
+            'settingsSections' => $this->settingsSections(),
+            'permissionMatrix' => $this->permissionMatrix(),
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -173,6 +177,10 @@ class OperationsController extends Controller
                 'label' => 'Reports', 'icon' => 'chart', 'default' => 'categories',
                 'screens' => [
                     'categories' => self::screen('Report categories'), 'filters' => self::screen('Filters', 'form'),
+                    'student-reports' => self::screen('Student Reports'), 'attendance-reports' => self::screen('Attendance Reports'),
+                    'academic-reports' => self::screen('Academic Reports'), 'financial-reports' => self::screen('Financial Reports'),
+                    'hr-payroll' => self::screen('HR & Payroll'), 'transport-reports' => self::screen('Transport Reports'),
+                    'inventory-reports' => self::screen('Inventory Reports'), 'vendor-reports' => self::screen('Vendor Reports'),
                     'preview' => self::screen('Preview', 'detail'), 'export' => self::screen('PDF and Excel export', 'workflow'),
                 ],
             ],
@@ -188,8 +196,14 @@ class OperationsController extends Controller
                 'label' => 'Settings', 'icon' => 'settings', 'default' => 'profile',
                 'screens' => [
                     'profile' => self::screen('Profile', 'form'), 'branding' => self::screen('Branding', 'form'),
-                    'roles' => self::screen('Roles'), 'permissions' => self::screen('Permissions'),
-                    'notifications' => self::screen('Notifications'), 'integrations' => self::screen('Integrations'),
+                    'branches' => self::screen('Branch management'), 'academic' => self::screen('Academic settings'),
+                    'general' => self::screen('General settings'), 'roles-permissions' => self::screen('Roles & permissions'),
+                    'roles' => self::screen('Roles'), 'permissions' => self::screen('Permissions'), 'users' => self::screen('User management'),
+                    'payment' => self::screen('Payment settings'), 'notifications' => self::screen('Notification settings'),
+                    'documents' => self::screen('Document templates'), 'custom-fields' => self::screen('Custom fields'),
+                    'subscription' => self::screen('Subscription'), 'security' => self::screen('Security'),
+                    'data-management' => self::screen('Data management'), 'audit-logs' => self::screen('Audit logs'),
+                    'integrations' => self::screen('Integrations'),
                 ],
             ],
         ];
@@ -337,5 +351,63 @@ class OperationsController extends Controller
             'reports' => [['label' => 'Report', 'value' => 'Student attendance summary'], ['label' => 'Filters', 'value' => 'All branches · 01–21 Oct 2026'], ['label' => 'Rows', 'value' => '1,240 students'], ['label' => 'Available formats', 'value' => 'PDF and Excel']],
             default => [['label' => 'Record', 'value' => ucfirst(str_replace('-', ' ', $screen))], ['label' => 'Owner', 'value' => 'School operations team'], ['label' => 'Last updated', 'value' => '21 Oct 2026 · 10:20'], ['label' => 'Audit trail', 'value' => 'Available to permitted users']],
         };
+    }
+
+    private function reportCategories(): array
+    {
+        return [
+            ['key' => 'student-reports', 'title' => 'Student Reports', 'description' => 'Profiles, enrolment, promotion and document reports.', 'count' => '18 reports', 'icon' => 'student', 'tone' => 'indigo'],
+            ['key' => 'attendance-reports', 'title' => 'Attendance Reports', 'description' => 'Daily, monthly, staff and absence trend reporting.', 'count' => '12 reports', 'icon' => 'check', 'tone' => 'green'],
+            ['key' => 'academic-reports', 'title' => 'Academic Reports', 'description' => 'Results, performance, curriculum and progress insights.', 'count' => '16 reports', 'icon' => 'graduation', 'tone' => 'blue'],
+            ['key' => 'financial-reports', 'title' => 'Financial Reports', 'description' => 'Fees, collections, expenses, income and reconciliation.', 'count' => '14 reports', 'icon' => 'calculator', 'tone' => 'orange'],
+            ['key' => 'hr-payroll', 'title' => 'HR & Payroll', 'description' => 'Employee, leave, salary and statutory summaries.', 'count' => '11 reports', 'icon' => 'users', 'tone' => 'purple'],
+            ['key' => 'transport-reports', 'title' => 'Transport Reports', 'description' => 'Routes, allocation, utilization and maintenance reports.', 'count' => '8 reports', 'icon' => 'branch', 'tone' => 'cyan'],
+            ['key' => 'inventory-reports', 'title' => 'Inventory Reports', 'description' => 'Stock, purchase, assets and warehouse movement reports.', 'count' => '10 reports', 'icon' => 'store', 'tone' => 'teal'],
+            ['key' => 'vendor-reports', 'title' => 'Vendor Reports', 'description' => 'Products, orders, commissions and settlement reports.', 'count' => '9 reports', 'icon' => 'marketplace', 'tone' => 'rose'],
+        ];
+    }
+
+    private function reportFilters(): array
+    {
+        return [
+            ['key' => 'academic_year', 'label' => 'Academic year', 'options' => ['2026 / 27', '2025 / 26', '2024 / 25']],
+            ['key' => 'school', 'label' => 'School', 'options' => ['Northbridge Academy', 'Larevion Primary School']],
+            ['key' => 'branch', 'label' => 'Branch', 'options' => ['All branches', 'Main branch', 'North branch', 'South branch']],
+            ['key' => 'class', 'label' => 'Class', 'options' => ['All classes', 'Grade 10', 'Grade 9', 'Grade 8']],
+            ['key' => 'section', 'label' => 'Section', 'options' => ['All sections', '10-A', '10-B', '9-A']],
+        ];
+    }
+
+    private function settingsSections(): array
+    {
+        return [
+            ['key' => 'profile', 'title' => 'School profile', 'description' => 'School name, logo, address and contact information.', 'icon' => 'school', 'status' => 'Configured'],
+            ['key' => 'branding', 'title' => 'Branding', 'description' => 'Colors, theme, typography, login background and logo.', 'icon' => 'grid', 'status' => 'Configured'],
+            ['key' => 'branches', 'title' => 'Branch management', 'description' => 'Branch profiles, contacts and workspace configuration.', 'icon' => 'branch', 'status' => '3 branches'],
+            ['key' => 'academic', 'title' => 'Academic settings', 'description' => 'Academic year, grading, promotion and terms.', 'icon' => 'graduation', 'status' => '2026 / 27'],
+            ['key' => 'general', 'title' => 'General settings', 'description' => 'Timezone, language, currency and regional preferences.', 'icon' => 'settings', 'status' => 'Asia / Colombo'],
+            ['key' => 'roles-permissions', 'title' => 'Roles & permissions', 'description' => 'Permission matrix with tenant, branch, class and record scope.', 'icon' => 'check', 'status' => '8 roles'],
+            ['key' => 'users', 'title' => 'User management', 'description' => 'Invite, activate, suspend and review user access.', 'icon' => 'users', 'status' => '124 active'],
+            ['key' => 'payment', 'title' => 'Payment settings', 'description' => 'Configure secure payment gateway connections.', 'icon' => 'calculator', 'status' => 'Connected'],
+            ['key' => 'notifications', 'title' => 'Notification settings', 'description' => 'Email, SMS, push and WhatsApp delivery channels.', 'icon' => 'bell', 'status' => '6 channels'],
+            ['key' => 'documents', 'title' => 'Document templates', 'description' => 'Certificates, invoices, receipts and branded outputs.', 'icon' => 'report', 'status' => '14 templates'],
+            ['key' => 'custom-fields', 'title' => 'Custom fields', 'description' => 'Configurable fields for school records and forms.', 'icon' => 'plus', 'status' => '24 fields'],
+            ['key' => 'subscription', 'title' => 'Subscription', 'description' => 'Current plan, usage, billing and upgrade options.', 'icon' => 'chart', 'status' => 'Growth plan'],
+            ['key' => 'security', 'title' => 'Security', 'description' => 'MFA, sessions, password policies and access reviews.', 'icon' => 'warning', 'status' => 'MFA enabled'],
+            ['key' => 'data-management', 'title' => 'Data management', 'description' => 'Authorized imports, exports and backup requests.', 'icon' => 'download', 'status' => 'Healthy'],
+            ['key' => 'audit-logs', 'title' => 'Audit logs', 'description' => 'Authorized activity and change history across the tenant.', 'icon' => 'report', 'status' => '1,284 events'],
+        ];
+    }
+
+    private function permissionMatrix(): array
+    {
+        return [
+            ['module' => 'Students', 'view' => true, 'create' => false, 'edit' => true, 'delete' => false, 'approve' => false],
+            ['module' => 'Attendance', 'view' => true, 'create' => false, 'edit' => true, 'delete' => false, 'approve' => false],
+            ['module' => 'Examination', 'view' => true, 'create' => false, 'edit' => true, 'delete' => false, 'approve' => false],
+            ['module' => 'Fees', 'view' => true, 'create' => false, 'edit' => false, 'delete' => false, 'approve' => false],
+            ['module' => 'Employees', 'view' => true, 'create' => false, 'edit' => false, 'delete' => false, 'approve' => false],
+            ['module' => 'Reports', 'view' => true, 'create' => false, 'edit' => false, 'delete' => false, 'approve' => false],
+        ];
     }
 }
