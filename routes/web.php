@@ -13,12 +13,22 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\UiKitController;
+use App\Http\Controllers\VendorController;
+use App\Http\Controllers\MarketplaceController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
 Route::get('/ui-kit', [UiKitController::class, 'index'])->name('ui-kit');
 Route::get('/schools', [SchoolManagementController::class, 'index'])->name('schools.index');
+Route::get('/vendor', [VendorController::class, 'index'])->name('vendor.dashboard');
+Route::get('/vendor/{screen}', [VendorController::class, 'show'])
+    ->whereIn('screen', VendorController::screens())
+    ->name('vendor.screen');
+Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marketplace.home');
+Route::get('/marketplace/{screen}', [MarketplaceController::class, 'show'])
+    ->whereIn('screen', MarketplaceController::screens())
+    ->name('marketplace.screen');
 Route::get('/school-admin', [SchoolAdminController::class, 'index'])->name('school-admin.dashboard');
 Route::get('/school-admin/admissions', [AdmissionController::class, 'index'])->name('school-admin.admissions.index');
 Route::get('/school-admin/admissions/create', [AdmissionController::class, 'create'])->name('school-admin.admissions.create');
