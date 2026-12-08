@@ -19,6 +19,7 @@ class LoginAction
         $valid = $user && $user->is_active && Hash::check($password, $user->password);
         DB::table('login_attempts')->insert(['login' => $login, 'ip_address' => $request->ip(), 'successful' => (bool) $valid, 'created_at' => now()]);
         abort_unless($valid, 422, 'The supplied credentials are invalid.');
+        abort_if(config('auth.require_email_verification') && ! $user->hasVerifiedEmail(), 403, 'Verify your email address before signing in.');
 
         if ($user->mfa_enabled) {
             app(OtpService::class)->send($user);
@@ -32,7 +33,7 @@ class LoginAction
         $user->forceFill(['last_login_at' => now()])->save();
         app(SessionService::class)->recordDevice($request, $user);
         $plainToken = Str::random(64);
-        DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $user->school?->tenant_id, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $plainToken), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $user->school?->tenant_id, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $plainToken), 'expires_at' => now()->addDays(30), 'created_at' => now(), 'updated_at' => now()]);
 
         return ['user' => $user, 'token' => $plainToken];
     }

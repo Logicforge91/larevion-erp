@@ -18,7 +18,6 @@ class SettingsController extends ApiController
 
     public function update(SettingsRequest $request, School $school, SettingsService $settings, AuditService $audit): JsonResponse
     {
-        $this->ensureRole('school_admin', 'super_admin');
         DB::transaction(function () use ($school, $settings, $request, $audit): void {
             $settings->update($school, $request->validated('settings'));
             $audit->record($school, 'settings.updated', School::class, $school->getKey(), ['keys' => collect($request->validated('settings'))->pluck('key')->values()->all()]);

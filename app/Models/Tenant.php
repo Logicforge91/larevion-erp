@@ -43,4 +43,9 @@ class Tenant extends Model
     {
         return $this->hasMany(TenantUsage::class);
     }
+
+    public function roles(): HasMany
+    {
+        return $this->hasMany(Role::class);
+    }
 }

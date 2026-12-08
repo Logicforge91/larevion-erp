@@ -38,7 +38,6 @@ class AdmissionEnquiryController extends ApiController
 
     public function store(AdmissionEnquiryRequest $request, School $school, AuditService $audit): JsonResponse
     {
-        $this->ensureRole('school_admin', 'principal', 'super_admin');
         $enquiry = DB::transaction(fn (): AdmissionEnquiry => $school->admissionEnquiries()->create($request->validated() + ['status' => $request->input('status', 'new')]));
         $audit->record($school, 'admission_enquiry.created', AdmissionEnquiry::class, $enquiry->getKey());
 
@@ -52,7 +51,6 @@ class AdmissionEnquiryController extends ApiController
 
     public function update(AdmissionEnquiryRequest $request, School $school, int $enquiry, AuditService $audit): AdmissionEnquiryResource
     {
-        $this->ensureRole('school_admin', 'principal', 'super_admin');
         $record = $this->enquiry($school, $enquiry);
         $record->update($request->validated());
         $audit->record($school, 'admission_enquiry.updated', AdmissionEnquiry::class, $record->getKey(), ['changed' => array_keys($record->getChanges())]);
@@ -62,7 +60,6 @@ class AdmissionEnquiryController extends ApiController
 
     public function destroy(School $school, int $enquiry, AuditService $audit): JsonResponse
     {
-        $this->ensureRole('school_admin', 'principal', 'super_admin');
         $record = $this->enquiry($school, $enquiry);
         $record->update(['status' => 'lost']);
         $audit->record($school, 'admission_enquiry.archived', AdmissionEnquiry::class, $record->getKey());

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AuthenticateAccessToken;
 use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureTenantMembershipMiddleware;
 use App\Http\Middleware\EnsureVendorAccess;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.resolve' => ResolveTenantMiddleware::class,
             'tenant.member' => EnsureTenantMembershipMiddleware::class,
             'auth.token' => AuthenticateAccessToken::class,
+            'permission' => EnsurePermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

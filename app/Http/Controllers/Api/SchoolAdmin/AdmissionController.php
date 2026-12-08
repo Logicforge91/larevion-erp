@@ -18,7 +18,9 @@ class AdmissionController extends ApiController
         $query = $school->admissionApplications()->select(['id', 'school_id', 'branch_id', 'academic_year_id', 'application_number', 'first_name', 'last_name', 'class_name', 'guardian_name', 'guardian_phone', 'guardian_email', 'status', 'payment_status', 'submitted_at', 'documents', 'created_at']);
 
         foreach (['branch_id', 'academic_year_id', 'class_name', 'status', 'payment_status'] as $filter) {
-            if ($request->filled($filter)) $query->where($filter, $request->input($filter));
+            if ($request->filled($filter)) {
+                $query->where($filter, $request->input($filter));
+            }
         }
         if ($search = $request->string('search')->trim()->value()) {
             $query->where(function ($applicationQuery) use ($search): void {
@@ -34,7 +36,6 @@ class AdmissionController extends ApiController
 
     public function store(AdmissionApplicationRequest $request, School $school, AuditService $audit): JsonResponse
     {
-        $this->ensureRole('school_admin', 'principal', 'super_admin');
         $application = DB::transaction(fn (): AdmissionApplication => $school->admissionApplications()->create($request->validated()));
         $audit->record($school, 'admission_application.created', AdmissionApplication::class, $application->getKey());
 
@@ -48,7 +49,6 @@ class AdmissionController extends ApiController
 
     public function update(AdmissionApplicationRequest $request, School $school, int $application, AuditService $audit): AdmissionApplicationResource
     {
-        $this->ensureRole('school_admin', 'principal', 'super_admin');
         $record = $this->application($school, $application);
         $record->update($request->validated());
         $audit->record($school, 'admission_application.updated', AdmissionApplication::class, $record->getKey(), ['changed' => array_keys($record->getChanges())]);
@@ -58,7 +58,6 @@ class AdmissionController extends ApiController
 
     public function decide(Request $request, School $school, int $application, AuditService $audit): AdmissionApplicationResource
     {
-        $this->ensureRole('school_admin', 'principal', 'super_admin');
         $data = $request->validate(['status' => ['required', 'in:approved,rejected'], 'reason' => ['nullable', 'string', 'max:1000']]);
         $record = $this->application($school, $application);
         $record->update(['status' => $data['status'], 'metadata' => array_merge($record->metadata ?? [], ['decision_reason' => $data['reason'] ?? null])]);

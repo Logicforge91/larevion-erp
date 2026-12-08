@@ -12,7 +12,10 @@ use App\Http\Controllers\Api\SchoolAdmin\ReportController as ApiReportController
 use App\Http\Controllers\Api\SchoolAdmin\SettingsController as ApiSettingsController;
 use App\Http\Controllers\Api\SchoolAdmin\StudentController as ApiStudentController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\PermissionController;
+use App\Http\Controllers\Api\V1\Platform\SchoolManagementController as ApiSchoolManagementController;
 use App\Http\Controllers\Api\V1\Platform\TenantController;
+use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\TenantSettingsController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\DashboardController;
@@ -35,7 +38,10 @@ use App\Services\SchoolAdmin\ReportService;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/v1')->group(function (): void {
+    Route::post('/platform/schools', [ApiSchoolManagementController::class, 'register'])->middleware('throttle:5,1');
     Route::prefix('auth')->group(function (): void {
+        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+        Route::get('/verify-email/{id}/{hash}', [AuthController::class, 'verifyEmail'])->middleware('signed');
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
         Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
@@ -49,8 +55,21 @@ Route::prefix('api/v1')->group(function (): void {
             Route::delete('/sessions/{id}', [AuthController::class, 'deleteSession']);
             Route::post('/change-password', [AuthController::class, 'changePassword']);
             Route::post('/mfa/enable', [AuthController::class, 'enableMfa']);
+            Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:3,1');
+            Route::post('/invitations', [AuthController::class, 'invite']);
             Route::post('/switch-tenant', [AuthController::class, 'switchTenant']);
         });
+    });
+    Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+        Route::get('/roles', [RoleController::class, 'index'])->middleware('permission:roles.view');
+        Route::post('/roles', [RoleController::class, 'store'])->middleware('permission:roles.manage');
+        Route::patch('/roles/{id}', [RoleController::class, 'update'])->whereNumber('id')->middleware('permission:roles.manage');
+        Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->whereNumber('id')->middleware('permission:roles.manage');
+        Route::put('/roles/{id}/permissions', [RoleController::class, 'permissions'])->whereNumber('id')->middleware('permission:roles.manage');
+        Route::put('/roles/{id}/scopes', [RoleController::class, 'scopes'])->whereNumber('id')->middleware('permission:roles.manage');
+        Route::put('/users/{id}/roles', [RoleController::class, 'assignUserRoles'])->whereNumber('id')->middleware('permission:users.assign_roles');
+        Route::get('/users/{id}/permissions', [RoleController::class, 'userPermissions'])->whereNumber('id')->middleware('permission:roles.view');
+        Route::get('/permissions', [PermissionController::class, 'index'])->middleware('permission:roles.view');
     });
     Route::prefix('platform/tenants')->middleware(['auth', 'role:super_admin'])->group(function (): void {
         Route::get('/', [TenantController::class, 'index']);
@@ -62,10 +81,77 @@ Route::prefix('api/v1')->group(function (): void {
         Route::post('/{tenant}/terminate', [TenantController::class, 'terminate']);
         Route::get('/{tenant}/export', [TenantController::class, 'export']);
     });
+    Route::middleware(['auth.token', 'auth', 'role:super_admin'])->group(function (): void {
+        Route::get('/platform/dashboard', [ApiSchoolManagementController::class, 'dashboard']);
+        Route::get('/platform/schools', [ApiSchoolManagementController::class, 'platformSchools']);
+        Route::post('/platform/schools/{id}/approve', [ApiSchoolManagementController::class, 'approve'])->whereNumber('id');
+        Route::post('/platform/schools/{id}/reject', [ApiSchoolManagementController::class, 'reject'])->whereNumber('id');
+        Route::post('/platform/schools/{id}/documents/{document}/review', [ApiSchoolManagementController::class, 'reviewDocument'])->whereNumber(['id', 'document']);
+    });
+    Route::middleware(['auth.token', 'auth'])->group(function (): void {
+        Route::get('/schools/{id}', [ApiSchoolManagementController::class, 'show'])->whereNumber('id');
+        Route::patch('/schools/{id}', [ApiSchoolManagementController::class, 'update'])->whereNumber('id');
+        Route::patch('/schools/{id}/branding', [ApiSchoolManagementController::class, 'branding'])->whereNumber('id');
+    });
+    Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+        Route::get('/branches', [ApiSchoolManagementController::class, 'branches'])->middleware('permission:branches.view');
+        Route::post('/branches', [ApiSchoolManagementController::class, 'storeBranch'])->middleware('permission:branches.create');
+        Route::patch('/branches/{id}', [ApiSchoolManagementController::class, 'updateBranch'])->whereNumber('id')->middleware('permission:branches.update');
+    });
     Route::middleware(['auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
         Route::get('/tenant/settings', [TenantSettingsController::class, 'index']);
         Route::patch('/tenant/settings', [TenantSettingsController::class, 'update']);
     });
+});
+
+Route::post('/platform/schools', [ApiSchoolManagementController::class, 'register'])->middleware('throttle:5,1');
+Route::middleware(['auth.token', 'auth', 'role:super_admin'])->group(function (): void {
+    Route::get('/platform/dashboard', [ApiSchoolManagementController::class, 'dashboard']);
+    Route::get('/platform/schools', [ApiSchoolManagementController::class, 'platformSchools']);
+    Route::post('/platform/schools/{id}/approve', [ApiSchoolManagementController::class, 'approve'])->whereNumber('id');
+    Route::post('/platform/schools/{id}/reject', [ApiSchoolManagementController::class, 'reject'])->whereNumber('id');
+    Route::post('/platform/schools/{id}/documents/{document}/review', [ApiSchoolManagementController::class, 'reviewDocument'])->whereNumber(['id', 'document']);
+});
+Route::middleware(['auth.token', 'auth'])->group(function (): void {
+    Route::get('/schools/{id}', [ApiSchoolManagementController::class, 'show'])->whereNumber('id');
+    Route::patch('/schools/{id}', [ApiSchoolManagementController::class, 'update'])->whereNumber('id');
+    Route::patch('/schools/{id}/branding', [ApiSchoolManagementController::class, 'branding'])->whereNumber('id');
+});
+Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+    Route::get('/branches', [ApiSchoolManagementController::class, 'branches'])->middleware('permission:branches.view');
+    Route::post('/branches', [ApiSchoolManagementController::class, 'storeBranch'])->middleware('permission:branches.create');
+    Route::patch('/branches/{id}', [ApiSchoolManagementController::class, 'updateBranch'])->whereNumber('id')->middleware('permission:branches.update');
+});
+
+Route::prefix('auth')->group(function (): void {
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+    Route::get('/verify-email/{id}/{hash}', [AuthController::class, 'verifyEmail'])->middleware('signed')->name('verification.verify');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
+    Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:5,1');
+    Route::post('/mfa/verify', [AuthController::class, 'verifyMfa'])->middleware('throttle:5,1');
+    Route::middleware(['auth.token', 'auth'])->group(function (): void {
+        Route::post('/logout', [AuthController::class, 'logout']);
+        Route::post('/logout-all', [AuthController::class, 'logoutAll']);
+        Route::get('/me', [AuthController::class, 'me']);
+        Route::get('/sessions', [AuthController::class, 'sessions']);
+        Route::delete('/sessions/{id}', [AuthController::class, 'deleteSession']);
+        Route::post('/change-password', [AuthController::class, 'changePassword']);
+        Route::post('/switch-tenant', [AuthController::class, 'switchTenant']);
+    });
+});
+
+Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+    Route::get('/roles', [RoleController::class, 'index'])->middleware('permission:roles.view');
+    Route::post('/roles', [RoleController::class, 'store'])->middleware('permission:roles.manage');
+    Route::patch('/roles/{id}', [RoleController::class, 'update'])->whereNumber('id')->middleware('permission:roles.manage');
+    Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->whereNumber('id')->middleware('permission:roles.manage');
+    Route::put('/roles/{id}/permissions', [RoleController::class, 'permissions'])->whereNumber('id')->middleware('permission:roles.manage');
+    Route::put('/roles/{id}/scopes', [RoleController::class, 'scopes'])->whereNumber('id')->middleware('permission:roles.manage');
+    Route::put('/users/{id}/roles', [RoleController::class, 'assignUserRoles'])->whereNumber('id')->middleware('permission:users.assign_roles');
+    Route::get('/users/{id}/permissions', [RoleController::class, 'userPermissions'])->whereNumber('id')->middleware('permission:roles.view');
+    Route::get('/permissions', [PermissionController::class, 'index'])->middleware('permission:roles.view');
 });
 
 Route::get('/', [DashboardController::class, 'index'])->middleware(['auth', 'role:super_admin'])->name('dashboard');
@@ -177,43 +263,53 @@ Route::middleware(['auth', 'role:school_admin,super_admin'])->group(function ():
 });
 
 Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['auth', EnsureSchoolAccess::class])->group(function (): void {
-    Route::apiResource('students', ApiStudentController::class)->names('api.students');
+    Route::apiResource('students', ApiStudentController::class)->names('api.students')
+        ->middlewareFor(['index', 'show'], 'permission:students.view')
+        ->middlewareFor('store', 'permission:students.create')
+        ->middlewareFor('update', 'permission:students.update')
+        ->middlewareFor('destroy', 'permission:students.archive');
 
     Route::apiResource('admission-applications', ApiAdmissionController::class)
         ->except(['destroy'])
         ->parameters(['admission-applications' => 'application'])
-        ->names('api.admission-applications');
-    Route::post('admission-applications/{application}/decision', [ApiAdmissionController::class, 'decide'])->name('api.admission-applications.decision');
+        ->names('api.admission-applications')
+        ->middlewareFor(['index', 'show'], 'permission:admissions.view')
+        ->middlewareFor('store', 'permission:admissions.create')
+        ->middlewareFor('update', 'permission:admissions.approve');
+    Route::post('admission-applications/{application}/decision', [ApiAdmissionController::class, 'decide'])->middleware('permission:admissions.approve')->name('api.admission-applications.decision');
     Route::apiResource('admission-enquiries', ApiAdmissionEnquiryController::class)
         ->parameters(['admission-enquiries' => 'enquiry'])
-        ->names('api.admission-enquiries');
+        ->names('api.admission-enquiries')
+        ->middlewareFor(['index', 'show'], 'permission:admissions.view')
+        ->middlewareFor('store', 'permission:admissions.create')
+        ->middlewareFor(['update', 'destroy'], 'permission:admissions.approve');
 
-    Route::get('academic/years', [ApiAcademicController::class, 'years'])->name('api.academic.years');
-    Route::get('academic/terms', [ApiAcademicController::class, 'terms'])->name('api.academic.terms');
-    Route::get('academic/classes', [ApiAcademicController::class, 'classes'])->name('api.academic.classes');
-    Route::post('academic/classes', [ApiAcademicController::class, 'storeClass'])->name('api.academic.classes.store');
-    Route::get('academic/sections', [ApiAcademicController::class, 'sections'])->name('api.academic.sections');
-    Route::get('academic/subjects', [ApiAcademicController::class, 'subjects'])->name('api.academic.subjects');
-    Route::post('academic/subjects', [ApiAcademicController::class, 'storeSubject'])->name('api.academic.subjects.store');
-    Route::get('academic/allocations', [ApiAcademicController::class, 'allocations'])->name('api.academic.allocations');
-    Route::post('academic/allocations', [ApiAcademicController::class, 'storeAllocation'])->name('api.academic.allocations.store');
+    Route::get('academic/years', [ApiAcademicController::class, 'years'])->middleware('permission:academics.view')->name('api.academic.years');
+    Route::get('academic/terms', [ApiAcademicController::class, 'terms'])->middleware('permission:academics.view')->name('api.academic.terms');
+    Route::get('academic/classes', [ApiAcademicController::class, 'classes'])->middleware('permission:academics.view')->name('api.academic.classes');
+    Route::post('academic/classes', [ApiAcademicController::class, 'storeClass'])->middleware('permission:academics.create')->name('api.academic.classes.store');
+    Route::get('academic/sections', [ApiAcademicController::class, 'sections'])->middleware('permission:academics.view')->name('api.academic.sections');
+    Route::get('academic/subjects', [ApiAcademicController::class, 'subjects'])->middleware('permission:academics.view')->name('api.academic.subjects');
+    Route::post('academic/subjects', [ApiAcademicController::class, 'storeSubject'])->middleware('permission:academics.create')->name('api.academic.subjects.store');
+    Route::get('academic/allocations', [ApiAcademicController::class, 'allocations'])->middleware('permission:academics.view')->name('api.academic.allocations');
+    Route::post('academic/allocations', [ApiAcademicController::class, 'storeAllocation'])->middleware('permission:academics.create')->name('api.academic.allocations.store');
 
-    Route::get('attendance', [ApiAttendanceController::class, 'index'])->name('api.attendance.index');
-    Route::post('attendance', [ApiAttendanceController::class, 'store'])->name('api.attendance.store');
-    Route::post('attendance/{attendance}/submit', [ApiAttendanceController::class, 'submit'])->whereNumber('attendance')->name('api.attendance.submit');
-    Route::post('attendance/{attendance}/approve', [ApiAttendanceController::class, 'approve'])->whereNumber('attendance')->name('api.attendance.approve');
-    Route::delete('attendance/{attendance}', [ApiAttendanceController::class, 'destroy'])->whereNumber('attendance')->name('api.attendance.destroy');
+    Route::get('attendance', [ApiAttendanceController::class, 'index'])->middleware('permission:attendance.view')->name('api.attendance.index');
+    Route::post('attendance', [ApiAttendanceController::class, 'store'])->middleware('permission:attendance.create')->name('api.attendance.store');
+    Route::post('attendance/{attendance}/submit', [ApiAttendanceController::class, 'submit'])->middleware('permission:attendance.correct')->whereNumber('attendance')->name('api.attendance.submit');
+    Route::post('attendance/{attendance}/approve', [ApiAttendanceController::class, 'approve'])->middleware('permission:attendance.approve')->whereNumber('attendance')->name('api.attendance.approve');
+    Route::delete('attendance/{attendance}', [ApiAttendanceController::class, 'destroy'])->middleware('permission:attendance.correct')->whereNumber('attendance')->name('api.attendance.destroy');
 
-    Route::get('fee-invoices', [ApiFinanceController::class, 'index'])->name('api.fee-invoices.index');
-    Route::post('fee-invoices', [ApiFinanceController::class, 'store'])->name('api.fee-invoices.store');
-    Route::get('fee-invoices/{invoice}', [ApiFinanceController::class, 'show'])->whereNumber('invoice')->name('api.fee-invoices.show');
-    Route::put('fee-invoices/{invoice}', [ApiFinanceController::class, 'update'])->whereNumber('invoice')->name('api.fee-invoices.update');
-    Route::post('fee-invoices/{invoice}/payments', [ApiFinanceController::class, 'payment'])->whereNumber('invoice')->name('api.fee-invoices.payment');
+    Route::get('fee-invoices', [ApiFinanceController::class, 'index'])->middleware('permission:fees.view')->name('api.fee-invoices.index');
+    Route::post('fee-invoices', [ApiFinanceController::class, 'store'])->middleware('permission:fees.collect')->name('api.fee-invoices.store');
+    Route::get('fee-invoices/{invoice}', [ApiFinanceController::class, 'show'])->middleware('permission:fees.view')->whereNumber('invoice')->name('api.fee-invoices.show');
+    Route::put('fee-invoices/{invoice}', [ApiFinanceController::class, 'update'])->middleware('permission:fees.view')->whereNumber('invoice')->name('api.fee-invoices.update');
+    Route::post('fee-invoices/{invoice}/payments', [ApiFinanceController::class, 'payment'])->middleware('permission:fees.collect')->whereNumber('invoice')->name('api.fee-invoices.payment');
 
-    Route::get('reports', [ApiReportController::class, 'index'])->name('api.reports.index');
-    Route::get('reports/{category}', [ApiReportController::class, 'show'])->whereIn('category', ReportService::CATEGORIES)->name('api.reports.show');
-    Route::get('settings', [ApiSettingsController::class, 'index'])->name('api.settings.index');
-    Route::put('settings', [ApiSettingsController::class, 'update'])->name('api.settings.update');
+    Route::get('reports', [ApiReportController::class, 'index'])->middleware('permission:reports.view')->name('api.reports.index');
+    Route::get('reports/{category}', [ApiReportController::class, 'show'])->middleware('permission:reports.view')->whereIn('category', ReportService::CATEGORIES)->name('api.reports.show');
+    Route::get('settings', [ApiSettingsController::class, 'index'])->middleware('permission:settings.view')->name('api.settings.index');
+    Route::put('settings', [ApiSettingsController::class, 'update'])->middleware('permission:settings.update')->name('api.settings.update');
 });
 
 Route::redirect('/super-admin/schools', '/schools')->name('super-admin.schools');
