@@ -16,6 +16,15 @@ use App\Http\Controllers\UiKitController;
 use App\Http\Controllers\VendorController;
 use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\Api\SchoolAdmin\AdmissionController as ApiAdmissionController;
+use App\Http\Controllers\Api\SchoolAdmin\AdmissionEnquiryController as ApiAdmissionEnquiryController;
+use App\Http\Controllers\Api\SchoolAdmin\AcademicController as ApiAcademicController;
+use App\Http\Controllers\Api\SchoolAdmin\AttendanceController as ApiAttendanceController;
+use App\Http\Controllers\Api\SchoolAdmin\FinanceController as ApiFinanceController;
+use App\Http\Controllers\Api\SchoolAdmin\ReportController as ApiReportController;
+use App\Http\Controllers\Api\SchoolAdmin\SettingsController as ApiSettingsController;
+use App\Http\Controllers\Api\SchoolAdmin\StudentController as ApiStudentController;
+use App\Http\Middleware\EnsureSchoolAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
@@ -81,6 +90,46 @@ Route::get('/school-admin/modules/{module}/{screen}', [OperationsController::cla
     ->whereIn('module', OperationsController::modules())
     ->where('screen', '[a-z0-9-]+')
     ->name('school-admin.operations.screen');
+
+Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['auth', EnsureSchoolAccess::class])->group(function (): void {
+    Route::apiResource('students', ApiStudentController::class)->names('api.students');
+
+    Route::apiResource('admission-applications', ApiAdmissionController::class)
+        ->except(['destroy'])
+        ->parameters(['admission-applications' => 'application'])
+        ->names('api.admission-applications');
+    Route::post('admission-applications/{application}/decision', [ApiAdmissionController::class, 'decide'])->name('api.admission-applications.decision');
+    Route::apiResource('admission-enquiries', ApiAdmissionEnquiryController::class)
+        ->parameters(['admission-enquiries' => 'enquiry'])
+        ->names('api.admission-enquiries');
+
+    Route::get('academic/years', [ApiAcademicController::class, 'years'])->name('api.academic.years');
+    Route::get('academic/terms', [ApiAcademicController::class, 'terms'])->name('api.academic.terms');
+    Route::get('academic/classes', [ApiAcademicController::class, 'classes'])->name('api.academic.classes');
+    Route::post('academic/classes', [ApiAcademicController::class, 'storeClass'])->name('api.academic.classes.store');
+    Route::get('academic/sections', [ApiAcademicController::class, 'sections'])->name('api.academic.sections');
+    Route::get('academic/subjects', [ApiAcademicController::class, 'subjects'])->name('api.academic.subjects');
+    Route::post('academic/subjects', [ApiAcademicController::class, 'storeSubject'])->name('api.academic.subjects.store');
+    Route::get('academic/allocations', [ApiAcademicController::class, 'allocations'])->name('api.academic.allocations');
+    Route::post('academic/allocations', [ApiAcademicController::class, 'storeAllocation'])->name('api.academic.allocations.store');
+
+    Route::get('attendance', [ApiAttendanceController::class, 'index'])->name('api.attendance.index');
+    Route::post('attendance', [ApiAttendanceController::class, 'store'])->name('api.attendance.store');
+    Route::post('attendance/{attendance}/submit', [ApiAttendanceController::class, 'submit'])->whereNumber('attendance')->name('api.attendance.submit');
+    Route::post('attendance/{attendance}/approve', [ApiAttendanceController::class, 'approve'])->whereNumber('attendance')->name('api.attendance.approve');
+    Route::delete('attendance/{attendance}', [ApiAttendanceController::class, 'destroy'])->whereNumber('attendance')->name('api.attendance.destroy');
+
+    Route::get('fee-invoices', [ApiFinanceController::class, 'index'])->name('api.fee-invoices.index');
+    Route::post('fee-invoices', [ApiFinanceController::class, 'store'])->name('api.fee-invoices.store');
+    Route::get('fee-invoices/{invoice}', [ApiFinanceController::class, 'show'])->whereNumber('invoice')->name('api.fee-invoices.show');
+    Route::put('fee-invoices/{invoice}', [ApiFinanceController::class, 'update'])->whereNumber('invoice')->name('api.fee-invoices.update');
+    Route::post('fee-invoices/{invoice}/payments', [ApiFinanceController::class, 'payment'])->whereNumber('invoice')->name('api.fee-invoices.payment');
+
+    Route::get('reports', [ApiReportController::class, 'index'])->name('api.reports.index');
+    Route::get('reports/{category}', [ApiReportController::class, 'show'])->whereIn('category', \App\Services\SchoolAdmin\ReportService::CATEGORIES)->name('api.reports.show');
+    Route::get('settings', [ApiSettingsController::class, 'index'])->name('api.settings.index');
+    Route::put('settings', [ApiSettingsController::class, 'update'])->name('api.settings.update');
+});
 
 Route::redirect('/super-admin/schools', '/schools')->name('super-admin.schools');
 

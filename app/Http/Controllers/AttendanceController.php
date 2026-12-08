@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\School;
 use App\Support\SchoolAdminNavigation;
+use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
 
 class AttendanceController extends Controller
 {
-    public function __construct(private readonly SchoolAdminNavigation $navigation)
+    public function __construct(
+        private readonly SchoolAdminNavigation $navigation,
+        private readonly SchoolWorkspace $workspace,
+    )
     {
     }
 
@@ -30,12 +33,7 @@ class AttendanceController extends Controller
     private function render(string $screen): View
     {
         return view('attendance.index', [
-            'school' => new School([
-                'name' => 'Northbridge Academy',
-                'branches_count' => 3,
-                'students_count' => 1240,
-                'staff_count' => 86,
-            ]),
+            'school' => $this->workspace->current(),
             'screen' => $screen,
             'activeSidebarKey' => 'attendance',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),

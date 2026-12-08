@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\School;
 use App\Support\SchoolAdminNavigation;
+use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
 
 class OperationsController extends Controller
 {
-    public function __construct(private readonly SchoolAdminNavigation $navigation)
+    public function __construct(
+        private readonly SchoolAdminNavigation $navigation,
+        private readonly SchoolWorkspace $workspace,
+    )
     {
     }
 
@@ -38,15 +41,8 @@ class OperationsController extends Controller
         abort_unless(isset($config['screens'][$screen]), 404);
 
         $screenConfig = $config['screens'][$screen];
-        $school = new School([
-            'name' => 'Northbridge Academy',
-            'branches_count' => 3,
-            'students_count' => 1240,
-            'staff_count' => 86,
-        ]);
-
         return view('operations.index', [
-            'school' => $school,
+            'school' => $this->workspace->current(),
             'module' => $module,
             'screen' => $screen,
             'moduleConfig' => $config,
@@ -56,10 +52,10 @@ class OperationsController extends Controller
             'rows' => $this->rows($module),
             'fields' => $this->fields($module, $screen),
             'detailBlocks' => $this->detailBlocks($module, $screen),
-            'reportCategories' => $this->reportCategories(),
-            'reportFilters' => $this->reportFilters(),
-            'settingsSections' => $this->settingsSections(),
-            'permissionMatrix' => $this->permissionMatrix(),
+            'reportCategories' => $module === 'reports' ? $this->reportCategories() : [],
+            'reportFilters' => $module === 'reports' ? $this->reportFilters() : [],
+            'settingsSections' => $module === 'settings' ? $this->settingsSections() : [],
+            'permissionMatrix' => $module === 'settings' ? $this->permissionMatrix() : [],
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);

@@ -2,27 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\School;
 use App\Support\SchoolAdminNavigation;
+use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
 
 class SchoolAdminController extends Controller
 {
-    public function __construct(private readonly SchoolAdminNavigation $navigation)
+    public function __construct(private readonly SchoolAdminNavigation $navigation, private readonly SchoolWorkspace $workspace)
     {
     }
 
     public function index(): View
     {
-        $school = new School([
-            'name' => 'Northbridge Academy',
-            'branches_count' => 3,
-            'students_count' => 1240,
-            'staff_count' => 86,
-        ]);
-
         return view('school-admin.index', [
-            'school' => $school,
+            'school' => $this->workspace->current(),
             'activeSidebarKey' => 'dashboard',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'metrics' => [
