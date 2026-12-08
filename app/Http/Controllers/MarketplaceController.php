@@ -40,6 +40,8 @@ class MarketplaceController extends Controller
             'navigationGroups' => $this->navigation->groups(),
             'products' => $this->products(),
             'categories' => $this->categories(),
+            'storeCategories' => $this->storeCategories(),
+            'sampleProducts' => $this->sampleProducts(),
             'orders' => $this->orders(),
             'cartItems' => $this->cartItems(),
             'vendor' => $this->vendor(),
@@ -50,7 +52,7 @@ class MarketplaceController extends Controller
     private function catalog(): array
     {
         return [
-            'home' => $this->screen('Marketplace home', 'home', 'Shop school-approved products from trusted vendors across your school network.'),
+            'home' => $this->screen('School Store', 'home', 'School-approved books, uniforms and stationery.'),
             'catalogue' => $this->screen('School-specific product catalogue', 'catalogue', 'Browse products curated for Northbridge Academy and its active branches.'),
             'categories' => $this->screen('Category listing', 'categories', 'Explore learning, stationery, uniforms and school essentials by category.'),
             'products' => $this->screen('Product listing', 'products', 'Compare products with filters for category, vendor, price and availability.'),
@@ -92,6 +94,26 @@ class MarketplaceController extends Controller
             ['name' => 'Uniforms', 'count' => '16 products', 'description' => 'Daily wear, sportswear and accessories', 'icon' => 'users', 'tone' => 'orange'],
             ['name' => 'Technology', 'count' => '12 products', 'description' => 'Devices, peripherals and digital resources', 'icon' => 'settings', 'tone' => 'purple'],
             ['name' => 'School supplies', 'count' => '24 products', 'description' => 'Office, activity and campus supplies', 'icon' => 'store', 'tone' => 'blue'],
+        ];
+    }
+
+    private function storeCategories(): array
+    {
+        return [
+            ['name' => 'Books', 'count' => '12 school-approved picks', 'icon' => 'book', 'tone' => 'purple'],
+            ['name' => 'Uniforms', 'count' => '8 styles and sizes', 'icon' => 'users', 'tone' => 'blue'],
+            ['name' => 'Stationery', 'count' => '24 classroom essentials', 'icon' => 'report', 'tone' => 'green'],
+            ['name' => 'Bags', 'count' => '10 everyday options', 'icon' => 'store', 'tone' => 'orange'],
+        ];
+    }
+
+    private function sampleProducts(): array
+    {
+        return [
+            ['name' => 'Textbook bundle', 'price' => '₹1,499', 'detail' => 'Class 10 essentials', 'vendor' => 'Sample school store', 'imageTone' => 'purple', 'tag' => 'Sample product'],
+            ['name' => 'School uniform', 'price' => '₹899', 'detail' => 'Daily wear · All sizes', 'vendor' => 'Sample school store', 'imageTone' => 'blue', 'tag' => 'Sample product'],
+            ['name' => 'Stationery kit', 'price' => '₹399', 'detail' => 'Ready for every class', 'vendor' => 'Sample school store', 'imageTone' => 'green', 'tag' => 'Sample product'],
+            ['name' => 'School backpack', 'price' => '₹749', 'detail' => 'Durable everyday carry', 'vendor' => 'Sample school store', 'imageTone' => 'orange', 'tag' => 'Sample product'],
         ];
     }
 

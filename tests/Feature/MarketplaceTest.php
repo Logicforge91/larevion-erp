@@ -8,7 +8,29 @@ class MarketplaceTest extends TestCase
 {
     public function test_marketplace_exposes_all_requested_pages(): void
     {
-        $this->get('/marketplace')->assertSuccessful()->assertSee('Everything your school needs', false)->assertSee('Recommended for Northbridge', false);
+        $this->get('/marketplace')
+            ->assertSuccessful()
+            ->assertSee('School Store', false)
+            ->assertSee('Search school essentials', false)
+            ->assertSee('BACK TO SCHOOL', false)
+            ->assertSee('Everything for the academic year', false)
+            ->assertSee('School-approved books, uniforms and stationery.', false)
+            ->assertSee('Explore products', false)
+            ->assertSee('Books', false)
+            ->assertSee('Uniforms', false)
+            ->assertSee('Stationery', false)
+            ->assertSee('Bags', false)
+            ->assertSee('School essentials', false)
+            ->assertSee('Textbook bundle', false)
+            ->assertSee('₹1,499', false)
+            ->assertSee('School uniform', false)
+            ->assertSee('₹899', false)
+            ->assertSee('Stationery kit', false)
+            ->assertSee('₹399', false)
+            ->assertSee('School backpack', false)
+            ->assertSee('₹749', false)
+            ->assertSee('Sample product', false)
+            ->assertSee('Sample listings', false);
 
         foreach ([
             'catalogue' => 'School-specific product catalogue',
