@@ -43,7 +43,7 @@ class ExaminationController extends Controller
     private function studentRow($student, array $subjects): array
     {
         return [
-            'initials' => $this->initials($student->full_name), 'name' => $student->full_name, 'roll' => '—',
+            'initials' => $this->initials($student->full_name), 'name' => $student->full_name, 'admission' => $student->admission_number ?: '—', 'roll' => '—',
             'class' => trim(($student->class_name ?? '').($student->section ? '-'.$student->section : '')) ?: '—',
             'marks' => collect($subjects)->mapWithKeys(fn (string $subject): array => [$subject => ''])->all(),
         ];

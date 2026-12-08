@@ -26,11 +26,13 @@ class MarketplaceController extends Controller
         $screens = $this->catalog();
         abort_unless(isset($screens[$screen]), 404);
 
+        $school = $this->workspace->current();
+
         return view('marketplace.index', [
             'screen' => $screen,
             'screenConfig' => $screens[$screen],
             'navigationGroups' => $this->navigation->groups(),
-            'school' => $this->workspace->current(),
+            'school' => $school,
             'products' => [],
             'categories' => [],
             'storeCategories' => [],
@@ -38,7 +40,7 @@ class MarketplaceController extends Controller
             'orders' => [],
             'cartItems' => [],
             'vendor' => ['name' => '—', 'initials' => '—', 'rating' => '—', 'reviews' => '0', 'products' => '0', 'schools' => '0', 'response' => '—', 'description' => 'No vendor record is available.'],
-            'stats' => $this->stats(),
+            'stats' => $this->stats($school),
         ]);
     }
 
@@ -68,12 +70,12 @@ class MarketplaceController extends Controller
         return compact('title', 'kind', 'description');
     }
 
-    private function stats(): array
+    private function stats($school): array
     {
         return [
             ['value' => '0', 'label' => 'School-ready products', 'hint' => 'No catalogue records', 'tone' => 'purple'],
             ['value' => '0', 'label' => 'Active vendors', 'hint' => 'No vendor records', 'tone' => 'blue'],
-            ['value' => (string) $this->workspace->current()->branches_count, 'label' => 'Delivery branches', 'hint' => 'Current school workspace', 'tone' => 'green'],
+            ['value' => (string) ($school->branches_count ?? 0), 'label' => 'Delivery branches', 'hint' => 'Current school workspace', 'tone' => 'green'],
             ['value' => '0', 'label' => 'Orders in progress', 'hint' => 'No marketplace orders', 'tone' => 'orange'],
         ];
     }
