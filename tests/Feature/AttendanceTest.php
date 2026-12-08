@@ -1,0 +1,51 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+class AttendanceTest extends TestCase
+{
+    public function test_student_attendance_screen_renders(): void
+    {
+        foreach ([route('school-admin.attendance.index'), route('school-admin.attendance.student')] as $url) {
+            $response = $this->get($url);
+
+            $response->assertSuccessful();
+            $response->assertSee('Mark Student Attendance', false);
+            $response->assertSee('Class 10 – Section A', false);
+        }
+    }
+
+    public function test_attendance_screen_exposes_marking_and_approval_workflow(): void
+    {
+        $response = $this->get(route('school-admin.attendance.student'));
+
+        $response->assertSuccessful();
+        foreach (['Present', 'Absent', 'Leave', 'Total students:', '6', 'Mark all present', 'Attendance date', 'Period', 'Attendance remarks', 'Save draft', 'Submit for approval', 'Submission &amp; approval', 'Approve attendance', 'Student A', 'Student F'] as $content) {
+            $response->assertSee($content, false);
+        }
+    }
+
+    public function test_additional_attendance_screens_render_with_their_core_workflows(): void
+    {
+        $screens = [
+            ['daily', 'Daily attendance', 'Class attendance completion'],
+            ['monthly', 'Monthly attendance calendar', 'Attendance trend'],
+            ['staff', 'Staff attendance', 'Staff register'],
+            ['corrections', 'Correction requests', 'Pending review'],
+            ['leave-approvals', 'Leave approvals', 'Create leave request'],
+            ['reports', 'Attendance reports', 'Recommended actions'],
+            ['notification-history', 'Parent notification history', 'Delivery rate'],
+        ];
+
+        foreach ($screens as [$screen, $heading, $content]) {
+            $response = $this->get(route('school-admin.attendance.screen', ['screen' => $screen]));
+
+            $response->assertSuccessful();
+            $response->assertSee($heading, false);
+            $response->assertSee($content, false);
+            $response->assertSee('Attendance', false);
+        }
+    }
+}
