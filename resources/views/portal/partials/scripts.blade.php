@@ -17,6 +17,10 @@
         close?.addEventListener('click', () => setOpen(false));
         overlay?.addEventListener('click', () => setOpen(false));
         document.querySelector('#portalTheme')?.addEventListener('click', () => { const dark = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; localStorage.setItem('larevion-theme', dark ? 'dark' : 'light'); });
-        document.addEventListener('keydown', (event) => { if (event.key === 'Escape') setOpen(false); });
+        const closeMenus = () => document.querySelectorAll('[data-header-menu].is-open').forEach((menu) => { menu.parentElement?.classList.remove('is-open'); menu.parentElement?.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); });
+        document.querySelectorAll('[data-header-menu-toggle]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); const menu = document.querySelector(`#${button.getAttribute('aria-controls')}`)?.parentElement; const isOpen = menu?.classList.contains('is-open'); closeMenus(); menu?.classList.toggle('is-open', !isOpen); button.setAttribute('aria-expanded', String(!isOpen)); }));
+        document.querySelectorAll('[data-language]').forEach((button) => button.addEventListener('click', () => { const url = new URL(window.location.href); url.searchParams.set('lang', button.dataset.language); window.location.assign(url.toString()); }));
+        document.addEventListener('click', (event) => { if (!event.target.closest('.header-menu')) closeMenus(); });
+        document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { setOpen(false); closeMenus(); } });
     })();
 </script>

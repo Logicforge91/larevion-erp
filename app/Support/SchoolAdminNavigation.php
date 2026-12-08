@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Throwable;
+
 class SchoolAdminNavigation
 {
     private array $permissions = [
@@ -105,9 +107,9 @@ class SchoolAdminNavigation
             ], route('school-admin.admissions.index')),
             $group('Students', 'students', 'student', 'students.view', 'students', [
                 $studentItem('Student List', 'school-admin.students.index', [], 'students.view'),
-                $item('Promotion', 'promotion', 'students.view', 'students'),
-                $item('ID Cards', 'id-cards', 'students.view', 'students'),
-                $item('Certificates', 'certificates', 'students.view', 'students'),
+                $academicItem('Promotion', 'promotion'),
+                $operationsItem('ID Cards', 'id-cards', 'bulk-generation', 'id-cards.view'),
+                $operationsItem('Certificates', 'certificates', 'generation', 'certificates.view'),
             ], route('school-admin.students.index')),
             $group('Academics', 'academics', 'book', 'academics.view', 'academics', [
                 $academicItem('Academic Year', 'academic-year'),
@@ -130,7 +132,7 @@ class SchoolAdminNavigation
                 $attendanceItem('Attendance Reports', 'reports'),
                 $attendanceItem('Parent Notification History', 'notification-history'),
             ], route('school-admin.attendance.index')),
-            $group('Timetable', 'timetable', 'clock', 'timetable.view', 'timetable', [$timetableItem('Class Timetable'), $item('Teacher Timetable', 'teacher-timetable', 'timetable.view', 'timetable'), $item('Substitution', 'substitution', 'timetable.view', 'timetable')], route('school-admin.timetable.index')),
+            $group('Timetable', 'timetable', 'clock', 'timetable.view', 'timetable', [$timetableItem('Class Timetable'), ['label' => 'Teacher Timetable', 'href' => route('school-admin.timetable.teacher'), 'permission' => 'timetable.view', 'module' => 'timetable'], ['label' => 'Substitution', 'href' => route('school-admin.timetable.substitution'), 'permission' => 'timetable.view', 'module' => 'timetable']], route('school-admin.timetable.index')),
             $group('Examinations', 'examinations', 'graduation', 'examinations.view', 'examinations', [
                 $examinationItem('Exams', 'dashboard'),
                 $examinationItem('Create examination', 'create'),
@@ -159,32 +161,32 @@ class SchoolAdminNavigation
                 $financeItem('Financial reports', 'reports'),
             ], route('school-admin.finance.index')),
             $group('HR & Payroll', 'hr', 'users', 'hr.view', 'hr', [
-                $operationsItem('Employees', 'hr', 'employee-list'), $operationsItem('Departments', 'hr', 'departments'),
-                $operationsItem('Leave', 'hr', 'leave'), $operationsItem('Salary', 'payroll', 'salary-structure'),
-                $operationsItem('Payroll', 'payroll', 'payroll-run'), $operationsItem('Recruitment', 'hr', 'recruitment'),
+                $operationsItem('Employees', 'hr', 'employee-list'), $operationsItem('Create employee', 'hr', 'create-employee'), $operationsItem('Employee profile', 'hr', 'employee-profile'),
+                $operationsItem('Departments', 'hr', 'departments'), $operationsItem('Designations', 'hr', 'designations'), $operationsItem('Leave', 'hr', 'leave'), $operationsItem('Recruitment', 'hr', 'recruitment'), $operationsItem('Offboarding', 'hr', 'offboarding'),
+                $operationsItem('Salary structure', 'payroll', 'salary-structure', 'payroll.view'), $operationsItem('Payroll run', 'payroll', 'payroll-run', 'payroll.view'), $operationsItem('Deductions', 'payroll', 'deductions', 'payroll.view'), $operationsItem('Approvals', 'payroll', 'approvals', 'payroll.view'), $operationsItem('Payslip', 'payroll', 'payslip', 'payroll.view'), $operationsItem('Payment history', 'payroll', 'payment-history', 'payroll.view'),
             ], route('school-admin.operations.index', ['module' => 'hr'])),
             $group('Library', 'library', 'book', 'library.view', 'library', [
-                $operationsItem('Books', 'library', 'catalogue'), $operationsItem('Issue', 'library', 'issue'),
+                $operationsItem('Books', 'library', 'catalogue'), $operationsItem('Add book', 'library', 'add-book'), $operationsItem('Book copies', 'library', 'book-copies'), $operationsItem('Issue', 'library', 'issue'),
                 $operationsItem('Return', 'library', 'return'), $operationsItem('Fines', 'library', 'overdue'),
                 $operationsItem('Reservations', 'library', 'reservation'), $operationsItem('Stock verification', 'library', 'stock-verification'),
             ], route('school-admin.operations.index', ['module' => 'library'])),
             $group('Transport', 'transport', 'branch', 'transport.view', 'transport', [
                 $operationsItem('Vehicles', 'transport', 'vehicles'), $operationsItem('Drivers', 'transport', 'drivers'),
-                $operationsItem('Routes', 'transport', 'route-builder'), $operationsItem('Allocation', 'transport', 'allocation'),
+                $operationsItem('Routes', 'transport', 'route-builder'), $operationsItem('Stops', 'transport', 'stops'), $operationsItem('Allocation', 'transport', 'allocation'),
                 $operationsItem('Authorized tracking', 'transport', 'authorized-tracking'), $operationsItem('Maintenance', 'transport', 'maintenance'),
             ], route('school-admin.operations.index', ['module' => 'transport'])),
             $group('Hostel', 'hostel', 'school', 'hostel.view', 'hostel', [
                 $operationsItem('Hostels', 'hostel', 'hostels'), $operationsItem('Rooms', 'hostel', 'room-layout'),
-                $operationsItem('Beds', 'hostel', 'bed-availability'), $operationsItem('Students', 'hostel', 'allocation'),
+                $operationsItem('Beds', 'hostel', 'bed-availability'), $operationsItem('Students', 'hostel', 'allocation'), $operationsItem('Attendance', 'hostel', 'attendance'),
                 $operationsItem('Mess', 'hostel', 'mess'), $operationsItem('Complaints', 'hostel', 'complaints'),
             ], route('school-admin.operations.index', ['module' => 'hostel'])),
             $group('Inventory', 'inventory', 'store', 'inventory.view', 'inventory', [
-                $operationsItem('Items', 'inventory', 'items'), $operationsItem('Stock', 'inventory', 'stock-movements'),
+                $operationsItem('Items', 'inventory', 'items'), $operationsItem('Categories', 'inventory', 'categories'), $operationsItem('Warehouses', 'inventory', 'warehouses'), $operationsItem('Stock', 'inventory', 'stock-movements'),
                 $operationsItem('Suppliers', 'inventory', 'suppliers'), $operationsItem('Purchase Orders', 'inventory', 'purchase-orders'),
                 $operationsItem('Goods receipts', 'inventory', 'goods-receipts'), $operationsItem('Assets', 'inventory', 'assets'),
             ], route('school-admin.operations.index', ['module' => 'inventory'])),
             $group('LMS', 'lms', 'report', 'lms.view', 'lms', [
-                $operationsItem('Courses', 'lms', 'courses'), $operationsItem('Lessons', 'lms', 'lessons'),
+                $operationsItem('Courses', 'lms', 'courses'), $operationsItem('Lessons', 'lms', 'lessons'), $operationsItem('Study materials', 'lms', 'study-materials'),
                 $operationsItem('Homework', 'lms', 'homework'), $operationsItem('Quizzes', 'lms', 'quizzes'),
                 $operationsItem('Question bank', 'lms', 'question-bank'), $operationsItem('Submissions', 'lms', 'submissions'),
             ], route('school-admin.operations.index', ['module' => 'lms'])),
@@ -230,7 +232,7 @@ class SchoolAdminNavigation
                 $operationsItem('User management', 'settings', 'users'), $operationsItem('Payment settings', 'settings', 'payment'),
                 $operationsItem('Notification settings', 'settings', 'notifications'), $operationsItem('Document templates', 'settings', 'documents'),
                 $operationsItem('Custom fields', 'settings', 'custom-fields'), $operationsItem('Subscription', 'settings', 'subscription'),
-                $operationsItem('Security', 'settings', 'security'), $operationsItem('Data management', 'settings', 'data-management'),
+                $operationsItem('Security', 'settings', 'security'), $operationsItem('Data management', 'settings', 'data-management'), $operationsItem('Integrations', 'settings', 'integrations'),
                 $operationsItem('Audit logs', 'settings', 'audit-logs'),
             ], route('school-admin.operations.index', ['module' => 'settings'])),
         ];
@@ -238,8 +240,11 @@ class SchoolAdminNavigation
 
     public function visibleGroups(array $groups): array
     {
-        $visible = fn (array $item): bool => in_array($item['permission'] ?? null, $this->permissions, true)
-            && in_array($item['module'] ?? 'core', $this->modules, true);
+        $permissions = $this->permissionsForRole(auth()->user()?->role);
+        $enabledModules = $this->enabledModules();
+        $visible = fn (array $item): bool => in_array($item['permission'] ?? null, $permissions, true)
+            && in_array($item['module'] ?? 'core', $this->modules, true)
+            && ($enabledModules === null || in_array($item['module'] ?? 'core', $enabledModules, true));
 
         return array_values(array_filter(array_map(function (array $group) use ($visible): ?array {
             $items = [];
@@ -252,5 +257,38 @@ class SchoolAdminNavigation
             }
             return $items ? ['label' => $group['label'], 'items' => $items] : null;
         }, $groups)));
+    }
+
+    private function permissionsForRole(?string $role): array
+    {
+        if (! $role || in_array($role, ['super_admin', 'school_admin'], true)) {
+            return $this->permissions;
+        }
+
+        return match ($role) {
+            'principal' => array_values(array_filter($this->permissions, fn (string $permission): bool => ! in_array($permission, ['hr.view', 'payroll.view', 'settings.view', 'marketplace.view'], true))),
+            'teacher' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'students.view', 'academics.view', 'attendance.view', 'timetable.view', 'examinations.view', 'lms.view', 'communication.view', 'library.view', 'events.view', 'reports.view'], true))),
+            'accountant' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'finance.view', 'reports.view', 'communication.view', 'settings.view'], true))),
+            'hr' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'hr.view', 'payroll.view', 'reports.view', 'communication.view', 'settings.view'], true))),
+            default => ['dashboard.view'],
+        };
+    }
+
+    private function enabledModules(): ?array
+    {
+        try {
+            $school = auth()->user()?->school;
+            if (! $school) {
+                return null;
+            }
+
+            $value = $school->settings()->where('key', 'subscription.modules')->value('value');
+            $value = is_string($value) ? json_decode($value, true) : $value;
+            $modules = is_array($value) ? ($value['enabled'] ?? $value) : null;
+
+            return is_array($modules) && $modules !== [] ? array_values(array_filter($modules, 'is_string')) : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 }

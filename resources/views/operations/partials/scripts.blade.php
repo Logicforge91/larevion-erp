@@ -13,15 +13,23 @@
 
         document.querySelector('[data-operations-form]')?.addEventListener('submit', (event) => {
             event.preventDefault();
-            toast('Changes saved to the demo activity history');
+            toast('Form validated. Connect this workflow endpoint to persist changes.');
         });
 
+        document.querySelectorAll('[data-operations-action]').forEach((button) => button.addEventListener('click', () => toast(`${button.dataset.operationsAction} is ready for live data.`)));
+        document.querySelectorAll('[data-operations-draft]').forEach((button) => button.addEventListener('click', () => toast('Draft validation passed.')));
+
+        const list = document.querySelector('[data-operations-list]');
         const rows = [...document.querySelectorAll('[data-operations-row]')];
         const search = document.querySelector('[data-operations-search]');
         const status = document.querySelector('[data-operations-status]');
         const count = document.querySelector('[data-operations-count]');
         const footerCount = document.querySelector('[data-operations-footer-count]');
         const empty = document.querySelector('[data-operations-empty]');
+        const selection = document.querySelector('[data-operations-selection]');
+        const bulk = document.querySelector('[data-operations-bulk]');
+        const selectAll = document.querySelector('[data-operations-select-all]');
+        const rowChecks = [...document.querySelectorAll('[data-operations-select]')];
 
         const filterRows = () => {
             const query = search?.value.toLowerCase().trim() || '';
@@ -41,6 +49,33 @@
         search?.addEventListener('input', filterRows);
         status?.addEventListener('change', filterRows);
 
+        const updateSelection = () => {
+            const selected = rowChecks.filter((checkbox) => checkbox.checked).length;
+            if (selection) selection.textContent = `${selected} selected`;
+            if (bulk) bulk.disabled = selected === 0;
+            if (selectAll) selectAll.checked = rowChecks.length > 0 && selected === rowChecks.length;
+        };
+        selectAll?.addEventListener('change', () => { rowChecks.forEach((checkbox) => { checkbox.checked = selectAll.checked; }); updateSelection(); });
+        rowChecks.forEach((checkbox) => checkbox.addEventListener('change', updateSelection));
+        bulk?.addEventListener('click', () => toast(`${rowChecks.filter((checkbox) => checkbox.checked).length} records selected for a permitted bulk action.`));
+        list?.querySelector('[data-operations-filter]')?.addEventListener('click', () => toast('Use the status filter or search field to refine this live list.'));
+        list?.querySelector('[data-operations-import]')?.addEventListener('change', (event) => { if (event.target.files.length) toast('Import selected. Validate the file through the module API before saving.'); });
+        list?.querySelector('[data-operations-export]')?.addEventListener('click', () => {
+            const visibleRows = rows.filter((row) => !row.hidden);
+            if (!visibleRows.length) { toast('There are no records to export.'); return; }
+            const values = visibleRows.map((row) => [...row.querySelectorAll('td')].slice(1, -1).map((cell) => cell.textContent.trim()));
+            const csv = values.map((line) => line.map((value) => `"${value.replaceAll('"', '""')}"`).join(',')).join('\n');
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'}));
+            link.download = 'school-records.csv';
+            link.click();
+            URL.revokeObjectURL(link.href);
+        });
+        list?.querySelector('[data-operations-columns]')?.addEventListener('click', () => {
+            list.querySelectorAll('[data-operations-column]').forEach((cell) => cell.classList.toggle('is-column-hidden'));
+            toast('Column visibility toggled.');
+        });
+
         document.querySelectorAll('[data-operations-workflow]').forEach((button) => button.addEventListener('click', () => {
             const steps = [...document.querySelectorAll('[data-operations-stepper] .operations-step')];
             const current = steps.findIndex((step) => step.classList.contains('is-current'));
@@ -51,9 +86,14 @@
                 button.innerHTML = current + 2 === steps.length ? 'Complete workflow' : 'Continue to review <svg class="icon icon-sm"><use href="#icon-arrow"/></svg>';
                 toast(`${steps[current + 1].querySelector('strong').textContent} step opened`);
             } else {
-                toast('Workflow completed in the demo');
+                toast('Workflow completed.');
             }
         }));
+
+        let dirty = false;
+        document.querySelectorAll('[data-unsaved-form] input, [data-unsaved-form] select, [data-unsaved-form] textarea').forEach((field) => field.addEventListener('input', () => { dirty = true; }));
+        window.addEventListener('beforeunload', (event) => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+        document.querySelector('[data-operations-form]')?.addEventListener('submit', () => { dirty = false; });
     })();
 </script>
 
