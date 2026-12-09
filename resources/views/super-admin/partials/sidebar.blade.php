@@ -16,6 +16,7 @@
                 ['key' => 'schools', 'label' => 'All schools', 'icon' => 'school', 'href' => route('schools.index')],
                 ['key' => 'create-school', 'label' => 'Add school', 'icon' => 'plus', 'href' => route('super-admin.module', ['module' => 'create-school'])],
                 ['key' => 'branches', 'label' => 'Branches', 'icon' => 'branch', 'href' => route('super-admin.module', ['module' => 'branches'])],
+                ['key' => 'tenants', 'label' => 'Tenant workspaces', 'icon' => 'settings', 'href' => route('super-admin.module', ['module' => 'tenants'])],
                 ['key' => 'school-approvals', 'label' => 'School approvals', 'icon' => 'check', 'href' => route('super-admin.module', ['module' => 'school-approvals'])],
             ],
         ],

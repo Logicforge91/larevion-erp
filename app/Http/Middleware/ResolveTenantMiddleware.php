@@ -23,17 +23,19 @@ class ResolveTenantMiddleware
         $tenant = $context->get() ?? $resolver->resolve($request);
         if ($request->user() && $request->hasSession() && $request->session()->has('tenant_id')) {
             $selectedTenant = Tenant::query()->find($request->session()->get('tenant_id'));
-            if ($selectedTenant && $request->user()->tenantMemberships()->where('tenant_id', $selectedTenant->id)->where('status', 'active')->exists()) {
+            if ($selectedTenant && $selectedTenant->status === 'active' && $request->user()->tenantMemberships()->where('tenant_id', $selectedTenant->id)->where('status', 'active')->exists()) {
                 $tenant = $selectedTenant;
             }
         }
         if (! $tenant && $request->user()?->school?->tenant) {
             $tenant = $request->user()->school->tenant;
         }
+        if (! $tenant && $request->user()?->role === 'super_admin') {
+            return $next($request);
+        }
         abort_unless($tenant, 404, 'Workspace not found.');
         abort_unless($tenant->status === 'active', 423, 'This workspace is not active.');
         $context->set($tenant);
-        config(['cache.prefix' => config('cache.prefix').':tenant:'.$tenant->getKey()]);
         $request->attributes->set('tenant', $tenant);
         try {
             return $next($request);

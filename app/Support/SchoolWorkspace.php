@@ -20,6 +20,17 @@ final class SchoolWorkspace
 
         $user = Auth::user();
         $school = $user?->school;
+        $tenant = app(TenantContext::class)->get();
+
+        if ($tenant) {
+            if (! $school || (int) $school->tenant_id !== (int) $tenant->getKey()) {
+                $school = $tenant->schools()->first();
+            }
+
+            if ($school) {
+                return $this->cache($school->loadCount(['branches', 'students']));
+            }
+        }
 
         if ($school) {
             return $this->cache($school->loadCount(['branches', 'students']));

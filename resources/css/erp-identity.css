@@ -96,6 +96,36 @@ input::placeholder,textarea::placeholder { color:color-mix(in srgb,var(--muted) 
 .marketplace-sidebar a:hover { background:var(--erp-accent-soft);color:var(--erp-accent-strong); }
 .portal-app .portal-header .portal-icon-button:hover,.portal-app .portal-text-button:hover { color:var(--erp-accent-strong); }
 
+/* Tenant directory and workspace controls */
+.tenant-directory-filters { display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:18px 0;border-bottom:1px solid var(--line); }
+.tenant-directory-filters > label:not(.listing-search) { display:grid;gap:6px;color:var(--ink-soft);font-size:12px;font-weight:700; }
+.tenant-directory-filters input,.tenant-directory-filters select,.tenant-settings-details input:not([type=checkbox]) { min-height:40px;border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:var(--surface);color:var(--ink); }
+.tenant-directory-filters .listing-search { flex:1 1 240px; }
+.tenant-directory-filters .listing-search input { width:100%; }
+.tenant-directory-table td { vertical-align:top; }
+.tenant-directory-table td small,.tenant-domain-row { display:block;margin-top:5px;color:var(--muted); }
+.tenant-domain-row .ui-badge { margin-inline-start:5px; }
+.tenant-row-actions { display:grid;gap:10px;min-width:190px; }
+.tenant-row-actions form { display:grid;gap:7px; }
+.tenant-suspension-reason { max-width:210px;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:var(--surface);color:var(--ink); }
+.tenant-settings-details { position:relative; }
+.tenant-settings-details > summary { color:var(--erp-accent-strong);cursor:pointer;font-size:12px;font-weight:800; }
+.tenant-settings-details form { position:absolute;right:0;z-index:12;display:grid;gap:12px;width:min(360px,calc(100vw - 36px));max-height:min(70vh,600px);overflow:auto;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--erp-shadow-hover); }
+.tenant-settings-details form > label,.tenant-settings-details fieldset { display:grid;gap:7px;color:var(--ink-soft);font-size:12px;font-weight:700; }
+.tenant-settings-details fieldset { grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;padding:10px; }
+.tenant-settings-details legend { padding-inline:5px;color:var(--ink);font-weight:800; }
+.tenant-settings-details fieldset label { display:flex;align-items:center;gap:7px; }
+.tenant-directory-pagination { padding-top:18px; }
+.tenant-onboarding-card summary { cursor:pointer;list-style:none; }
+.tenant-onboarding-card summary::-webkit-details-marker { display:none; }
+.tenant-onboarding-card details[open] > summary { margin-bottom:18px; }
+@media(max-width:760px) {
+    .tenant-directory-filters { align-items:stretch;flex-direction:column; }
+    .tenant-directory-filters > label,.tenant-directory-filters .ui-button { width:100%; }
+    .tenant-directory-table { min-width:920px; }
+    .tenant-settings-details form { position:fixed;top:15vh;right:18px;left:18px;width:auto;max-height:70vh; }
+}
+
 /* Dark theme retains the same role identity with readable surfaces. */
 :root[data-theme='dark'] body { --erp-canvas:#101827;--erp-shadow:0 14px 38px rgba(0,0,0,.18);--erp-shadow-hover:0 20px 48px rgba(0,0,0,.28); }
 :root[data-theme='dark'] .main-panel,:root[data-theme='dark'] .portal-main-panel,:root[data-theme='dark'] .marketplace-main-panel { background:radial-gradient(ellipse at 90% 0%,color-mix(in srgb,var(--erp-accent) 14%,transparent),transparent 35%),var(--erp-canvas); }

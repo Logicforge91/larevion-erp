@@ -9,6 +9,7 @@ use App\Services\CourseService;
 use App\Services\LearningProgressService;
 use App\Services\LessonService;
 use App\Services\QuizService;
+use App\Services\TenantService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -66,7 +67,7 @@ class LmsManagementController extends Controller
         return response()->json(['data' => $lessons->forCourse($this->school($request), $request->user(), $id)]);
     }
 
-    public function storeLesson(Request $request, int $id, LessonService $lessons): JsonResponse
+    public function storeLesson(Request $request, int $id, LessonService $lessons, TenantService $tenantFiles): JsonResponse
     {
         $data = $request->validate([
             'course_module_id' => ['nullable', 'integer'], 'module_title' => ['nullable', 'string', 'max:200'],
@@ -76,11 +77,12 @@ class LmsManagementController extends Controller
             'sort_order' => ['nullable', 'integer', 'min:1'], 'duration_minutes' => ['nullable', 'integer', 'min:1'],
             'metadata' => ['nullable', 'array'], 'media' => ['nullable', 'file', 'mimes:mp4,webm,pdf,doc,docx,jpg,jpeg,png', 'max:51200'],
         ]);
+        $school = $this->school($request);
         if ($request->file('media') instanceof UploadedFile) {
-            $data['media_path'] = $request->file('media')->store('lms/lessons', 'local');
+            $data['media_path'] = $request->file('media')->store($tenantFiles->storagePathForSchool($school, 'lms/lessons'), 'local');
         }
 
-        return response()->json(['data' => $lessons->create($this->school($request), $request->user(), $id, $data)], 201);
+        return response()->json(['data' => $lessons->create($school, $request->user(), $id, $data)], 201);
     }
 
     public function progress(Request $request, int $id, LearningProgressService $progress): JsonResponse

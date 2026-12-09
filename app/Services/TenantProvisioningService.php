@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\TenantProvisioned;
 use App\Models\School;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
@@ -15,6 +16,9 @@ class TenantProvisioningService
     {
         return DB::transaction(function () use ($school): Tenant {
             $school = School::query()->lockForUpdate()->findOrFail($school->id);
+            if ($school->tenant_id) {
+                return Tenant::query()->findOrFail($school->tenant_id);
+            }
             abort_unless($school->status === 'pending', 409, 'Only pending school applications can be provisioned.');
             abort_unless($school->documents()->where('status', '!=', 'verified')->doesntExist() && $school->documents()->exists(), 422, 'Verify all required school documents before approval.');
             $baseSlug = Str::slug($school->slug ?: $school->name);
@@ -34,6 +38,7 @@ class TenantProvisioningService
             DB::table('school_subscriptions')->insert(['school_id' => $school->id, 'tenant_id' => $tenant->id, 'plan_code' => 'starter', 'status' => 'pending_activation', 'limits' => json_encode(['students' => 500, 'users' => 25, 'branches' => 1]), 'created_at' => now(), 'updated_at' => now()]);
             app(SubscriptionService::class)->provisionPending($tenant, $school);
             $tenant->features()->createMany(collect(['admissions', 'students', 'attendance', 'finance', 'marketplace'])->map(fn (string $feature): array => ['feature' => $feature, 'enabled' => true])->all());
+            TenantProvisioned::dispatch($tenant, $school);
 
             return $tenant;
         });
@@ -42,6 +47,7 @@ class TenantProvisioningService
     public function register(array $attributes, User $owner): Tenant
     {
         return DB::transaction(function () use ($attributes, $owner): Tenant {
+            $limits = array_merge(['students' => 500, 'users' => 25, 'branches' => 1], $attributes['limits'] ?? []);
             $baseSlug = Str::slug($attributes['slug'] ?? $attributes['name']);
             $slug = $baseSlug;
             for ($suffix = 2; Tenant::query()->where('slug', $slug)->exists(); $suffix++) {
@@ -52,7 +58,7 @@ class TenantProvisioningService
                 'name' => $attributes['name'],
                 'slug' => $slug,
                 'status' => 'active',
-                'limits' => $attributes['limits'] ?? [],
+                'limits' => $limits,
             ]);
             $tenant->domains()->create([
                 'domain' => $slug.'.'.parse_url(config('app.url'), PHP_URL_HOST),
@@ -70,12 +76,18 @@ class TenantProvisioningService
                 'slug' => $slug,
                 'status' => 'active',
             ]);
+            $school->branding()->firstOrCreate([], ['primary_color' => '#1d4ed8', 'secondary_color' => '#0f172a']);
+            $school->settings()->upsert([
+                ['school_id' => $school->id, 'key' => 'profile.name', 'value' => json_encode($school->name), 'is_sensitive' => false, 'created_at' => now(), 'updated_at' => now()],
+                ['school_id' => $school->id, 'key' => 'general.timezone', 'value' => json_encode($school->timezone), 'is_sensitive' => false, 'created_at' => now(), 'updated_at' => now()],
+                ['school_id' => $school->id, 'key' => 'general.currency', 'value' => json_encode($school->currency), 'is_sensitive' => false, 'created_at' => now(), 'updated_at' => now()],
+            ], ['school_id', 'key'], ['value', 'updated_at']);
             DB::table('school_subscriptions')->insert([
                 'school_id' => $school->id,
                 'tenant_id' => $tenant->id,
                 'plan_code' => 'starter',
                 'status' => 'active',
-                'limits' => json_encode($attributes['limits'] ?? ['students' => 500, 'users' => 25, 'branches' => 1]),
+                'limits' => json_encode($limits),
                 'starts_at' => now(),
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -83,6 +95,8 @@ class TenantProvisioningService
             $subscriptions = app(SubscriptionService::class);
             $subscriptions->provisionPending($tenant, $school);
             $subscriptions->activatePendingForTenant($tenant, false);
+            $tenant->features()->createMany(collect(['admissions', 'students', 'attendance', 'finance', 'marketplace'])->map(fn (string $feature): array => ['feature' => $feature, 'enabled' => true])->all());
+            TenantProvisioned::dispatch($tenant, $school);
 
             return $tenant;
         });

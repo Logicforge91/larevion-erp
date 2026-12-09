@@ -14,9 +14,14 @@ use App\Policies\TenantPolicy;
 use App\Support\TenantContext;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -28,6 +33,30 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Queue::createPayloadUsing(fn (string $connection, string $queue, array $payload): array => [
+            'tenant_id' => app(TenantContext::class)->id(),
+        ]);
+        Queue::before(function (JobProcessing $event): void {
+            $context = app(TenantContext::class);
+            $tenantId = $event->job->payload()['tenant_id'] ?? null;
+            $tenant = $tenantId ? Tenant::query()->findOrFail((int) $tenantId) : null;
+            $context->push();
+            if ($tenant) {
+                $context->set($tenant);
+            } else {
+                $context->clear();
+            }
+        });
+        $clearQueueTenantContext = function (): void {
+            app(TenantContext::class)->restore();
+        };
+        Queue::after(function (JobProcessed $event) use ($clearQueueTenantContext): void {
+            $clearQueueTenantContext();
+        });
+        Event::listen(JobExceptionOccurred::class, function (JobExceptionOccurred $event) use ($clearQueueTenantContext): void {
+            $clearQueueTenantContext();
+        });
+
         Event::listen(NotificationSent::class, function (NotificationSent $event): void {
             if ($event->notification instanceof StudentAbsenceNotification) {
                 DB::table('attendance_notification_logs')->where('id', $event->notification->notificationLogId)->update(['status' => 'sent', 'sent_at' => now(), 'updated_at' => now()]);
@@ -44,6 +73,14 @@ class AppServiceProvider extends ServiceProvider
         });
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(Student::class, StudentPolicy::class);
+        View::composer(['school-admin.partials.header', 'portal.partials.header'], function ($view): void {
+            $user = auth()->user();
+            $memberships = $user
+                ? $user->tenantMemberships()->where('status', 'active')->whereHas('tenant', fn ($query) => $query->where('status', 'active'))->with('tenant:id,name,slug,status')->get()
+                : collect();
+            $view->with('tenantMemberships', $memberships);
+            $view->with('selectedTenantId', session('tenant_id') ?? app(TenantContext::class)->id() ?? $user?->school?->tenant_id);
+        });
         foreach ([TenantMembership::class, TenantSetting::class, TenantFeature::class, TenantUsage::class] as $model) {
             $model::creating(function ($record): void {
                 if (! $record->tenant_id && app(TenantContext::class)->id()) {

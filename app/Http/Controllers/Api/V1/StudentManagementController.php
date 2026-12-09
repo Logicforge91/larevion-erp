@@ -16,6 +16,7 @@ use App\Services\StudentPromotionService;
 use App\Services\StudentService;
 use App\Services\StudentTransferService;
 use App\Services\SubscriptionService;
+use App\Services\TenantService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -155,7 +156,7 @@ class StudentManagementController extends Controller
         return response()->json(['data' => $student->documents()->get(['id', 'type', 'original_name', 'mime_type', 'size', 'expires_on', 'created_at'])]);
     }
 
-    public function uploadDocuments(Request $request, string $id, TenantContext $context, PermissionService $permissions): JsonResponse
+    public function uploadDocuments(Request $request, string $id, TenantContext $context, PermissionService $permissions, TenantService $tenantFiles): JsonResponse
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($id);
@@ -168,11 +169,11 @@ class StudentManagementController extends Controller
         ]);
         $storedPaths = [];
         try {
-            $records = DB::transaction(function () use ($data, $school, $student, $request, &$storedPaths): array {
+            $records = DB::transaction(function () use ($data, $school, $student, $request, $tenantFiles, &$storedPaths): array {
                 $records = [];
                 foreach ($data['documents'] as $item) {
                     $file = $item['file'];
-                    $path = $file->store("schools/{$school->id}/students/{$student->id}", 'local');
+                    $path = $file->store($tenantFiles->storagePathForSchool($school, 'students/'.$student->id), 'local');
                     $storedPaths[] = $path;
                     $records[] = $student->documents()->create([
                         'school_id' => $school->id,
