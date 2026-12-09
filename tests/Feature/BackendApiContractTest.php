@@ -13,7 +13,11 @@ class BackendApiContractTest extends TestCase
         foreach ([
             'api.students.index', 'api.students.store', 'api.admission-enquiries.index', 'api.admission-applications.index', 'api.academic.years',
             'api.academic.terms', 'api.academic.classes', 'api.academic.subjects', 'api.attendance.index',
-            'api.fee-invoices.index', 'api.reports.index', 'api.settings.index',
+            'api.fee-categories.index', 'api.fee-categories.store', 'api.fee-types.index', 'api.fee-types.store',
+            'api.fee-structures.index', 'api.fee-structures.store', 'api.fee-structures.assign', 'api.fee-invoices.generate',
+            'api.fee-invoices.index', 'api.students.fees', 'api.fee-discounts.store', 'api.scholarships.store',
+            'api.fees.outstanding', 'api.fees.collection-summary', 'api.fee-invoices.adjustments', 'api.fee-invoices.penalties', 'api.fee-invoices.cancel',
+            'api.reports.index', 'api.settings.index',
         ] as $name) {
             $route = Route::getRoutes()->getByName($name);
 

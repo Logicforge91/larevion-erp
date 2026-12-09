@@ -2,35 +2,30 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class MarketplaceTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
     public function test_marketplace_exposes_all_requested_pages(): void
     {
         $this->get('/marketplace')
             ->assertSuccessful()
             ->assertSee('School Store', false)
-            ->assertSee('Search school essentials', false)
-            ->assertSee('BACK TO SCHOOL', false)
-            ->assertSee('Everything for the academic year', false)
-            ->assertSee('School-approved books, uniforms and stationery.', false)
+            ->assertSee('SCHOOL MARKETPLACE', false)
+            ->assertSee('Available products', false)
+            ->assertSee('No products available', false)
             ->assertSee('Explore products', false)
-            ->assertSee('Books', false)
-            ->assertSee('Uniforms', false)
-            ->assertSee('Stationery', false)
-            ->assertSee('Bags', false)
-            ->assertSee('School essentials', false)
-            ->assertSee('Textbook bundle', false)
-            ->assertSee('₹1,499', false)
-            ->assertSee('School uniform', false)
-            ->assertSee('₹899', false)
-            ->assertSee('Stationery kit', false)
-            ->assertSee('₹399', false)
-            ->assertSee('School backpack', false)
-            ->assertSee('₹749', false)
-            ->assertSee('Sample product', false)
-            ->assertSee('Sample listings', false);
+            ->assertSee('School essentials', false);
 
         foreach ([
             'catalogue' => 'School-specific product catalogue',
@@ -58,25 +53,23 @@ class MarketplaceTest extends TestCase
             ->assertSee('Northbridge Academy · All branches', false)
             ->assertSee('Search products', false)
             ->assertSee('Categories', false)
-            ->assertSee('In stock', false)
-            ->assertSee('Grade 10 Physics Kit', false)
-            ->assertSee('Add', false);
+            ->assertSee('No products available', false);
 
-        $this->get('/marketplace/categories')->assertSee('Books &amp; learning', false)->assertSee('Science &amp; STEM', false)->assertSee('School-approved catalogue', false);
-        $this->get('/marketplace/vendor-storefront')->assertSee('LearnWell Supplies', false)->assertSee('Verified marketplace vendor', false)->assertSee('Follow vendor', false);
-        $this->get('/marketplace/product-details')->assertSee('Class eligibility', false)->assertSee('Delivery &amp; returns', false)->assertSee('Save to wishlist', false);
+        $this->get('/marketplace/categories')->assertSee('No categories available', false);
+        $this->get('/marketplace/vendor-storefront')->assertSee('Marketplace vendors', false)->assertSee('Vendor storefronts', false);
+        $this->get('/marketplace/product-details')->assertSee('No product selected', false)->assertSee('No listing', false);
     }
 
     public function test_marketplace_purchase_orders_returns_invoices_and_support_are_actionable(): void
     {
-        $this->get('/marketplace/cart')->assertSee('Order summary', false)->assertSee('Proceed to checkout', false)->assertSee('₹29,702', false);
-        $this->get('/marketplace/checkout')->assertSee('Delivery details', false)->assertSee('Payment method', false)->assertSee('Place order', false);
-        $this->get('/marketplace/payment-confirmation')->assertSee('Your order is confirmed', false)->assertSee('ORD-2026-2048', false)->assertSee('Track order', false);
-        $this->get('/marketplace/orders')->assertSee('ORD-2026-2048', false)->assertSee('Track order', false)->assertSee('Invoice', false);
-        $this->get('/marketplace/order-tracking')->assertSee('Delivery progress', false)->assertSee('Preparing', false)->assertSee('Order activity', false);
-        $this->get('/marketplace/returns')->assertSee('Create return or refund request', false)->assertSee('Return policy', false)->assertSee('Submit request', false);
-        $this->get('/marketplace/invoices')->assertSee('INV-2026-042', false)->assertSee('Download', false)->assertSee('Documented spend', false);
-        $this->get('/marketplace/support')->assertSee('How can we help?', false)->assertSee('Create support ticket', false)->assertSee('Open tickets', false);
+        $this->get('/marketplace/cart')->assertSee('Cart items (0)', false)->assertSee('Your cart is empty', false);
+        $this->get('/marketplace/checkout')->assertSee('Your cart is empty', false)->assertSee('Browse products', false);
+        $this->get('/marketplace/payment-confirmation')->assertSee('No marketplace activity available', false);
+        $this->get('/marketplace/orders')->assertSee('No orders found', false);
+        $this->get('/marketplace/order-tracking')->assertSee('No marketplace activity available', false);
+        $this->get('/marketplace/returns')->assertSee('No marketplace activity available', false);
+        $this->get('/marketplace/invoices')->assertSee('No invoices found', false);
+        $this->get('/marketplace/support')->assertSee('No marketplace activity available', false);
     }
 
     public function test_unknown_marketplace_screen_returns_not_found(): void

@@ -4,24 +4,29 @@ namespace App\Http\Controllers;
 
 use App\Models\AdmissionApplication;
 use App\Models\School;
+use App\Models\Student;
 use App\Support\SchoolWorkspace;
-use Throwable;
 use Illuminate\View\View;
+use Throwable;
 
 class DashboardController extends Controller
 {
-    public function __construct(private readonly SchoolWorkspace $workspace)
-    {
-    }
+    public function __construct(private readonly SchoolWorkspace $workspace) {}
 
     public function index(): View
     {
         $school = $this->workspace->current();
-        $schools = collect();
+        $recentSchools = collect();
+        $schoolCount = 0;
+        $activeSchools = 0;
+        $studentCount = 0;
         $pendingApprovals = 0;
 
         try {
-            $schools = School::query()->withCount('students')->latest('id')->get();
+            $schoolCount = School::query()->count();
+            $activeSchools = School::query()->whereIn('status', ['active', 'approved'])->count();
+            $studentCount = Student::query()->whereNotNull('school_id')->count();
+            $recentSchools = School::query()->withCount('students')->latest('id')->limit(5)->get();
             $pendingApprovals = AdmissionApplication::query()->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
         } catch (Throwable) {
             // Keep the dashboard available while the database is unavailable.
@@ -29,13 +34,13 @@ class DashboardController extends Controller
 
         return view('welcome', [
             'school' => $school,
-            'schoolCount' => $schools->count(),
-            'activeSchools' => $schools->whereIn('status', ['active', 'approved'])->count(),
-            'studentCount' => $schools->sum('students_count'),
+            'schoolCount' => $schoolCount,
+            'activeSchools' => $activeSchools,
+            'studentCount' => $studentCount,
             'activeVendors' => 0,
             'monthlyRevenue' => 0,
             'pendingApprovals' => $pendingApprovals,
-            'recentSchools' => $schools->take(5),
+            'recentSchools' => $recentSchools,
             'portals' => $this->portals(),
         ]);
     }

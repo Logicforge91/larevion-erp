@@ -100,6 +100,51 @@ class School extends Model
         return $this->hasMany(FeeInvoice::class);
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function paymentGatewayAccounts(): HasMany
+    {
+        return $this->hasMany(PaymentGatewayAccount::class);
+    }
+
+    public function refundRequests(): HasMany
+    {
+        return $this->hasMany(RefundRequest::class);
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
+    public function paymentReconciliations(): HasMany
+    {
+        return $this->hasMany(PaymentReconciliation::class);
+    }
+
+    public function feeCategories(): HasMany
+    {
+        return $this->hasMany(FeeCategory::class);
+    }
+
+    public function feeTypes(): HasMany
+    {
+        return $this->hasMany(FeeType::class);
+    }
+
+    public function feeStructures(): HasMany
+    {
+        return $this->hasMany(FeeStructure::class);
+    }
+
+    public function scholarships(): HasMany
+    {
+        return $this->hasMany(Scholarship::class);
+    }
+
     public function marketplaceOrders(): HasMany
     {
         return $this->hasMany(MarketplaceOrder::class);

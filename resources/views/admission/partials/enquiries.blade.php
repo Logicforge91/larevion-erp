@@ -2,6 +2,10 @@
     <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><strong>Enquiries</strong></div>
     <section class="page-heading admission-page-heading"><div><div class="eyebrow"><i></i> Admission management</div><h1>Enquiry list</h1><p>Capture every prospective family and keep follow-ups visible to the whole admissions team.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-export-admission>Export</button><a class="btn btn-primary" href="{{ route('school-admin.admissions.enquiries.create') }}"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Create enquiry</a></div></section>
 
+    @if (session('status'))
+        <div class="vendor-success-notice" role="status">{{ session('status') }}</div>
+    @endif
+
     <section class="module-card admission-list-card">
         <div class="module-toolbar"><label class="listing-search" for="enquiry-search"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"/></svg><input id="enquiry-search" type="search" placeholder="Search name, phone or email" data-admission-search><kbd>/</kbd></label><div class="module-toolbar__actions"><select class="module-select" data-admission-filter="class"><option value="">All classes</option>@foreach ($classOptions as $class)<option>{{ $class }}</option>@endforeach</select><select class="module-select" data-admission-filter="status"><option value="">All follow-up statuses</option><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="follow-up-due">Follow-up due</option></select><button class="ui-button ui-button--outline" type="button" data-columns-toggle>Columns</button></div></div>
         <div class="module-meta"><strong><span data-visible-count>{{ count($enquiries) }}</span> enquiries</strong><span>Last updated a few seconds ago</span></div>

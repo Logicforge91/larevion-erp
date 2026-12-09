@@ -6,9 +6,13 @@ use App\Models\AcademicClass;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionEnquiry;
 use App\Models\School;
+use App\Services\SchoolAdmin\AuditService;
 use App\Support\AdmissionFormConfiguration;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AdmissionController extends Controller
@@ -37,6 +41,40 @@ class AdmissionController extends Controller
     public function createEnquiry(): View
     {
         return $this->render('create-enquiry');
+    }
+
+    public function storeEnquiry(Request $request, AuditService $audit): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        abort_unless($school->exists, 422, 'Select an active school workspace before saving an enquiry.');
+
+        $data = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
+            'guardian_contact' => ['required', 'string', 'max:80'],
+            'class_name' => ['required', 'string', 'max:80'],
+            'source' => ['required', 'string', 'max:50'],
+            'follow_up_at' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $enquiry = DB::transaction(function () use ($school, $data): AdmissionEnquiry {
+            return $school->admissionEnquiries()->create([
+                'name' => trim($data['first_name'].' '.($data['last_name'] ?? '')),
+                'contact' => $data['guardian_contact'],
+                'class_name' => $data['class_name'],
+                'source' => $data['source'],
+                'follow_up_at' => $data['follow_up_at'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'status' => 'new',
+            ]);
+        });
+
+        $audit->record($school, 'admission_enquiry.created', AdmissionEnquiry::class, $enquiry->getKey());
+
+        return redirect()
+            ->route('school-admin.admissions.screen', ['screen' => 'enquiries'])
+            ->with('status', 'Enquiry saved to the admissions queue.');
     }
 
     public function details(string $application): View

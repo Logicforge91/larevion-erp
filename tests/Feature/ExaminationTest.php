@@ -2,12 +2,24 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExaminationTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
     public function test_examination_workflow_screens_are_route_backed(): void
     {
+        $this->signInAs('school_admin');
+
         $screens = [
             'dashboard' => 'Exam dashboard',
             'create' => 'Create examination',
@@ -32,6 +44,8 @@ class ExaminationTest extends TestCase
 
     public function test_examination_screens_expose_the_requested_workflows(): void
     {
+        $this->signInAs('school_admin');
+
         $this->get('/school-admin/examinations/dashboard')
             ->assertSee('Upcoming exams', false)
             ->assertSee('Pending marks', false)
@@ -39,7 +53,7 @@ class ExaminationTest extends TestCase
 
         $this->get('/school-admin/examinations/create')
             ->assertSee('Exam name', false)
-            ->assertSee('Setup checklist', false);
+            ->assertSee('Assessment details', false);
 
         $this->get('/school-admin/examinations/timetable')
             ->assertSee('Scheduled papers', false)
@@ -52,7 +66,7 @@ class ExaminationTest extends TestCase
 
         $this->get('/school-admin/examinations/grades')
             ->assertSee('Grade points', false)
-            ->assertSee('0–49', false);
+            ->assertSee('No grading bands configured.', false);
 
         $this->get('/school-admin/examinations/verification')
             ->assertSee('Pending review', false)
@@ -64,7 +78,7 @@ class ExaminationTest extends TestCase
             ->assertSee('Publish results', false);
 
         $this->get('/school-admin/examinations/report-card')
-            ->assertSee('Northbridge Academy', false)
+            ->assertSee('No student selected', false)
             ->assertSee('Principal’s remark', false)
             ->assertSee('Download PDF', false);
 

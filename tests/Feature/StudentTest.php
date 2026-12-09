@@ -2,12 +2,24 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class StudentTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
     public function test_student_management_screens_render(): void
     {
+        $this->signInAs('school_admin');
+
         $screens = [
             [route('school-admin.students.index'), 'Students'],
             [route('school-admin.students.create'), 'Add Student'],
@@ -25,6 +37,8 @@ class StudentTest extends TestCase
 
     public function test_student_list_contains_the_six_demo_records_and_filters(): void
     {
+        $this->signInAs('school_admin');
+
         $response = $this->get(route('school-admin.students.index'));
 
         $response->assertSuccessful();
@@ -35,6 +49,8 @@ class StudentTest extends TestCase
 
     public function test_student_profile_exposes_all_requested_tabs(): void
     {
+        $this->signInAs('school_admin');
+
         $response = $this->get(route('school-admin.students.show', ['admissionNumber' => 'ADM-001']));
 
         $response->assertSuccessful();

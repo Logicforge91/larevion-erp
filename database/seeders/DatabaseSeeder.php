@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
+use App\Models\Vendor;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -46,16 +47,28 @@ class DatabaseSeeder extends Seeder
         ]);
         $user->update(['school_id' => $school->id, 'role' => 'school_admin']);
 
-        foreach (config('portals.demo_credentials', []) as $role => $credentials) {
+        foreach (config('portals.demo_credentials', []) as $moduleKey => $credentials) {
+            $module = config('portals.modules.'.$moduleKey, []);
+            $role = is_array($module) ? ($module['role'] ?? $moduleKey) : $moduleKey;
+            $label = is_array($module) ? ($module['label'] ?? ucfirst($moduleKey)) : ucfirst($moduleKey);
             $demoUser = User::query()->firstOrNew(['email' => $credentials['email']]);
             $demoUser->forceFill([
-                'name' => ucfirst($role).' Demo',
+                'name' => $label.' Demo',
                 'email_verified_at' => now(),
                 'password' => $credentials['password'],
-                'school_id' => $school->id,
+                'school_id' => in_array($role, ['super_admin', 'vendor'], true) ? null : $school->id,
                 'role' => $role,
                 'is_active' => true,
             ])->save();
+
+            if ($role === 'vendor') {
+                Vendor::updateOrCreate(['user_id' => $demoUser->id], [
+                    'business_name' => 'Larevion Demo Supplies',
+                    'slug' => 'larevion-demo-supplies',
+                    'email' => $credentials['email'],
+                    'status' => 'active',
+                ]);
+            }
         }
 
         foreach ([

@@ -112,7 +112,6 @@
         }));
 
         document.querySelector('[data-print-receipt]')?.addEventListener('click', () => window.print());
-        document.querySelector('[data-save-enquiry]')?.addEventListener('click', () => toast('Enquiry saved to the admissions queue', 'success'));
         document.querySelector('[data-approve-admission]')?.addEventListener('click', () => toast('Application approved and family notified', 'success'));
         document.querySelector('[data-reject-admission]')?.addEventListener('click', () => toast('Application marked for follow-up', 'information'));
     })();

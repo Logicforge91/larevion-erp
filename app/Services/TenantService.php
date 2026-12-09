@@ -28,7 +28,15 @@ class TenantService
     public function export(Tenant $tenant): StreamedResponse
     {
         $schoolIds = $tenant->schools()->pluck('id');
-        $schoolTables = ['branches', 'academic_years', 'academic_terms', 'academic_classes', 'academic_sections', 'subjects', 'subject_allocations', 'students', 'admission_applications', 'admission_enquiries', 'attendance_records', 'attendance_sessions', 'student_attendance', 'employee_attendance', 'attendance_corrections', 'attendance_policies', 'leave_applications', 'attendance_notification_logs', 'fee_invoices', 'fee_transactions', 'school_settings', 'audit_logs', 'marketplace_orders'];
+        $schoolTables = [
+            'branches', 'academic_years', 'academic_terms', 'academic_classes', 'academic_sections', 'subjects', 'subject_allocations',
+            'students', 'admission_applications', 'admission_enquiries', 'attendance_records', 'attendance_sessions', 'student_attendance',
+            'employee_attendance', 'attendance_corrections', 'attendance_policies', 'leave_applications', 'attendance_notification_logs',
+            'fee_categories', 'fee_types', 'fee_structures', 'fee_structure_items', 'fee_installments', 'student_fee_assignments',
+            'fee_invoices', 'fee_invoice_items', 'fee_transactions', 'fee_discounts', 'scholarships', 'fee_adjustments', 'fee_penalties',
+            'fee_credit_notes', 'payment_gateway_accounts', 'payments', 'payment_attempts', 'payment_transactions', 'payment_allocations',
+            'payment_webhook_events', 'payment_receipts', 'refund_requests', 'refunds', 'payment_reconciliations', 'school_settings', 'audit_logs', 'marketplace_orders',
+        ];
 
         return response()->streamDownload(function () use ($schoolIds, $schoolTables, $tenant): void {
             $data = [];

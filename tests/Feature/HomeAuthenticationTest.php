@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -99,6 +100,39 @@ class HomeAuthenticationTest extends TestCase
             ->assertSee('value="student.demo@larevion.test"', false)
             ->assertSee('value="Student@12345"', false)
             ->assertDontSee('Change module', false);
+    }
+
+    public function test_every_web_module_displays_its_local_demo_credentials(): void
+    {
+        foreach (array_keys(config('portals.modules')) as $module) {
+            $credentials = config('portals.demo_credentials.'.$module);
+
+            $this->get(route('module.login', ['module' => $module]))
+                ->assertOk()
+                ->assertSee('Demo credentials')
+                ->assertSee($credentials['email'])
+                ->assertSee($credentials['password']);
+        }
+    }
+
+    public function test_seeded_demo_credentials_can_sign_in_to_every_web_module(): void
+    {
+        $this->seed();
+
+        foreach (config('portals.modules') as $module => $moduleConfig) {
+            $credentials = config('portals.demo_credentials.'.$module);
+            $user = User::query()->where('email', $credentials['email'])->firstOrFail();
+
+            $this->post(route('module.login.store', ['module' => $module]), [
+                'email' => $credentials['email'],
+                'password' => $credentials['password'],
+            ])->assertRedirect(route($moduleConfig['route']));
+
+            $this->assertAuthenticatedAs($user);
+            $this->assertTrue(Hash::check($credentials['password'], $user->password));
+
+            $this->post(route('account.logout'))->assertRedirect(route('login'));
+        }
     }
 
     public function test_login_rejects_a_user_from_the_wrong_selected_module(): void

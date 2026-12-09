@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\SchoolAdmin\AcademicController as ApiAcademicContro
 use App\Http\Controllers\Api\SchoolAdmin\AdmissionController as ApiAdmissionController;
 use App\Http\Controllers\Api\SchoolAdmin\AdmissionEnquiryController as ApiAdmissionEnquiryController;
 use App\Http\Controllers\Api\SchoolAdmin\AttendanceController as ApiAttendanceController;
+use App\Http\Controllers\Api\SchoolAdmin\FeeManagementController as ApiFeeManagementController;
 use App\Http\Controllers\Api\SchoolAdmin\FinanceController as ApiFinanceController;
 use App\Http\Controllers\Api\SchoolAdmin\ReportController as ApiReportController;
 use App\Http\Controllers\Api\SchoolAdmin\SettingsController as ApiSettingsController;
@@ -498,6 +499,7 @@ Route::middleware(['auth', 'role:school_admin,super_admin'])->group(function ():
     Route::get('/school-admin/admissions', [AdmissionController::class, 'index'])->name('school-admin.admissions.index');
     Route::get('/school-admin/admissions/create', [AdmissionController::class, 'create'])->name('school-admin.admissions.create');
     Route::get('/school-admin/admissions/enquiries/create', [AdmissionController::class, 'createEnquiry'])->name('school-admin.admissions.enquiries.create');
+    Route::post('/school-admin/admissions/enquiries', [AdmissionController::class, 'storeEnquiry'])->name('school-admin.admissions.enquiries.store');
     Route::get('/school-admin/admissions/applications/{application}', [AdmissionController::class, 'details'])->name('school-admin.admissions.details');
     Route::get('/school-admin/admissions/receipts/{application}', [AdmissionController::class, 'receipt'])->name('school-admin.admissions.receipt');
     Route::get('/school-admin/admissions/{screen}', [AdmissionController::class, 'show'])->whereIn('screen', [
@@ -590,11 +592,27 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
     Route::post('attendance/{attendance}/approve', [ApiAttendanceController::class, 'approve'])->middleware(['permission:attendance.approve', 'subscription.feature:attendance'])->whereNumber('attendance')->name('api.attendance.approve');
     Route::delete('attendance/{attendance}', [ApiAttendanceController::class, 'destroy'])->middleware(['permission:attendance.correct', 'subscription.feature:attendance'])->whereNumber('attendance')->name('api.attendance.destroy');
 
+    Route::get('fee-categories', [ApiFeeManagementController::class, 'categories'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.fee-categories.index');
+    Route::post('fee-categories', [ApiFeeManagementController::class, 'storeCategory'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.fee-categories.store');
+    Route::get('fee-types', [ApiFeeManagementController::class, 'types'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.fee-types.index');
+    Route::post('fee-types', [ApiFeeManagementController::class, 'storeType'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.fee-types.store');
+    Route::get('fee-structures', [ApiFeeManagementController::class, 'structures'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.fee-structures.index');
+    Route::post('fee-structures', [ApiFeeManagementController::class, 'storeStructure'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.fee-structures.store');
+    Route::post('fee-structures/{structure}/assign', [ApiFeeManagementController::class, 'assign'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->whereNumber('structure')->name('api.fee-structures.assign');
+    Route::post('fee-invoices/generate', [ApiFeeManagementController::class, 'generateInvoice'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.fee-invoices.generate');
+    Route::get('students/{student}/fees', [ApiFeeManagementController::class, 'studentFees'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->whereNumber('student')->name('api.students.fees');
+    Route::post('fee-discounts', [ApiFeeManagementController::class, 'storeDiscount'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.fee-discounts.store');
+    Route::post('scholarships', [ApiFeeManagementController::class, 'storeScholarship'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.scholarships.store');
+    Route::get('fees/outstanding', [ApiFeeManagementController::class, 'outstanding'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.fees.outstanding');
+    Route::get('fees/collection-summary', [ApiFeeManagementController::class, 'collectionSummary'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.fees.collection-summary');
     Route::get('fee-invoices', [ApiFinanceController::class, 'index'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.fee-invoices.index');
     Route::post('fee-invoices', [ApiFinanceController::class, 'store'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.fee-invoices.store');
     Route::get('fee-invoices/{invoice}', [ApiFinanceController::class, 'show'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.show');
-    Route::put('fee-invoices/{invoice}', [ApiFinanceController::class, 'update'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.update');
+    Route::put('fee-invoices/{invoice}', [ApiFinanceController::class, 'update'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.update');
     Route::post('fee-invoices/{invoice}/payments', [ApiFinanceController::class, 'payment'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.payment');
+    Route::post('fee-invoices/{invoice}/adjustments', [ApiFeeManagementController::class, 'storeAdjustment'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.adjustments');
+    Route::post('fee-invoices/{invoice}/penalties', [ApiFeeManagementController::class, 'storePenalty'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.penalties');
+    Route::post('fee-invoices/{invoice}/cancel', [ApiFeeManagementController::class, 'cancelInvoice'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.cancel');
 
     Route::get('reports', [ApiReportController::class, 'index'])->middleware('permission:reports.view')->name('api.reports.index');
     Route::get('reports/{category}', [ApiReportController::class, 'show'])->middleware('permission:reports.view')->whereIn('category', ReportService::CATEGORIES)->name('api.reports.show');

@@ -16,8 +16,8 @@
         $selectedRole = $selectedModule['role'] ?? null;
         $isFixedPortal = in_array($selectedRole, ['student', 'parent'], true);
         $isVendorPortal = $selectedModuleKey === 'vendor';
-        $demoCredentials = $isFixedPortal && app()->environment(['local', 'testing'])
-            ? config('portals.demo_credentials.'.$selectedRole)
+        $demoCredentials = $selectedModule && app()->environment(['local', 'testing'])
+            ? config('portals.demo_credentials.'.$selectedModuleKey)
             : null;
         $intended = request()->query('intended');
         $loginAction = $module
@@ -47,7 +47,15 @@
             <label><span><input type="checkbox" name="remember" value="1"> Keep me signed in</span></label>
             <button class="ui-button ui-button--primary" type="submit">Sign in</button>
         </form>
-        <div class="account-auth-meta"><a class="account-auth-link" href="{{ $registerUrl }}">Create {{ $selectedModule['label'] ?? 'an account' }}</a>@if ($module && ! $isFixedPortal && ! $isVendorPortal)<a class="account-auth-link" href="{{ route('register') }}">Registration options</a>@endif@if (! $isVendorPortal)<a class="account-auth-link" href="{{ route('module.login', ['module' => 'vendor']) }}">Vendor sign in</a>@endif</div>
+        <div class="account-auth-meta">
+            <a class="account-auth-link" href="{{ $registerUrl }}">Create {{ $selectedModule['label'] ?? 'an account' }}</a>
+            @if ($module && ! $isFixedPortal && ! $isVendorPortal)
+                <a class="account-auth-link" href="{{ route('register') }}">Registration options</a>
+            @endif
+            @if (! $isVendorPortal)
+                <a class="account-auth-link" href="{{ route('module.login', ['module' => 'vendor']) }}">Vendor sign in</a>
+            @endif
+        </div>
     </main>
     @if (! $module)
         <script>
