@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicClass;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionEnquiry;
-use App\Models\AcademicClass;
 use App\Models\School;
 use App\Support\AdmissionFormConfiguration;
 use App\Support\SchoolAdminNavigation;
@@ -17,8 +17,7 @@ class AdmissionController extends Controller
         private readonly SchoolAdminNavigation $navigation,
         private readonly AdmissionFormConfiguration $formConfiguration,
         private readonly SchoolWorkspace $workspace,
-    ) {
-    }
+    ) {}
 
     public function index(): View
     {
@@ -59,7 +58,7 @@ class AdmissionController extends Controller
             'screen' => $screen,
             'activeSidebarKey' => 'admission',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
-            'formSections' => $this->formConfiguration->sections(),
+            'formSections' => $this->formConfiguration->sections($school),
             'metrics' => $this->metrics($school),
             'enquiries' => $this->enquiries($school),
             'applications' => $this->applications($school),

@@ -28,7 +28,7 @@ class TenantService
     public function export(Tenant $tenant): StreamedResponse
     {
         $schoolIds = $tenant->schools()->pluck('id');
-        $schoolTables = ['branches', 'academic_years', 'academic_terms', 'academic_classes', 'academic_sections', 'subjects', 'subject_allocations', 'students', 'admission_applications', 'admission_enquiries', 'attendance_records', 'fee_invoices', 'fee_transactions', 'school_settings', 'audit_logs', 'marketplace_orders'];
+        $schoolTables = ['branches', 'academic_years', 'academic_terms', 'academic_classes', 'academic_sections', 'subjects', 'subject_allocations', 'students', 'admission_applications', 'admission_enquiries', 'attendance_records', 'attendance_sessions', 'student_attendance', 'employee_attendance', 'attendance_corrections', 'attendance_policies', 'leave_applications', 'attendance_notification_logs', 'fee_invoices', 'fee_transactions', 'school_settings', 'audit_logs', 'marketplace_orders'];
 
         return response()->streamDownload(function () use ($schoolIds, $schoolTables, $tenant): void {
             $data = [];

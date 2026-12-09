@@ -30,4 +30,14 @@ class AcademicClass extends Model
     {
         return $this->hasMany(AcademicSection::class);
     }
+
+    public function subjectAllocations(): HasMany
+    {
+        return $this->hasMany(SubjectAllocation::class);
+    }
+
+    public function timetableEntries(): HasMany
+    {
+        return $this->hasMany(TimetableEntry::class);
+    }
 }

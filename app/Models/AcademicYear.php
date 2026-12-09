@@ -14,11 +14,11 @@ class AcademicYear extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['school_id', 'name', 'starts_on', 'ends_on', 'is_current'];
+    protected $fillable = ['school_id', 'name', 'starts_on', 'ends_on', 'is_current', 'status', 'closed_at'];
 
     protected function casts(): array
     {
-        return ['starts_on' => 'date', 'ends_on' => 'date', 'is_current' => 'boolean'];
+        return ['starts_on' => 'date', 'ends_on' => 'date', 'is_current' => 'boolean', 'closed_at' => 'datetime'];
     }
 
     public function school(): BelongsTo
