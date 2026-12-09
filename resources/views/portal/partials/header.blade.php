@@ -11,6 +11,7 @@
         <span><small>{{ $portal['school'] }}</small><strong>{{ $portal['portalLabel'] }}</strong></span>
     </div>
     <div class="portal-header-actions">
+        <x-tenant-switcher :tenant-memberships="$tenantMemberships" :selected-tenant-id="$selectedTenantId" />
         @if ($role === 'parent' && $linkedStudents->count() > 1)
             <form class="portal-child-switcher" method="GET" action="{{ request()->url() }}">
                 <label for="portal-student-switcher">Student</label>

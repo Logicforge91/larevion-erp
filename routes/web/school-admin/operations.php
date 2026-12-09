@@ -3,7 +3,7 @@
 use App\Http\Controllers\OperationsController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:school_admin,super_admin,principal,accountant,hr'])->group(function (): void {
+Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin,super_admin,principal,accountant,hr'])->group(function (): void {
     Route::get('/school-admin/modules/settings/users', [OperationsController::class, 'show'])
         ->middleware('auth')
         ->defaults('module', 'settings')

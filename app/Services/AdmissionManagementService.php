@@ -24,7 +24,10 @@ use Throwable;
 
 class AdmissionManagementService
 {
-    public function __construct(private readonly AdmissionFormConfiguration $formConfiguration) {}
+    public function __construct(
+        private readonly AdmissionFormConfiguration $formConfiguration,
+        private readonly TenantService $tenantService,
+    ) {}
 
     public function createApplication(School $school, array $attributes, User $actor): AdmissionApplication
     {
@@ -390,12 +393,16 @@ class AdmissionManagementService
 
     private function storeDocuments(AdmissionApplication $application, array $documents, array &$storedPaths): void
     {
+        $storagePath = $this->tenantService->storagePathForSchool(
+            $application->school()->firstOrFail(),
+            'admissions/'.$application->getKey(),
+        );
         foreach ($documents as $document) {
             $file = $document['file'] ?? null;
             if (! $file instanceof UploadedFile) {
                 continue;
             }
-            $path = $file->store("schools/{$application->school_id}/admissions/{$application->id}", 'local');
+            $path = $file->store($storagePath, 'local');
             $storedPaths[] = $path;
             $application->applicationDocuments()->create([
                 'school_id' => $application->school_id,

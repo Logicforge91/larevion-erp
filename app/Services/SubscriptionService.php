@@ -214,6 +214,11 @@ class SubscriptionService
 
     public function featureEnabled(Tenant $tenant, string $feature): bool
     {
+        $tenantFeatureEnabled = $tenant->features()->where('feature', $feature)->value('enabled');
+        if ($tenantFeatureEnabled !== null && ! (bool) $tenantFeatureEnabled) {
+            return false;
+        }
+
         $subscription = Subscription::query()->where('tenant_id', $tenant->id)->whereIn('status', ['trialing', 'active', 'grace_period'])->with('plan.features')->latest()->first();
 
         return $subscription?->plan->features->contains(fn ($item): bool => $item->feature === $feature && $item->enabled) ?? false;

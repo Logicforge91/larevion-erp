@@ -19,6 +19,9 @@ class EnsureTenantMembershipMiddleware
         $context = app(TenantContext::class);
         $user = $request->user();
         $tenantId = $context->id();
+        if ($user?->role === 'super_admin') {
+            return $next($request);
+        }
         abort_unless($user && $tenantId && $user->tenantMemberships()->where('tenant_id', $tenantId)->where('status', 'active')->exists(), 403, 'You are not an active member of this workspace.');
 
         return $next($request);

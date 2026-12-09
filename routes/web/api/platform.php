@@ -42,7 +42,7 @@ Route::prefix('api/v1')->group(function (): void {
             Route::post('/mfa/enable', [AuthController::class, 'enableMfa']);
             Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:3,1');
             Route::post('/invitations', [AuthController::class, 'invite']);
-            Route::post('/switch-tenant', [AuthController::class, 'switchTenant']);
+            Route::post('/switch-tenant', [AuthController::class, 'switchTenant'])->name('api.auth.switch-tenant');
         });
     });
     Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
@@ -63,6 +63,7 @@ Route::prefix('api/v1')->group(function (): void {
         Route::patch('/{tenant}', [TenantController::class, 'update']);
         Route::post('/{tenant}/activate', [TenantController::class, 'activate']);
         Route::post('/{tenant}/suspend', [TenantController::class, 'suspend']);
+        Route::post('/{tenant}/domains/{domain}/verify', [TenantController::class, 'verifyDomain'])->whereNumber(['tenant', 'domain']);
         Route::post('/{tenant}/terminate', [TenantController::class, 'terminate']);
         Route::get('/{tenant}/export', [TenantController::class, 'export']);
     });

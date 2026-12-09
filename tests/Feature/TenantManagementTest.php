@@ -2,12 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Models\PlanFeature;
 use App\Models\School;
+use App\Models\Subscription;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
+use App\Models\TenantDomain;
 use App\Models\TenantMembership;
 use App\Models\User;
+use App\Services\SubscriptionService;
+use App\Services\TenantProvisioningService;
+use App\Services\TenantResolver;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Tests\TestCase;
 
 class TenantManagementTest extends TestCase
@@ -28,6 +36,103 @@ class TenantManagementTest extends TestCase
         $school = School::query()->create(['name' => 'Lake School', 'slug' => 'lake-school']);
         $user = User::factory()->create(['school_id' => $school->id, 'role' => 'school_admin']);
         $this->actingAs($user)->getJson('/api/v1/platform/tenants')->assertForbidden();
+    }
+
+    public function test_workspace_switch_rejects_a_user_without_an_active_membership(): void
+    {
+        $tenant = Tenant::query()->create(['name' => 'Private Workspace', 'slug' => 'private-workspace', 'status' => 'active']);
+        $user = User::factory()->create(['role' => 'school_admin']);
+
+        $this->actingAs($user)
+            ->postJson('/api/v1/auth/switch-tenant', ['tenant_id' => $tenant->id])
+            ->assertForbidden();
+    }
+
+    public function test_tenant_resolution_ignores_unverified_domains(): void
+    {
+        $tenant = Tenant::query()->create(['name' => 'Domain Workspace', 'slug' => 'domain-workspace', 'status' => 'active']);
+        $domain = TenantDomain::query()->create(['tenant_id' => $tenant->id, 'domain' => 'school.example.com']);
+        $request = Request::create('https://school.example.com');
+        $resolver = app(TenantResolver::class);
+
+        $this->assertNull($resolver->resolve($request));
+
+        $domain->update(['verified_at' => now()]);
+
+        $this->assertSame($tenant->id, $resolver->resolve($request)?->id);
+    }
+
+    public function test_platform_admin_can_filter_tenants_by_status(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        Tenant::query()->create(['name' => 'Active Workspace', 'slug' => 'active-workspace', 'status' => 'active']);
+        Tenant::query()->create(['name' => 'Paused Workspace', 'slug' => 'paused-workspace', 'status' => 'suspended']);
+
+        $this->actingAs($admin)->getJson('/api/v1/platform/tenants?status=suspended')
+            ->assertOk()
+            ->assertJsonPath('data.0.slug', 'paused-workspace');
+    }
+
+    public function test_suspending_a_tenant_keeps_its_school_and_membership_records(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $school = School::query()->create(['name' => 'Retained School', 'slug' => 'retained-school']);
+        $tenant = Tenant::query()->create(['name' => 'Retained School', 'slug' => 'retained-school', 'status' => 'active']);
+        $school->update(['tenant_id' => $tenant->id]);
+        $member = User::factory()->create(['school_id' => $school->id, 'role' => 'school_admin']);
+        TenantMembership::query()->create(['tenant_id' => $tenant->id, 'user_id' => $member->id, 'role' => 'school_admin', 'status' => 'active']);
+
+        $this->actingAs($admin)
+            ->postJson('/api/v1/platform/tenants/'.$tenant->id.'/suspend', ['reason' => 'Billing review'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'suspended')
+            ->assertJsonPath('data.suspension_reason', 'Billing review');
+
+        $this->assertDatabaseHas('schools', ['id' => $school->id, 'tenant_id' => $tenant->id]);
+        $this->assertDatabaseHas('tenant_memberships', ['tenant_id' => $tenant->id, 'user_id' => $member->id]);
+    }
+
+    public function test_approved_school_provisioning_is_safe_to_retry(): void
+    {
+        $school = School::query()->create(['name' => 'Retry School', 'slug' => 'retry-school', 'status' => 'pending']);
+        $school->documents()->create([
+            'document_type' => 'registration',
+            'disk' => 'local',
+            'path' => 'school-applications/registration.pdf',
+            'original_name' => 'registration.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 128,
+            'status' => 'verified',
+        ]);
+        $provisioning = app(TenantProvisioningService::class);
+
+        $firstTenant = $provisioning->provisionApprovedSchool($school);
+        $retriedTenant = $provisioning->provisionApprovedSchool($school);
+
+        $this->assertSame($firstTenant->id, $retriedTenant->id);
+        $this->assertDatabaseCount('tenants', 1);
+        $this->assertDatabaseCount('tenant_features', 5);
+    }
+
+    public function test_a_disabled_tenant_feature_cannot_override_plan_access(): void
+    {
+        $tenant = Tenant::query()->create(['name' => 'Feature Workspace', 'slug' => 'feature-workspace', 'status' => 'active']);
+        $school = School::query()->create(['tenant_id' => $tenant->id, 'name' => 'Feature School', 'slug' => 'feature-school']);
+        $plan = SubscriptionPlan::query()->where('code', 'starter')->firstOrFail();
+        PlanFeature::query()->updateOrCreate(
+            ['subscription_plan_id' => $plan->id, 'feature' => 'attendance'],
+            ['enabled' => true],
+        );
+        Subscription::query()->create([
+            'tenant_id' => $tenant->id,
+            'school_id' => $school->id,
+            'subscription_plan_id' => $plan->id,
+            'billing_interval' => 'monthly',
+            'status' => 'active',
+        ]);
+        $tenant->features()->create(['feature' => 'attendance', 'enabled' => false]);
+
+        $this->assertFalse(app(SubscriptionService::class)->featureEnabled($tenant, 'attendance'));
     }
 
     public function test_tenant_settings_use_resolved_membership_and_ignore_query_tenant_id(): void

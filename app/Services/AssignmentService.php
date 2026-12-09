@@ -23,7 +23,10 @@ use Illuminate\Validation\ValidationException;
 
 class AssignmentService
 {
-    public function __construct(private readonly AuditService $auditService) {}
+    public function __construct(
+        private readonly AuditService $auditService,
+        private readonly TenantService $tenantService,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $filters
@@ -174,7 +177,7 @@ class AssignmentService
         }
 
         return collect($files)->map(function (UploadedFile $file) use ($school, $assignment, $actor, $submissionId): AssignmentAttachment {
-            $path = $file->store("schools/{$school->getKey()}/assignments/{$assignment->getKey()}", 'local');
+            $path = $file->store($this->tenantService->storagePathForSchool($school, 'assignments/'.$assignment->getKey()), 'local');
             $attachment = AssignmentAttachment::query()->create([
                 'tenant_id' => $school->tenant_id,
                 'school_id' => $school->getKey(),

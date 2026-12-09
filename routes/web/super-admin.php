@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\SuperAdminController;
+use App\Http\Controllers\TenantDirectoryController;
 use App\Http\Controllers\VendorController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,8 +13,16 @@ Route::post('/super-admin/vendor-school-assignments/{assignment}/reject', [Vendo
     ->middleware(['auth', 'role:super_admin'])
     ->name('super-admin.vendor-school-assignments.reject');
 
+Route::middleware(['auth', 'role:super_admin'])->group(function (): void {
+    Route::post('/super-admin/tenants', [TenantDirectoryController::class, 'store'])->name('super-admin.tenants.store');
+    Route::patch('/super-admin/tenants/{tenant}', [TenantDirectoryController::class, 'update'])->name('super-admin.tenants.update');
+    Route::post('/super-admin/tenants/{tenant}/domains/{domain}/verify', [TenantDirectoryController::class, 'verifyDomain'])->whereNumber(['tenant', 'domain'])->name('super-admin.tenants.domains.verify');
+    Route::post('/super-admin/tenants/{tenant}/activate', [TenantDirectoryController::class, 'activate'])->name('super-admin.tenants.activate');
+    Route::post('/super-admin/tenants/{tenant}/suspend', [TenantDirectoryController::class, 'suspend'])->name('super-admin.tenants.suspend');
+});
+
 Route::get('/super-admin/{module}', [SuperAdminController::class, 'show'])->middleware(['auth', 'role:super_admin'])->whereIn('module', [
-    'create-school', 'school-details', 'branches', 'school-approvals', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
+    'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
     'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
     'users', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
 ])->name('super-admin.module');
