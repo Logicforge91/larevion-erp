@@ -64,6 +64,8 @@ class TenantManagementTest extends TestCase
         User::factory()->create(['school_id' => $schoolTwo->id, 'role' => 'school_admin']);
         app(TenantContext::class)->set($one);
         $this->assertSame(1, User::query()->count());
+        $this->assertSame(1, School::query()->count());
+        $this->assertNull(School::query()->find($schoolTwo->id));
         app(TenantContext::class)->clear();
     }
 }

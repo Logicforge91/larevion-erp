@@ -3,12 +3,104 @@
         const toast = (message) => {
             const node = document.createElement('div');
             node.className = 'academic-toast is-visible';
+            node.setAttribute('role', 'status');
             node.textContent = message;
             document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2600);
+            window.setTimeout(() => node.remove(), 3200);
+        };
+
+        const request = async (path, method = 'GET', payload = null) => {
+            const response = await fetch(path, {
+                method,
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                },
+                body: payload ? JSON.stringify(payload) : undefined,
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const errors = Object.values(result.errors ?? {}).flat().join(' ');
+                throw new Error(errors || result.message || 'The academic request failed.');
+            }
+            return result.data;
         };
 
         document.querySelectorAll('[data-academic-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.academicToast)));
+        document.querySelector('[data-open-academic-year-form]')?.addEventListener('click', () => {
+            document.querySelector('[data-academic-year-form]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.querySelector('[data-academic-year-create] [name="name"]')?.focus();
+        });
+
+        const yearForm = document.querySelector('[data-academic-year-create]');
+        yearForm?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const submit = form.querySelector('[type="submit"]');
+            const payload = Object.fromEntries(new FormData(form));
+            payload.is_current = form.elements.is_current.checked;
+            submit.disabled = true;
+            try {
+                await request('/api/v1/academic-years', 'POST', payload);
+                toast('Academic year created.');
+                window.location.reload();
+            } catch (error) {
+                toast(error.message);
+                submit.disabled = false;
+            }
+        });
+
+        document.querySelectorAll('[data-academic-activate]').forEach((button) => button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                await request(`/api/v1/academic-years/${button.dataset.academicActivate}/activate`, 'POST');
+                window.location.reload();
+            } catch (error) {
+                toast(error.message);
+                button.disabled = false;
+            }
+        }));
+
+        document.querySelectorAll('[data-academic-close]').forEach((button) => button.addEventListener('click', async () => {
+            if (!window.confirm('Close this academic year? Closed years cannot be reactivated.')) return;
+            button.disabled = true;
+            try {
+                await request(`/api/v1/academic-years/${button.dataset.academicClose}/close`, 'POST');
+                window.location.reload();
+            } catch (error) {
+                toast(error.message);
+                button.disabled = false;
+            }
+        }));
+
+        const termPanel = document.querySelector('[data-academic-term-panel]');
+        const openTermForm = document.querySelector('[data-open-academic-term-form]');
+        if (openTermForm && !termPanel) {
+            openTermForm.disabled = true;
+            openTermForm.title = 'Create an academic year before adding terms.';
+        }
+        openTermForm?.addEventListener('click', () => {
+            if (!termPanel) return;
+            termPanel.hidden = false;
+            termPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            termPanel.querySelector('[name="academic_year_id"]')?.focus();
+        });
+        document.querySelector('[data-academic-term-create]')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const submit = form.querySelector('[type="submit"]');
+            submit.disabled = true;
+            try {
+                await request('/api/v1/academic-terms', 'POST', Object.fromEntries(new FormData(form)));
+                toast('Academic term created.');
+                window.location.reload();
+            } catch (error) {
+                toast(error.message);
+                submit.disabled = false;
+            }
+        });
 
         const search = document.querySelector('[data-academic-search]');
         const filters = [...document.querySelectorAll('[data-academic-filter]')];
@@ -17,7 +109,6 @@
         const footerCount = document.querySelector('[data-academic-footer-count]');
         const empty = document.querySelector('[data-academic-empty]');
         const applyFilters = () => {
-            if (!rows.length) return;
             const query = (search?.value || '').trim().toLowerCase();
             let visible = 0;
             rows.forEach((row) => {
@@ -33,7 +124,11 @@
         };
         search?.addEventListener('input', applyFilters);
         filters.forEach((filter) => filter.addEventListener('change', applyFilters));
-        document.querySelector('[data-academic-reset]')?.addEventListener('click', () => { if (search) search.value = ''; filters.forEach((filter) => { filter.value = ''; }); applyFilters(); });
+        document.querySelector('[data-academic-reset]')?.addEventListener('click', () => {
+            if (search) search.value = '';
+            filters.forEach((filter) => { filter.value = ''; });
+            applyFilters();
+        });
 
         document.querySelectorAll('[data-calendar-view]').forEach((button) => button.addEventListener('click', () => {
             document.querySelectorAll('[data-calendar-view]').forEach((item) => item.classList.toggle('is-active', item === button));
