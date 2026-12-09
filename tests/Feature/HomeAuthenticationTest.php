@@ -19,8 +19,52 @@ class HomeAuthenticationTest extends TestCase
             ->assertSee('One calm workspace for every part of school life.')
             ->assertSee('Super Admin')
             ->assertSee('School Admin')
-            ->assertSee(route('login', ['module' => 'teacher']), false)
+            ->assertSee(route('module.login', ['module' => 'teacher']), false)
             ->assertSee(route('register'), false);
+    }
+
+    public function test_shared_login_selector_includes_vendor_workspace(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Vendor')
+            ->assertSee('data-auth-action="'.route('module.login.store', ['module' => 'vendor']).'"', false);
+
+        $this->get(route('module.login', ['module' => 'vendor']))
+            ->assertOk()
+            ->assertSee('Vendor')
+            ->assertSee('action="'.route('module.login.store', ['module' => 'vendor']).'"', false);
+
+        $this->get(route('vendor.login'))
+            ->assertOk()
+            ->assertSee('Vendor')
+            ->assertSee('action="'.route('module.login.store', ['module' => 'vendor']).'"', false);
+    }
+
+    public function test_each_web_module_has_a_locked_login_and_registration_route(): void
+    {
+        $this->get(route('module.login', ['module' => 'teacher']))
+            ->assertOk()
+            ->assertSee('Teacher')
+            ->assertSee('name="module" value="teacher"', false)
+            ->assertDontSee('Choose automatically', false)
+            ->assertSee('Change module', false);
+
+        $this->get(route('module.register', ['module' => 'parent']))
+            ->assertOk()
+            ->assertSee('Parent')
+            ->assertSee('name="module" value="parent"', false)
+            ->assertSee('(optional)', false)
+            ->assertDontSee('Change module', false);
+
+        $this->get(route('module.login', ['module' => 'student']))
+            ->assertOk()
+            ->assertSee('Demo credentials')
+            ->assertSee('student.demo@larevion.test')
+            ->assertSee('Student@12345')
+            ->assertSee('value="student.demo@larevion.test"', false)
+            ->assertSee('value="Student@12345"', false)
+            ->assertDontSee('Change module', false);
     }
 
     public function test_login_rejects_a_user_from_the_wrong_selected_module(): void
@@ -76,7 +120,7 @@ class HomeAuthenticationTest extends TestCase
             'name' => 'Invited Platform Admin',
             'password' => 'PlatformPass123',
             'password_confirmation' => 'PlatformPass123',
-        ])->assertRedirect(route('login', ['module' => 'platform']))
+        ])->assertRedirect(route('module.login', ['module' => 'platform']))
             ->assertSessionHas('status');
 
         $this->assertDatabaseHas('users', [
@@ -86,24 +130,45 @@ class HomeAuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_super_admin_can_register_without_a_platform_invitation(): void
+    public function test_super_admin_registration_without_an_invitation_is_rejected(): void
     {
-        Notification::fake();
-
-        $this->post(route('register.store'), [
+        $this->post(route('module.register.store', ['module' => 'platform']), [
             'module' => 'platform',
             'email' => 'platform-without-invitation@example.test',
             'name' => 'Platform Admin',
             'password' => 'PlatformPass123',
             'password_confirmation' => 'PlatformPass123',
-        ])->assertRedirect(route('login', ['module' => 'platform']))
-            ->assertSessionHas('status');
+        ])->assertRedirect()
+            ->assertSessionHasErrors('invitation_token');
 
-        $this->assertDatabaseHas('users', [
+        $this->assertDatabaseMissing('users', [
             'email' => 'platform-without-invitation@example.test',
-            'role' => 'super_admin',
         ]);
         $this->assertGuest();
+    }
+
+    public function test_students_and_parents_can_register_without_an_invitation(): void
+    {
+        Notification::fake();
+
+        foreach (['student', 'parent'] as $module) {
+            $email = $module.'-without-invitation@example.test';
+
+            $this->post(route('module.register.store', ['module' => $module]), [
+                'module' => $module,
+                'email' => $email,
+                'name' => ucfirst($module).' Account',
+                'password' => 'PortalPass123',
+                'password_confirmation' => 'PortalPass123',
+            ])->assertRedirect(route('module.login', ['module' => $module]))
+                ->assertSessionHas('status');
+
+            $this->assertDatabaseHas('users', [
+                'email' => $email,
+                'role' => $module,
+            ]);
+            $this->assertGuest();
+        }
     }
 
     public function test_non_platform_registration_still_requires_an_invitation_token(): void
@@ -142,7 +207,7 @@ class HomeAuthenticationTest extends TestCase
             'name' => 'Invited Teacher',
             'password' => 'TeacherPass123',
             'password_confirmation' => 'TeacherPass123',
-        ])->assertRedirect(route('login', ['module' => 'teacher']))
+        ])->assertRedirect(route('module.login', ['module' => 'teacher']))
             ->assertSessionHas('status');
 
         $this->assertDatabaseHas('users', [

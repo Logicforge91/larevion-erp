@@ -424,8 +424,25 @@ Route::get('/login', [AccountController::class, 'loginForm'])->name('login');
 Route::post('/login', [AccountController::class, 'authenticate'])->middleware('throttle:5,1')->name('login.store');
 Route::get('/register', [AccountController::class, 'registerForm'])->name('register');
 Route::post('/register', [AccountController::class, 'register'])->middleware('throttle:5,1')->name('register.store');
+$webAuthModules = array_keys(config('portals.modules', []));
+Route::get('/login/{module}', [AccountController::class, 'loginForm'])
+    ->whereIn('module', $webAuthModules)
+    ->name('module.login');
+Route::post('/login/{module}', [AccountController::class, 'authenticate'])
+    ->whereIn('module', $webAuthModules)
+    ->middleware('throttle:5,1')
+    ->name('module.login.store');
+Route::get('/register/{module}', [AccountController::class, 'registerForm'])
+    ->whereIn('module', config('portals.invitation_roles', []))
+    ->name('module.register');
+Route::post('/register/{module}', [AccountController::class, 'register'])
+    ->whereIn('module', config('portals.invitation_roles', []))
+    ->middleware('throttle:5,1')
+    ->name('module.register.store');
 Route::post('/logout', [AccountController::class, 'logout'])->middleware('auth')->name('account.logout');
-Route::get('/vendor/login', [VendorAuthController::class, 'loginForm'])->name('vendor.login');
+Route::get('/vendor/login', [AccountController::class, 'loginForm'])
+    ->defaults('module', 'vendor')
+    ->name('vendor.login');
 Route::post('/vendor/login', [VendorAuthController::class, 'login'])->middleware('throttle:5,1')->name('vendor.login.store');
 Route::get('/vendor/register', [VendorAuthController::class, 'registerForm'])->name('vendor.register');
 Route::post('/vendor/register', [VendorAuthController::class, 'register'])->middleware('throttle:10,1')->name('vendor.register.store');

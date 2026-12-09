@@ -86,4 +86,15 @@ return [
         'accountant',
         'hr',
     ],
+
+    'demo_credentials' => [
+        'student' => [
+            'email' => env('DEMO_STUDENT_EMAIL', 'student.demo@larevion.test'),
+            'password' => env('DEMO_STUDENT_PASSWORD', 'Student@12345'),
+        ],
+        'parent' => [
+            'email' => env('DEMO_PARENT_EMAIL', 'parent.demo@larevion.test'),
+            'password' => env('DEMO_PARENT_PASSWORD', 'Parent@12345'),
+        ],
+    ],
 ];
