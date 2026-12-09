@@ -64,6 +64,18 @@ return new class extends Migration
                 DB::table('permissions')->where('id', $permissionId)->delete();
             }
         }
+        if (Schema::hasTable('student_enrollments') && Schema::hasIndex('student_enrollments', 'stu_enrollments_scope_status_index')) {
+            Schema::table('student_enrollments', function (Blueprint $table): void {
+                // The composite index is also the only usable index for the school and academic-year foreign keys.
+                if (! Schema::hasIndex('student_enrollments', 'student_enrollments_school_id_index')) {
+                    $table->index('school_id', 'student_enrollments_school_id_index');
+                }
+                if (! Schema::hasIndex('student_enrollments', 'student_enrollments_academic_year_id_index')) {
+                    $table->index('academic_year_id', 'student_enrollments_academic_year_id_index');
+                }
+                $table->dropIndex('stu_enrollments_scope_status_index');
+            });
+        }
         if (Schema::hasTable('student_transfers')) {
             Schema::table('student_transfers', function (Blueprint $table): void {
                 if (Schema::hasColumn('student_transfers', 'target_student_id')) {

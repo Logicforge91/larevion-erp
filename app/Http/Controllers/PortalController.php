@@ -289,7 +289,7 @@ class PortalController extends Controller
             ['label' => 'Notices', 'hint' => 'School announcements', 'icon' => 'bell'],
             ['label' => 'Store', 'hint' => 'Approved catalogue', 'icon' => 'store'],
         ] : [];
-        $learning = match ($label) {
+        $learning = $nav['cards'] ?? match ($label) {
             'Student Portal' => [
                 ['label' => 'Homework', 'hint' => 'Assignments and submissions', 'icon' => 'book', 'tone' => 'blue'],
                 ['label' => 'Courses', 'hint' => 'Lessons and progress', 'icon' => 'graduation', 'tone' => 'purple'],
@@ -330,11 +330,29 @@ class PortalController extends Controller
     {
         $config = [
             'principal' => ['home' => 'principal.portal', 'profile' => 'principal.portal', 'quick' => 'school-admin.academics.index', 'quickLabel' => 'Open academics', 'items' => [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard', 'href' => route('principal.portal')], ['label' => 'Academics', 'icon' => 'graduation', 'screen' => 'academics', 'href' => route('school-admin.academics.index')], ['label' => 'Attendance', 'icon' => 'check', 'screen' => 'attendance', 'href' => route('school-admin.attendance.index')], ['label' => 'Examinations', 'icon' => 'report', 'screen' => 'examinations', 'href' => route('school-admin.examinations.index')], ['label' => 'Reports', 'icon' => 'chart', 'screen' => 'reports', 'href' => route('school-admin.operations.index', ['module' => 'reports'])]]],
-            'accountant' => ['home' => 'accountant.portal', 'profile' => 'accountant.portal', 'quick' => 'school-admin.finance.index', 'quickLabel' => 'Open fee management', 'items' => [['label' => 'Dashboard', 'icon' => 'calculator', 'screen' => 'dashboard', 'href' => route('accountant.portal')], ['label' => 'Fees', 'icon' => 'calculator', 'screen' => 'fees', 'href' => route('school-admin.finance.index')], ['label' => 'Collection', 'icon' => 'check', 'screen' => 'collection', 'href' => route('school-admin.finance.screen', ['screen' => 'collection'])], ['label' => 'Reports', 'icon' => 'chart', 'screen' => 'reports', 'href' => route('school-admin.finance.screen', ['screen' => 'reports'])]]],
-            'hr' => ['home' => 'hr.portal', 'profile' => 'hr.portal', 'quick' => 'school-admin.operations.index', 'quickParams' => ['module' => 'hr'], 'quickLabel' => 'Open employee records', 'items' => [['label' => 'Dashboard', 'icon' => 'users', 'screen' => 'dashboard', 'href' => route('hr.portal')], ['label' => 'Employees', 'icon' => 'users', 'screen' => 'employees', 'href' => route('school-admin.operations.index', ['module' => 'hr'])], ['label' => 'Leave', 'icon' => 'calendar', 'screen' => 'leave', 'href' => route('school-admin.operations.screen', ['module' => 'hr', 'screen' => 'leave'])], ['label' => 'Payroll', 'icon' => 'calculator', 'screen' => 'payroll', 'href' => route('school-admin.operations.index', ['module' => 'payroll'])]]],
+            'accountant' => ['home' => 'accountant.portal', 'profile' => 'accountant.portal', 'quick' => 'school-admin.finance.index', 'quickLabel' => 'Open fee management', 'items' => [['label' => 'Dashboard', 'icon' => 'calculator', 'screen' => 'dashboard', 'href' => route('accountant.portal')], ['label' => 'Fees', 'icon' => 'calculator', 'screen' => 'fees', 'href' => route('school-admin.finance.index')], ['label' => 'Collection', 'icon' => 'check', 'screen' => 'collection', 'href' => route('school-admin.finance.screen', ['screen' => 'collection'])], ['label' => 'Reports', 'icon' => 'chart', 'screen' => 'reports', 'href' => route('school-admin.finance.screen', ['screen' => 'reports'])], ['label' => 'Reconciliation', 'icon' => 'report', 'screen' => 'reconciliation', 'href' => route('school-admin.finance.screen', ['screen' => 'reconciliation'])]]],
+            'hr' => ['home' => 'hr.portal', 'profile' => 'hr.portal', 'quick' => 'school-admin.operations.index', 'quickParams' => ['module' => 'hr'], 'quickLabel' => 'Open employee records', 'items' => [['label' => 'Dashboard', 'icon' => 'users', 'screen' => 'dashboard', 'href' => route('hr.portal')], ['label' => 'Employees', 'icon' => 'users', 'screen' => 'employees', 'href' => route('school-admin.operations.index', ['module' => 'hr'])], ['label' => 'Leave', 'icon' => 'calendar', 'screen' => 'leave', 'href' => route('school-admin.operations.screen', ['module' => 'hr', 'screen' => 'leave'])], ['label' => 'Payroll', 'icon' => 'calculator', 'screen' => 'payroll', 'href' => route('school-admin.operations.index', ['module' => 'payroll'])], ['label' => 'Reports', 'icon' => 'chart', 'screen' => 'reports', 'href' => route('school-admin.operations.screen', ['module' => 'reports', 'screen' => 'hr-payroll'])]]],
         ][$role];
 
-        return ['nav' => array_slice($config['items'], 0, 4), 'screenNav' => $config['items'], 'homeRoute' => route($config['home']), 'profileRoute' => route($config['profile']), 'quickRoute' => route($config['quick'], $config['quickParams'] ?? []), 'quickLabel' => $config['quickLabel']];
+        $cards = collect($config['items'])
+            ->reject(fn (array $item): bool => $item['screen'] === 'dashboard')
+            ->take(4)
+            ->values()
+            ->map(fn (array $item, int $index): array => [
+                'label' => $item['label'],
+                'hint' => match ($role) {
+                    'principal' => ['Review academic setup', 'Monitor daily trends', 'Review outcomes', 'Open school reports'][$index] ?? 'Open workspace',
+                    'accountant' => ['Review fee payments', 'Manage fee invoices', 'View financial reports', 'Match bank activity'][$index] ?? 'Open workspace',
+                    'hr' => ['Manage employee records', 'Review leave workflows', 'Run salary workflows', 'Open people reports'][$index] ?? 'Open workspace',
+                    default => 'Open workspace',
+                },
+                'icon' => $item['icon'],
+                'tone' => ['purple', 'green', 'orange', 'blue'][$index] ?? 'blue',
+                'href' => $item['href'],
+            ])
+            ->all();
+
+        return ['nav' => array_slice($config['items'], 0, 4), 'screenNav' => $config['items'], 'cards' => $cards, 'homeRoute' => route($config['home']), 'profileRoute' => route($config['profile']), 'quickRoute' => route($config['quick'], $config['quickParams'] ?? []), 'quickLabel' => $config['quickLabel']];
     }
 
     private function leadershipStats($school): array

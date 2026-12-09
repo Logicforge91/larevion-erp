@@ -9,6 +9,7 @@
     @else
         <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
     @endif
+    <style>{!! file_get_contents(resource_path('css/erp-2026.css')) !!}</style>
     <style>
         body.account-auth{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--canvas)}
         .account-auth-card{width:min(100%,520px);padding:32px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow-sm)}
@@ -36,7 +37,7 @@
         .account-auth-home{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}
     </style>
 </head>
-<body class="account-auth">
+<body class="erp-auth-2026 account-auth">
     @php
         $isLogin = $mode === 'login';
         $selectedModuleKey = $module ?? request()->query('module', old('module'));

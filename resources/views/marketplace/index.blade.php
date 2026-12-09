@@ -11,10 +11,10 @@
         @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
             @vite(['resources/css/app.css', 'resources/js/app.js'])
         @else
-            <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
+            <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-2026.css')) !!}</style>
         @endif
     </head>
-    <body class="marketplace-portal marketplace-portal--{{ $screenConfig['kind'] }}">
+    <body class="erp-2026 marketplace-portal marketplace-portal--{{ $screenConfig['kind'] }}">
         <a class="skip-link" href="#marketplace-main-content">Skip to main content</a>
         @include('school-admin.partials.icons')
         <div class="marketplace-shell">

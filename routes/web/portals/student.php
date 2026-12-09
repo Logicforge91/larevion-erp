@@ -1,0 +1,11 @@
+<?php
+
+use App\Http\Controllers\PortalController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth', 'role:student'])->group(function (): void {
+    Route::get('/student-portal', [PortalController::class, 'student'])->name('student.portal');
+    Route::get('/student-portal/{screen}', [PortalController::class, 'studentScreen'])
+        ->whereIn('screen', PortalController::studentScreens())
+        ->name('student.screen');
+});

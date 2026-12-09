@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\InventoryAdjustment;
 use App\Models\MarketplaceOrder;
+use App\Models\School;
 use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Support\MarketplaceNavigation;
+use App\Support\Money;
 use App\Support\SchoolWorkspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -37,7 +39,7 @@ class MarketplaceController extends Controller
     public function addToCart(Request $request): RedirectResponse
     {
         $data = $request->validate(['product_id' => ['required', 'integer'], 'quantity' => ['nullable', 'integer', 'min:1', 'max:100']]);
-        $product = $this->catalogueQuery()->whereKey($data['product_id'])->firstOrFail();
+        $product = $this->catalogueQuery($request->user()?->school)->whereKey($data['product_id'])->firstOrFail();
         $quantity = ($request->session()->get('marketplace_cart.'.$product->id, 0)) + ($data['quantity'] ?? 1);
         abort_if($quantity > $product->stock_quantity, 422, 'The requested quantity exceeds available stock.');
         $request->session()->put('marketplace_cart.'.$product->id, $quantity);
@@ -57,19 +59,31 @@ class MarketplaceController extends Controller
         abort_if(empty($cart), 422, 'Your cart is empty.');
 
         $order = DB::transaction(function () use ($cart, $data, $user): MarketplaceOrder {
-            $products = VendorProduct::query()->whereIn('id', array_keys($cart))->with('vendor')->lockForUpdate()->get()->keyBy('id');
+            $products = $this->catalogueQuery($user->school)
+                ->whereIn('vendor_products.id', array_keys($cart))
+                ->with('vendor')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
             abort_unless($products->count() === count($cart), 422, 'One or more products are no longer available.');
 
-            $subtotal = 0.0;
+            $subtotalMinor = 0;
             $lines = [];
             foreach ($cart as $productId => $quantity) {
                 $product = $products->get((int) $productId);
                 abort_unless($product && $product->status === 'active' && $product->vendor->status === 'active', 422, 'A product in your cart is no longer available.');
                 abort_if((int) $quantity < 1 || (int) $quantity > $product->stock_quantity, 422, 'A product in your cart no longer has enough stock.');
-                $gross = round((float) $product->price * (int) $quantity, 2);
-                $commission = round($gross * (float) $product->vendor->commission_rate / 100, 2);
-                $lines[] = ['product' => $product, 'quantity' => (int) $quantity, 'gross' => $gross, 'commission' => $commission];
-                $subtotal += $gross;
+                $unitPriceMinor = $this->priceMinor($product);
+                $grossMinor = $unitPriceMinor * (int) $quantity;
+                $commissionMinor = Money::percentage($grossMinor, $product->vendor->commission_rate);
+                $lines[] = [
+                    'product' => $product,
+                    'quantity' => (int) $quantity,
+                    'unitPriceMinor' => $unitPriceMinor,
+                    'grossMinor' => $grossMinor,
+                    'commissionMinor' => $commissionMinor,
+                ];
+                $subtotalMinor += $grossMinor;
             }
 
             $order = MarketplaceOrder::query()->create([
@@ -77,8 +91,8 @@ class MarketplaceController extends Controller
                 'buyer_user_id' => $user->id,
                 'order_number' => 'ORD-'.now()->format('Ymd').'-'.Str::upper(Str::random(8)),
                 'status' => 'new',
-                'subtotal' => $subtotal,
-                'total' => $subtotal,
+                'subtotal' => Money::fromMinor($subtotalMinor),
+                'total' => Money::fromMinor($subtotalMinor),
                 'delivery_address' => $data['delivery_address'],
                 'payment_method' => $data['payment_method'],
             ]);
@@ -90,9 +104,9 @@ class MarketplaceController extends Controller
                     'vendor_id' => $product->vendor_id,
                     'vendor_product_id' => $product->id,
                     'quantity' => $line['quantity'],
-                    'unit_price' => $product->price,
-                    'commission_amount' => $line['commission'],
-                    'vendor_amount' => $line['gross'] - $line['commission'],
+                    'unit_price' => Money::fromMinor($line['unitPriceMinor']),
+                    'commission_amount' => Money::fromMinor($line['commissionMinor']),
+                    'vendor_amount' => Money::fromMinor($line['grossMinor'] - $line['commissionMinor']),
                     'status' => 'new',
                 ]);
                 InventoryAdjustment::query()->create([
@@ -123,7 +137,8 @@ class MarketplaceController extends Controller
 
         $cart = $request->session()->get('marketplace_cart', []);
         $catalogueScreens = ['home', 'catalogue', 'categories', 'products', 'product-details', 'vendor-storefront'];
-        $query = $this->catalogueQuery()->with('vendor')->orderBy('name');
+        $catalogueSchool = $request->user()?->school;
+        $query = $this->catalogueQuery($catalogueSchool)->with('vendor')->orderBy('name');
 
         if ($screen === 'home') {
             $query->limit(12);
@@ -139,7 +154,8 @@ class MarketplaceController extends Controller
         $cartItems = $productModels->whereIn('id', array_map('intval', array_keys($cart)))->map(fn (VendorProduct $product): array => [
             'product' => $this->productCard($product),
             'quantity' => (int) $cart[$product->id],
-            'lineTotal' => '₹'.number_format((float) $product->price * (int) $cart[$product->id], 2),
+            'lineTotal' => '₹'.number_format((float) Money::fromMinor($this->priceMinor($product) * (int) $cart[$product->id]), 2),
+            'lineTotalMinor' => $this->priceMinor($product) * (int) $cart[$product->id],
         ])->values()->all();
         $categories = $productModels->groupBy('category')->map(fn ($items, $category): array => ['name' => $category, 'description' => 'School-ready products', 'count' => $items->count(), 'tone' => 'purple', 'icon' => 'store'])->values()->all();
         $orders = $request->user()?->school_id
@@ -154,23 +170,45 @@ class MarketplaceController extends Controller
             'products' => $products,
             'categories' => $categories,
             'storeCategories' => $categories,
-            'sampleProducts' => $products,
+            'featuredProducts' => $products,
             'orders' => $orders,
             'cartItems' => $cartItems,
-            'cartTotal' => collect($cartItems)->sum(fn (array $item): float => (float) str_replace([',', '₹'], '', $item['lineTotal'])),
+            'cartTotal' => Money::fromMinor(collect($cartItems)->sum(fn (array $item): int => $item['lineTotalMinor'])),
             'vendor' => ['name' => 'Vendor storefronts', 'initials' => 'VS', 'rating' => 'New', 'reviews' => '0', 'products' => (string) count($products), 'schools' => '0', 'response' => '—', 'description' => 'Products from active marketplace vendors.'],
-            'stats' => $this->stats($school),
+            'stats' => $this->stats($school, $catalogueSchool),
             'activeProduct' => $products[0] ?? ['name' => 'No product selected', 'category' => '—', 'vendor' => '—', 'price' => '—', 'regular' => '—', 'rating' => 'New', 'reviews' => '0 reviews', 'sku' => '—', 'availability' => '—', 'imageTone' => 'purple', 'tag' => 'No listing'],
         ]);
     }
 
-    private function catalogueQuery(): Builder
+    private function catalogueQuery(?School $school = null): Builder
     {
-        return VendorProduct::query()
+        $query = VendorProduct::query()
             ->where('status', 'active')
             ->where('stock_quantity', '>', 0)
             ->where('is_school_eligible', true)
             ->whereHas('vendor', fn (Builder $query): Builder => $query->where('status', 'active'));
+
+        if (! $school?->exists) {
+            return $query;
+        }
+
+        $query->with(['schoolMappings' => fn (Builder $query): Builder => $query->where('school_id', $school->getKey())->where('status', 'active')]);
+
+        return $query->where(function (Builder $query) use ($school): void {
+            $query->whereDoesntHave('schoolMappings')
+                ->orWhereHas('schoolMappings', function (Builder $query) use ($school): void {
+                    $query->where('school_id', $school->getKey())
+                        ->where('status', 'active')
+                        ->whereHas('vendor.schoolAssignments', fn (Builder $query): Builder => $query->where('school_id', $school->getKey())->where('status', 'active'));
+                });
+        });
+    }
+
+    private function priceMinor(VendorProduct $product): int
+    {
+        $mapping = $product->relationLoaded('schoolMappings') ? $product->schoolMappings->firstWhere('status', 'active') : null;
+
+        return Money::toMinor($mapping?->price ?? $product->price);
     }
 
     private function productCard(VendorProduct $product): array
@@ -180,7 +218,7 @@ class MarketplaceController extends Controller
             'name' => $product->name,
             'category' => $product->category,
             'vendor' => $product->vendor->business_name,
-            'price' => '₹'.number_format((float) $product->price, 2),
+            'price' => '₹'.number_format((float) Money::fromMinor($this->priceMinor($product)), 2),
             'regular' => '',
             'rating' => 'New',
             'reviews' => '0',
@@ -218,10 +256,12 @@ class MarketplaceController extends Controller
         return compact('title', 'kind', 'description');
     }
 
-    private function stats($school): array
+    private function stats(School $school, ?School $catalogueSchool = null): array
     {
-        $products = $this->catalogueQuery()->count();
-        $vendors = Vendor::query()->where('status', 'active')->count();
+        $products = $this->catalogueQuery($catalogueSchool)->count();
+        $vendors = $catalogueSchool?->exists
+            ? Vendor::query()->where('status', 'active')->whereHas('schoolAssignments', fn (Builder $query): Builder => $query->where('school_id', $catalogueSchool->getKey())->where('status', 'active'))->count()
+            : Vendor::query()->where('status', 'active')->count();
         $orders = $school->exists
             ? MarketplaceOrder::query()->where('school_id', $school->id)->whereIn('status', ['new', 'processing', 'shipped'])->count()
             : 0;

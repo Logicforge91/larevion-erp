@@ -25,6 +25,18 @@
                     <section class="module-card"><div class="module-card__heading"><div><h2>School registration</h2><p>Create a school record and configure its first branch.</p></div></div><form class="module-form" data-school-create-form><div class="module-form-grid"><x-ui.input label="School name" name="school_name" required/><x-ui.input label="Registration number" name="registration_number" required/><x-ui.input label="Branch name" name="branch_name" required/><x-ui.input label="Administrator email" name="admin_email" type="email" required/><x-ui.input label="Address" name="address"/><x-ui.input label="Contact phone" name="phone" type="tel"/></div><div class="module-form-actions"><button class="ui-button ui-button--outline" type="button">Save draft</button><button class="ui-button ui-button--primary" type="submit">Create school</button></div></form></section>
                 @elseif ($module === 'school-details')
                     <section class="module-card"><div class="detail-profile"><div class="school-avatar school-avatar--large">{{ strtoupper(substr($school->name ?: 'S', 0, 1)) }}</div><div><h2>{{ $school->name ?: 'School details' }}</h2><p>{{ $school->address ?: 'Address not configured' }} · {{ $school->email ?: 'Contact not configured' }}</p><x-ui.badge :status="$school->status ?: 'inactive'">{{ ucfirst($school->status ?: 'inactive') }}</x-ui.badge></div><div class="detail-profile__stats"><div><strong>{{ number_format((int) ($school->students_count ?? 0)) }}</strong><span>Students</span></div><div><strong>{{ number_format((int) ($school->staff_count ?? 0)) }}</strong><span>Staff</span></div><div><strong>{{ number_format((int) ($school->branches_count ?? 0)) }}</strong><span>Branches</span></div></div></div><div class="vendor-empty-state"><strong>Detailed school records are ready for live modules</strong><span>Branches, users, subscription and activity will appear here when those records exist.</span></div></section>
+                @elseif ($module === 'vendor-approvals')
+                    <section class="module-card super-admin-listing" data-super-admin-list>
+                        <div class="module-card__heading"><div><h2>School catalogue access requests</h2><p>Approve vendor access before products can be published for a school.</p></div><span class="listing-live-indicator"><span></span> Live data</span></div>
+                        <div class="super-admin-listing__meta"><strong>{{ $vendorAssignments->count() }} pending requests</strong><span>Approval creates an active vendor-school workspace assignment.</span></div>
+                        <div class="super-admin-table-wrap"><table class="data-table super-admin-table"><thead><tr><th>Vendor</th><th>School</th><th>Contact</th><th>Requested</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                            @forelse ($vendorAssignments as $assignment)
+                                <tr><td><strong>{{ $assignment->vendor->business_name }}</strong></td><td>{{ $assignment->school->name }}</td><td>{{ $assignment->vendor->email }}</td><td>{{ $assignment->created_at?->format('d M Y') ?: '—' }}</td><td><x-ui.badge status="pending">Pending</x-ui.badge></td><td><div class="operations-row-actions"><form method="POST" action="{{ route('super-admin.vendor-school-assignments.approve', ['assignment' => $assignment]) }}">@csrf<button class="operations-row-button" type="submit">Approve</button></form><form method="POST" action="{{ route('super-admin.vendor-school-assignments.reject', ['assignment' => $assignment]) }}">@csrf<button class="operations-row-button operations-row-button--danger" type="submit">Reject</button></form></div></td></tr>
+                            @empty
+                                <tr><td colspan="6"><div class="listing-empty"><strong>No vendor access requests</strong><span>New school assignment requests will appear here for review.</span></div></td></tr>
+                            @endforelse
+                        </tbody></table></div>
+                    </section>
                 @else
                     @php
                         $listingColumns = match ($module) {
@@ -33,7 +45,7 @@
                             'subscriptions' => ['School', 'Plan', 'Renewal', 'Payment status'],
                             'invoices' => ['Invoice', 'School', 'Amount', 'Status'],
                             'transactions' => ['Transaction ID', 'Amount', 'Gateway', 'Status'],
-                            'vendors', 'vendor-approvals' => ['Vendor', 'Products', 'Sales', 'Status'],
+                            'vendors' => ['Vendor', 'Products', 'Sales', 'Status'],
                             'categories' => ['Category', 'Products', 'Commission', 'Status'],
                             'commissions' => ['Rule', 'Category', 'Vendor', 'Rate'],
                             'settlements' => ['Vendor', 'Gross amount', 'Deductions', 'Net amount'],
