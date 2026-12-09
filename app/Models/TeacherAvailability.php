@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[ScopedBy([TenantScope::class])]
 class TeacherAvailability extends Model
 {
-    protected $fillable = ['school_id', 'teacher_id', 'day_of_week', 'period_id', 'starts_at', 'ends_at', 'is_available'];
+    protected $fillable = ['school_id', 'branch_id', 'teacher_id', 'day_of_week', 'period_id', 'starts_at', 'ends_at', 'is_available'];
 
     protected function casts(): array
     {
@@ -20,6 +20,11 @@ class TeacherAvailability extends Model
     public function teacher(): BelongsTo
     {
         return $this->belongsTo(User::class, 'teacher_id');
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
     }
 
     public function period(): BelongsTo

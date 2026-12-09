@@ -134,4 +134,74 @@ class School extends Model
     {
         return $this->hasMany(AuditLog::class);
     }
+
+    public function periods(): HasMany
+    {
+        return $this->hasMany(Period::class);
+    }
+
+    public function classrooms(): HasMany
+    {
+        return $this->hasMany(Classroom::class);
+    }
+
+    public function timetableTemplates(): HasMany
+    {
+        return $this->hasMany(TimetableTemplate::class);
+    }
+
+    public function timetables(): HasMany
+    {
+        return $this->hasMany(Timetable::class);
+    }
+
+    public function timetableEntries(): HasMany
+    {
+        return $this->hasMany(TimetableEntry::class);
+    }
+
+    public function teacherAvailabilities(): HasMany
+    {
+        return $this->hasMany(TeacherAvailability::class);
+    }
+
+    public function teacherSubstitutions(): HasMany
+    {
+        return $this->hasMany(TeacherSubstitution::class);
+    }
+
+    public function examTypes(): HasMany
+    {
+        return $this->hasMany(ExamType::class);
+    }
+
+    public function exams(): HasMany
+    {
+        return $this->hasMany(Exam::class);
+    }
+
+    public function gradingSystems(): HasMany
+    {
+        return $this->hasMany(GradingSystem::class);
+    }
+
+    public function studentResults(): HasMany
+    {
+        return $this->hasMany(StudentResult::class);
+    }
+
+    public function reportCards(): HasMany
+    {
+        return $this->hasMany(ReportCard::class);
+    }
+
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(Assignment::class);
+    }
+
+    public function assignmentSubmissions(): HasMany
+    {
+        return $this->hasMany(AssignmentSubmission::class);
+    }
 }

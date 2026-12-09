@@ -103,9 +103,17 @@ return new class extends Migration
         Schema::dropIfExists('tenant_memberships');
         Schema::dropIfExists('tenant_settings');
         Schema::dropIfExists('tenant_domains');
-        Schema::table('schools', function (Blueprint $table): void {
-            $table->dropConstrainedForeignId('tenant_id');
-        });
+        if (Schema::hasTable('schools') && Schema::hasColumn('schools', 'tenant_id')) {
+            $hasTenantForeignKey = Schema::hasForeignKey('schools', 'schools_tenant_id_foreign');
+
+            Schema::table('schools', function (Blueprint $table) use ($hasTenantForeignKey): void {
+                if ($hasTenantForeignKey) {
+                    $table->dropForeign('schools_tenant_id_foreign');
+                }
+
+                $table->dropColumn('tenant_id');
+            });
+        }
         Schema::dropIfExists('tenants');
     }
 };

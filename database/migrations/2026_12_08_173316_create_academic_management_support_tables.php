@@ -39,7 +39,7 @@ return new class extends Migration
         Schema::create('syllabus_topics', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('curriculum_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('curriculum_id')->constrained('curriculums')->cascadeOnDelete();
             $table->string('title', 180);
             $table->text('description')->nullable();
             $table->unsignedInteger('sequence')->default(0);

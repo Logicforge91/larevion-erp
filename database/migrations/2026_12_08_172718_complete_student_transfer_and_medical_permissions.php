@@ -64,11 +64,6 @@ return new class extends Migration
                 DB::table('permissions')->where('id', $permissionId)->delete();
             }
         }
-        if (Schema::hasTable('student_enrollments') && Schema::hasIndex('student_enrollments', 'stu_enrollments_scope_status_index')) {
-            Schema::table('student_enrollments', function (Blueprint $table): void {
-                $table->dropIndex('stu_enrollments_scope_status_index');
-            });
-        }
         if (Schema::hasTable('student_transfers')) {
             Schema::table('student_transfers', function (Blueprint $table): void {
                 if (Schema::hasColumn('student_transfers', 'target_student_id')) {

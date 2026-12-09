@@ -31,7 +31,7 @@ return new class extends Migration
             $table->timestamp('approved_at')->nullable();
             $table->timestamps();
             $table->unique(['student_id', 'attendance_date', 'period']);
-            $table->index(['school_id', 'attendance_date', 'workflow_status']);
+            $table->index(['school_id', 'attendance_date', 'workflow_status'], 'attendance_scope_workflow_index');
             $table->index(['school_id', 'branch_id', 'status']);
         });
     }

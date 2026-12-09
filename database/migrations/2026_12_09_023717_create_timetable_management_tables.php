@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('building', 100)->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
+            $table->index('school_id', 'timetable_templates_school_index');
             $table->unique(['school_id', 'code']);
         });
 
@@ -52,7 +53,7 @@ return new class extends Migration
             $table->foreignId('published_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('published_at')->nullable();
             $table->timestamps();
-            $table->index(['school_id', 'academic_year_id', 'status']);
+            $table->index(['school_id', 'academic_year_id', 'status'], 'timetables_scope_status_index');
         });
 
         Schema::create('timetable_entries', function (Blueprint $table): void {
@@ -67,9 +68,9 @@ return new class extends Migration
             $table->foreignId('period_id')->constrained()->cascadeOnDelete();
             $table->unsignedTinyInteger('day_of_week');
             $table->timestamps();
-            $table->index(['timetable_id', 'day_of_week', 'period_id']);
-            $table->index(['school_id', 'teacher_id', 'day_of_week', 'period_id']);
-            $table->index(['school_id', 'classroom_id', 'day_of_week', 'period_id']);
+            $table->index(['timetable_id', 'day_of_week', 'period_id'], 'tt_entries_timetable_slot_index');
+            $table->index(['school_id', 'teacher_id', 'day_of_week', 'period_id'], 'tt_entries_teacher_slot_index');
+            $table->index(['school_id', 'classroom_id', 'day_of_week', 'period_id'], 'tt_entries_classroom_slot_index');
         });
 
         Schema::create('teacher_availability', function (Blueprint $table): void {
@@ -82,7 +83,7 @@ return new class extends Migration
             $table->time('ends_at')->nullable();
             $table->boolean('is_available')->default(false);
             $table->timestamps();
-            $table->index(['school_id', 'teacher_id', 'day_of_week']);
+            $table->index(['school_id', 'teacher_id', 'day_of_week'], 'teacher_availability_scope_index');
         });
 
         Schema::create('teacher_substitutions', function (Blueprint $table): void {
@@ -95,7 +96,8 @@ return new class extends Migration
             $table->text('reason')->nullable();
             $table->foreignId('assigned_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            $table->unique(['timetable_entry_id', 'substitution_date']);
+            $table->unique(['timetable_entry_id', 'substitution_date'], 'teacher_substitution_date_unique');
+            $table->index('school_id', 'teacher_substitutions_school_index');
         });
 
         Schema::create('timetable_versions', function (Blueprint $table): void {
@@ -107,7 +109,7 @@ return new class extends Migration
             $table->foreignId('published_by')->constrained('users')->cascadeOnDelete();
             $table->timestamp('published_at');
             $table->timestamps();
-            $table->unique(['timetable_id', 'version']);
+            $table->unique(['timetable_id', 'version'], 'timetable_version_unique');
         });
     }
 
