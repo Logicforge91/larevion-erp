@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\AssignmentManagementController;
 use App\Http\Controllers\Api\V1\AttendanceManagementController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ExaminationManagementController;
+use App\Http\Controllers\Api\V1\LmsManagementController;
 use App\Http\Controllers\Api\V1\PermissionController;
 use App\Http\Controllers\Api\V1\Platform\SchoolManagementController as ApiSchoolManagementController;
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPlanController;
@@ -30,6 +31,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExaminationController;
 use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\PortalController;
@@ -108,6 +110,29 @@ $registerAssignmentRoutes = static function (): void {
 
 Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerAssignmentRoutes);
 Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerAssignmentRoutes);
+
+$registerLmsRoutes = static function (): void {
+    Route::get('/courses', [LmsManagementController::class, 'courses'])->middleware(['permission:lms.view', 'subscription.feature:lms']);
+    Route::post('/courses', [LmsManagementController::class, 'storeCourse'])->middleware(['permission:lms.create', 'subscription.feature:lms']);
+    Route::get('/courses/{id}', [LmsManagementController::class, 'showCourse'])->whereNumber('id')->middleware(['permission:lms.view', 'subscription.feature:lms']);
+    Route::post('/courses/{id}/publish', [LmsManagementController::class, 'publishCourse'])->whereNumber('id')->middleware(['permission:lms.publish', 'subscription.feature:lms']);
+    Route::post('/courses/{id}/enroll', [LmsManagementController::class, 'enroll'])->whereNumber('id')->middleware(['permission:lms.enroll', 'subscription.feature:lms']);
+    Route::get('/courses/{id}/lessons', [LmsManagementController::class, 'lessons'])->whereNumber('id')->middleware(['permission:lms.view', 'subscription.feature:lms']);
+    Route::post('/courses/{id}/lessons', [LmsManagementController::class, 'storeLesson'])->whereNumber('id')->middleware(['permission:lms.create', 'subscription.feature:lms']);
+    Route::get('/courses/{id}/progress', [LmsManagementController::class, 'courseProgress'])->whereNumber('id')->middleware(['permission:lms.view', 'subscription.feature:lms']);
+    Route::post('/lessons/{id}/progress', [LmsManagementController::class, 'progress'])->whereNumber('id')->middleware(['permission:lms.progress', 'subscription.feature:lms']);
+    Route::get('/quizzes', [LmsManagementController::class, 'quizzes'])->middleware(['permission:lms.view', 'subscription.feature:lms']);
+    Route::post('/quizzes', [LmsManagementController::class, 'storeQuiz'])->middleware(['permission:lms.create', 'subscription.feature:lms']);
+    Route::get('/quizzes/{id}', [LmsManagementController::class, 'showQuiz'])->whereNumber('id')->middleware(['permission:lms.view', 'subscription.feature:lms']);
+    Route::post('/quizzes/{id}/publish', [LmsManagementController::class, 'publishQuiz'])->whereNumber('id')->middleware(['permission:lms.publish', 'subscription.feature:lms']);
+    Route::get('/quizzes/{id}/attempts', [LmsManagementController::class, 'attempts'])->whereNumber('id')->middleware(['permission:lms.view', 'subscription.feature:lms']);
+    Route::post('/quizzes/{id}/attempts', [LmsManagementController::class, 'startAttempt'])->whereNumber('id')->middleware(['permission:lms.submit', 'subscription.feature:lms']);
+    Route::post('/quiz-attempts/{id}/submit', [LmsManagementController::class, 'submitAttempt'])->whereNumber('id')->middleware(['permission:lms.submit', 'subscription.feature:lms']);
+    Route::post('/quiz-attempts/{id}/evaluate', [LmsManagementController::class, 'evaluateAttempt'])->whereNumber('id')->middleware(['permission:lms.evaluate', 'subscription.feature:lms']);
+};
+
+Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerLmsRoutes);
+Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerLmsRoutes);
 
 Route::prefix('api/v1')->group(function (): void {
     Route::get('/subscription-plans', [SubscriptionController::class, 'plans']);
@@ -393,9 +418,12 @@ Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->gr
     Route::get('/permissions', [PermissionController::class, 'index'])->middleware('permission:roles.view');
 });
 
-Route::get('/', [DashboardController::class, 'index'])->middleware(['auth', 'role:super_admin'])->name('dashboard');
+Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'role:super_admin'])->name('dashboard');
 Route::get('/login', [AccountController::class, 'loginForm'])->name('login');
 Route::post('/login', [AccountController::class, 'authenticate'])->middleware('throttle:5,1')->name('login.store');
+Route::get('/register', [AccountController::class, 'registerForm'])->name('register');
+Route::post('/register', [AccountController::class, 'register'])->middleware('throttle:5,1')->name('register.store');
 Route::post('/logout', [AccountController::class, 'logout'])->middleware('auth')->name('account.logout');
 Route::get('/vendor/login', [VendorAuthController::class, 'loginForm'])->name('vendor.login');
 Route::post('/vendor/login', [VendorAuthController::class, 'login'])->middleware('throttle:5,1')->name('vendor.login.store');

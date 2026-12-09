@@ -15,6 +15,15 @@ use Illuminate\Support\Str;
 
 class InvitationService
 {
+    public function roleForToken(string $token): ?string
+    {
+        return DB::table('user_invitations')
+            ->where('token_hash', hash('sha256', $token))
+            ->whereNull('accepted_at')
+            ->where('expires_at', '>', now())
+            ->value('role');
+    }
+
     public function invite(string $email, string $role, ?int $tenantId, ?int $invitedBy): string
     {
         $token = Str::random(64);

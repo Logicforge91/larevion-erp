@@ -10,12 +10,15 @@
             <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
         @endif
     </head>
-    <body class="management-page super-admin-module-page">
+    <body class="management-page super-admin-portal super-admin-module-page">
         @include('school-admin.partials.icons')
-        <div class="management-shell">
-            <header class="management-topbar"><a class="management-brand" href="{{ url('/') }}"><span class="management-brand__mark"><svg class="ui-icon"><use href="#icon-school"/></svg></span><span><strong>Larevion</strong><small>Super Admin Portal</small></span></a><div class="management-topbar__actions"><span class="management-context">Platform workspace</span><button class="ui-button ui-button--icon" type="button" data-theme-toggle aria-label="Toggle dark mode"><span data-theme-icon>☾</span></button><a class="management-back-link" href="{{ url('/') }}">Dashboard <svg class="ui-icon"><use href="#icon-arrow"/></svg></a></div></header>
+        <div class="app-shell">
+            @include('super-admin.partials.sidebar', ['activeSidebarKey' => $module])
+            <div class="overlay" id="superAdminOverlay"></div>
+            <div class="main-panel">
+            <header class="management-topbar"><button class="mobile-menu" id="superAdminOpen" type="button" aria-controls="superAdminSidebar" aria-expanded="false" aria-label="Open navigation"><svg class="ui-icon"><use href="#icon-menu"/></svg></button><a class="management-brand" href="{{ route('dashboard') }}"><span class="management-brand__mark"><svg class="ui-icon"><use href="#icon-school"/></svg></span><span><strong>Larevion</strong><small>Super Admin Portal</small></span></a><div class="management-topbar__actions"><span class="management-context">Platform workspace</span><button class="ui-button ui-button--icon" type="button" data-theme-toggle aria-label="Toggle dark mode"><span data-theme-icon>☾</span></button><a class="management-back-link" href="{{ route('dashboard') }}">Dashboard <svg class="ui-icon"><use href="#icon-arrow"/></svg></a></div></header>
             <main class="management-content">
-                <nav class="management-breadcrumbs" aria-label="Breadcrumbs"><a href="{{ url('/') }}">Super Admin</a><span>/</span><strong>{{ $page['eyebrow'] }}</strong><span>/</span><strong>{{ $page['title'] }}</strong></nav>
+                <nav class="management-breadcrumbs" aria-label="Breadcrumbs"><a href="{{ route('dashboard') }}">Super Admin</a><span>/</span><strong>{{ $page['eyebrow'] }}</strong><span>/</span><strong>{{ $page['title'] }}</strong></nav>
                 <section class="management-heading"><div><p class="eyebrow">{{ $page['eyebrow'] }}</p><h1>{{ $page['title'] }}</h1><p>{{ $page['description'] }}</p></div>@if($page['action'])<button class="ui-button ui-button--primary" type="button">{{ $page['action'] }}</button>@endif</section>
 
                 @if ($module === 'create-school')
@@ -54,7 +57,9 @@
                     </section>
                 @endif
             </main>
+            </div>
         </div>
+        @include('super-admin.partials.scripts')
         <script>
             (() => {
                 const root = document.documentElement;
