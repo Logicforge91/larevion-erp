@@ -2,11 +2,14 @@
 
 namespace App\Support;
 
+use App\Models\School;
+use App\Models\SchoolSetting;
+
 class AdmissionFormConfiguration
 {
-    public function sections(): array
+    public function sections(?School $school = null): array
     {
-        return [
+        $defaults = [
             [
                 'key' => 'personal',
                 'label' => 'Personal',
@@ -64,16 +67,130 @@ class AdmissionFormConfiguration
                 'fields' => [],
             ],
         ];
+        if (! $school?->exists) {
+            return $defaults;
+        }
+
+        $configured = $school->settings()->where('key', 'admissions.form')->first()?->value;
+        if (! is_array($configured)) {
+            return $defaults;
+        }
+
+        $configuredSections = collect($configured)->keyBy('key');
+
+        return collect($defaults)->map(function (array $section) use ($configuredSections): array {
+            $customSection = $configuredSections->get($section['key']);
+            if (! is_array($customSection)) {
+                return $section;
+            }
+
+            $customFields = collect($customSection['fields'] ?? [])->keyBy('name');
+            $section['fields'] = collect($section['fields'])->map(function (array $field) use ($customFields): array {
+                $customField = $customFields->get($field['name']);
+                if (! is_array($customField)) {
+                    return $field;
+                }
+
+                return array_merge($field, array_intersect_key($customField, array_flip(['label', 'required', 'visible', 'options', 'placeholder'])));
+            })->all();
+            $section['label'] = $customSection['label'] ?? $section['label'];
+            $section['description'] = $customSection['description'] ?? $section['description'];
+
+            return $section;
+        })->all();
     }
 
-    public function visibleFields(string $section): array
+    public function visibleFields(string $section, ?School $school = null): array
     {
-        foreach ($this->sections() as $item) {
+        foreach ($this->sections($school) as $item) {
             if ($item['key'] === $section) {
                 return array_values(array_filter($item['fields'], fn (array $field): bool => $field['visible']));
             }
         }
 
         return [];
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function applicationRules(School $school): array
+    {
+        $builtInRules = [
+            'first_name' => ['string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
+            'date_of_birth' => ['date', 'before:today'],
+            'admission_date' => ['date'],
+            'gender' => ['nullable', 'string', 'max:30'],
+            'class_name' => ['string', 'max:80'],
+            'guardian_name' => ['string', 'max:150'],
+            'guardian_phone' => ['string', 'max:40'],
+            'guardian_email' => ['nullable', 'email', 'max:150'],
+        ];
+        $rules = [];
+        foreach ($this->sections($school) as $section) {
+            foreach ($section['fields'] as $field) {
+                $name = $field['name'] === 'class' ? 'class_name' : $field['name'];
+                if (isset($builtInRules[$name])) {
+                    if ($name === 'admission_date') {
+                        continue;
+                    }
+                    $rules[$name] = array_merge([$field['visible'] && $field['required'] ? 'required' : 'nullable'], array_values(array_filter($builtInRules[$name], fn (string $rule): bool => $rule !== 'nullable')));
+
+                    continue;
+                }
+                if (! str_starts_with($field['type'], 'file') && preg_match('/^[a-z][a-z0-9_]{0,59}$/', $name) === 1) {
+                    $typeRule = match ($field['type']) {
+                        'number' => 'numeric',
+                        'date' => 'date',
+                        'email' => 'email',
+                        default => 'string',
+                    };
+                    $rules['form_data.'.$name] = [$field['visible'] && $field['required'] ? 'required' : 'nullable', $typeRule, 'max:2000'];
+                }
+            }
+        }
+
+        $customFieldNames = collect(array_keys($rules))
+            ->filter(fn (string $name): bool => str_starts_with($name, 'form_data.'))
+            ->map(fn (string $name): string => substr($name, 10))
+            ->all();
+        $rules['form_data'] = $customFieldNames === [] ? ['nullable', 'array'] : ['nullable', 'array:'.implode(',', $customFieldNames)];
+
+        $rules += [
+            'first_name' => ['required', 'string', 'max:100'],
+            'class_name' => ['nullable', 'string', 'max:80'],
+            'guardian_name' => ['nullable', 'string', 'max:150'],
+            'guardian_phone' => ['nullable', 'string', 'max:40'],
+        ];
+
+        return $rules;
+    }
+
+    public function save(School $school, array $sections): void
+    {
+        $defaults = collect($this->sections())->keyBy('key');
+        $sections = collect($sections)->map(function (array $section) use ($defaults): array {
+            $default = $defaults->get($section['key']);
+            abort_unless($default, 422, 'The admission form contains an unsupported section.');
+            $allowedFields = collect($default['fields'])->keyBy('name');
+            foreach ($section['fields'] as $field) {
+                abort_unless($allowedFields->has($field['name']), 422, 'The admission form contains an unsupported field.');
+                abort_unless($allowedFields->get($field['name'])['type'] === $field['type'], 422, 'Admission field types cannot be changed.');
+            }
+
+            return $section;
+        })->all();
+        SchoolSetting::query()->updateOrCreate(
+            ['school_id' => $school->getKey(), 'key' => 'admissions.form'],
+            ['value' => $sections, 'is_sensitive' => false],
+        );
+    }
+
+    public function feeAmount(School $school): float
+    {
+        $value = $school->settings()->where('key', 'admissions.fee_amount')->first()?->value;
+
+        return is_numeric($value) ? (float) $value : 0.0;
     }
 }

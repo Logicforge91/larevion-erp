@@ -14,7 +14,7 @@
             <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
         @endif
     </head>
-    <body class="school-admin-portal finance-module">
+    <body class="erp-2026 school-admin-portal finance-module">
         <a class="skip-link" href="#main-content">Skip to main content</a>
         @include('school-admin.partials.icons')
         <div class="app-shell">

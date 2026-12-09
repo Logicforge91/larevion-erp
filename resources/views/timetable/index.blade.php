@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0F172A">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
         <title>Class Timetable — {{ $school->name }} · Larevion ERP</title>
         <script>
             (() => { try { const saved = localStorage.getItem('larevion-theme'); document.documentElement.dataset.theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (error) { document.documentElement.dataset.theme = 'light'; } })();
@@ -14,7 +15,7 @@
             <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
         @endif
     </head>
-    <body class="school-admin-portal timetable-module">
+    <body class="erp-2026 school-admin-portal timetable-module">
         <a class="skip-link" href="#main-content">Skip to main content</a>
         @include('school-admin.partials.icons')
         <div class="app-shell">
@@ -22,7 +23,7 @@
             <div class="overlay" id="schoolAdminOverlay"></div>
             <div class="main-panel">
                 @include('school-admin.partials.header')
-                @include('timetable.partials.' . $screen)
+                @include('timetable.partials.class')
             </div>
         </div>
         @include('school-admin.partials.scripts')

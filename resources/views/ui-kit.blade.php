@@ -52,7 +52,7 @@
 
         <div class="ui-kit-shell">
             <header class="ui-kit-header">
-                <a class="ui-kit-brand" href="/" aria-label="Back to Larevion dashboard">
+                <a class="ui-kit-brand" href="{{ route('dashboard') }}" aria-label="Back to Larevion dashboard">
                     <span class="ui-kit-brand__mark"><svg class="ui-icon"><use href="#icon-grid"/></svg></span>
                     <span>Larevion <em>ERP</em></span>
                 </a>
@@ -62,7 +62,7 @@
                         <svg class="ui-icon ui-theme-icon--sun"><use href="#icon-sun"/></svg>
                         <svg class="ui-icon ui-theme-icon--moon"><use href="#icon-moon"/></svg>
                     </button>
-                    <a class="ui-button ui-button--outline" href="/">Back to dashboard</a>
+                    <a class="ui-button ui-button--outline" href="{{ route('dashboard') }}">Back to dashboard</a>
                 </div>
             </header>
 
@@ -171,7 +171,7 @@
                     <div class="ui-kit-section__heading"><div><p class="ui-eyebrow">Planning and insight</p><h2 id="calendar-title">Calendar, charts and empty states</h2></div><span>Day, week, month, bar, line, pie and donut</span></div>
                     <div class="ui-planning-grid">
                         <div class="ui-card ui-calendar-card"><div class="ui-card__header"><div><h3>Academic calendar</h3><p>Switch between day, week and month views</p></div><div class="ui-calendar-switch"><button class="is-active" type="button" data-calendar-view="month">Month</button><button type="button" data-calendar-view="week">Week</button><button type="button" data-calendar-view="day">Day</button></div></div><div class="ui-calendar" data-calendar><div class="ui-calendar__title"><button type="button">‹</button><strong data-calendar-label>October 2026</strong><button type="button">›</button></div><div class="ui-calendar__grid ui-calendar__grid--month" data-calendar-grid><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>@for($day = 1; $day <= 31; $day++)<button type="button" class="{{ $day === 20 ? 'is-today' : '' }}">{{ $day }}</button>@endfor</div></div></div>
-                        <div class="ui-card ui-chart-card"><div class="ui-card__header"><div><h3>Attendance insights</h3><p>Bar, line, pie and donut patterns</p></div><x-ui.badge status="approved">Live data</x-ui.badge></div><div class="ui-chart-tabs"><button class="is-active" type="button" data-chart-view="bar">Bar</button><button type="button" data-chart-view="line">Line</button><button type="button" data-chart-view="pie">Pie</button><button type="button" data-chart-view="donut">Donut</button></div><div class="ui-chart ui-chart--bar" data-chart><div class="ui-chart__bars"><i style="height: 54%"><span>Mon</span></i><i style="height: 72%"><span>Tue</span></i><i style="height: 64%"><span>Wed</span></i><i style="height: 86%"><span>Thu</span></i><i style="height: 78%"><span>Fri</span></i></div><svg class="ui-chart__line" viewBox="0 0 400 150" preserveAspectRatio="none"><polyline points="0,112 80,75 160,92 240,48 320,62 400,30"/></svg><div class="ui-pie"><span>78%<small>present</small></span></div><div class="ui-donut"><span>78%<small>present</small></span></div></div></div>
+                        <div class="ui-card ui-chart-card"><div class="ui-card__header"><div><h3>Attendance insights</h3><p>Bar, line, pie and donut patterns</p></div><x-ui.badge status="information">Component example</x-ui.badge></div><div class="ui-chart-tabs"><button class="is-active" type="button" data-chart-view="bar">Bar</button><button type="button" data-chart-view="line">Line</button><button type="button" data-chart-view="pie">Pie</button><button type="button" data-chart-view="donut">Donut</button></div><div class="ui-chart ui-chart--bar" data-chart><div class="ui-chart__bars"><i style="height: 54%"><span>Mon</span></i><i style="height: 72%"><span>Tue</span></i><i style="height: 64%"><span>Wed</span></i><i style="height: 86%"><span>Thu</span></i><i style="height: 78%"><span>Fri</span></i></div><svg class="ui-chart__line" viewBox="0 0 400 150" preserveAspectRatio="none"><polyline points="0,112 80,75 160,92 240,48 320,62 400,30"/></svg><div class="ui-pie"><span>78%<small>example</small></span></div><div class="ui-donut"><span>78%<small>example</small></span></div></div></div>
                     </div>
                     <div class="ui-card ui-empty-card"><div class="ui-empty-state"><div class="ui-empty-state__icon"><svg class="ui-icon"><use href="#icon-calendar"/></svg></div><h3>No timetable published</h3><p>Publish a timetable to help teachers, students and families plan the week.</p><x-ui.button variant="primary" icon="plus">Create timetable</x-ui.button></div></div>
                 </section>

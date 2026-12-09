@@ -22,7 +22,14 @@
             <div class="portal-overlay" id="portalOverlay"></div>
             <div class="portal-main-panel">
                 @include('portal.partials.header')
-                @if ($role === 'parent' && $screen !== 'dashboard')
+                @if (in_array($role, ['parent', 'student'], true) && ! $selectedStudentId)
+                    <main class="portal-content" id="portal-main-content" tabindex="-1">
+                        <section class="portal-empty-state" role="status">
+                            <strong>{{ $role === 'parent' ? 'No linked student is available' : 'Student record is not linked' }}</strong>
+                            <span>{{ $role === 'parent' ? 'Ask the school to connect and authorize your guardian account.' : 'Ask the school administrator to link your student account to your school record.' }}</span>
+                        </section>
+                    </main>
+                @elseif ($role === 'parent' && $screen !== 'dashboard')
                     @include('portal.partials.parent-screen')
                 @elseif ($role === 'student' && $screen !== 'dashboard')
                     @include('portal.partials.student-screen')

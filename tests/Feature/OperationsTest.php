@@ -2,12 +2,24 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class OperationsTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
     public function test_remaining_erp_modules_have_direct_screen_routes(): void
     {
+        $this->signInAs('school_admin');
+
         $modules = [
             'front-office' => ['enquiries' => 'Enquiries', 'visitors' => 'Visitors', 'appointments' => 'Appointments', 'complaints' => 'Complaints', 'correspondence' => 'Correspondence', 'pickup-authorization' => 'Pickup authorization'],
             'hr' => ['employee-list' => 'Employee list', 'create-employee' => 'Create employee', 'employee-profile' => 'Employee profile', 'departments' => 'Departments', 'designations' => 'Designations', 'recruitment' => 'Recruitment', 'leave' => 'Leave', 'offboarding' => 'Offboarding'],
@@ -41,19 +53,23 @@ class OperationsTest extends TestCase
 
     public function test_remaining_screens_expose_the_requested_interaction_patterns(): void
     {
+        $this->signInAs('school_admin');
+
         $this->get('/school-admin/modules/hr/employee-list')->assertSee('Search employee list', false)->assertSee('Columns', false);
-        $this->get('/school-admin/modules/payroll/payroll-run')->assertSee('workflow', false)->assertSee('Current queue', false);
-        $this->get('/school-admin/modules/library/add-book')->assertSee('Supporting files', false)->assertSee('Save draft', false);
-        $this->get('/school-admin/modules/transport/route-builder')->assertSee('Continue to review', false)->assertSee('In progress', false);
-        $this->get('/school-admin/modules/health/student-profile')->assertSee('Restricted health record', false)->assertSee('Access is logged', false);
-        $this->get('/school-admin/modules/events/calendar')->assertSee('October 2026', false)->assertSee('Upcoming events', false);
-        $this->get('/school-admin/modules/reports/export')->assertSee('PDF', false)->assertSee('Excel', false);
-        $this->get('/school-admin/modules/help-desk/tickets')->assertSee('Ticket list', false)->assertSee('Open tickets', false);
-        $this->get('/school-admin/modules/settings/branding')->assertSee('Field visibility', false)->assertSee('School controls', false);
+        $this->get('/school-admin/modules/payroll/payroll-run')->assertSee('Payroll run workflow', false)->assertSee('No records available', false);
+        $this->get('/school-admin/modules/library/add-book')->assertSee('Add book details', false)->assertSee('Save draft', false);
+        $this->get('/school-admin/modules/transport/route-builder')->assertSee('Route builder workflow', false)->assertSee('No records available', false);
+        $this->get('/school-admin/modules/health/student-profile')->assertSee('Health records record', false)->assertSee('No activity records', false);
+        $this->get('/school-admin/modules/events/calendar')->assertSee('Calendar workflow', false)->assertSee('No records available', false);
+        $this->get('/school-admin/modules/reports/export')->assertSee('Report Center', false)->assertSee('Export report', false);
+        $this->get('/school-admin/modules/help-desk/tickets')->assertSee('Ticket list', false)->assertSee('No records found', false);
+        $this->get('/school-admin/modules/settings/branding')->assertSee('Branding details', false)->assertSee('Save draft', false);
     }
 
     public function test_unknown_operation_screen_returns_not_found(): void
     {
+        $this->signInAs('school_admin');
+
         $this->get('/school-admin/modules/hr/not-a-screen')->assertNotFound();
     }
 }

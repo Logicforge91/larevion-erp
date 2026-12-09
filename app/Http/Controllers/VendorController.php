@@ -2,54 +2,258 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\InventoryAdjustment;
+use App\Models\School;
+use App\Models\Vendor;
+use App\Models\VendorOrderItem;
+use App\Models\VendorProduct;
+use App\Models\VendorProductSchoolMapping;
+use App\Models\VendorSchoolAssignment;
+use App\Support\Money;
 use App\Support\VendorNavigation;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class VendorController extends Controller
 {
-    public function __construct(private readonly VendorNavigation $navigation)
-    {
-    }
+    public function __construct(private readonly VendorNavigation $navigation) {}
 
     public static function screens(): array
     {
-        return [
-            'overview', 'sales-analytics', 'all-products', 'add-product', 'categories', 'variants',
-            'stock', 'warehouses', 'stock-adjustments', 'new-orders', 'processing', 'shipped', 'delivered', 'cancelled',
-            'return-requests', 'exchanges', 'refunds', 'assigned-schools', 'school-catalogues',
-            'earnings', 'commissions', 'settlements', 'invoices', 'coupons', 'offers', 'discounts',
-            'product-reviews', 'responses', 'tickets', 'customer-support', 'business-profile', 'bank-details', 'staff', 'permissions',
+        return ['overview', 'sales-analytics', 'all-products', 'add-product', 'categories', 'variants', 'stock', 'warehouses', 'stock-adjustments', 'new-orders', 'processing', 'shipped', 'delivered', 'cancelled', 'return-requests', 'exchanges', 'refunds', 'assigned-schools', 'school-catalogues', 'earnings', 'commissions', 'settlements', 'invoices', 'coupons', 'offers', 'discounts', 'product-reviews', 'responses', 'tickets', 'customer-support', 'business-profile', 'bank-details', 'staff', 'permissions'];
+    }
+
+    public function index(Request $request): View
+    {
+        return $this->render($request, 'overview');
+    }
+
+    public function show(Request $request, string $screen): View
+    {
+        return $this->render($request, $screen);
+    }
+
+    public function storeProduct(Request $request): RedirectResponse
+    {
+        $vendor = $request->attributes->get('vendor');
+        $data = $request->validate([
+            'sku' => ['required', 'string', 'max:80', 'unique:vendor_products,sku,NULL,id,vendor_id,'.$vendor->id],
+            'name' => ['required', 'string', 'max:180'],
+            'category' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'price' => ['required', 'numeric', 'min:0.01', 'max:99999999'],
+            'cost' => ['nullable', 'numeric', 'min:0', 'lte:price', 'max:99999999'],
+            'stock_quantity' => ['required', 'integer', 'min:0', 'max:10000000'],
+            'low_stock_threshold' => ['required', 'integer', 'min:0', 'max:10000000'],
+        ]);
+
+        DB::transaction(function () use ($vendor, $data, $request): void {
+            $product = $vendor->products()->create($data + [
+                'cost' => $data['cost'] ?? 0,
+                'status' => 'active',
+                'is_school_eligible' => true,
+            ]);
+
+            if ($product->stock_quantity > 0) {
+                InventoryAdjustment::query()->create([
+                    'vendor_id' => $vendor->id,
+                    'vendor_product_id' => $product->id,
+                    'user_id' => $request->user()->id,
+                    'quantity_change' => $product->stock_quantity,
+                    'quantity_before' => 0,
+                    'quantity_after' => $product->stock_quantity,
+                    'reason' => 'Opening stock',
+                ]);
+            }
+        });
+
+        return redirect()->route('vendor.screen', ['screen' => 'all-products'])->with('status', 'Product added to your catalogue.');
+    }
+
+    public function adjustStock(Request $request): RedirectResponse
+    {
+        $vendor = $request->attributes->get('vendor');
+        $data = $request->validate([
+            'vendor_product_id' => ['required', 'integer'],
+            'quantity_change' => ['required', 'integer', 'not_in:0', 'between:-10000000,10000000'],
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($vendor, $data, $request): void {
+            $product = $vendor->products()->whereKey($data['vendor_product_id'])->lockForUpdate()->firstOrFail();
+            $before = $product->stock_quantity;
+            $after = $before + $data['quantity_change'];
+            abort_if($after < 0, 422, 'Stock cannot be reduced below zero.');
+
+            $product->update(['stock_quantity' => $after]);
+            InventoryAdjustment::query()->create([
+                'vendor_id' => $vendor->id,
+                'vendor_product_id' => $product->id,
+                'user_id' => $request->user()->id,
+                'quantity_change' => $data['quantity_change'],
+                'quantity_before' => $before,
+                'quantity_after' => $after,
+                'reason' => $data['reason'],
+            ]);
+        });
+
+        return redirect()->route('vendor.screen', ['screen' => 'stock'])->with('status', 'Inventory updated and adjustment recorded.');
+    }
+
+    public function requestSchoolAssignment(Request $request): RedirectResponse
+    {
+        $vendor = $request->attributes->get('vendor');
+        $data = $request->validate(['school_id' => ['required', 'integer', 'exists:schools,id']]);
+        $school = School::query()->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
+        $assignment = VendorSchoolAssignment::query()->firstOrCreate(
+            ['vendor_id' => $vendor->getKey(), 'school_id' => $school->getKey()],
+            ['status' => 'pending'],
+        );
+
+        if (in_array($assignment->status, ['rejected', 'suspended'], true)) {
+            $assignment->update(['status' => 'pending', 'approved_by' => null, 'approved_at' => null]);
+        }
+
+        return back()->with('status', 'School assignment request submitted for review.');
+    }
+
+    public function storeProductSchoolMapping(Request $request): RedirectResponse
+    {
+        $vendor = $request->attributes->get('vendor');
+        $data = $request->validate([
+            'vendor_product_id' => ['required', 'integer'],
+            'school_id' => ['required', 'integer', 'exists:schools,id'],
+            'branch_id' => ['nullable', 'integer'],
+            'class_eligibility' => ['nullable', 'string', 'max:1000'],
+            'price' => ['nullable', 'numeric', 'min:0.01', 'max:99999999'],
+        ]);
+
+        $product = $vendor->products()->whereKey($data['vendor_product_id'])->firstOrFail();
+        $school = School::query()->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
+        abort_unless($vendor->schoolAssignments()->where('school_id', $school->getKey())->where('status', 'active')->exists(), 422, 'The vendor must have an approved school assignment before mapping products.');
+
+        if (! empty($data['branch_id'])) {
+            abort_unless($school->branches()->whereKey($data['branch_id'])->exists(), 422, 'The selected branch does not belong to this school.');
+        }
+
+        $classEligibility = collect(preg_split('/\s*,\s*/', (string) ($data['class_eligibility'] ?? ''), -1, PREG_SPLIT_NO_EMPTY))
+            ->map(fn (string $class): string => trim($class))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        VendorProductSchoolMapping::query()->updateOrCreate(
+            [
+                'vendor_product_id' => $product->getKey(),
+                'school_id' => $school->getKey(),
+                'branch_id' => $data['branch_id'] ?? null,
+            ],
+            [
+                'vendor_id' => $vendor->getKey(),
+                'class_eligibility' => $classEligibility ?: null,
+                'price' => filled($data['price'] ?? null) ? Money::fromMinor(Money::toMinor($data['price'])) : null,
+                'status' => 'active',
+            ],
+        );
+
+        return back()->with('status', 'Product added to the school catalogue.');
+    }
+
+    public function approveSchoolAssignment(Request $request, VendorSchoolAssignment $assignment): RedirectResponse
+    {
+        abort_unless($request->user()?->role === 'super_admin', 403);
+        abort_unless($assignment->status === 'pending', 422, 'Only pending school assignments can be approved.');
+        $assignment->update(['status' => 'active', 'approved_by' => $request->user()->getKey(), 'approved_at' => now()]);
+
+        return back()->with('status', 'Vendor school assignment approved.');
+    }
+
+    public function rejectSchoolAssignment(Request $request, VendorSchoolAssignment $assignment): RedirectResponse
+    {
+        abort_unless($request->user()?->role === 'super_admin', 403);
+        abort_unless($assignment->status === 'pending', 422, 'Only pending school assignments can be rejected.');
+        $assignment->update(['status' => 'rejected', 'approved_by' => $request->user()->getKey(), 'approved_at' => null]);
+
+        return back()->with('status', 'Vendor school assignment rejected.');
+    }
+
+    public function updateOrderItem(Request $request, VendorOrderItem $item): RedirectResponse
+    {
+        $vendor = $request->attributes->get('vendor');
+        abort_unless((int) $item->vendor_id === (int) $vendor->id, 404);
+        $data = $request->validate(['status' => ['required', 'in:processing,shipped,delivered,cancelled']]);
+        $transitions = [
+            'new' => ['processing', 'cancelled'],
+            'processing' => ['shipped', 'cancelled'],
+            'shipped' => ['delivered', 'cancelled'],
         ];
+        abort_unless(in_array($data['status'], $transitions[$item->status] ?? [], true), 422, 'This fulfillment status transition is not allowed.');
+
+        $item->update([
+            'status' => $data['status'],
+            'fulfilled_at' => $data['status'] === 'delivered' ? now() : $item->fulfilled_at,
+        ]);
+        $statuses = $item->order->items()->pluck('status');
+        $orderStatus = $statuses->every(fn (string $status): bool => $status === 'cancelled')
+            ? 'cancelled'
+            : ($statuses->every(fn (string $status): bool => in_array($status, ['delivered', 'cancelled'], true)) ? 'delivered' : ($statuses->contains('shipped') ? 'shipped' : 'processing'));
+        $item->order->update(['status' => $orderStatus]);
+
+        return back()->with('status', 'Order status updated.');
     }
 
-    public function index(): View
+    public function updateProfile(Request $request): RedirectResponse
     {
-        return $this->render('overview');
+        $vendor = $request->attributes->get('vendor');
+        $data = $request->validate([
+            'business_name' => ['required', 'string', 'max:180'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'address' => ['nullable', 'string', 'max:2000'],
+            'tax_id' => ['nullable', 'string', 'max:80'],
+        ]);
+        $vendor->update($data);
+
+        return back()->with('status', 'Business profile saved.');
     }
 
-    public function show(string $screen): View
+    public function updateBankDetails(Request $request): RedirectResponse
     {
-        return $this->render($screen);
+        $vendor = $request->attributes->get('vendor');
+        $data = $request->validate([
+            'bank_name' => ['required', 'string', 'max:180'],
+            'bank_account_holder' => ['required', 'string', 'max:180'],
+            'bank_account_number' => ['required', 'string', 'max:100'],
+            'bank_routing_code' => ['required', 'string', 'max:40'],
+        ]);
+        $vendor->update($data);
+
+        return back()->with('status', 'Payout bank details saved.');
     }
 
-    private function render(string $screen): View
+    private function render(Request $request, string $screen): View
     {
         $module = $this->moduleFor($screen);
         abort_unless($module !== null, 404);
+        $vendor = $request->attributes->get('vendor');
         $config = $this->catalog()[$module];
-        $screenConfig = $config['screens'][$screen];
 
         return view('vendor.index', [
-            'vendor' => ['name' => 'LearnWell Supplies', 'initials' => 'LS', 'schools' => 3, 'products' => 126],
+            'vendor' => ['name' => $vendor->business_name, 'initials' => collect(explode(' ', $vendor->business_name))->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode(''), 'schools' => $vendor->schoolAssignments()->where('status', 'active')->count(), 'products' => $vendor->products()->count()],
             'module' => $module,
             'screen' => $screen,
             'moduleConfig' => $config,
-            'screenConfig' => $screenConfig,
-            'stats' => $this->stats($module),
-            'columns' => $this->columns($module),
-            'rows' => $this->rows($module),
-            'fields' => $this->fields($module, $screen),
-            'detailBlocks' => $this->detailBlocks($module, $screen),
+            'screenConfig' => $config['screens'][$screen],
+            'stats' => $this->stats($vendor, $module),
+            'columns' => $this->columns($module, $screen),
+            'rows' => $this->rows($vendor, $module, $screen),
+            'fields' => $this->fields($module, $screen, $vendor),
+            'products' => $vendor->products()->orderBy('name')->get(['id', 'name', 'sku', 'stock_quantity']),
+            'availableSchools' => School::query()->whereIn('status', ['active', 'approved'])->whereDoesntHave('vendorAssignments', fn ($query) => $query->where('vendor_id', $vendor->getKey()))->orderBy('name')->get(['id', 'name']),
+            'catalogueSchools' => $vendor->schoolAssignments()->where('status', 'active')->with('school:id,name')->get(),
+            'detailBlocks' => $this->detailBlocks($vendor),
             'sidebarGroups' => $this->navigation->visibleGroups(),
             'activeSidebarKey' => $module,
         ]);
@@ -69,151 +273,220 @@ class VendorController extends Controller
     private function catalog(): array
     {
         return [
-            'dashboard' => ['label' => 'Dashboard', 'icon' => 'grid', 'default' => 'overview', 'screens' => [
-                'overview' => self::screen('Vendor Dashboard', 'dashboard'), 'sales-analytics' => self::screen('Sales analytics', 'analytics'),
-            ]],
-            'products' => ['label' => 'Products', 'icon' => 'store', 'default' => 'all-products', 'screens' => [
-                'all-products' => self::screen('All products'), 'add-product' => self::screen('Add product', 'product-form'),
-                'categories' => self::screen('Categories'), 'variants' => self::screen('Variants'),
-            ]],
-            'inventory' => ['label' => 'Inventory', 'icon' => 'branch', 'default' => 'stock', 'screens' => [
-                'stock' => self::screen('Stock'), 'warehouses' => self::screen('Warehouses'), 'stock-adjustments' => self::screen('Stock adjustments', 'workflow'),
-            ]],
-            'orders' => ['label' => 'Orders', 'icon' => 'report', 'default' => 'new-orders', 'screens' => [
-                'new-orders' => self::screen('New orders'), 'processing' => self::screen('Processing'), 'shipped' => self::screen('Shipped'),
-                'delivered' => self::screen('Delivered'), 'cancelled' => self::screen('Cancelled'),
-            ]],
-            'returns' => ['label' => 'Returns', 'icon' => 'arrow', 'default' => 'return-requests', 'screens' => [
-                'return-requests' => self::screen('Return requests'), 'exchanges' => self::screen('Exchanges', 'workflow'), 'refunds' => self::screen('Refunds'),
-            ]],
-            'schools' => ['label' => 'Schools', 'icon' => 'school', 'default' => 'assigned-schools', 'screens' => [
-                'assigned-schools' => self::screen('Assigned schools'), 'school-catalogues' => self::screen('School-specific catalogues'),
-            ]],
-            'finance' => ['label' => 'Finance', 'icon' => 'calculator', 'default' => 'earnings', 'screens' => [
-                'earnings' => self::screen('Earnings', 'analytics'), 'commissions' => self::screen('Commissions'), 'settlements' => self::screen('Settlements', 'workflow'), 'invoices' => self::screen('Invoices'),
-            ]],
-            'promotions' => ['label' => 'Promotions', 'icon' => 'chart', 'default' => 'coupons', 'screens' => [
-                'coupons' => self::screen('Coupons'), 'offers' => self::screen('Offers', 'form'), 'discounts' => self::screen('Discounts'),
-            ]],
-            'reviews' => ['label' => 'Reviews', 'icon' => 'check', 'default' => 'product-reviews', 'screens' => [
-                'product-reviews' => self::screen('Product reviews'), 'responses' => self::screen('Responses', 'form'),
-            ]],
-            'support' => ['label' => 'Support', 'icon' => 'question', 'default' => 'tickets', 'screens' => [
-                'tickets' => self::screen('Tickets'), 'customer-support' => self::screen('Customer support', 'detail'),
-            ]],
-            'settings' => ['label' => 'Settings', 'icon' => 'settings', 'default' => 'business-profile', 'screens' => [
-                'business-profile' => self::screen('Business profile', 'form'), 'bank-details' => self::screen('Bank details', 'form'),
-                'staff' => self::screen('Staff'), 'permissions' => self::screen('Permissions'),
-            ]],
+            'dashboard' => $this->module('Dashboard', 'grid', 'overview', ['overview' => $this->screen('Vendor dashboard', 'dashboard'), 'sales-analytics' => $this->screen('Sales analytics', 'analytics')]),
+            'products' => $this->module('Products', 'store', 'all-products', ['all-products' => $this->screen('All products'), 'add-product' => $this->screen('Add product', 'product-form'), 'categories' => $this->screen('Categories'), 'variants' => $this->screen('Variants')]),
+            'inventory' => $this->module('Inventory', 'branch', 'stock', ['stock' => $this->screen('Stock'), 'warehouses' => $this->screen('Warehouses'), 'stock-adjustments' => $this->screen('Stock adjustments', 'inventory-form')]),
+            'orders' => $this->module('Orders', 'report', 'new-orders', ['new-orders' => $this->screen('New orders'), 'processing' => $this->screen('Processing'), 'shipped' => $this->screen('Shipped'), 'delivered' => $this->screen('Delivered'), 'cancelled' => $this->screen('Cancelled')]),
+            'returns' => $this->module('Returns', 'arrow', 'return-requests', ['return-requests' => $this->screen('Return requests'), 'exchanges' => $this->screen('Exchanges', 'workflow'), 'refunds' => $this->screen('Refunds')]),
+            'schools' => $this->module('Schools', 'school', 'assigned-schools', ['assigned-schools' => $this->screen('Assigned schools'), 'school-catalogues' => $this->screen('School-specific catalogues')]),
+            'finance' => $this->module('Finance', 'calculator', 'earnings', ['earnings' => $this->screen('Earnings', 'analytics'), 'commissions' => $this->screen('Commissions'), 'settlements' => $this->screen('Settlements', 'workflow'), 'invoices' => $this->screen('Invoices')]),
+            'promotions' => $this->module('Promotions', 'chart', 'coupons', ['coupons' => $this->screen('Coupons'), 'offers' => $this->screen('Offers'), 'discounts' => $this->screen('Discounts')]),
+            'reviews' => $this->module('Reviews', 'check', 'product-reviews', ['product-reviews' => $this->screen('Product reviews'), 'responses' => $this->screen('Responses')]),
+            'support' => $this->module('Support', 'question', 'tickets', ['tickets' => $this->screen('Tickets'), 'customer-support' => $this->screen('Customer support', 'detail')]),
+            'settings' => $this->module('Settings', 'settings', 'business-profile', ['business-profile' => $this->screen('Business profile', 'business-form'), 'bank-details' => $this->screen('Bank details', 'bank-form'), 'staff' => $this->screen('Staff'), 'permissions' => $this->screen('Permissions')]),
         ];
     }
 
-    private static function screen(string $label, string $kind = 'list'): array
+    private function module(string $label, string $icon, string $default, array $screens): array
     {
-        return [
-            'label' => $label,
-            'title' => $label,
-            'kind' => $kind,
-            'action' => match ($kind) { 'form' => 'Save changes', 'product-form' => 'Submit for approval', 'workflow' => 'Continue workflow', 'dashboard', 'analytics' => 'View report', default => 'Add record' },
-            'description' => match ($kind) {
-                'dashboard' => 'A clear view of marketplace performance, fulfilment health and next actions for your business.',
-                'analytics' => 'Understand sales velocity, school demand and product performance across your assigned catalogue.',
-                'form', 'product-form' => 'Keep your marketplace information accurate with clear fields, validation and approval history.',
-                'workflow' => 'Move records through review, fulfilment and approval steps with an auditable workflow.',
-                'detail' => 'Review the full context, conversation history and permission-aware actions for this record.',
-                default => 'Search, filter and manage your marketplace records with a consistent vendor workflow.',
-            },
-        ];
+        return compact('label', 'icon', 'default', 'screens');
     }
 
-    private function stats(string $module): array
+    private function screen(string $label, string $kind = 'list'): array
     {
-        $sets = [
-            'dashboard' => [['label' => 'Total orders', 'value' => '248', 'hint' => 'Across assigned schools'], ['label' => 'Total sales', 'value' => '₹2.48L', 'hint' => 'This academic month'], ['label' => 'Pending orders', 'value' => '32', 'hint' => 'Need fulfilment'], ['label' => 'Pending settlements', 'value' => '₹45,200', 'hint' => 'Awaiting approval'], ['label' => 'Active products', 'value' => '128', 'hint' => 'Published catalogue'], ['label' => 'Low stock products', 'value' => '12', 'hint' => 'Needs restocking']],
-            'products' => [['label' => 'Active products', 'value' => '126', 'hint' => '8 drafts in progress'], ['label' => 'Catalogue views', 'value' => '18.4K', 'hint' => 'This month'], ['label' => 'Top category', 'value' => 'Books', 'hint' => '42% of sales'], ['label' => 'Low stock', 'value' => '8', 'hint' => 'Needs attention']],
-            'inventory' => [['label' => 'Units in stock', 'value' => '8,420', 'hint' => 'Across 3 warehouses'], ['label' => 'Low stock items', 'value' => '8', 'hint' => 'Reorder recommended'], ['label' => 'Warehouses', 'value' => '3', 'hint' => 'All active'], ['label' => 'Adjustments', 'value' => '12', 'hint' => 'This month']],
-            'orders' => [['label' => 'Total orders', 'value' => '248', 'hint' => 'This month'], ['label' => 'Processing', 'value' => '32', 'hint' => 'Due within 24 hours'], ['label' => 'Delivered', 'value' => '196', 'hint' => '92% on time'], ['label' => 'Cancelled', 'value' => '4', 'hint' => '1.6% cancellation rate']],
-            'returns' => [['label' => 'Return requests', 'value' => '12', 'hint' => '4 need review'], ['label' => 'Exchanges', 'value' => '6', 'hint' => 'In progress'], ['label' => 'Refunds', 'value' => '₹18,400', 'hint' => 'This month'], ['label' => 'Return rate', 'value' => '2.8%', 'hint' => 'Below category average']],
-            'schools' => [['label' => 'Assigned schools', 'value' => '3', 'hint' => '2 active catalogues'], ['label' => 'Catalogue views', 'value' => '4.8K', 'hint' => 'This month'], ['label' => 'School orders', 'value' => '84', 'hint' => 'Across 3 schools'], ['label' => 'Pending requests', 'value' => '2', 'hint' => 'Need response']],
-            'finance' => [['label' => 'Gross earnings', 'value' => '₹6.8L', 'hint' => 'October 2026'], ['label' => 'Commissions', 'value' => '₹34,000', 'hint' => '5% marketplace rate'], ['label' => 'Settled', 'value' => '₹5.2L', 'hint' => 'This financial year'], ['label' => 'Next payout', 'value' => '31 Oct', 'hint' => '₹1.24L scheduled']],
-            'promotions' => [['label' => 'Active coupons', 'value' => '8', 'hint' => '2 ending this week'], ['label' => 'Offer redemptions', 'value' => '184', 'hint' => 'This month'], ['label' => 'Discount value', 'value' => '₹24,800', 'hint' => 'Customer savings'], ['label' => 'Conversion lift', 'value' => '12.8%', 'hint' => 'Compared with baseline']],
-            'reviews' => [['label' => 'Product reviews', 'value' => '842', 'hint' => 'Across 126 products'], ['label' => 'Average rating', 'value' => '4.8', 'hint' => 'Out of 5.0'], ['label' => 'Response rate', 'value' => '96%', 'hint' => 'Within 48 hours'], ['label' => 'Needs response', 'value' => '18', 'hint' => 'Customer follow-up']],
-            'support' => [['label' => 'Open tickets', 'value' => '8', 'hint' => '2 high priority'], ['label' => 'First response', 'value' => '1h 42m', 'hint' => 'This month average'], ['label' => 'Resolved', 'value' => '42', 'hint' => 'This quarter'], ['label' => 'Satisfaction', 'value' => '4.9/5', 'hint' => 'From 32 ratings']],
-            'settings' => [['label' => 'Profile completion', 'value' => '92%', 'hint' => 'Add tax details to finish'], ['label' => 'Staff members', 'value' => '6', 'hint' => '3 active today'], ['label' => 'Permissions', 'value' => '4 roles', 'hint' => 'Last reviewed today'], ['label' => 'Verification', 'value' => 'Active', 'hint' => 'Business verified']],
-        ];
-        $tones = ['indigo', 'green', 'orange', 'blue', 'indigo', 'orange'];
-        $icons = ['report', 'calculator', 'warning', 'calculator', 'store', 'warning'];
+        $action = match ($kind) {
+            'product-form' => 'Add product',
+            'inventory-form' => 'Update stock',
+            'business-form', 'bank-form' => 'Save changes',
+            'workflow' => 'Continue workflow',
+            'dashboard', 'analytics' => 'View report',
+            default => 'Add record',
+        };
 
-        return array_map(fn (array $stat, int $index): array => $stat + ['tone' => $tones[$index], 'icon' => $icons[$index]], $sets[$module], array_keys($sets[$module]));
+        return ['label' => $label, 'title' => $label, 'kind' => $kind, 'action' => $action, 'description' => 'Manage your catalogue, stock, orders, and business records.'];
     }
 
-    private function columns(string $module): array
+    private function stats(Vendor $vendor, string $module): array
     {
+        $orderItems = $vendor->orderItems();
+        $values = match ($module) {
+            'dashboard', 'orders' => [
+                $orderItems->count(), $orderItems->where('status', 'processing')->count(), $orderItems->where('status', 'delivered')->count(), $orderItems->where('status', 'cancelled')->count(),
+            ],
+            'products' => [$vendor->products()->where('status', 'active')->count(), $vendor->products()->count(), $vendor->products()->whereColumn('stock_quantity', '<=', 'low_stock_threshold')->count(), $vendor->products()->distinct('category')->count('category')],
+            'inventory' => [$vendor->products()->sum('stock_quantity'), $vendor->products()->whereColumn('stock_quantity', '<=', 'low_stock_threshold')->count(), 0, $vendor->inventoryAdjustments()->count()],
+            'finance' => [$orderItems->sum('vendor_amount'), $orderItems->sum('commission_amount'), $orderItems->where('status', 'delivered')->sum('vendor_amount'), 0],
+            default => [$vendor->products()->count(), $orderItems->count(), $orderItems->where('status', 'new')->count(), $orderItems->where('status', 'delivered')->count()],
+        };
+        $labels = match ($module) {
+            'dashboard', 'orders' => ['Order items', 'Processing', 'Delivered', 'Cancelled'],
+            'products' => ['Active products', 'Products listed', 'Low stock', 'Categories'],
+            'inventory' => ['Units in stock', 'Low stock items', 'Warehouses', 'Adjustments'],
+            'finance' => ['Net earnings', 'Commissions', 'Delivered earnings', 'Next payout'],
+            default => ['Total records', 'Active records', 'Pending records', 'Completed records'],
+        };
+        $tones = ['indigo', 'green', 'orange', 'blue'];
+
+        return array_map(fn ($value, $index): array => ['label' => $labels[$index], 'value' => $index < 3 && $module === 'finance' ? '₹'.number_format((float) $value, 2) : number_format((float) $value), 'hint' => 'Current vendor account', 'tone' => $tones[$index], 'icon' => 'report'], $values, array_keys($values));
+    }
+
+    private function columns(string $module, string $screen): array
+    {
+        if ($module === 'schools' && $screen === 'assigned-schools') {
+            return [['key' => 'name', 'label' => 'School'], ['key' => 'detail', 'label' => 'Assignment'], ['key' => 'owner', 'label' => 'Catalogue products'], ['key' => 'updated', 'label' => 'Last updated'], ['key' => 'status', 'label' => 'Status']];
+        }
+
+        if ($module === 'schools' && $screen === 'school-catalogues') {
+            return [['key' => 'name', 'label' => 'Product'], ['key' => 'detail', 'label' => 'School'], ['key' => 'owner', 'label' => 'Branch'], ['key' => 'updated', 'label' => 'Price'], ['key' => 'status', 'label' => 'Status']];
+        }
+
+        if ($screen === 'categories') {
+            return [['key' => 'name', 'label' => 'Category'], ['key' => 'detail', 'label' => 'Products'], ['key' => 'owner', 'label' => 'Stock units'], ['key' => 'updated', 'label' => 'Last updated'], ['key' => 'status', 'label' => 'Status']];
+        }
+
         return match ($module) {
-            'products' => [['key' => 'name', 'label' => 'Product'], ['key' => 'detail', 'label' => 'Category'], ['key' => 'owner', 'label' => 'Price'], ['key' => 'updated', 'label' => 'Updated'], ['key' => 'status', 'label' => 'Status']],
-            'inventory' => [['key' => 'name', 'label' => 'Item'], ['key' => 'detail', 'label' => 'Warehouse'], ['key' => 'owner', 'label' => 'Quantity'], ['key' => 'updated', 'label' => 'Updated'], ['key' => 'status', 'label' => 'Status']],
-            'orders' => [['key' => 'name', 'label' => 'Order'], ['key' => 'detail', 'label' => 'School'], ['key' => 'owner', 'label' => 'Amount'], ['key' => 'updated', 'label' => 'Date'], ['key' => 'status', 'label' => 'Status']],
-            'returns' => [['key' => 'name', 'label' => 'Request'], ['key' => 'detail', 'label' => 'Order / reason'], ['key' => 'owner', 'label' => 'Amount'], ['key' => 'updated', 'label' => 'Requested'], ['key' => 'status', 'label' => 'Status']],
-            'schools' => [['key' => 'name', 'label' => 'School'], ['key' => 'detail', 'label' => 'Catalogue'], ['key' => 'owner', 'label' => 'Orders'], ['key' => 'updated', 'label' => 'Last activity'], ['key' => 'status', 'label' => 'Status']],
-            'finance' => [['key' => 'name', 'label' => 'Finance record'], ['key' => 'detail', 'label' => 'Period / reference'], ['key' => 'owner', 'label' => 'Amount'], ['key' => 'updated', 'label' => 'Date'], ['key' => 'status', 'label' => 'Status']],
-            'promotions' => [['key' => 'name', 'label' => 'Promotion'], ['key' => 'detail', 'label' => 'Type / audience'], ['key' => 'owner', 'label' => 'Usage'], ['key' => 'updated', 'label' => 'Ends'], ['key' => 'status', 'label' => 'Status']],
-            'reviews' => [['key' => 'name', 'label' => 'Product'], ['key' => 'detail', 'label' => 'School / rating'], ['key' => 'owner', 'label' => 'Response'], ['key' => 'updated', 'label' => 'Updated'], ['key' => 'status', 'label' => 'Status']],
-            'support' => [['key' => 'name', 'label' => 'Ticket'], ['key' => 'detail', 'label' => 'Requester / topic'], ['key' => 'owner', 'label' => 'Priority'], ['key' => 'updated', 'label' => 'Updated'], ['key' => 'status', 'label' => 'Status']],
-            'settings' => [['key' => 'name', 'label' => 'Setting'], ['key' => 'detail', 'label' => 'Scope'], ['key' => 'owner', 'label' => 'Value'], ['key' => 'updated', 'label' => 'Updated'], ['key' => 'status', 'label' => 'Status']],
+            'products', 'inventory' => [['key' => 'name', 'label' => 'Product'], ['key' => 'detail', 'label' => 'SKU / Category'], ['key' => 'owner', 'label' => 'Price'], ['key' => 'updated', 'label' => 'Stock'], ['key' => 'status', 'label' => 'Status']],
+            'orders' => [['key' => 'name', 'label' => 'Order'], ['key' => 'detail', 'label' => 'Product'], ['key' => 'owner', 'label' => 'School'], ['key' => 'updated', 'label' => 'Amount'], ['key' => 'status', 'label' => 'Status']],
+            'finance' => [['key' => 'name', 'label' => 'Order'], ['key' => 'detail', 'label' => 'Product'], ['key' => 'owner', 'label' => 'Gross'], ['key' => 'updated', 'label' => 'Commission'], ['key' => 'status', 'label' => 'Net']],
             default => [['key' => 'name', 'label' => 'Record'], ['key' => 'detail', 'label' => 'Details'], ['key' => 'owner', 'label' => 'Value'], ['key' => 'updated', 'label' => 'Updated'], ['key' => 'status', 'label' => 'Status']],
         };
     }
 
-    private function rows(string $module): array
+    private function rows(Vendor $vendor, string $module, string $screen): array
     {
-        $sets = [
-            'dashboard' => [['order' => 'ORD-1001', 'product' => 'School uniform', 'status' => 'Processing', 'tone' => 'pending'], ['order' => 'ORD-1002', 'product' => 'Textbook bundle', 'status' => 'Shipped', 'tone' => 'information'], ['order' => 'ORD-1003', 'product' => 'Stationery kit', 'status' => 'Delivered', 'tone' => 'approved']],
-            'products' => [['name' => 'Grade 10 Physics Kit · SKU-2048', 'detail' => 'Science · School supplies', 'owner' => '₹2,400', 'updated' => 'Today · 10:20', 'status' => 'Published', 'tone' => 'active'], ['name' => 'A4 ruled notebooks · SKU-1882', 'detail' => 'Stationery · Bulk pack', 'owner' => '₹420', 'updated' => '20 Oct 2026', 'status' => 'Published', 'tone' => 'approved'], ['name' => 'Geometry box · SKU-1024', 'detail' => 'Stationery · Student kit', 'owner' => '₹180', 'updated' => '19 Oct 2026', 'status' => 'Low stock', 'tone' => 'warning'], ['name' => 'Teacher planner · SKU-0881', 'detail' => 'Office · Staff resources', 'owner' => '₹650', 'updated' => '18 Oct 2026', 'status' => 'Draft', 'tone' => 'pending']],
-            'inventory' => [['name' => 'A4 ruled notebooks · SKU-1882', 'detail' => 'Main warehouse', 'owner' => '420 units', 'updated' => 'Today · 09:10', 'status' => 'In stock', 'tone' => 'active'], ['name' => 'Science lab kit · SKU-2048', 'detail' => 'North branch store', 'owner' => '18 units', 'updated' => '20 Oct 2026', 'status' => 'Low stock', 'tone' => 'warning'], ['name' => 'Teacher planners · SKU-0881', 'detail' => 'South warehouse', 'owner' => '86 units', 'updated' => '19 Oct 2026', 'status' => 'In stock', 'tone' => 'approved'], ['name' => 'Stock adjustment · ADJ-012', 'detail' => 'Damaged items · Main warehouse', 'owner' => '−12 units', 'updated' => '18 Oct 2026', 'status' => 'Awaiting review', 'tone' => 'pending']],
-            'orders' => [['name' => 'ORD-2026-2048', 'detail' => 'Northbridge Academy · 10 items', 'owner' => '₹84,000', 'updated' => '21 Oct 2026', 'status' => 'New', 'tone' => 'pending'], ['name' => 'ORD-2026-2041', 'detail' => 'Greenfield School · 18 items', 'owner' => '₹1,24,000', 'updated' => '20 Oct 2026', 'status' => 'Processing', 'tone' => 'information'], ['name' => 'ORD-2026-2032', 'detail' => 'Lakeside Academy · 6 items', 'owner' => '₹42,800', 'updated' => '19 Oct 2026', 'status' => 'Shipped', 'tone' => 'active'], ['name' => 'ORD-2026-2018', 'detail' => 'Northbridge Academy · 24 items', 'owner' => '₹2,18,400', 'updated' => '17 Oct 2026', 'status' => 'Delivered', 'tone' => 'approved']],
-            'returns' => [['name' => 'RET-2026-018', 'detail' => 'ORD-2026-1998 · Damaged packaging', 'owner' => '₹2,400', 'updated' => '21 Oct 2026', 'status' => 'Pending review', 'tone' => 'pending'], ['name' => 'EXC-2026-006', 'detail' => 'ORD-2026-1940 · Size exchange', 'owner' => '₹650', 'updated' => '20 Oct 2026', 'status' => 'Exchange approved', 'tone' => 'approved'], ['name' => 'REF-2026-014', 'detail' => 'ORD-2026-1872 · Duplicate order', 'owner' => '₹8,400', 'updated' => '18 Oct 2026', 'status' => 'Refund processing', 'tone' => 'information'], ['name' => 'RET-2026-011', 'detail' => 'ORD-2026-1804 · Wrong item', 'owner' => '₹1,200', 'updated' => '15 Oct 2026', 'status' => 'Resolved', 'tone' => 'active']],
-            'schools' => [['name' => 'Northbridge Academy', 'detail' => 'Primary catalogue · 84 products', 'owner' => '42 orders', 'updated' => 'Today · 09:42', 'status' => 'Active', 'tone' => 'active'], ['name' => 'Greenfield School', 'detail' => 'Books catalogue · 62 products', 'owner' => '28 orders', 'updated' => '20 Oct 2026', 'status' => 'Active', 'tone' => 'approved'], ['name' => 'Lakeside Academy', 'detail' => 'Pending catalogue access', 'owner' => '14 orders', 'updated' => '18 Oct 2026', 'status' => 'Needs response', 'tone' => 'pending'], ['name' => 'School catalogue request · REQ-08', 'detail' => 'New category: STEM kits', 'owner' => 'Vendor action', 'updated' => '17 Oct 2026', 'status' => 'Review', 'tone' => 'warning']],
-            'finance' => [['name' => 'Sales earnings · OCT-26', 'detail' => '01–21 Oct · Marketplace', 'owner' => '₹6,80,000', 'updated' => '21 Oct 2026', 'status' => 'Calculated', 'tone' => 'active'], ['name' => 'Commission · OCT-26', 'detail' => 'Standard marketplace rate', 'owner' => '₹34,000', 'updated' => '21 Oct 2026', 'status' => 'Applied', 'tone' => 'information'], ['name' => 'Settlement · SET-018', 'detail' => '01–15 Oct 2026', 'owner' => '₹1,24,000', 'updated' => '18 Oct 2026', 'status' => 'Ready', 'tone' => 'pending'], ['name' => 'INV-2026-042', 'detail' => 'Marketplace service invoice', 'owner' => '₹34,000', 'updated' => '15 Oct 2026', 'status' => 'Paid', 'tone' => 'approved']],
-            'promotions' => [['name' => 'BACKTOSCHOOL20', 'detail' => 'Coupon · All schools', 'owner' => '184 uses', 'updated' => '31 Oct 2026', 'status' => 'Active', 'tone' => 'active'], ['name' => 'STEM kit bundle', 'detail' => 'Offer · Science category', 'owner' => '42 redemptions', 'updated' => '15 Nov 2026', 'status' => 'Active', 'tone' => 'approved'], ['name' => 'Bulk order discount', 'detail' => 'Discount · Orders over ₹50K', 'owner' => '12 uses', 'updated' => '30 Nov 2026', 'status' => 'Scheduled', 'tone' => 'information'], ['name' => 'TERM1SAVE', 'detail' => 'Coupon · All schools', 'owner' => '62 uses', 'updated' => '15 Oct 2026', 'status' => 'Expired', 'tone' => 'inactive']],
-            'reviews' => [['name' => 'Grade 10 Physics Kit', 'detail' => 'Northbridge Academy · 5.0/5', 'owner' => 'Responded', 'updated' => 'Today · 08:20', 'status' => 'Published', 'tone' => 'approved'], ['name' => 'A4 ruled notebooks', 'detail' => 'Greenfield School · 4.5/5', 'owner' => 'Responded', 'updated' => '20 Oct 2026', 'status' => 'Published', 'tone' => 'active'], ['name' => 'Teacher planner', 'detail' => 'Lakeside Academy · 3.0/5', 'owner' => 'Needs response', 'updated' => '19 Oct 2026', 'status' => 'Pending', 'tone' => 'pending'], ['name' => 'Science lab kit', 'detail' => 'Northbridge Academy · 4.8/5', 'owner' => 'Response sent', 'updated' => '18 Oct 2026', 'status' => 'Published', 'tone' => 'approved']],
-            'support' => [['name' => 'TKT-2026-104 · Catalogue sync', 'detail' => 'Northbridge Academy · Product data', 'owner' => 'High', 'updated' => 'Today · 09:42', 'status' => 'Open', 'tone' => 'warning'], ['name' => 'TKT-2026-103 · Settlement question', 'detail' => 'Finance · Payouts', 'owner' => 'Medium', 'updated' => 'Today · 08:36', 'status' => 'In progress', 'tone' => 'information'], ['name' => 'TKT-2026-102 · Add category', 'detail' => 'Products · Catalogue', 'owner' => 'Low', 'updated' => '20 Oct 2026', 'status' => 'Resolved', 'tone' => 'approved'], ['name' => 'TKT-2026-101 · Bank verification', 'detail' => 'Settings · Compliance', 'owner' => 'Medium', 'updated' => '18 Oct 2026', 'status' => 'Closed', 'tone' => 'inactive']],
-            'settings' => [['name' => 'Business profile', 'detail' => 'Vendor-wide · Account owner', 'owner' => '92% complete', 'updated' => 'Today · 09:10', 'status' => 'Verified', 'tone' => 'approved'], ['name' => 'Bank details', 'detail' => 'Payout account · Finance team', 'owner' => '•••• 9284', 'updated' => '20 Oct 2026', 'status' => 'Verified', 'tone' => 'active'], ['name' => 'Catalogue manager', 'detail' => 'Staff role · 3 members', 'owner' => 'Products + inventory', 'updated' => '19 Oct 2026', 'status' => 'Active', 'tone' => 'active'], ['name' => 'Order processor', 'detail' => 'Staff role · 2 members', 'owner' => 'Orders + returns', 'updated' => '18 Oct 2026', 'status' => 'Active', 'tone' => 'active']],
-        ];
+        if ($module === 'products' || $module === 'inventory') {
+            if ($screen === 'variants' || ($module === 'inventory' && $screen === 'warehouses')) {
+                return [];
+            }
 
-        return $sets[$module];
+            if ($screen === 'categories') {
+                return $vendor->products()->select('category')->selectRaw('COUNT(*) as products_count, SUM(stock_quantity) as stock_units')->groupBy('category')->orderBy('category')->get()->map(fn ($category): array => [
+                    'name' => $category->category,
+                    'detail' => (string) $category->products_count,
+                    'owner' => number_format((int) $category->stock_units),
+                    'updated' => '—',
+                    'status' => 'Active',
+                ])->all();
+            }
+
+            $query = $vendor->products()->orderBy('name');
+
+            return $query->get()->map(fn (VendorProduct $product): array => ['name' => $product->name, 'detail' => $product->sku.' · '.$product->category, 'owner' => '₹'.number_format((float) $product->price, 2), 'updated' => number_format($product->stock_quantity).' units', 'status' => ucfirst($product->status)])->all();
+        }
+
+        if ($module === 'orders' || $module === 'finance' || $module === 'dashboard') {
+            $query = $vendor->orderItems()->with(['order.school', 'product'])->latest();
+            $status = match ($screen) {
+                'new-orders' => 'new',
+                'processing' => 'processing',
+                'shipped' => 'shipped',
+                'delivered' => 'delivered',
+                'cancelled' => 'cancelled',
+                default => null,
+            };
+            if ($status !== null) {
+                $query->where('status', $status);
+            }
+
+            return $query->limit(10)->get()->map(fn (VendorOrderItem $item): array => [
+                'id' => $item->id,
+                'name' => $item->order->order_number,
+                'detail' => $item->product->name.' × '.$item->quantity,
+                'owner' => $module === 'finance' ? '₹'.number_format((float) ($item->unit_price * $item->quantity), 2) : $item->order->school->name,
+                'updated' => $module === 'finance' ? '₹'.number_format((float) $item->commission_amount, 2) : '₹'.number_format((float) ($item->unit_price * $item->quantity), 2),
+                'status' => $module === 'finance' ? '₹'.number_format((float) $item->vendor_amount, 2) : ucfirst($item->status),
+                'availableStatuses' => match ($item->status) {
+                    'new' => ['processing', 'cancelled'],
+                    'processing' => ['shipped', 'cancelled'],
+                    'shipped' => ['delivered', 'cancelled'],
+                    default => [],
+                },
+            ])->all();
+        }
+
+        if ($module === 'settings' && $screen === 'business-profile') {
+            return [['name' => $vendor->business_name, 'detail' => $vendor->email, 'owner' => $vendor->phone ?: '—', 'updated' => $vendor->updated_at?->format('d M Y') ?: '—', 'status' => ucfirst($vendor->status)]];
+        }
+
+        if ($module === 'schools' && $screen === 'assigned-schools') {
+            $mappingCounts = $vendor->productSchoolMappings()
+                ->selectRaw('school_id, COUNT(*) as mapping_count')
+                ->groupBy('school_id')
+                ->pluck('mapping_count', 'school_id');
+
+            return $vendor->schoolAssignments()->with('school')->latest()->get()->map(fn (VendorSchoolAssignment $assignment): array => [
+                'name' => $assignment->school->name,
+                'detail' => ucfirst($assignment->status),
+                'owner' => (string) ($mappingCounts[$assignment->school_id] ?? 0),
+                'updated' => $assignment->updated_at?->format('d M Y') ?: '—',
+                'status' => ucfirst($assignment->status),
+            ])->all();
+        }
+
+        if ($module === 'schools' && $screen === 'school-catalogues') {
+            return $vendor->productSchoolMappings()->with(['product', 'school', 'branch'])->latest()->get()->map(fn (VendorProductSchoolMapping $mapping): array => [
+                'name' => $mapping->product->name,
+                'detail' => $mapping->school->name,
+                'owner' => $mapping->branch?->name ?: 'All branches',
+                'updated' => $mapping->price ?: 'Product price',
+                'status' => ucfirst($mapping->status),
+            ])->all();
+        }
+
+        return [];
     }
 
-    private function fields(string $module, string $screen): array
+    private function fields(string $module, string $screen, Vendor $vendor): array
     {
-        $fields = [
-            ['label' => 'Name or title', 'type' => 'text', 'placeholder' => 'Enter a name or title'],
-            ['label' => 'Category', 'type' => 'select', 'options' => ['Books & learning', 'Stationery', 'Science kits', 'Office supplies']],
-            ['label' => 'Price or amount', 'type' => 'number', 'placeholder' => '0.00'],
-            ['label' => 'Status', 'type' => 'select', 'options' => ['Draft', 'Active', 'Pending review']],
-            ['label' => 'Notes', 'type' => 'textarea', 'placeholder' => 'Add supporting notes'],
-        ];
-        if ($module === 'settings') {
-            $fields[0]['label'] = $screen === 'bank-details' ? 'Account holder name' : 'Business name';
-            $fields[1] = ['label' => 'Verification status', 'type' => 'select', 'options' => ['Verified', 'Pending review', 'Needs update']];
-        }
-        if ($module === 'promotions') {
-            $fields[0]['label'] = 'Promotion name or code';
-            $fields[1] = ['label' => 'Audience', 'type' => 'select', 'options' => ['All assigned schools', 'Northbridge Academy', 'Greenfield School']];
-        }
-        if ($module === 'reviews') {
-            $fields[0]['label'] = 'Response subject';
-            $fields[1] = ['label' => 'Response tone', 'type' => 'select', 'options' => ['Helpful', 'Apologetic', 'Thankful']];
+        if ($screen === 'add-product') {
+            return [
+                ['name' => 'sku', 'label' => 'SKU', 'type' => 'text', 'required' => true],
+                ['name' => 'name', 'label' => 'Product name', 'type' => 'text', 'required' => true],
+                ['name' => 'category', 'label' => 'Category', 'type' => 'text', 'required' => true],
+                ['name' => 'price', 'label' => 'Selling price (₹)', 'type' => 'number', 'step' => '0.01', 'required' => true],
+                ['name' => 'cost', 'label' => 'Unit cost (₹)', 'type' => 'number', 'step' => '0.01'],
+                ['name' => 'stock_quantity', 'label' => 'Opening stock', 'type' => 'number', 'required' => true],
+                ['name' => 'low_stock_threshold', 'label' => 'Low stock alert at', 'type' => 'number', 'required' => true],
+                ['name' => 'description', 'label' => 'Description', 'type' => 'textarea'],
+            ];
         }
 
-        return $fields;
+        if ($screen === 'stock-adjustments') {
+            return [
+                ['name' => 'vendor_product_id', 'label' => 'Product', 'type' => 'product-select', 'required' => true],
+                ['name' => 'quantity_change', 'label' => 'Quantity change (+/-)', 'type' => 'number', 'required' => true],
+                ['name' => 'reason', 'label' => 'Reason', 'type' => 'text', 'required' => true],
+            ];
+        }
+
+        if ($screen === 'business-profile') {
+            return [
+                ['name' => 'business_name', 'label' => 'Business name', 'type' => 'text', 'value' => $vendor->business_name, 'required' => true],
+                ['name' => 'phone', 'label' => 'Phone', 'type' => 'text', 'value' => $vendor->phone],
+                ['name' => 'address', 'label' => 'Business address', 'type' => 'textarea', 'value' => $vendor->address],
+                ['name' => 'tax_id', 'label' => 'Tax ID', 'type' => 'text', 'value' => $vendor->tax_id],
+            ];
+        }
+
+        if ($screen === 'bank-details') {
+            return [
+                ['name' => 'bank_name', 'label' => 'Bank name', 'type' => 'text', 'value' => $vendor->bank_name, 'required' => true],
+                ['name' => 'bank_account_holder', 'label' => 'Account holder', 'type' => 'text', 'value' => $vendor->bank_account_holder, 'required' => true],
+                ['name' => 'bank_account_number', 'label' => 'Account number', 'type' => 'text', 'value' => $vendor->bank_account_number, 'required' => true],
+                ['name' => 'bank_routing_code', 'label' => 'Routing / IFSC code', 'type' => 'text', 'value' => $vendor->bank_routing_code, 'required' => true],
+            ];
+        }
+
+        return [['name' => 'name', 'label' => $module === 'promotions' ? 'Promotion name or code' : 'Name or title', 'type' => 'text']];
     }
 
-    private function detailBlocks(string $module, string $screen): array
+    private function detailBlocks(Vendor $vendor): array
     {
-        return match ($module) {
-            'support' => [['label' => 'Ticket', 'value' => 'TKT-2026-104 · Catalogue sync'], ['label' => 'Requester', 'value' => 'Northbridge Academy admin'], ['label' => 'SLA target', 'value' => '4 hours'], ['label' => 'Assigned team', 'value' => 'Marketplace support']],
-            'settings' => [['label' => 'Business', 'value' => 'LearnWell Supplies'], ['label' => 'Verification', 'value' => 'Verified on 04 Oct 2026'], ['label' => 'Assigned schools', 'value' => '3 active accounts'], ['label' => 'Last reviewed', 'value' => '21 Oct 2026 · 09:10']],
-            default => [['label' => 'Vendor', 'value' => 'LearnWell Supplies'], ['label' => 'Scope', 'value' => 'All assigned school accounts'], ['label' => 'Last updated', 'value' => '21 Oct 2026 · 10:20'], ['label' => 'Audit trail', 'value' => 'Available to vendor administrators']],
-        };
+        return [
+            ['label' => 'Vendor', 'value' => $vendor->business_name],
+            ['label' => 'Status', 'value' => ucfirst($vendor->status)],
+            ['label' => 'Commission', 'value' => $vendor->commission_rate.'%'],
+            ['label' => 'Last updated', 'value' => $vendor->updated_at?->format('d M Y') ?: '—'],
+        ];
     }
 }
