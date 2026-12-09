@@ -30,4 +30,19 @@ class Branch extends Model
     {
         return $this->hasMany(Student::class);
     }
+
+    public function periods(): HasMany
+    {
+        return $this->hasMany(Period::class);
+    }
+
+    public function classrooms(): HasMany
+    {
+        return $this->hasMany(Classroom::class);
+    }
+
+    public function timetables(): HasMany
+    {
+        return $this->hasMany(Timetable::class);
+    }
 }

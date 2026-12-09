@@ -29,4 +29,28 @@ class BackendApiContractTest extends TestCase
             'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports',
         ], ReportService::CATEGORIES);
     }
+
+    public function test_timetable_management_routes_cover_configuration_and_publishing_workflows(): void
+    {
+        $routes = Route::getRoutes();
+        $expected = [
+            ['GET', 'api/v1/periods'],
+            ['POST', 'api/v1/periods'],
+            ['GET', 'api/v1/classrooms'],
+            ['POST', 'api/v1/classrooms'],
+            ['GET', 'api/v1/timetables'],
+            ['POST', 'api/v1/timetables'],
+            ['GET', 'api/v1/timetables/classes/{id}'],
+            ['GET', 'api/v1/timetables/teachers/{id}'],
+            ['POST', 'api/v1/timetables/generate'],
+            ['POST', 'api/v1/timetables/{id}/validate'],
+            ['POST', 'api/v1/timetables/{id}/publish'],
+            ['POST', 'api/v1/teacher-substitutions'],
+        ];
+
+        foreach ($expected as [$method, $uri]) {
+            $this->assertTrue(collect($routes->getRoutes())->contains(fn ($route): bool => in_array($method, $route->methods(), true) && $route->uri() === $uri), $method.' '.$uri.' is not registered');
+            $this->assertStringNotContainsString('#', $uri);
+        }
+    }
 }

@@ -16,7 +16,7 @@ class Student extends Model
     use HasFactory;
 
     protected $fillable = [
-        'school_id', 'branch_id', 'academic_year_id', 'admission_number', 'first_name', 'last_name',
+        'school_id', 'user_id', 'branch_id', 'academic_year_id', 'admission_number', 'first_name', 'last_name',
         'date_of_birth', 'gender', 'blood_group', 'admission_date', 'class_name', 'section',
         'roll_number', 'status', 'photo_path', 'guardian_name', 'guardian_phone', 'guardian_email', 'metadata',
     ];
@@ -36,6 +36,11 @@ class Student extends Model
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function branch(): BelongsTo
@@ -101,5 +106,25 @@ class Student extends Model
     public function statusHistory(): HasMany
     {
         return $this->hasMany(StudentStatusHistory::class);
+    }
+
+    public function studentMarks(): HasMany
+    {
+        return $this->hasMany(StudentMark::class);
+    }
+
+    public function results(): HasMany
+    {
+        return $this->hasMany(StudentResult::class);
+    }
+
+    public function reportCards(): HasMany
+    {
+        return $this->hasMany(ReportCard::class);
+    }
+
+    public function assignmentSubmissions(): HasMany
+    {
+        return $this->hasMany(AssignmentSubmission::class);
     }
 }
