@@ -7,6 +7,7 @@ use App\Http\Requests\Api\SchoolAdmin\FeePaymentRequest;
 use App\Http\Resources\FeeInvoiceResource;
 use App\Models\FeeInvoice;
 use App\Models\School;
+use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,10 +19,16 @@ class FinanceController extends ApiController
     {
         $query = $school->feeInvoices()->with('student:id,admission_number,first_name,last_name');
         foreach (['branch_id', 'academic_year_id', 'student_id', 'status'] as $filter) {
-            if ($request->filled($filter)) $query->where($filter, $request->input($filter));
+            if ($request->filled($filter)) {
+                $query->where($filter, $request->input($filter));
+            }
         }
-        if ($request->filled('date_from')) $query->whereDate('due_date', '>=', $request->input('date_from'));
-        if ($request->filled('date_to')) $query->whereDate('due_date', '<=', $request->input('date_to'));
+        if ($request->filled('date_from')) {
+            $query->whereDate('due_date', '>=', $request->input('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('due_date', '<=', $request->input('date_to'));
+        }
         if ($search = $request->string('search')->trim()->value()) {
             $query->where(function ($invoiceQuery) use ($search): void {
                 $invoiceQuery->where('invoice_number', 'like', "%{$search}%")
@@ -32,16 +39,19 @@ class FinanceController extends ApiController
         return FeeInvoiceResource::collection($query->latest('due_date')->paginate(min(max($request->integer('per_page', 25), 10), 100)));
     }
 
-    public function store(FeeInvoiceRequest $request, School $school, AuditService $audit): JsonResponse
+    public function store(FeeInvoiceRequest $request, School $school, AuditService $audit, PermissionService $permissions): JsonResponse
     {
-        $this->ensureRole('accountant', 'school_admin', 'principal', 'super_admin');
         $data = $request->validated();
+        $student = $school->students()->findOrFail($data['student_id']);
+        abort_if(isset($data['branch_id']) && $student->branch_id && (int) $data['branch_id'] !== (int) $student->branch_id, 422, 'Invoice branch must match the student branch.');
+        abort_unless($permissions->allowsResource($request->user(), 'fees.collect', $student, 'branch'), 403, 'Permission denied for this student scope.');
         $discount = (float) ($data['discount'] ?? 0);
         abort_if($discount > (float) $data['subtotal'], 422, 'Discount cannot exceed subtotal.');
         $data['discount'] = $discount;
         $data['total'] = round((float) $data['subtotal'] - $discount, 2);
         $data['amount_paid'] = 0;
         $data['status'] = $data['status'] ?? 'pending';
+        $data['branch_id'] ??= $student->branch_id;
 
         $invoice = DB::transaction(fn (): FeeInvoice => $school->feeInvoices()->create($data));
         $audit->record($school, 'fee_invoice.created', FeeInvoice::class, $invoice->getKey(), ['invoice_number' => $invoice->invoice_number]);
@@ -56,7 +66,6 @@ class FinanceController extends ApiController
 
     public function update(FeeInvoiceRequest $request, School $school, int $invoice, AuditService $audit): FeeInvoiceResource
     {
-        $this->ensureRole('accountant', 'school_admin', 'principal', 'super_admin');
         $record = $this->invoice($school, $invoice);
         $data = $request->validated();
         $discount = (float) ($data['discount'] ?? $record->discount);
@@ -72,7 +81,6 @@ class FinanceController extends ApiController
 
     public function payment(FeePaymentRequest $request, School $school, int $invoice, AuditService $audit): FeeInvoiceResource
     {
-        $this->ensureRole('accountant', 'school_admin', 'principal', 'super_admin');
         $record = $this->invoice($school, $invoice);
         $amount = (float) $request->validated('amount');
         $outstanding = round((float) $record->total - (float) $record->amount_paid, 2);

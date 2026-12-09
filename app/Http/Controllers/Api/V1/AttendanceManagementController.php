@@ -1,0 +1,527 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\AttendanceCorrection;
+use App\Models\AttendanceNotificationLog;
+use App\Models\AttendancePolicy;
+use App\Models\AttendanceSession;
+use App\Models\EmployeeAttendance;
+use App\Models\LeaveApplication;
+use App\Models\School;
+use App\Models\Student;
+use App\Models\StudentAttendance;
+use App\Models\User;
+use App\Notifications\StudentAbsenceNotification;
+use App\Services\PermissionService;
+use App\Services\SchoolAdmin\AuditService;
+use App\Support\TenantContext;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\Rule;
+
+class AttendanceManagementController extends Controller
+{
+    private const STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'ON_LEAVE', 'HALF_DAY', 'NOT_MARKED'];
+
+    public function students(Request $request, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $query = StudentAttendance::query()->where('school_id', $school->id)->with(['student:id,admission_number,first_name,last_name,class_name,section', 'session']);
+        foreach (['status', 'student_id'] as $filter) {
+            if ($request->filled($filter)) {
+                $query->where($filter, $request->input($filter));
+            }
+        }
+        if ($request->filled('date')) {
+            $query->whereHas('session', fn ($sessionQuery) => $sessionQuery->whereDate('session_date', $request->input('date')));
+        }
+        if ($request->filled('class_name') || $request->filled('section') || $request->filled('period')) {
+            $query->whereHas('session', function ($sessionQuery) use ($request): void {
+                foreach (['class_name', 'section', 'period'] as $filter) {
+                    if ($request->filled($filter)) {
+                        $sessionQuery->where($filter, $request->input($filter));
+                    }
+                }
+            });
+        }
+
+        return response()->json($query->latest('id')->paginate($this->perPage($request)));
+    }
+
+    public function bulkStudents(Request $request, TenantContext $context, PermissionService $permissions, AuditService $audit): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $data = $request->validate([
+            'date' => ['required', 'date'],
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->id)],
+            'class_name' => ['required', 'string', 'max:80'],
+            'section' => ['nullable', 'string', 'max:30'],
+            'period' => ['nullable', 'string', 'max:50'],
+            'subject_id' => ['nullable', 'integer', Rule::exists('subjects', 'id')->where('school_id', $school->id)],
+            'records' => ['required', 'array', 'min:1', 'max:500'],
+            'records.*.student_id' => ['required', 'integer', 'distinct', Rule::exists('students', 'id')->where('school_id', $school->id)],
+            'records.*.status' => ['required', Rule::in(self::STATUSES)],
+            'records.*.arrival_time' => ['nullable', 'date_format:H:i'],
+            'records.*.departure_time' => ['nullable', 'date_format:H:i'],
+            'records.*.remarks' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $tenantId = (int) $context->id();
+        $section = $data['section'] ?? '';
+        $period = $data['period'] ?? 'full-day';
+        $session = DB::transaction(function () use ($data, $school, $tenantId, $section, $period, $request, $permissions): AttendanceSession {
+            $policy = $this->attendancePolicy($school, $tenantId);
+            $sessionDate = CarbonImmutable::parse($data['date']);
+            abort_if($this->workingDays($sessionDate, $sessionDate, $policy) === 0, 422, 'Attendance cannot be marked on a configured non-working day or holiday.');
+            $students = $school->students()->whereIn('id', collect($data['records'])->pluck('student_id'))->get()->keyBy('id');
+            $studentsOnLeave = LeaveApplication::query()->where('school_id', $school->id)->whereIn('student_id', $students->keys())->where('status', 'approved')->whereDate('starts_on', '<=', $data['date'])->whereDate('ends_on', '>=', $data['date'])->pluck('student_id')->map(fn (mixed $studentId): int => (int) $studentId)->all();
+            foreach ($students as $student) {
+                abort_unless($student->class_name === $data['class_name'] && ($student->section ?? '') === $section, 422, 'Every student must belong to the selected class and section.');
+                abort_unless($permissions->allowsResource($request->user(), 'attendance.create', $student, 'branch'), 403, 'Permission denied for one or more students.');
+            }
+            $branchIds = $students->pluck('branch_id')->filter()->unique()->values();
+            abort_if($branchIds->count() > 1, 422, 'A single attendance session cannot include students from multiple branches.');
+            if (isset($data['branch_id']) && $branchIds->isNotEmpty()) {
+                abort_unless((int) $data['branch_id'] === (int) $branchIds->first(), 422, 'Attendance branch must match the selected students.');
+            }
+            $session = AttendanceSession::firstOrCreate([
+                'tenant_id' => $tenantId,
+                'school_id' => $school->id,
+                'session_date' => $data['date'],
+                'class_name' => $data['class_name'],
+                'section' => $section,
+                'period' => $period,
+                'subject_key' => $data['subject_id'] ?? 0,
+                'subject_id' => $data['subject_id'] ?? null,
+                'session_type' => 'student',
+            ], [
+                'branch_id' => $data['branch_id'] ?? $branchIds->first(),
+                'created_by' => $request->user()->id,
+            ]);
+            abort_if($session->is_locked, 422, 'This attendance session is locked.');
+            abort_if($session->workflow_status !== 'draft', 422, 'Only draft attendance sessions can be changed.');
+
+            foreach ($data['records'] as $attendanceData) {
+                $student = $students->get((int) $attendanceData['student_id']);
+                if (in_array($student->id, $studentsOnLeave, true)) {
+                    $attendanceData['status'] = 'ON_LEAVE';
+                } elseif (($attendanceData['status'] ?? null) === 'PRESENT' && $policy->late_after && ($attendanceData['arrival_time'] ?? null) && $attendanceData['arrival_time'] > substr($policy->late_after, 0, 5)) {
+                    $attendanceData['status'] = 'LATE';
+                }
+                $attendanceData['is_early_departure'] = (bool) ($policy->early_before && ($attendanceData['departure_time'] ?? null) && $attendanceData['departure_time'] < substr($policy->early_before, 0, 5));
+                $attendance = StudentAttendance::firstOrNew([
+                    'tenant_id' => $tenantId,
+                    'student_id' => $student->id,
+                    'attendance_session_id' => $session->id,
+                ]);
+                $wasAbsent = $attendance->exists && $attendance->status === 'ABSENT';
+                $attendance->fill($attendanceData + [
+                    'school_id' => $school->id,
+                    'branch_id' => $student->branch_id,
+                    'marked_by' => $request->user()->id,
+                ]);
+                $attendance->save();
+                if ($attendance->status === 'ABSENT' && ! $wasAbsent) {
+                    $this->notifyParent($school, $student, $attendance);
+                }
+            }
+
+            return $session;
+        });
+        $audit->record($school, 'attendance.students.bulk_saved', AttendanceSession::class, $session->id, ['count' => count($data['records'])]);
+
+        return response()->json(['data' => ['session' => $session->loadCount('studentAttendance'), 'attendance' => StudentAttendance::query()->where('attendance_session_id', $session->id)->with('student:id,admission_number,first_name,last_name')->get()]], 201);
+    }
+
+    public function studentSummary(Request $request, string $id, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $student = $school->students()->findOrFail($id);
+        $data = $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after_or_equal:from']]);
+        $policy = $this->attendancePolicy($school, (int) $context->id());
+        $from = CarbonImmutable::parse($data['from']);
+        $to = CarbonImmutable::parse($data['to']);
+        $workingDays = $this->workingDays($from, $to, $policy);
+        $workingDateKeys = array_flip($this->workingDateKeys($from, $to, $policy));
+        $approvedLeaveDateKeys = array_flip($this->approvedLeaveDateKeys($school, $student->id, $from, $to, $policy));
+        $approvedLeaveDays = count($approvedLeaveDateKeys);
+        $availableDays = max(0, $workingDays - $approvedLeaveDays);
+        $dailyRecords = StudentAttendance::query()->where('school_id', $school->id)->where('student_id', $student->id)->whereHas('session', fn ($query) => $query->whereBetween('session_date', [$from->toDateString(), $to->toDateString()])->where('session_type', 'student'))->with('session:id,session_date')->get()->groupBy(fn (StudentAttendance $record): string => $record->session->session_date->toDateString());
+        $credit = $dailyRecords->filter(fn ($records, string $date): bool => isset($workingDateKeys[$date]) && ! isset($approvedLeaveDateKeys[$date]))->sum(fn ($records): float => $this->dailyCredit($records, $policy));
+
+        return response()->json(['data' => [
+            'student_id' => $student->id,
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'working_days' => $workingDays,
+            'approved_leave_days' => $approvedLeaveDays,
+            'attendance_days' => round($credit, 2),
+            'eligible_days' => $availableDays,
+            'percentage' => $availableDays > 0 ? round(($credit / $availableDays) * 100, 2) : null,
+        ]]);
+    }
+
+    public function employees(Request $request, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $query = EmployeeAttendance::query()->where('school_id', $school->id)->with('employee:id,name,email', 'session');
+        if ($request->filled('date')) {
+            $query->whereHas('session', fn ($sessionQuery) => $sessionQuery->whereDate('session_date', $request->input('date')));
+        }
+
+        return response()->json($query->latest('id')->paginate($this->perPage($request)));
+    }
+
+    public function bulkEmployees(Request $request, TenantContext $context, AuditService $audit): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $tenantId = (int) $context->id();
+        $data = $request->validate([
+            'date' => ['required', 'date'],
+            'records' => ['required', 'array', 'min:1', 'max:500'],
+            'records.*.employee_id' => ['required', 'integer', 'distinct', Rule::exists('users', 'id')->where('school_id', $school->id)],
+            'records.*.status' => ['required', Rule::in(self::STATUSES)],
+            'records.*.arrival_time' => ['nullable', 'date_format:H:i'],
+            'records.*.departure_time' => ['nullable', 'date_format:H:i'],
+            'records.*.remarks' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $staffCount = User::query()->whereIn('id', collect($data['records'])->pluck('employee_id'))->whereIn('role', ['school_admin', 'principal', 'teacher', 'accountant', 'hr'])->count();
+        abort_unless($staffCount === count($data['records']), 422, 'Attendance can only be marked for staff members.');
+        $session = DB::transaction(function () use ($data, $school, $tenantId, $request): AttendanceSession {
+            $policy = $this->attendancePolicy($school, $tenantId);
+            $sessionDate = CarbonImmutable::parse($data['date']);
+            abort_if($this->workingDays($sessionDate, $sessionDate, $policy) === 0, 422, 'Attendance cannot be marked on a configured non-working day or holiday.');
+            $session = AttendanceSession::firstOrCreate([
+                'tenant_id' => $tenantId,
+                'school_id' => $school->id,
+                'session_date' => $data['date'],
+                'class_name' => '__employees__',
+                'section' => '',
+                'period' => 'full-day',
+                'subject_key' => 0,
+                'subject_id' => null,
+                'session_type' => 'employee',
+            ], ['created_by' => $request->user()->id]);
+            abort_if($session->is_locked, 422, 'This attendance session is locked.');
+            abort_if($session->workflow_status !== 'draft', 422, 'Only draft attendance sessions can be changed.');
+            $employeesOnLeave = LeaveApplication::query()->where('school_id', $school->id)->whereIn('employee_id', collect($data['records'])->pluck('employee_id'))->where('status', 'approved')->whereDate('starts_on', '<=', $data['date'])->whereDate('ends_on', '>=', $data['date'])->pluck('employee_id')->map(fn (mixed $employeeId): int => (int) $employeeId)->all();
+            foreach ($data['records'] as $attendanceData) {
+                if (in_array((int) $attendanceData['employee_id'], $employeesOnLeave, true)) {
+                    $attendanceData['status'] = 'ON_LEAVE';
+                } elseif (($attendanceData['status'] ?? null) === 'PRESENT' && $policy->late_after && ($attendanceData['arrival_time'] ?? null) && $attendanceData['arrival_time'] > substr($policy->late_after, 0, 5)) {
+                    $attendanceData['status'] = 'LATE';
+                }
+                $attendanceData['is_early_departure'] = (bool) ($policy->early_before && ($attendanceData['departure_time'] ?? null) && $attendanceData['departure_time'] < substr($policy->early_before, 0, 5));
+                EmployeeAttendance::updateOrCreate([
+                    'tenant_id' => $tenantId,
+                    'employee_id' => $attendanceData['employee_id'],
+                    'attendance_session_id' => $session->id,
+                ], $attendanceData + ['school_id' => $school->id, 'marked_by' => $request->user()->id]);
+            }
+
+            return $session;
+        });
+        $audit->record($school, 'attendance.employees.bulk_saved', AttendanceSession::class, $session->id, ['count' => count($data['records'])]);
+
+        return response()->json(['data' => EmployeeAttendance::query()->where('attendance_session_id', $session->id)->with('employee:id,name,email')->get()], 201);
+    }
+
+    public function corrections(Request $request, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $query = AttendanceCorrection::query()->where('school_id', $school->id)->with(['attendance.student', 'attendance.session'])->latest();
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        return response()->json($query->paginate($this->perPage($request)));
+    }
+
+    public function requestCorrection(Request $request, TenantContext $context, PermissionService $permissions): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $data = $request->validate([
+            'student_attendance_id' => ['required', 'integer', Rule::exists('student_attendance', 'id')->where('school_id', $school->id)],
+            'requested_status' => ['required', Rule::in(self::STATUSES)],
+            'reason' => ['required', 'string', 'max:2000'],
+        ]);
+        $attendance = StudentAttendance::query()->where('school_id', $school->id)->with('session')->findOrFail($data['student_attendance_id']);
+        abort_unless($permissions->allowsResource($request->user(), 'attendance.correct', $attendance, 'branch'), 403, 'Permission denied for this attendance record.');
+        abort_if($attendance->session->is_locked, 422, 'Locked attendance cannot be corrected.');
+        $correction = AttendanceCorrection::query()->create($data + [
+            'tenant_id' => $context->id(), 'school_id' => $school->id, 'requested_by' => $request->user()->id,
+        ]);
+
+        return response()->json(['data' => $correction], 201);
+    }
+
+    public function approveCorrection(Request $request, string $id, TenantContext $context, AuditService $audit): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $data = $request->validate(['decision' => ['nullable', Rule::in(['approved', 'rejected'])], 'review_note' => ['nullable', 'string', 'max:2000']]);
+        $data['decision'] ??= 'approved';
+        $correction = AttendanceCorrection::query()->where('school_id', $school->id)->with('attendance.session')->findOrFail($id);
+        abort_if($correction->status !== 'pending', 422, 'This correction request has already been reviewed.');
+        abort_if($correction->attendance->session->is_locked, 422, 'Locked attendance cannot be corrected.');
+        DB::transaction(function () use ($correction, $data, $request): void {
+            $correction->update(['status' => $data['decision'], 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'review_note' => $data['review_note'] ?? null]);
+            if ($data['decision'] === 'approved') {
+                $correction->attendance->update(['status' => $correction->requested_status, 'approval_status' => 'approved']);
+            }
+        });
+        $audit->record($school, 'attendance.correction_'.$data['decision'], AttendanceCorrection::class, $correction->id);
+
+        return response()->json(['data' => $correction->fresh('attendance')]);
+    }
+
+    public function lockSession(Request $request, string $id, TenantContext $context, AuditService $audit): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $session = AttendanceSession::query()->where('school_id', $school->id)->findOrFail($id);
+        abort_if($session->is_locked, 422, 'This attendance session is already locked.');
+        abort_unless($session->workflow_status === 'approved', 422, 'Only approved attendance sessions can be locked.');
+        $session->update(['is_locked' => true, 'locked_by' => $request->user()->id, 'locked_at' => now()]);
+        $audit->record($school, 'attendance.session_locked', AttendanceSession::class, $session->id);
+
+        return response()->json(['data' => $session->fresh()]);
+    }
+
+    public function submitSession(Request $request, string $id, TenantContext $context, AuditService $audit): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $session = AttendanceSession::query()->where('school_id', $school->id)->findOrFail($id);
+        abort_if($session->is_locked, 422, 'This attendance session is locked.');
+        abort_if($session->workflow_status !== 'draft', 422, 'Only draft attendance sessions can be submitted.');
+        $hasAttendance = $session->session_type === 'student' ? $session->studentAttendance()->exists() : $session->employeeAttendance()->exists();
+        abort_unless($hasAttendance, 422, 'An empty attendance session cannot be submitted.');
+        $session->update(['workflow_status' => 'submitted', 'submitted_by' => $request->user()->id, 'submitted_at' => now()]);
+        $audit->record($school, 'attendance.session_submitted', AttendanceSession::class, $session->id);
+
+        return response()->json(['data' => $session->fresh()]);
+    }
+
+    public function approveSession(Request $request, string $id, TenantContext $context, AuditService $audit): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $session = AttendanceSession::query()->where('school_id', $school->id)->findOrFail($id);
+        abort_if($session->workflow_status !== 'submitted', 422, 'Only submitted attendance sessions can be approved.');
+        DB::transaction(function () use ($session, $request): void {
+            if ($session->session_type === 'student') {
+                $session->studentAttendance()->update(['approval_status' => 'approved']);
+            }
+            $session->update(['workflow_status' => 'approved', 'approved_by' => $request->user()->id, 'approved_at' => now()]);
+        });
+        $audit->record($school, 'attendance.session_approved', AttendanceSession::class, $session->id);
+
+        return response()->json(['data' => $session->fresh()]);
+    }
+
+    public function monthlyReport(Request $request, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
+        $start = CarbonImmutable::createFromFormat('Y-m', $data['month'])->startOfMonth();
+        $end = $start->endOfMonth();
+        $attendanceByStudent = StudentAttendance::query()->where('school_id', $school->id)->whereHas('session', fn ($query) => $query->whereBetween('session_date', [$start->toDateString(), $end->toDateString()])->where('session_type', 'student'))->with('session:id,session_date')->get()->groupBy('student_id');
+        $students = $school->students()->orderBy('last_name')->orderBy('first_name')->get(['id', 'school_id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section']);
+        $leaveByStudent = LeaveApplication::query()->where('school_id', $school->id)->whereIn('student_id', $students->pluck('id'))->where('status', 'approved')->whereDate('starts_on', '<=', $end)->whereDate('ends_on', '>=', $start)->get()->groupBy('student_id');
+        $policy = $this->attendancePolicy($school, (int) $context->id());
+        $workingDays = $this->workingDays($start, $end, $policy);
+        $workingDateKeys = array_flip($this->workingDateKeys($start, $end, $policy));
+        $report = $students->map(function (Student $student) use ($attendanceByStudent, $leaveByStudent, $policy, $workingDays, $start, $end, $workingDateKeys): array {
+            $records = $attendanceByStudent->get($student->id, collect());
+            $dailyRecords = $records->groupBy(fn (StudentAttendance $record): string => $record->session->session_date->toDateString());
+            $leaveDateKeys = array_flip($this->leaveDateKeys($leaveByStudent->get($student->id, collect()), $start, $end, $policy));
+            $credit = $dailyRecords->filter(fn ($dayRecords, string $date): bool => isset($workingDateKeys[$date]) && ! isset($leaveDateKeys[$date]))->sum(fn ($dayRecords): float => $this->dailyCredit($dayRecords, $policy));
+            $leaveDays = count($leaveDateKeys);
+            $eligible = max(0, $workingDays - $leaveDays);
+
+            return ['student_id' => $student->id, 'name' => $student->full_name, 'admission_number' => $student->admission_number, 'class_name' => $student->class_name, 'section' => $student->section, 'working_days' => $workingDays, 'approved_leave_days' => $leaveDays, 'attendance_days' => round($credit, 2), 'percentage' => $eligible > 0 ? round(($credit / $eligible) * 100, 2) : null];
+        })->values();
+
+        return response()->json(['data' => ['month' => $data['month'], 'students' => $report]]);
+    }
+
+    public function policy(Request $request, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $policy = $this->attendancePolicy($school, (int) $context->id());
+
+        return response()->json(['data' => $policy]);
+    }
+
+    public function updatePolicy(Request $request, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $data = $request->validate([
+            'working_days' => ['required', 'array', 'min:1'], 'working_days.*' => ['integer', 'between:1,7'],
+            'holidays' => ['nullable', 'array'], 'holidays.*' => ['date'],
+            'late_after' => ['nullable', 'date_format:H:i'], 'early_before' => ['nullable', 'date_format:H:i'],
+            'late_counts_as_present' => ['required', 'boolean'], 'half_day_credit' => ['required', 'numeric', 'between:0,1'],
+        ]);
+        $policy = AttendancePolicy::query()->updateOrCreate(['school_id' => $school->id], $data + ['tenant_id' => $context->id()]);
+
+        return response()->json(['data' => $policy]);
+    }
+
+    public function leaves(Request $request, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $query = LeaveApplication::query()->where('school_id', $school->id)->with(['student:id,first_name,last_name', 'employee:id,name'])->latest();
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        return response()->json($query->paginate($this->perPage($request)));
+    }
+
+    public function applyLeave(Request $request, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $data = $request->validate([
+            'student_id' => ['nullable', 'required_without:employee_id', 'prohibited_with:employee_id', 'integer', Rule::exists('students', 'id')->where('school_id', $school->id)],
+            'employee_id' => ['nullable', 'required_without:student_id', 'prohibited_with:student_id', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)],
+            'starts_on' => ['required', 'date'], 'ends_on' => ['required', 'date', 'after_or_equal:starts_on'],
+            'leave_type' => ['required', 'string', 'max:50'], 'reason' => ['required', 'string', 'max:2000'],
+        ]);
+        $leave = LeaveApplication::query()->create($data + ['tenant_id' => $context->id(), 'school_id' => $school->id]);
+
+        return response()->json(['data' => $leave], 201);
+    }
+
+    public function reviewLeave(Request $request, string $id, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $data = $request->validate(['decision' => ['required', Rule::in(['approved', 'rejected'])], 'review_note' => ['nullable', 'string', 'max:2000']]);
+        $leave = LeaveApplication::query()->where('school_id', $school->id)->findOrFail($id);
+        abort_if($leave->status !== 'pending', 422, 'This leave application has already been reviewed.');
+        $leave->update(['status' => $data['decision'], 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'review_note' => $data['review_note'] ?? null]);
+
+        return response()->json(['data' => $leave->fresh()]);
+    }
+
+    public function notificationLogs(Request $request, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+
+        return response()->json(AttendanceNotificationLog::query()->where('school_id', $school->id)->latest()->paginate($this->perPage($request)));
+    }
+
+    private function school(Request $request, TenantContext $context): School
+    {
+        $tenant = $context->get();
+        abort_unless($tenant, 404, 'Tenant context is required.');
+        $user = $request->user();
+        if ($user->school_id) {
+            return $tenant->schools()->whereKey($user->school_id)->firstOrFail();
+        }
+        abort_unless($tenant->schools()->count() === 1, 409, 'A school must be assigned to this user.');
+
+        return $tenant->schools()->firstOrFail();
+    }
+
+    private function attendancePolicy(School $school, int $tenantId): AttendancePolicy
+    {
+        return AttendancePolicy::query()->firstOrCreate(['school_id' => $school->id], [
+            'tenant_id' => $tenantId, 'working_days' => [1, 2, 3, 4, 5], 'holidays' => [], 'late_counts_as_present' => true, 'half_day_credit' => 0.5,
+        ]);
+    }
+
+    private function workingDays(CarbonImmutable $from, CarbonImmutable $to, AttendancePolicy $policy): int
+    {
+        return count($this->workingDateKeys($from, $to, $policy));
+    }
+
+    /** @return array<int, string> */
+    private function workingDateKeys(CarbonImmutable $from, CarbonImmutable $to, AttendancePolicy $policy): array
+    {
+        $workingWeekdays = $policy->working_days ?? [1, 2, 3, 4, 5];
+        $holidays = $policy->holidays ?? [];
+        $dates = [];
+        for ($date = $from; $date->lte($to); $date = $date->addDay()) {
+            $dateKey = $date->toDateString();
+            if (in_array($date->dayOfWeekIso, $workingWeekdays, true) && ! in_array($dateKey, $holidays, true)) {
+                $dates[] = $dateKey;
+            }
+        }
+
+        return $dates;
+    }
+
+    /** @param Collection<int, LeaveApplication> $leaves
+     * @return array<int, string>
+     */
+    private function leaveDateKeys(Collection $leaves, CarbonImmutable $from, CarbonImmutable $to, AttendancePolicy $policy): array
+    {
+        $workingDates = array_flip($this->workingDateKeys($from, $to, $policy));
+        $coveredDays = [];
+        foreach ($leaves as $leave) {
+            $leaveFrom = CarbonImmutable::parse($leave->starts_on)->max($from);
+            $leaveTo = CarbonImmutable::parse($leave->ends_on)->min($to);
+            for ($date = $leaveFrom; $date->lte($leaveTo); $date = $date->addDay()) {
+                $dateKey = $date->toDateString();
+                if (isset($workingDates[$dateKey])) {
+                    $coveredDays[$dateKey] = $dateKey;
+                }
+            }
+        }
+
+        return array_values($coveredDays);
+    }
+
+    /** @return array<int, string> */
+    private function approvedLeaveDateKeys(School $school, int $studentId, CarbonImmutable $from, CarbonImmutable $to, AttendancePolicy $policy): array
+    {
+        $leaves = LeaveApplication::query()->where('school_id', $school->id)->where('student_id', $studentId)->where('status', 'approved')->whereDate('starts_on', '<=', $to)->whereDate('ends_on', '>=', $from)->get();
+
+        return $this->leaveDateKeys($leaves, $from, $to, $policy);
+    }
+
+    private function dailyCredit(Collection $records, AttendancePolicy $policy): float
+    {
+        if ($records->contains(fn (StudentAttendance $record): bool => $record->status === 'PRESENT' || ($record->status === 'LATE' && $policy->late_counts_as_present))) {
+            return 1.0;
+        }
+        if ($records->contains(fn (StudentAttendance $record): bool => $record->status === 'HALF_DAY')) {
+            return (float) $policy->half_day_credit;
+        }
+
+        return 0.0;
+    }
+
+    private function notifyParent(School $school, Student $student, StudentAttendance $attendance): void
+    {
+        $addresses = collect([$student->guardian_email])->filter()->unique()->values();
+        $guardians = DB::table('student_guardians')
+            ->join('guardians', 'guardians.id', '=', 'student_guardians.guardian_id')
+            ->leftJoin('users', 'users.id', '=', 'guardians.user_id')
+            ->where('student_guardians.student_id', $student->id)
+            ->where('student_guardians.school_id', $school->id)
+            ->get(['guardians.email', 'guardians.user_id', 'users.email as user_email']);
+        foreach ($guardians as $guardian) {
+            if ($guardian->email) {
+                $addresses->push($guardian->email);
+            }
+            if ($guardian->user_email) {
+                $addresses->push($guardian->user_email);
+            }
+        }
+        foreach ($addresses->unique() as $address) {
+            $notificationLog = AttendanceNotificationLog::query()->create([
+                'tenant_id' => $attendance->tenant_id, 'school_id' => $school->id, 'student_attendance_id' => $attendance->id,
+                'recipient_user_id' => $guardians->first(fn ($guardian): bool => $guardian->email === $address || $guardian->user_email === $address)?->user_id, 'recipient' => $address, 'channel' => 'mail', 'status' => 'queued',
+            ]);
+            Notification::route('mail', $address)->notify(new StudentAbsenceNotification($student->full_name, $attendance->session->session_date->toDateString(), $notificationLog->id));
+        }
+    }
+
+    private function perPage(Request $request): int
+    {
+        return min(max($request->integer('per_page', 25), 10), 100);
+    }
+}

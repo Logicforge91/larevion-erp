@@ -20,7 +20,7 @@ class ResolveTenantMiddleware
     {
         $resolver = app(TenantResolver::class);
         $context = app(TenantContext::class);
-        $tenant = $resolver->resolve($request);
+        $tenant = $context->get() ?? $resolver->resolve($request);
         if ($request->user() && $request->hasSession() && $request->session()->has('tenant_id')) {
             $selectedTenant = Tenant::query()->find($request->session()->get('tenant_id'));
             if ($selectedTenant && $request->user()->tenantMemberships()->where('tenant_id', $selectedTenant->id)->where('status', 'active')->exists()) {

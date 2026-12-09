@@ -6,6 +6,7 @@ use App\Http\Requests\Api\SchoolAdmin\AttendanceRequest;
 use App\Http\Resources\AttendanceResource;
 use App\Models\AttendanceRecord;
 use App\Models\School;
+use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,26 +18,39 @@ class AttendanceController extends ApiController
     {
         $query = $school->attendanceRecords()->with('student:id,admission_number,first_name,last_name,class_name,section');
         foreach (['branch_id', 'academic_year_id', 'status', 'workflow_status', 'period'] as $filter) {
-            if ($request->filled($filter)) $query->where($filter, $request->input($filter));
+            if ($request->filled($filter)) {
+                $query->where($filter, $request->input($filter));
+            }
         }
-        if ($request->filled('attendance_date')) $query->whereDate('attendance_date', $request->input('attendance_date'));
-        if ($request->filled('date_from')) $query->whereDate('attendance_date', '>=', $request->input('date_from'));
-        if ($request->filled('date_to')) $query->whereDate('attendance_date', '<=', $request->input('date_to'));
+        if ($request->filled('attendance_date')) {
+            $query->whereDate('attendance_date', $request->input('attendance_date'));
+        }
+        if ($request->filled('date_from')) {
+            $query->whereDate('attendance_date', '>=', $request->input('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('attendance_date', '<=', $request->input('date_to'));
+        }
         if ($request->filled('class_name') || $request->filled('section')) {
             $query->whereHas('student', function ($studentQuery) use ($request): void {
-                if ($request->filled('class_name')) $studentQuery->where('class_name', $request->input('class_name'));
-                if ($request->filled('section')) $studentQuery->where('section', $request->input('section'));
+                if ($request->filled('class_name')) {
+                    $studentQuery->where('class_name', $request->input('class_name'));
+                }
+                if ($request->filled('section')) {
+                    $studentQuery->where('section', $request->input('section'));
+                }
             });
         }
 
         return AttendanceResource::collection($query->latest('attendance_date')->paginate(min(max($request->integer('per_page', 50), 10), 100)));
     }
 
-    public function store(AttendanceRequest $request, School $school, AuditService $audit): AttendanceResource
+    public function store(AttendanceRequest $request, School $school, AuditService $audit, PermissionService $permissions): AttendanceResource
     {
-        $this->ensureRole('teacher', 'school_admin', 'principal', 'super_admin');
         $data = $request->validated();
         $student = $school->students()->findOrFail($data['student_id']);
+        abort_if(isset($data['branch_id']) && $student->branch_id && (int) $data['branch_id'] !== (int) $student->branch_id, 422, 'Attendance branch must match the student branch.');
+        abort_unless($permissions->allowsResource($request->user(), 'attendance.create', $student, 'branch'), 403, 'Permission denied for this student scope.');
         $record = DB::transaction(function () use ($school, $student, $data): AttendanceRecord {
             return AttendanceRecord::updateOrCreate(
                 ['student_id' => $student->getKey(), 'attendance_date' => $data['attendance_date'], 'period' => $data['period'] ?? 'full-day'],
@@ -50,7 +64,6 @@ class AttendanceController extends ApiController
 
     public function submit(School $school, int $attendance, AuditService $audit): AttendanceResource
     {
-        $this->ensureRole('teacher', 'school_admin', 'principal', 'super_admin');
         $record = $this->record($school, $attendance);
         abort_if($record->workflow_status === 'approved', 422, 'Approved attendance cannot be submitted again.');
         $record->update(['workflow_status' => 'submitted', 'submitted_at' => now(), 'submitted_by' => request()->user()?->getAuthIdentifier()]);
@@ -61,7 +74,6 @@ class AttendanceController extends ApiController
 
     public function approve(School $school, int $attendance, AuditService $audit): AttendanceResource
     {
-        $this->ensureRole('school_admin', 'principal', 'super_admin');
         $record = $this->record($school, $attendance);
         abort_if($record->workflow_status !== 'submitted', 422, 'Only submitted attendance can be approved.');
         $record->update(['workflow_status' => 'approved', 'approved_at' => now(), 'approved_by' => request()->user()?->getAuthIdentifier()]);
@@ -72,7 +84,6 @@ class AttendanceController extends ApiController
 
     public function destroy(School $school, int $attendance, AuditService $audit): JsonResponse
     {
-        $this->ensureRole('teacher', 'school_admin', 'principal', 'super_admin');
         $record = $this->record($school, $attendance);
         abort_if($record->workflow_status === 'approved', 422, 'Approved attendance cannot be deleted.');
         $record->delete();
