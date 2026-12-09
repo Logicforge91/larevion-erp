@@ -121,10 +121,21 @@ class MarketplaceController extends Controller
 
         $school = $this->workspace->current();
 
-        $query = $this->catalogueQuery();
-        $productModels = $query->with('vendor')->orderBy('name')->get();
-        $products = $productModels->map(fn (VendorProduct $product): array => $this->productCard($product))->all();
         $cart = $request->session()->get('marketplace_cart', []);
+        $catalogueScreens = ['home', 'catalogue', 'categories', 'products', 'product-details', 'vendor-storefront'];
+        $query = $this->catalogueQuery()->with('vendor')->orderBy('name');
+
+        if ($screen === 'home') {
+            $query->limit(12);
+        } elseif (! in_array($screen, $catalogueScreens, true)) {
+            $cartProductIds = array_map('intval', array_keys($cart));
+            $query = empty($cartProductIds) ? $query->whereKey([]) : $query->whereKey($cartProductIds);
+        } elseif ($screen === 'product-details') {
+            $query->limit(1);
+        }
+
+        $productModels = $query->get();
+        $products = $productModels->map(fn (VendorProduct $product): array => $this->productCard($product))->all();
         $cartItems = $productModels->whereIn('id', array_map('intval', array_keys($cart)))->map(fn (VendorProduct $product): array => [
             'product' => $this->productCard($product),
             'quantity' => (int) $cart[$product->id],

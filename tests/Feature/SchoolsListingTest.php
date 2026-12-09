@@ -8,6 +8,8 @@ class SchoolsListingTest extends TestCase
 {
     public function test_the_schools_listing_exposes_common_management_controls(): void
     {
+        $this->signInAs('super_admin');
+
         $response = $this->get('/schools');
 
         $response->assertSuccessful();

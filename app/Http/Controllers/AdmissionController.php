@@ -6,9 +6,17 @@ use App\Models\AcademicClass;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionEnquiry;
 use App\Models\School;
+use App\Models\User;
+use App\Services\AdmissionManagementService;
+use App\Services\SchoolAdmin\AuditService;
 use App\Support\AdmissionFormConfiguration;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AdmissionController extends Controller
@@ -34,9 +42,108 @@ class AdmissionController extends Controller
         return $this->render('create');
     }
 
+    public function storeApplication(Request $request, AdmissionManagementService $admissions, AuditService $audit): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        $actor = $request->user();
+        abort_unless($school->exists && $actor instanceof User, 422, 'Select an active school workspace before saving an application.');
+
+        $action = $request->input('_action', 'submit');
+        abort_unless(in_array($action, ['draft', 'submit'], true), 422, 'The application action is invalid.');
+        $request->merge([
+            'class_name' => $request->input('class'),
+            'form_data' => $this->formData($request, $school),
+        ]);
+
+        $rules = $this->formConfiguration->applicationRules($school);
+        $rules['class_name'][] = Rule::exists('academic_classes', 'name')
+            ->where('school_id', $school->getKey())
+            ->where('is_active', true);
+        foreach ($this->documentFields($school) as $field) {
+            $rules[$field['name']] = [
+                $action === 'submit' && $field['required'] ? 'required' : 'nullable',
+                'file',
+                'mimes:pdf,jpg,jpeg,png',
+                'max:10240',
+            ];
+        }
+        if ($action === 'draft') {
+            $rules = collect($rules)->map(fn (array $fieldRules): array => array_map(
+                fn ($rule): mixed => $rule === 'required' ? 'nullable' : $rule,
+                $fieldRules,
+            ))->all();
+        }
+
+        $data = $request->validate($rules);
+        unset($data['admission_date']);
+        $data['branch_id'] = $school->branches()->where('is_active', true)->value('id');
+        $data['academic_year_id'] = $school->academicYears()->where('is_current', true)->value('id');
+        $data['documents'] = collect($this->documentFields($school))
+            ->map(fn (array $field): ?array => $request->file($field['name']) instanceof UploadedFile
+                ? ['type' => $field['name'], 'file' => $request->file($field['name'])]
+                : null)
+            ->filter()
+            ->values()
+            ->all();
+
+        $application = $admissions->createApplication($school, $data, $actor);
+        if ($action === 'submit') {
+            $application = $admissions->submit($school, $application->getKey(), $actor);
+        }
+        $audit->record($school, $action === 'submit' ? 'admission_application.submitted' : 'admission_application.created', AdmissionApplication::class, $application->getKey(), ['application_number' => $application->application_number]);
+
+        return redirect()
+            ->route('school-admin.admissions.details', ['application' => $application->application_number])
+            ->with('status', $action === 'submit' ? 'Application submitted for review.' : 'Application draft saved.');
+    }
+
+    public function approveApplication(string $application, Request $request, AdmissionManagementService $admissions, AuditService $audit): RedirectResponse
+    {
+        return $this->decideApplication($application, $request, $admissions, $audit, true);
+    }
+
+    public function rejectApplication(string $application, Request $request, AdmissionManagementService $admissions, AuditService $audit): RedirectResponse
+    {
+        return $this->decideApplication($application, $request, $admissions, $audit, false);
+    }
+
     public function createEnquiry(): View
     {
         return $this->render('create-enquiry');
+    }
+
+    public function storeEnquiry(Request $request, AuditService $audit): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        abort_unless($school->exists, 422, 'Select an active school workspace before saving an enquiry.');
+
+        $data = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
+            'guardian_contact' => ['required', 'string', 'max:80'],
+            'class_name' => ['required', 'string', 'max:80'],
+            'source' => ['required', 'string', 'max:50'],
+            'follow_up_at' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $enquiry = DB::transaction(function () use ($school, $data): AdmissionEnquiry {
+            return $school->admissionEnquiries()->create([
+                'name' => trim($data['first_name'].' '.($data['last_name'] ?? '')),
+                'contact' => $data['guardian_contact'],
+                'class_name' => $data['class_name'],
+                'source' => $data['source'],
+                'follow_up_at' => $data['follow_up_at'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'status' => 'new',
+            ]);
+        });
+
+        $audit->record($school, 'admission_enquiry.created', AdmissionEnquiry::class, $enquiry->getKey());
+
+        return redirect()
+            ->route('school-admin.admissions.screen', ['screen' => 'enquiries'])
+            ->with('status', 'Enquiry saved to the admissions queue.');
     }
 
     public function details(string $application): View
@@ -58,7 +165,7 @@ class AdmissionController extends Controller
             'screen' => $screen,
             'activeSidebarKey' => 'admission',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
-            'formSections' => $this->formConfiguration->sections($school),
+            'formSections' => $this->formSections($school),
             'metrics' => $this->metrics($school),
             'enquiries' => $this->enquiries($school),
             'applications' => $this->applications($school),
@@ -69,6 +176,85 @@ class AdmissionController extends Controller
             'academicYear' => $this->academicYear($school),
             'classOptions' => $school->exists ? $school->academicClasses()->orderBy('name')->pluck('name')->all() : [],
         ], $extra));
+    }
+
+    private function formSections(School $school): array
+    {
+        $classOptions = $school->exists
+            ? $school->academicClasses()->where('is_active', true)->orderBy('name')->pluck('name')->all()
+            : [];
+        $sectionOptions = $school->exists
+            ? $school->academicClasses()->with('sections:id,academic_class_id,name')->get()->flatMap(fn ($class) => $class->sections->pluck('name'))->filter()->unique()->sort()->values()->all()
+            : [];
+
+        return collect($this->formConfiguration->sections($school))->map(function (array $section) use ($classOptions, $sectionOptions): array {
+            $section['fields'] = collect($section['fields'])->map(function (array $field) use ($classOptions, $sectionOptions): array {
+                if ($field['name'] === 'class' && $classOptions !== []) {
+                    $field['options'] = $classOptions;
+                }
+                if ($field['name'] === 'class' && $classOptions === []) {
+                    $field['options'] = [];
+                }
+                if ($field['name'] === 'section' && $sectionOptions !== []) {
+                    $field['options'] = $sectionOptions;
+                }
+
+                return $field;
+            })->all();
+
+            return $section;
+        })->all();
+    }
+
+    /**
+     * @return array<int, array{name: string, required: bool, type: string}>
+     */
+    private function documentFields(School $school): array
+    {
+        return collect($this->formConfiguration->sections($school))
+            ->flatMap(fn (array $section): array => $section['fields'])
+            ->filter(fn (array $field): bool => ($field['type'] ?? null) === 'file' && ($field['visible'] ?? false))
+            ->map(fn (array $field): array => [
+                'name' => $field['name'],
+                'required' => (bool) ($field['required'] ?? false),
+                'type' => $field['type'],
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function formData(Request $request, School $school): array
+    {
+        $builtIn = ['first_name', 'last_name', 'date_of_birth', 'gender', 'blood_group', 'admission_date', 'class', 'class_name', 'guardian_name', 'guardian_phone', 'guardian_email'];
+
+        return collect($this->formConfiguration->sections($school))
+            ->flatMap(fn (array $section): array => $section['fields'])
+            ->filter(fn (array $field): bool => ($field['type'] ?? null) !== 'file' && ! in_array($field['name'], $builtIn, true))
+            ->mapWithKeys(fn (array $field): array => [$field['name'] => $request->input($field['name'])])
+            ->filter(fn ($value): bool => $value !== null && $value !== '')
+            ->all();
+    }
+
+    private function decideApplication(string $applicationNumber, Request $request, AdmissionManagementService $admissions, AuditService $audit, bool $approve): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        $actor = $request->user();
+        abort_unless($school->exists && $actor instanceof User, 422, 'Select an active school workspace before reviewing an application.');
+        $data = $request->validate(['reason' => [$approve ? 'nullable' : 'required', 'string', 'max:2000']]);
+        $application = $school->admissionApplications()->where('application_number', $applicationNumber)->firstOrFail();
+
+        if ($approve) {
+            $updated = $admissions->approve($school, $application->getKey(), $actor, $data['reason'] ?? null);
+            $message = $updated->status === 'waitlisted' ? 'Application approved to the waiting list.' : 'Application approved.';
+            $action = 'admission_application.approved';
+        } else {
+            $updated = $admissions->reject($school, $application->getKey(), $actor, $data['reason']);
+            $message = 'Application rejected.';
+            $action = 'admission_application.rejected';
+        }
+        $audit->record($school, $action, AdmissionApplication::class, $updated->getKey(), ['application_number' => $updated->application_number]);
+
+        return redirect()->route('school-admin.admissions.screen', ['screen' => 'approvals'])->with('status', $message);
     }
 
     private function pipeline(School $school): array

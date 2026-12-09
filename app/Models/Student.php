@@ -63,6 +63,16 @@ class Student extends Model
         return $this->hasMany(FeeInvoice::class);
     }
 
+    public function feeAssignments(): HasMany
+    {
+        return $this->hasMany(StudentFeeAssignment::class);
+    }
+
+    public function scholarships(): HasMany
+    {
+        return $this->hasMany(Scholarship::class);
+    }
+
     public function profile(): HasOne
     {
         return $this->hasOne(StudentProfile::class);

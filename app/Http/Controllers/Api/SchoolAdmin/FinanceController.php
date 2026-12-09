@@ -9,8 +9,10 @@ use App\Models\FeeInvoice;
 use App\Models\School;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
+use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class FinanceController extends ApiController
@@ -45,12 +47,17 @@ class FinanceController extends ApiController
         $student = $school->students()->findOrFail($data['student_id']);
         abort_if(isset($data['branch_id']) && $student->branch_id && (int) $data['branch_id'] !== (int) $student->branch_id, 422, 'Invoice branch must match the student branch.');
         abort_unless($permissions->allowsResource($request->user(), 'fees.collect', $student, 'branch'), 403, 'Permission denied for this student scope.');
-        $discount = (float) ($data['discount'] ?? 0);
-        abort_if($discount > (float) $data['subtotal'], 422, 'Discount cannot exceed subtotal.');
-        $data['discount'] = $discount;
-        $data['total'] = round((float) $data['subtotal'] - $discount, 2);
-        $data['amount_paid'] = 0;
-        $data['status'] = $data['status'] ?? 'pending';
+        $subtotalMinor = Money::toMinor($data['subtotal']);
+        $discountMinor = Money::toMinor($data['discount'] ?? 0);
+        abort_if($discountMinor > $subtotalMinor, 422, 'Discount cannot exceed subtotal.');
+        $data['discount'] = Money::fromMinor($discountMinor);
+        $data['total'] = Money::fromMinor($subtotalMinor - $discountMinor);
+        $data['amount_paid'] = '0.00';
+        $data['status'] = $this->normalizeStatus($data['status'] ?? 'issued');
+        if ($data['status'] !== 'draft' && Carbon::parse($data['due_date'])->isBefore(today()) && Money::toMinor($data['total']) > 0) {
+            $data['status'] = 'overdue';
+        }
+        $data['issued_at'] = $data['status'] === 'draft' ? null : now();
         $data['branch_id'] ??= $student->branch_id;
 
         $invoice = DB::transaction(fn (): FeeInvoice => $school->feeInvoices()->create($data));
@@ -68,10 +75,16 @@ class FinanceController extends ApiController
     {
         $record = $this->invoice($school, $invoice);
         $data = $request->validated();
-        $discount = (float) ($data['discount'] ?? $record->discount);
-        abort_if($discount > (float) ($data['subtotal'] ?? $record->subtotal), 422, 'Discount cannot exceed subtotal.');
+        $subtotalMinor = Money::toMinor($data['subtotal'] ?? $record->subtotal);
+        $discountMinor = Money::toMinor($data['discount'] ?? $record->discount);
+        abort_if($discountMinor > $subtotalMinor, 422, 'Discount cannot exceed subtotal.');
         if (array_key_exists('subtotal', $data) || array_key_exists('discount', $data)) {
-            $data['total'] = round((float) ($data['subtotal'] ?? $record->subtotal) - $discount, 2);
+            $data['subtotal'] = Money::fromMinor($subtotalMinor);
+            $data['discount'] = Money::fromMinor($discountMinor);
+            $data['total'] = Money::fromMinor($subtotalMinor - $discountMinor);
+        }
+        if (isset($data['status'])) {
+            $data['status'] = $this->normalizeStatus($data['status']);
         }
         $record->update($data);
         $audit->record($school, 'fee_invoice.updated', FeeInvoice::class, $record->getKey(), ['changed' => array_keys($record->getChanges())]);
@@ -81,26 +94,34 @@ class FinanceController extends ApiController
 
     public function payment(FeePaymentRequest $request, School $school, int $invoice, AuditService $audit): FeeInvoiceResource
     {
-        $record = $this->invoice($school, $invoice);
-        $amount = (float) $request->validated('amount');
-        $outstanding = round((float) $record->total - (float) $record->amount_paid, 2);
-        abort_if($amount > $outstanding, 422, 'Payment exceeds the outstanding balance.');
         $data = $request->validated();
+        $userId = $request->user()?->getAuthIdentifier();
 
-        DB::transaction(function () use ($record, $school, $data, $amount, $outstanding): void {
+        $record = DB::transaction(function () use ($school, $invoice, $data, $userId): FeeInvoice {
+            $record = $school->feeInvoices()->lockForUpdate()->findOrFail($invoice);
+            $amountMinor = Money::toMinor($data['amount']);
+            $outstandingMinor = max(0, Money::toMinor($record->total) - Money::toMinor($record->amount_paid));
+            abort_if($amountMinor > $outstandingMinor, 422, 'Payment exceeds the outstanding balance.');
+
             $record->transactions()->create([
                 'school_id' => $school->getKey(),
                 'receipt_number' => $data['receipt_number'],
-                'amount' => $amount,
+                'amount' => Money::fromMinor($amountMinor),
                 'payment_method' => $data['payment_method'],
                 'reference' => $data['reference'] ?? null,
                 'paid_at' => $data['paid_at'] ?? now(),
-                'received_by' => request()->user()?->getAuthIdentifier(),
+                'received_by' => $userId,
             ]);
-            $newPaid = round((float) $record->amount_paid + $amount, 2);
-            $record->update(['amount_paid' => $newPaid, 'status' => $newPaid >= (float) $record->total ? 'paid' : ($outstanding > 0 ? 'partial' : 'pending')]);
+            $newPaidMinor = Money::toMinor($record->amount_paid) + $amountMinor;
+            $isPastDue = $record->due_date?->isBefore(today()) === true;
+            $record->update([
+                'amount_paid' => Money::fromMinor($newPaidMinor),
+                'status' => $newPaidMinor >= Money::toMinor($record->total) ? 'paid' : ($isPastDue ? 'overdue' : ($newPaidMinor > 0 ? 'partially_paid' : 'issued')),
+            ]);
+
+            return $record;
         });
-        $audit->record($school, 'fee_payment.recorded', FeeInvoice::class, $record->getKey(), ['amount' => $amount]);
+        $audit->record($school, 'fee_payment.recorded', FeeInvoice::class, $record->getKey(), ['amount' => $data['amount']]);
 
         return new FeeInvoiceResource($record->refresh()->load('student:id,admission_number,first_name,last_name', 'transactions'));
     }
@@ -108,5 +129,14 @@ class FinanceController extends ApiController
     private function invoice(School $school, int $invoice): FeeInvoice
     {
         return $school->feeInvoices()->findOrFail($invoice);
+    }
+
+    private function normalizeStatus(string $status): string
+    {
+        return match ($status) {
+            'pending' => 'issued',
+            'partial' => 'partially_paid',
+            default => $status,
+        };
     }
 }

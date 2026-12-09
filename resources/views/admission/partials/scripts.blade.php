@@ -74,7 +74,18 @@
                 const label = steps[current]?.querySelector('strong')?.textContent || '';
                 if (status) status.textContent = `Step ${current + 1} of ${steps.length} · ${label} information`;
                 if (back) back.disabled = current === 0;
-                if (next) next.textContent = current === steps.length - 1 ? 'Submit application' : 'Save & continue';
+                if (next) {
+                    const isFinalStep = current === steps.length - 1;
+                    next.textContent = isFinalStep ? 'Submit application' : 'Save & continue';
+                    next.type = isFinalStep ? 'submit' : 'button';
+                    if (isFinalStep) {
+                        next.name = '_action';
+                        next.value = 'submit';
+                    } else {
+                        next.removeAttribute('name');
+                        next.removeAttribute('value');
+                    }
+                }
                 refreshReview();
             };
 
@@ -96,12 +107,13 @@
                 if (reviewFiles) reviewFiles.textContent = `${files} file${files === 1 ? '' : 's'} attached`;
             }));
             back?.addEventListener('click', () => { if (current > 0) { current -= 1; update(); } });
-            next?.addEventListener('click', () => {
-                if (!isValid()) return;
+            next?.addEventListener('click', (event) => {
+                if (!isValid()) {
+                    event.preventDefault();
+                    return;
+                }
                 if (current < panels.length - 1) { current += 1; update(); }
-                else { draftStatus.textContent = 'Application submitted'; toast('Application submitted for review', 'success'); }
             });
-            wizard.querySelector('[data-save-draft]')?.addEventListener('click', () => { draftStatus.textContent = 'Draft saved just now'; toast('Application draft saved', 'success'); });
             update();
         }
 
@@ -112,8 +124,5 @@
         }));
 
         document.querySelector('[data-print-receipt]')?.addEventListener('click', () => window.print());
-        document.querySelector('[data-save-enquiry]')?.addEventListener('click', () => toast('Enquiry saved to the admissions queue', 'success'));
-        document.querySelector('[data-approve-admission]')?.addEventListener('click', () => toast('Application approved and family notified', 'success'));
-        document.querySelector('[data-reject-admission]')?.addEventListener('click', () => toast('Application marked for follow-up', 'information'));
     })();
 </script>

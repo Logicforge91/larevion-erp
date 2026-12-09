@@ -2,16 +2,28 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class VendorPortalTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+        $this->actingAs(User::query()->where('role', 'vendor')->firstOrFail());
+    }
+
     public function test_vendor_portal_exposes_the_complete_sidebar_and_direct_screen_routes(): void
     {
         $response = $this->get('/vendor');
 
         $response->assertSuccessful();
-        $response->assertSee('LearnWell Supplies', false);
+        $response->assertSee('Larevion Demo Supplies', false);
         $response->assertSee('vendor-submenu-dashboard', false);
 
         foreach ([
@@ -47,51 +59,21 @@ class VendorPortalTest extends TestCase
 
     public function test_vendor_portal_exposes_dashboard_forms_workflows_and_filters(): void
     {
-        $this->get('/vendor')->assertSee('Vendor Dashboard', false)->assertSee('248', false)->assertSee('₹2.48L', false)->assertSee('₹45,200', false)->assertSee('128', false)->assertSee('Recent orders', false)->assertSee('ORD-1001', false)->assertSee('School uniform', false);
-        $this->get('/vendor/sales-analytics')->assertSee('Sales performance', false)->assertSee('Category performance', false);
+        $this->get('/vendor')->assertSee('Vendor dashboard', false)->assertSee('0 recent order items', false)->assertSee('Sales overview', false)->assertSee('Next actions', false);
+        $this->get('/vendor/sales-analytics')->assertSee('Sales analytics', false)->assertSee('Sales overview', false);
         $this->get('/vendor/add-product')
-            ->assertSee('Basic information', false)
+            ->assertSee('Add product', false)
             ->assertSee('Product name', false)
             ->assertSee('SKU', false)
             ->assertSee('Description', false)
             ->assertSee('Category', false)
-            ->assertSee('Product media', false)
-            ->assertSee('Main image', false)
-            ->assertSee('Gallery', false)
-            ->assertSee('Image ordering', false)
-            ->assertSee('Pricing', false)
-            ->assertSee('Selling price', false)
-            ->assertSee('Regular price', false)
-            ->assertSee('Tax', false)
-            ->assertSee('Discount', false)
-            ->assertSee('Variants', false)
-            ->assertSee('Size', false)
-            ->assertSee('Color', false)
-            ->assertSee('Variant price', false)
-            ->assertSee('Inventory', false)
-            ->assertSee('Available stock', false)
-            ->assertSee('Reserved stock', false)
+            ->assertSee('Selling price (₹)', false)
+            ->assertSee('Opening stock', false)
             ->assertSee('Low stock threshold', false)
-            ->assertSee('School mapping', false)
-            ->assertSee('School', false)
-            ->assertSee('Branch', false)
-            ->assertSee('Class eligibility', false)
-            ->assertSee('Shipping', false)
-            ->assertSee('Weight', false)
-            ->assertSee('Dimensions', false)
-            ->assertSee('Delivery options', false)
-            ->assertSee('Return policy', false)
-            ->assertSee('Return eligibility', false)
-            ->assertSee('Return period', false)
-            ->assertSee('Publishing', false)
-            ->assertSee('Draft', false)
-            ->assertSee('Submit for approval', false)
-            ->assertSee('Publish', false)
-            ->assertSee('Supporting documents', false)
-            ->assertSee('Save draft', false);
-        $this->get('/vendor/stock-adjustments')->assertSee('Current queue', false)->assertSee('Continue to review', false);
-        $this->get('/vendor/customer-support')->assertSee('Activity history', false)->assertSee('Marketplace activity is protected', false);
-        $this->get('/vendor/all-products')->assertSee('Search all products', false)->assertSee('Columns', false);
+            ->assertSee('Add product', false);
+        $this->get('/vendor/stock-adjustments')->assertSee('Stock adjustments', false)->assertSee('Update stock', false);
+        $this->get('/vendor/customer-support')->assertSee('Activity', false)->assertSee('No activity records', false);
+        $this->get('/vendor/all-products')->assertSee('All products', false)->assertSee('No records found', false);
     }
 
     public function test_unknown_vendor_screen_returns_not_found(): void

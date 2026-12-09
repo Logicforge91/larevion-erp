@@ -26,7 +26,7 @@ class FeeInvoiceRequest extends FormRequest
             'due_date' => ['required', 'date'],
             'subtotal' => ['required', 'numeric', 'min:0'],
             'discount' => ['nullable', 'numeric', 'min:0'],
-            'status' => ['nullable', Rule::in(['pending', 'partial', 'paid', 'overdue', 'cancelled'])],
+            'status' => ['nullable', Rule::in(['draft', 'issued', 'pending', 'partially_paid', 'partial', 'paid', 'overdue', 'cancelled'])],
             'items' => ['nullable', 'array'],
         ];
     }
