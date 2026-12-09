@@ -106,7 +106,7 @@ class AccountController extends Controller
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
-            'module' => ['required', Rule::in($allowedModules)],
+            'module' => [$module ? 'nullable' : 'required', Rule::in($allowedModules)],
         ]);
 
         if (! Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'is_active' => true], $request->boolean('remember'))) {

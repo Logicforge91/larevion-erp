@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -39,6 +40,28 @@ class HomeAuthenticationTest extends TestCase
             ->assertOk()
             ->assertSee('Vendor')
             ->assertSee('action="'.route('module.login.store', ['module' => 'vendor']).'"', false);
+    }
+
+    public function test_vendor_compatibility_login_url_uses_the_locked_vendor_workspace(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'vendor',
+            'password' => 'VendorPass123',
+        ]);
+        Vendor::query()->create([
+            'user_id' => $user->id,
+            'business_name' => 'North Star Supplies',
+            'slug' => 'north-star-supplies',
+            'email' => $user->email,
+            'status' => 'active',
+        ]);
+
+        $this->post(route('vendor.login.store'), [
+            'email' => $user->email,
+            'password' => 'VendorPass123',
+        ])->assertRedirect(route('vendor.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_each_web_module_has_a_locked_login_and_registration_route(): void

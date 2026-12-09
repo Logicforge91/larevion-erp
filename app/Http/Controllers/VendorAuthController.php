@@ -14,37 +14,9 @@ use Illuminate\View\View;
 
 class VendorAuthController extends Controller
 {
-    public function loginForm(): View
-    {
-        return view('vendor.auth.login');
-    }
-
     public function registerForm(): View
     {
         return view('vendor.auth.register');
-    }
-
-    public function login(Request $request): RedirectResponse
-    {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-
-        if (! Auth::attempt($credentials + ['is_active' => true], $request->boolean('remember'))) {
-            return back()->withErrors(['email' => 'These credentials do not match our records.'])->onlyInput('email');
-        }
-
-        $request->session()->regenerate();
-        $request->user()->forceFill(['last_login_at' => now()])->save();
-
-        if ($request->user()->role !== 'vendor' || ! $request->user()->vendor()->exists()) {
-            Auth::logout();
-
-            return back()->withErrors(['email' => 'This account does not have a vendor workspace.'])->onlyInput('email');
-        }
-
-        return redirect()->intended(route('vendor.dashboard'));
     }
 
     public function register(Request $request): RedirectResponse
