@@ -36,8 +36,13 @@ class AcademicManagementService
     public function closeYear(School $school, AcademicYear $year): AcademicYear
     {
         return DB::transaction(function () use ($school, $year): AcademicYear {
+            $school->newQuery()->whereKey($school->getKey())->lockForUpdate()->firstOrFail();
             $year = $school->academicYears()->lockForUpdate()->findOrFail($year->getKey());
-            $year->forceFill(['status' => 'closed', 'is_current' => false, 'closed_at' => now()])->save();
+            if ($year->status !== 'closed') {
+                $hasFutureTerms = $year->terms()->whereDate('ends_on', '>=', today())->exists();
+                abort_if($hasFutureTerms, 409, 'An academic year with current or future terms cannot be closed.');
+                $year->forceFill(['status' => 'closed', 'is_current' => false, 'closed_at' => now()])->save();
+            }
 
             return $year->refresh();
         });

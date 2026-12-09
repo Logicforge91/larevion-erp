@@ -282,6 +282,10 @@ class PortalController extends Controller
             return [];
         }
         if ($role === 'parent') {
+            if ($screen === 'child-profile') {
+                return ['student' => $parentData['student']];
+            }
+
             return $parentData[$screen] ?? [];
         }
 
