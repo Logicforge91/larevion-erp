@@ -8,11 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Subscription extends Model
 {
-    protected $fillable = ['tenant_id', 'school_id', 'subscription_plan_id', 'pending_plan_id', 'coupon_id', 'billing_interval', 'pending_billing_interval', 'status', 'starts_at', 'trial_ends_at', 'current_period_start', 'current_period_end', 'grace_ends_at', 'cancel_at_period_end', 'canceled_at'];
+    protected $fillable = ['tenant_id', 'school_id', 'subscription_plan_id', 'pending_plan_id', 'coupon_id', 'billing_interval', 'pending_billing_interval', 'status', 'starts_at', 'trial_ends_at', 'current_period_start', 'current_period_end', 'grace_ends_at', 'cancel_at_period_end', 'suspended_by_billing', 'canceled_at'];
 
     protected function casts(): array
     {
-        return ['starts_at' => 'datetime', 'trial_ends_at' => 'datetime', 'current_period_start' => 'datetime', 'current_period_end' => 'datetime', 'grace_ends_at' => 'datetime', 'cancel_at_period_end' => 'boolean', 'canceled_at' => 'datetime'];
+        return ['starts_at' => 'datetime', 'trial_ends_at' => 'datetime', 'current_period_start' => 'datetime', 'current_period_end' => 'datetime', 'grace_ends_at' => 'datetime', 'cancel_at_period_end' => 'boolean', 'suspended_by_billing' => 'boolean', 'canceled_at' => 'datetime'];
     }
 
     public function tenant(): BelongsTo

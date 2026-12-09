@@ -7,17 +7,21 @@ use App\Http\Resources\StudentResource;
 use App\Models\AcademicClass;
 use App\Models\School;
 use App\Models\Student;
+use App\Services\GuardianService;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
+use App\Services\StudentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class StudentController extends ApiController
 {
     public function index(Request $request, School $school, PermissionService $permissions)
     {
         $query = $school->students()->select(['id', 'school_id', 'branch_id', 'academic_year_id', 'admission_number', 'first_name', 'last_name', 'date_of_birth', 'gender', 'class_name', 'section', 'roll_number', 'status', 'guardian_name', 'guardian_phone', 'guardian_email', 'created_at']);
+        if ($request->user()->role === 'parent') {
+            $query->whereHas('guardians', fn ($guardianQuery) => $guardianQuery->where('authorized_for_portal', true)->whereHas('guardian', fn ($userQuery) => $userQuery->where('user_id', $request->user()->id)));
+        }
         $branchIds = $permissions->scopeIds($request->user(), 'students.view', 'branch');
         if ($branchIds !== null) {
             $query->whereIn('branch_id', $branchIds);
@@ -36,39 +40,42 @@ class StudentController extends ApiController
         return StudentResource::collection($query->orderBy('last_name')->orderBy('first_name')->paginate($this->perPage($request)));
     }
 
-    public function store(StudentRequest $request, School $school, AuditService $audit, PermissionService $permissions): JsonResponse
+    public function store(StudentRequest $request, School $school, AuditService $audit, PermissionService $permissions, StudentService $students): JsonResponse
     {
         $candidate = new Student($request->validated() + ['school_id' => $school->id]);
         abort_unless($permissions->allowsResource($request->user(), 'students.create', $candidate, 'branch'), 403, 'Permission denied for this student scope.');
-        $student = DB::transaction(fn (): Student => $school->students()->create($request->validated() + ['status' => $request->input('status', 'active')]));
+        $student = $students->create($school, $request->validated(), $request->user());
         $audit->record($school, 'student.created', Student::class, $student->getKey(), ['admission_number' => $student->admission_number]);
 
         return (new StudentResource($student))->response()->setStatusCode(201);
     }
 
-    public function show(Request $request, School $school, int $student, PermissionService $permissions): StudentResource
+    public function show(Request $request, School $school, int $student, PermissionService $permissions, GuardianService $guardians): StudentResource
     {
         $record = $this->student($school, $student);
-        abort_unless($permissions->allowsResource($request->user(), 'students.view', $record, 'branch'), 403, 'Permission denied for this student.');
+        $authorized = $request->user()->role === 'parent'
+            ? $guardians->canAccess($request->user(), $record)
+            : $permissions->allowsResource($request->user(), 'students.view', $record, 'branch');
+        abort_unless($authorized, 403, 'Permission denied for this student.');
 
         return new StudentResource($record);
     }
 
-    public function update(StudentRequest $request, School $school, int $student, AuditService $audit, PermissionService $permissions): StudentResource
+    public function update(StudentRequest $request, School $school, int $student, AuditService $audit, PermissionService $permissions, StudentService $students): StudentResource
     {
         $record = $this->student($school, $student);
         abort_unless($permissions->allowsResource($request->user(), 'students.update', $record, 'branch'), 403, 'Permission denied for this student.');
-        $record->update($request->validated());
+        $record = $students->update($school, $record, $request->validated(), $request->user());
         $audit->record($school, 'student.updated', Student::class, $record->getKey(), ['changed' => array_keys($record->getChanges())]);
 
         return new StudentResource($record->refresh());
     }
 
-    public function destroy(Request $request, School $school, int $student, AuditService $audit, PermissionService $permissions): JsonResponse
+    public function destroy(Request $request, School $school, int $student, AuditService $audit, PermissionService $permissions, StudentService $students): JsonResponse
     {
         $record = $this->student($school, $student);
         abort_unless($permissions->allowsResource($request->user(), 'students.archive', $record, 'branch'), 403, 'Permission denied for this student.');
-        $record->update(['status' => 'inactive']);
+        $students->archive($school, $record, $request->user(), 'Archived through student API.');
         $audit->record($school, 'student.archived', Student::class, $record->getKey());
 
         return $this->message('Student archived.');

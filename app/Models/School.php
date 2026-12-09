@@ -65,6 +65,26 @@ class School extends Model
         return $this->hasMany(AdmissionApplication::class);
     }
 
+    public function applicationGuardians(): HasMany
+    {
+        return $this->hasMany(ApplicationGuardian::class);
+    }
+
+    public function applicationDocuments(): HasMany
+    {
+        return $this->hasMany(ApplicationDocument::class);
+    }
+
+    public function admissionAssessments(): HasMany
+    {
+        return $this->hasMany(AdmissionAssessment::class);
+    }
+
+    public function admissionWaitingLists(): HasMany
+    {
+        return $this->hasMany(AdmissionWaitingList::class);
+    }
+
     public function admissionEnquiries(): HasMany
     {
         return $this->hasMany(AdmissionEnquiry::class);

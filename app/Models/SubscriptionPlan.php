@@ -14,6 +14,11 @@ class SubscriptionPlan extends Model
         return ['monthly_price' => 'integer', 'annual_price' => 'integer', 'trial_days' => 'integer', 'is_active' => 'boolean'];
     }
 
+    public function priceFor(string $interval): int
+    {
+        return $interval === 'annual' ? $this->annual_price : $this->monthly_price;
+    }
+
     public function features(): HasMany
     {
         return $this->hasMany(PlanFeature::class);

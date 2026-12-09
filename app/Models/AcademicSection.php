@@ -13,7 +13,7 @@ class AcademicSection extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['school_id', 'academic_class_id', 'name', 'room', 'class_teacher_id'];
+    protected $fillable = ['school_id', 'academic_class_id', 'name', 'room', 'class_teacher_id', 'capacity'];
 
     public function school(): BelongsTo
     {

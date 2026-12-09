@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Tenant extends Model
 {
-    protected $fillable = ['name', 'slug', 'status', 'limits', 'terminated_at'];
+    protected $fillable = ['name', 'slug', 'status', 'suspension_reason', 'limits', 'terminated_at'];
 
     protected function casts(): array
     {
@@ -42,6 +42,11 @@ class Tenant extends Model
     public function usage(): HasMany
     {
         return $this->hasMany(TenantUsage::class);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
     }
 
     public function roles(): HasMany

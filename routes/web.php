@@ -11,12 +11,19 @@ use App\Http\Controllers\Api\SchoolAdmin\FinanceController as ApiFinanceControll
 use App\Http\Controllers\Api\SchoolAdmin\ReportController as ApiReportController;
 use App\Http\Controllers\Api\SchoolAdmin\SettingsController as ApiSettingsController;
 use App\Http\Controllers\Api\SchoolAdmin\StudentController as ApiStudentController;
+use App\Http\Controllers\Api\V1\AcademicManagementController;
+use App\Http\Controllers\Api\V1\AdmissionManagementController;
+use App\Http\Controllers\Api\V1\AttendanceManagementController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\PermissionController;
 use App\Http\Controllers\Api\V1\Platform\SchoolManagementController as ApiSchoolManagementController;
+use App\Http\Controllers\Api\V1\Platform\SubscriptionPlanController;
 use App\Http\Controllers\Api\V1\Platform\TenantController;
 use App\Http\Controllers\Api\V1\RoleController;
+use App\Http\Controllers\Api\V1\StudentManagementController;
+use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\V1\TenantSettingsController;
+use App\Http\Controllers\Api\V1\TimetableManagementController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExaminationController;
@@ -37,7 +44,30 @@ use App\Http\Middleware\EnsureSchoolAccess;
 use App\Services\SchoolAdmin\ReportService;
 use Illuminate\Support\Facades\Route;
 
+$registerTimetableRoutes = static function (): void {
+    Route::get('/periods', [TimetableManagementController::class, 'periods'])->middleware('permission:timetable.view');
+    Route::post('/periods', [TimetableManagementController::class, 'storePeriod'])->middleware('permission:timetable.create');
+    Route::get('/classrooms', [TimetableManagementController::class, 'classrooms'])->middleware('permission:timetable.view');
+    Route::post('/classrooms', [TimetableManagementController::class, 'storeClassroom'])->middleware('permission:timetable.create');
+    Route::get('/teacher-availability', [TimetableManagementController::class, 'availability'])->middleware('permission:timetable.view');
+    Route::post('/teacher-availability', [TimetableManagementController::class, 'storeAvailability'])->middleware('permission:timetable.update');
+    Route::get('/timetables', [TimetableManagementController::class, 'timetables'])->middleware('permission:timetable.view');
+    Route::post('/timetables', [TimetableManagementController::class, 'storeTimetable'])->middleware('permission:timetable.create');
+    Route::post('/timetables/generate', [TimetableManagementController::class, 'generate'])->middleware('permission:timetable.create');
+    Route::get('/timetables/classes/{id}', [TimetableManagementController::class, 'classTimetable'])->whereNumber('id')->middleware('permission:timetable.view');
+    Route::get('/timetables/teachers/{id}', [TimetableManagementController::class, 'teacherTimetable'])->whereNumber('id')->middleware('permission:timetable.view');
+    Route::put('/timetables/{id}', [TimetableManagementController::class, 'updateEntries'])->whereNumber('id')->middleware('permission:timetable.update');
+    Route::post('/timetables/{id}/validate', [TimetableManagementController::class, 'validateTimetable'])->whereNumber('id')->middleware('permission:timetable.view');
+    Route::get('/timetables/{id}/versions', [TimetableManagementController::class, 'versions'])->whereNumber('id')->middleware('permission:timetable.view');
+    Route::post('/timetables/{id}/publish', [TimetableManagementController::class, 'publish'])->whereNumber('id')->middleware('permission:timetable.publish');
+    Route::post('/teacher-substitutions', [TimetableManagementController::class, 'substitutions'])->middleware('permission:timetable.update');
+};
+
+Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerTimetableRoutes);
+Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerTimetableRoutes);
+
 Route::prefix('api/v1')->group(function (): void {
+    Route::get('/subscription-plans', [SubscriptionController::class, 'plans']);
     Route::post('/platform/schools', [ApiSchoolManagementController::class, 'register'])->middleware('throttle:5,1');
     Route::prefix('auth')->group(function (): void {
         Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
@@ -87,6 +117,10 @@ Route::prefix('api/v1')->group(function (): void {
         Route::post('/platform/schools/{id}/approve', [ApiSchoolManagementController::class, 'approve'])->whereNumber('id');
         Route::post('/platform/schools/{id}/reject', [ApiSchoolManagementController::class, 'reject'])->whereNumber('id');
         Route::post('/platform/schools/{id}/documents/{document}/review', [ApiSchoolManagementController::class, 'reviewDocument'])->whereNumber(['id', 'document']);
+        Route::post('/platform/subscription-plans', [SubscriptionPlanController::class, 'store']);
+        Route::post('/platform/subscription-coupons', [SubscriptionPlanController::class, 'createCoupon']);
+        Route::post('/platform/subscription-invoices/{invoice}/payments', [SubscriptionPlanController::class, 'createPayment'])->whereNumber('invoice');
+        Route::post('/platform/subscription-payments/{payment}/reconcile', [SubscriptionPlanController::class, 'reconcilePayment'])->whereNumber('payment');
     });
     Route::middleware(['auth.token', 'auth'])->group(function (): void {
         Route::get('/schools/{id}', [ApiSchoolManagementController::class, 'show'])->whereNumber('id');
@@ -94,8 +128,15 @@ Route::prefix('api/v1')->group(function (): void {
         Route::patch('/schools/{id}/branding', [ApiSchoolManagementController::class, 'branding'])->whereNumber('id');
     });
     Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+        Route::get('/subscription/current', [SubscriptionController::class, 'current']);
+        Route::post('/subscriptions', [SubscriptionController::class, 'store']);
+        Route::post('/subscriptions/{id}/upgrade', [SubscriptionController::class, 'upgrade'])->whereNumber('id');
+        Route::post('/subscriptions/{id}/renew', [SubscriptionController::class, 'renew'])->whereNumber('id');
+        Route::post('/subscriptions/{id}/cancel', [SubscriptionController::class, 'cancel'])->whereNumber('id');
+        Route::get('/subscription/usage', [SubscriptionController::class, 'usage']);
+        Route::get('/subscription/invoices', [SubscriptionController::class, 'invoices']);
         Route::get('/branches', [ApiSchoolManagementController::class, 'branches'])->middleware('permission:branches.view');
-        Route::post('/branches', [ApiSchoolManagementController::class, 'storeBranch'])->middleware('permission:branches.create');
+        Route::post('/branches', [ApiSchoolManagementController::class, 'storeBranch'])->middleware(['permission:branches.create', 'subscription.limit:limit.branches']);
         Route::patch('/branches/{id}', [ApiSchoolManagementController::class, 'updateBranch'])->whereNumber('id')->middleware('permission:branches.update');
     });
     Route::middleware(['auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
@@ -104,7 +145,162 @@ Route::prefix('api/v1')->group(function (): void {
     });
 });
 
+Route::get('/subscription-plans', [SubscriptionController::class, 'plans']);
+Route::middleware(['auth.token', 'auth', 'role:super_admin'])->group(function (): void {
+    Route::post('/platform/subscription-plans', [SubscriptionPlanController::class, 'store']);
+    Route::post('/platform/subscription-coupons', [SubscriptionPlanController::class, 'createCoupon']);
+    Route::post('/platform/subscription-invoices/{invoice}/payments', [SubscriptionPlanController::class, 'createPayment'])->whereNumber('invoice');
+    Route::post('/platform/subscription-payments/{payment}/reconcile', [SubscriptionPlanController::class, 'reconcilePayment'])->whereNumber('payment');
+});
+Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+    Route::get('/subscription/current', [SubscriptionController::class, 'current']);
+    Route::post('/subscriptions', [SubscriptionController::class, 'store']);
+    Route::post('/subscriptions/{id}/upgrade', [SubscriptionController::class, 'upgrade'])->whereNumber('id');
+    Route::post('/subscriptions/{id}/renew', [SubscriptionController::class, 'renew'])->whereNumber('id');
+    Route::post('/subscriptions/{id}/cancel', [SubscriptionController::class, 'cancel'])->whereNumber('id');
+    Route::get('/subscription/usage', [SubscriptionController::class, 'usage']);
+    Route::get('/subscription/invoices', [SubscriptionController::class, 'invoices']);
+});
+
 Route::post('/platform/schools', [ApiSchoolManagementController::class, 'register'])->middleware('throttle:5,1');
+
+Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+    Route::get('/academic-years', [AcademicManagementController::class, 'years'])->middleware('permission:academics.view');
+    Route::post('/academic-years', [AcademicManagementController::class, 'storeYear'])->middleware('permission:academics.create');
+    Route::post('/academic-years/{id}/activate', [AcademicManagementController::class, 'activateYear'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::post('/academic-years/{id}/close', [AcademicManagementController::class, 'closeYear'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::get('/academic-terms', [AcademicManagementController::class, 'terms'])->middleware('permission:academics.view');
+    Route::post('/academic-terms', [AcademicManagementController::class, 'storeTerm'])->middleware('permission:academics.create');
+    Route::get('/classes', [AcademicManagementController::class, 'classes'])->middleware('permission:academics.view');
+    Route::post('/classes', [AcademicManagementController::class, 'storeClass'])->middleware('permission:academics.create');
+    Route::get('/classes/{id}/sections', [AcademicManagementController::class, 'sections'])->whereNumber('id')->middleware('permission:academics.view');
+    Route::post('/classes/{id}/sections', [AcademicManagementController::class, 'storeSection'])->whereNumber('id')->middleware('permission:academics.create');
+    Route::get('/subjects', [AcademicManagementController::class, 'subjects'])->middleware('permission:academics.view');
+    Route::post('/subjects', [AcademicManagementController::class, 'storeSubject'])->middleware('permission:academics.create');
+    Route::put('/classes/{id}/subjects', [AcademicManagementController::class, 'mapSubjects'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::get('/teacher-allocations', [AcademicManagementController::class, 'allocations'])->middleware('permission:academics.view');
+    Route::post('/teacher-allocations', [AcademicManagementController::class, 'allocateTeacher'])->middleware('permission:academics.create');
+    Route::get('/curriculums', [AcademicManagementController::class, 'curriculums'])->middleware('permission:academics.view');
+    Route::post('/curriculums', [AcademicManagementController::class, 'storeCurriculum'])->middleware('permission:academics.create');
+    Route::get('/holidays', [AcademicManagementController::class, 'holidays'])->middleware('permission:academics.view');
+    Route::post('/holidays', [AcademicManagementController::class, 'storeHoliday'])->middleware('permission:academics.create');
+    Route::get('/academic-calendar', [AcademicManagementController::class, 'calendar'])->middleware('permission:academics.view');
+});
+
+Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+    Route::get('/students', [StudentManagementController::class, 'index'])->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::post('/students', [StudentManagementController::class, 'store'])->middleware(['permission:students.create', 'subscription.feature:students', 'subscription.limit:limit.students']);
+    Route::get('/students/export', [StudentManagementController::class, 'export'])->middleware(['permission:students.export', 'subscription.feature:students']);
+    Route::post('/students/import', [StudentManagementController::class, 'import'])->middleware(['permission:students.create', 'subscription.feature:students', 'subscription.limit:limit.students']);
+    Route::post('/students/promotions/preview', [StudentManagementController::class, 'previewPromotion'])->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::post('/students/promotions/execute', [StudentManagementController::class, 'executePromotion'])->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::get('/students/{id}', [StudentManagementController::class, 'show'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::patch('/students/{id}', [StudentManagementController::class, 'update'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::get('/students/{id}/guardians', [StudentManagementController::class, 'guardians'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::post('/students/{id}/guardians', [StudentManagementController::class, 'attachGuardian'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::get('/students/{id}/enrollments', [StudentManagementController::class, 'enrollments'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::post('/students/{id}/enrollments', [StudentManagementController::class, 'createEnrollment'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::get('/students/{id}/documents', [StudentManagementController::class, 'documents'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::post('/students/{id}/documents', [StudentManagementController::class, 'uploadDocuments'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::get('/students/{id}/documents/{document}', [StudentManagementController::class, 'downloadDocument'])->whereNumber(['id', 'document'])->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::get('/students/{id}/id-card', [StudentManagementController::class, 'idCard'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::post('/students/{id}/transfer', [StudentManagementController::class, 'transfer'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::post('/students/{id}/transfers/{transfer}/approve', [StudentManagementController::class, 'approveTransfer'])->whereNumber(['id', 'transfer'])->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::post('/students/{id}/withdraw', [StudentManagementController::class, 'withdraw'])->whereNumber('id')->middleware(['permission:students.archive', 'subscription.feature:students']);
+    Route::get('/students/{id}/medical-records', [StudentManagementController::class, 'medical'])->whereNumber('id')->middleware(['permission:students.medical.view', 'subscription.feature:students']);
+    Route::post('/students/{id}/medical-records', [StudentManagementController::class, 'updateMedical'])->whereNumber('id')->middleware(['permission:students.medical.manage', 'subscription.feature:students']);
+
+    Route::get('/admissions/enquiries', [AdmissionManagementController::class, 'enquiries'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::post('/admissions/enquiries', [AdmissionManagementController::class, 'storeEnquiry'])->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
+    Route::get('/admissions/applications', [AdmissionManagementController::class, 'applications'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications', [AdmissionManagementController::class, 'storeApplication'])->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
+    Route::get('/admissions/applications/{id}', [AdmissionManagementController::class, 'showApplication'])->whereNumber('id')->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::patch('/admissions/applications/{id}', [AdmissionManagementController::class, 'updateApplication'])->whereNumber('id')->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/submit', [AdmissionManagementController::class, 'submitApplication'])->whereNumber('id')->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/approve', [AdmissionManagementController::class, 'approveApplication'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/reject', [AdmissionManagementController::class, 'rejectApplication'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/enroll', [AdmissionManagementController::class, 'enrollApplication'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/cancel', [AdmissionManagementController::class, 'cancelApplication'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/fees', [AdmissionManagementController::class, 'collectFee'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/documents', [AdmissionManagementController::class, 'uploadDocuments'])->whereNumber('id')->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
+    Route::get('/admissions/applications/{id}/documents/{document}', [AdmissionManagementController::class, 'downloadDocument'])->whereNumber(['id', 'document'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/documents/{document}/review', [AdmissionManagementController::class, 'reviewDocument'])->whereNumber(['id', 'document'])->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::get('/admissions/applications/{id}/assessments', [AdmissionManagementController::class, 'assessments'])->whereNumber('id')->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/assessments', [AdmissionManagementController::class, 'createAssessment'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::patch('/admissions/assessments/{assessment}', [AdmissionManagementController::class, 'updateAssessment'])->whereNumber('assessment')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::get('/admissions/waiting-list', [AdmissionManagementController::class, 'waitingList'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/waitlist', [AdmissionManagementController::class, 'addToWaitingList'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/waiting-list/{entry}/offer', [AdmissionManagementController::class, 'offerWaitingList'])->whereNumber('entry')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::get('/admissions/form', [AdmissionManagementController::class, 'form'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::patch('/admissions/form', [AdmissionManagementController::class, 'updateForm'])->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+});
+
+Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+    Route::get('/attendance/students', [AttendanceManagementController::class, 'students'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::post('/attendance/students/bulk', [AttendanceManagementController::class, 'bulkStudents'])->middleware(['permission:attendance.create', 'subscription.feature:attendance']);
+    Route::get('/attendance/students/{id}/summary', [AttendanceManagementController::class, 'studentSummary'])->whereNumber('id')->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::get('/attendance/employees', [AttendanceManagementController::class, 'employees'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::post('/attendance/employees/bulk', [AttendanceManagementController::class, 'bulkEmployees'])->middleware(['permission:attendance.create', 'subscription.feature:attendance']);
+    Route::get('/attendance/corrections', [AttendanceManagementController::class, 'corrections'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::post('/attendance/corrections', [AttendanceManagementController::class, 'requestCorrection'])->middleware(['permission:attendance.correct', 'subscription.feature:attendance']);
+    Route::post('/attendance/corrections/{id}/approve', [AttendanceManagementController::class, 'approveCorrection'])->whereNumber('id')->middleware(['permission:attendance.approve', 'subscription.feature:attendance']);
+    Route::post('/attendance/sessions/{id}/submit', [AttendanceManagementController::class, 'submitSession'])->whereNumber('id')->middleware(['permission:attendance.create', 'subscription.feature:attendance']);
+    Route::post('/attendance/sessions/{id}/approve', [AttendanceManagementController::class, 'approveSession'])->whereNumber('id')->middleware(['permission:attendance.approve', 'subscription.feature:attendance']);
+    Route::post('/attendance/sessions/{id}/lock', [AttendanceManagementController::class, 'lockSession'])->whereNumber('id')->middleware(['permission:attendance.approve', 'subscription.feature:attendance']);
+    Route::get('/attendance/reports/monthly', [AttendanceManagementController::class, 'monthlyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::get('/attendance/policy', [AttendanceManagementController::class, 'policy'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::put('/attendance/policy', [AttendanceManagementController::class, 'updatePolicy'])->middleware(['permission:settings.update', 'subscription.feature:attendance']);
+    Route::get('/attendance/leaves', [AttendanceManagementController::class, 'leaves'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::post('/attendance/leaves', [AttendanceManagementController::class, 'applyLeave'])->middleware(['permission:attendance.create', 'subscription.feature:attendance']);
+    Route::post('/attendance/leaves/{id}/review', [AttendanceManagementController::class, 'reviewLeave'])->whereNumber('id')->middleware(['permission:attendance.approve', 'subscription.feature:attendance']);
+    Route::get('/attendance/notification-logs', [AttendanceManagementController::class, 'notificationLogs'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+
+    Route::get('/students', [StudentManagementController::class, 'index'])->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::post('/students', [StudentManagementController::class, 'store'])->middleware(['permission:students.create', 'subscription.feature:students', 'subscription.limit:limit.students']);
+    Route::get('/students/export', [StudentManagementController::class, 'export'])->middleware(['permission:students.export', 'subscription.feature:students']);
+    Route::post('/students/import', [StudentManagementController::class, 'import'])->middleware(['permission:students.create', 'subscription.feature:students', 'subscription.limit:limit.students']);
+    Route::post('/students/promotions/preview', [StudentManagementController::class, 'previewPromotion'])->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::post('/students/promotions/execute', [StudentManagementController::class, 'executePromotion'])->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::get('/students/{id}', [StudentManagementController::class, 'show'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::patch('/students/{id}', [StudentManagementController::class, 'update'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::get('/students/{id}/guardians', [StudentManagementController::class, 'guardians'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::post('/students/{id}/guardians', [StudentManagementController::class, 'attachGuardian'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::get('/students/{id}/enrollments', [StudentManagementController::class, 'enrollments'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::post('/students/{id}/enrollments', [StudentManagementController::class, 'createEnrollment'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::get('/students/{id}/documents', [StudentManagementController::class, 'documents'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::post('/students/{id}/documents', [StudentManagementController::class, 'uploadDocuments'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::get('/students/{id}/documents/{document}', [StudentManagementController::class, 'downloadDocument'])->whereNumber(['id', 'document'])->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::get('/students/{id}/id-card', [StudentManagementController::class, 'idCard'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
+    Route::post('/students/{id}/transfer', [StudentManagementController::class, 'transfer'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::post('/students/{id}/transfers/{transfer}/approve', [StudentManagementController::class, 'approveTransfer'])->whereNumber(['id', 'transfer'])->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::post('/students/{id}/withdraw', [StudentManagementController::class, 'withdraw'])->whereNumber('id')->middleware(['permission:students.archive', 'subscription.feature:students']);
+    Route::get('/students/{id}/medical-records', [StudentManagementController::class, 'medical'])->whereNumber('id')->middleware(['permission:students.medical.view', 'subscription.feature:students']);
+    Route::post('/students/{id}/medical-records', [StudentManagementController::class, 'updateMedical'])->whereNumber('id')->middleware(['permission:students.medical.manage', 'subscription.feature:students']);
+
+    Route::get('/admissions/enquiries', [AdmissionManagementController::class, 'enquiries'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::post('/admissions/enquiries', [AdmissionManagementController::class, 'storeEnquiry'])->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
+    Route::get('/admissions/applications', [AdmissionManagementController::class, 'applications'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications', [AdmissionManagementController::class, 'storeApplication'])->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
+    Route::get('/admissions/applications/{id}', [AdmissionManagementController::class, 'showApplication'])->whereNumber('id')->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::patch('/admissions/applications/{id}', [AdmissionManagementController::class, 'updateApplication'])->whereNumber('id')->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/submit', [AdmissionManagementController::class, 'submitApplication'])->whereNumber('id')->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/approve', [AdmissionManagementController::class, 'approveApplication'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/reject', [AdmissionManagementController::class, 'rejectApplication'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/enroll', [AdmissionManagementController::class, 'enrollApplication'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/cancel', [AdmissionManagementController::class, 'cancelApplication'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/fees', [AdmissionManagementController::class, 'collectFee'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/documents', [AdmissionManagementController::class, 'uploadDocuments'])->whereNumber('id')->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
+    Route::get('/admissions/applications/{id}/documents/{document}', [AdmissionManagementController::class, 'downloadDocument'])->whereNumber(['id', 'document'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/documents/{document}/review', [AdmissionManagementController::class, 'reviewDocument'])->whereNumber(['id', 'document'])->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::get('/admissions/applications/{id}/assessments', [AdmissionManagementController::class, 'assessments'])->whereNumber('id')->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/assessments', [AdmissionManagementController::class, 'createAssessment'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::patch('/admissions/assessments/{assessment}', [AdmissionManagementController::class, 'updateAssessment'])->whereNumber('assessment')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::get('/admissions/waiting-list', [AdmissionManagementController::class, 'waitingList'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/waitlist', [AdmissionManagementController::class, 'addToWaitingList'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/waiting-list/{entry}/offer', [AdmissionManagementController::class, 'offerWaitingList'])->whereNumber('entry')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::get('/admissions/form', [AdmissionManagementController::class, 'form'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
+    Route::patch('/admissions/form', [AdmissionManagementController::class, 'updateForm'])->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+});
 Route::middleware(['auth.token', 'auth', 'role:super_admin'])->group(function (): void {
     Route::get('/platform/dashboard', [ApiSchoolManagementController::class, 'dashboard']);
     Route::get('/platform/schools', [ApiSchoolManagementController::class, 'platformSchools']);
@@ -119,7 +315,7 @@ Route::middleware(['auth.token', 'auth'])->group(function (): void {
 });
 Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
     Route::get('/branches', [ApiSchoolManagementController::class, 'branches'])->middleware('permission:branches.view');
-    Route::post('/branches', [ApiSchoolManagementController::class, 'storeBranch'])->middleware('permission:branches.create');
+    Route::post('/branches', [ApiSchoolManagementController::class, 'storeBranch'])->middleware(['permission:branches.create', 'subscription.limit:limit.branches']);
     Route::patch('/branches/{id}', [ApiSchoolManagementController::class, 'updateBranch'])->whereNumber('id')->middleware('permission:branches.update');
 });
 
@@ -264,8 +460,9 @@ Route::middleware(['auth', 'role:school_admin,super_admin'])->group(function ():
 
 Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['auth', EnsureSchoolAccess::class])->group(function (): void {
     Route::apiResource('students', ApiStudentController::class)->names('api.students')
+        ->middleware('subscription.feature:students')
         ->middlewareFor(['index', 'show'], 'permission:students.view')
-        ->middlewareFor('store', 'permission:students.create')
+        ->middlewareFor('store', ['permission:students.create', 'subscription.limit:limit.students'])
         ->middlewareFor('update', 'permission:students.update')
         ->middlewareFor('destroy', 'permission:students.archive');
 
@@ -275,14 +472,16 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
         ->names('api.admission-applications')
         ->middlewareFor(['index', 'show'], 'permission:admissions.view')
         ->middlewareFor('store', 'permission:admissions.create')
-        ->middlewareFor('update', 'permission:admissions.approve');
-    Route::post('admission-applications/{application}/decision', [ApiAdmissionController::class, 'decide'])->middleware('permission:admissions.approve')->name('api.admission-applications.decision');
+        ->middlewareFor('update', 'permission:admissions.approve')
+        ->middleware('subscription.feature:admissions');
+    Route::post('admission-applications/{application}/decision', [ApiAdmissionController::class, 'decide'])->middleware(['permission:admissions.approve', 'subscription.feature:admissions'])->name('api.admission-applications.decision');
     Route::apiResource('admission-enquiries', ApiAdmissionEnquiryController::class)
         ->parameters(['admission-enquiries' => 'enquiry'])
         ->names('api.admission-enquiries')
         ->middlewareFor(['index', 'show'], 'permission:admissions.view')
         ->middlewareFor('store', 'permission:admissions.create')
-        ->middlewareFor(['update', 'destroy'], 'permission:admissions.approve');
+        ->middlewareFor(['update', 'destroy'], 'permission:admissions.approve')
+        ->middleware('subscription.feature:admissions');
 
     Route::get('academic/years', [ApiAcademicController::class, 'years'])->middleware('permission:academics.view')->name('api.academic.years');
     Route::get('academic/terms', [ApiAcademicController::class, 'terms'])->middleware('permission:academics.view')->name('api.academic.terms');
@@ -294,17 +493,17 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
     Route::get('academic/allocations', [ApiAcademicController::class, 'allocations'])->middleware('permission:academics.view')->name('api.academic.allocations');
     Route::post('academic/allocations', [ApiAcademicController::class, 'storeAllocation'])->middleware('permission:academics.create')->name('api.academic.allocations.store');
 
-    Route::get('attendance', [ApiAttendanceController::class, 'index'])->middleware('permission:attendance.view')->name('api.attendance.index');
-    Route::post('attendance', [ApiAttendanceController::class, 'store'])->middleware('permission:attendance.create')->name('api.attendance.store');
-    Route::post('attendance/{attendance}/submit', [ApiAttendanceController::class, 'submit'])->middleware('permission:attendance.correct')->whereNumber('attendance')->name('api.attendance.submit');
-    Route::post('attendance/{attendance}/approve', [ApiAttendanceController::class, 'approve'])->middleware('permission:attendance.approve')->whereNumber('attendance')->name('api.attendance.approve');
-    Route::delete('attendance/{attendance}', [ApiAttendanceController::class, 'destroy'])->middleware('permission:attendance.correct')->whereNumber('attendance')->name('api.attendance.destroy');
+    Route::get('attendance', [ApiAttendanceController::class, 'index'])->middleware(['permission:attendance.view', 'subscription.feature:attendance'])->name('api.attendance.index');
+    Route::post('attendance', [ApiAttendanceController::class, 'store'])->middleware(['permission:attendance.create', 'subscription.feature:attendance'])->name('api.attendance.store');
+    Route::post('attendance/{attendance}/submit', [ApiAttendanceController::class, 'submit'])->middleware(['permission:attendance.correct', 'subscription.feature:attendance'])->whereNumber('attendance')->name('api.attendance.submit');
+    Route::post('attendance/{attendance}/approve', [ApiAttendanceController::class, 'approve'])->middleware(['permission:attendance.approve', 'subscription.feature:attendance'])->whereNumber('attendance')->name('api.attendance.approve');
+    Route::delete('attendance/{attendance}', [ApiAttendanceController::class, 'destroy'])->middleware(['permission:attendance.correct', 'subscription.feature:attendance'])->whereNumber('attendance')->name('api.attendance.destroy');
 
-    Route::get('fee-invoices', [ApiFinanceController::class, 'index'])->middleware('permission:fees.view')->name('api.fee-invoices.index');
-    Route::post('fee-invoices', [ApiFinanceController::class, 'store'])->middleware('permission:fees.collect')->name('api.fee-invoices.store');
-    Route::get('fee-invoices/{invoice}', [ApiFinanceController::class, 'show'])->middleware('permission:fees.view')->whereNumber('invoice')->name('api.fee-invoices.show');
-    Route::put('fee-invoices/{invoice}', [ApiFinanceController::class, 'update'])->middleware('permission:fees.view')->whereNumber('invoice')->name('api.fee-invoices.update');
-    Route::post('fee-invoices/{invoice}/payments', [ApiFinanceController::class, 'payment'])->middleware('permission:fees.collect')->whereNumber('invoice')->name('api.fee-invoices.payment');
+    Route::get('fee-invoices', [ApiFinanceController::class, 'index'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.fee-invoices.index');
+    Route::post('fee-invoices', [ApiFinanceController::class, 'store'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.fee-invoices.store');
+    Route::get('fee-invoices/{invoice}', [ApiFinanceController::class, 'show'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.show');
+    Route::put('fee-invoices/{invoice}', [ApiFinanceController::class, 'update'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.update');
+    Route::post('fee-invoices/{invoice}/payments', [ApiFinanceController::class, 'payment'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.payment');
 
     Route::get('reports', [ApiReportController::class, 'index'])->middleware('permission:reports.view')->name('api.reports.index');
     Route::get('reports/{category}', [ApiReportController::class, 'show'])->middleware('permission:reports.view')->whereIn('category', ReportService::CATEGORIES)->name('api.reports.show');
