@@ -2,9 +2,185 @@
 
 namespace App\Http\Controllers\Api\SchoolAdmin;
 
-use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\SchoolAdmin\InitiatePaymentRequest;
+use App\Http\Requests\Api\SchoolAdmin\OfflinePaymentRequest;
+use App\Http\Requests\Api\SchoolAdmin\PaymentGatewayAccountRequest;
+use App\Http\Requests\Api\SchoolAdmin\PaymentReconciliationMatchRequest;
+use App\Http\Requests\Api\SchoolAdmin\PaymentReconciliationRequest;
+use App\Http\Requests\Api\SchoolAdmin\RefundRequestRequest;
+use App\Http\Requests\Api\SchoolAdmin\VerifyPaymentRequest;
+use App\Http\Resources\PaymentReceiptResource;
+use App\Http\Resources\PaymentResource;
+use App\Http\Resources\RefundRequestResource;
+use App\Http\Resources\RefundResource;
+use App\Models\Payment;
+use App\Models\PaymentReconciliation;
+use App\Models\RefundRequest;
+use App\Models\School;
+use App\Services\PaymentManagementService;
+use App\Services\SchoolAdmin\AuditService;
+use App\Support\Money;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
-class PaymentController extends Controller
+class PaymentController extends ApiController
 {
-    //
+    public function index(Request $request, School $school): AnonymousResourceCollection
+    {
+        $query = $school->payments()->with(['student:id,admission_number,first_name,last_name', 'invoice:id,invoice_number,total,amount_paid,status', 'receipt']);
+
+        foreach (['status', 'payment_method', 'student_id', 'fee_invoice_id'] as $filter) {
+            if ($request->filled($filter)) {
+                $query->where($filter, $request->input($filter));
+            }
+        }
+
+        if ($search = $request->string('search')->trim()->value()) {
+            $query->where(function ($paymentQuery) use ($search): void {
+                $paymentQuery->where('payment_number', 'like', "%{$search}%")
+                    ->orWhere('transaction_reference', 'like', "%{$search}%")
+                    ->orWhere('provider_payment_id', 'like', "%{$search}%");
+            });
+        }
+
+        return PaymentResource::collection($query->latest('id')->paginate($this->perPage($request)));
+    }
+
+    public function show(School $school, int $payment, PaymentManagementService $payments): PaymentResource
+    {
+        return new PaymentResource($payments->find($school, $payment));
+    }
+
+    public function initiate(InitiatePaymentRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse
+    {
+        $payment = $payments->initiate($school, $request->validated(), $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'payment.initiated', Payment::class, $payment->getKey(), ['payment_number' => $payment->payment_number]);
+
+        return (new PaymentResource($payment))->response()->setStatusCode(201);
+    }
+
+    public function storeOffline(OfflinePaymentRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse
+    {
+        $payment = $payments->recordOffline($school, $request->validated(), $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'payment.offline_recorded', Payment::class, $payment->getKey(), ['payment_number' => $payment->payment_number]);
+
+        return (new PaymentResource($payment))->response()->setStatusCode(201);
+    }
+
+    public function verify(VerifyPaymentRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): PaymentResource
+    {
+        $payment = $payments->verify($school, $request->validated(), $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'payment.verified', Payment::class, $payment->getKey(), ['payment_number' => $payment->payment_number]);
+
+        return new PaymentResource($payment);
+    }
+
+    public function retry(School $school, int $payment, PaymentManagementService $payments, AuditService $audit, Request $request): PaymentResource
+    {
+        $record = $payments->retry($school, $payment, $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'payment.retry_initiated', Payment::class, $record->getKey(), ['payment_number' => $record->payment_number]);
+
+        return new PaymentResource($record);
+    }
+
+    public function webhook(Request $request, string $provider, PaymentManagementService $payments): JsonResponse
+    {
+        $event = $payments->processWebhook($provider, $request->json()->all(), $request->getContent(), $request->header('X-Payment-Signature', $request->header('X-Signature')));
+
+        return response()->json(['data' => ['event_id' => $event->event_id, 'status' => $event->status]]);
+    }
+
+    public function receipt(School $school, int $payment, PaymentManagementService $payments): PaymentReceiptResource
+    {
+        return new PaymentReceiptResource($payments->receipt($school, $payment));
+    }
+
+    public function requestRefund(RefundRequestRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse
+    {
+        $refundRequest = $payments->requestRefund($school, $request->validated(), $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'refund.requested', RefundRequest::class, $refundRequest->getKey(), ['payment_id' => $refundRequest->payment_id]);
+
+        return (new RefundRequestResource($refundRequest))->response()->setStatusCode(201);
+    }
+
+    public function refunds(Request $request, School $school): AnonymousResourceCollection
+    {
+        $refunds = $school->refundRequests()->with('payment:id,payment_number,status,amount_minor,currency')->latest('id')->paginate($this->perPage($request));
+
+        return RefundRequestResource::collection($refunds);
+    }
+
+    public function approveRefund(School $school, int $refundRequest, PaymentManagementService $payments, AuditService $audit, Request $request): RefundResource
+    {
+        $refund = $payments->approveRefund($school, $refundRequest, $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'refund.approved', $refund::class, $refund->getKey(), ['payment_id' => $refund->payment_id]);
+
+        return new RefundResource($refund);
+    }
+
+    public function refund(School $school, int $refund, PaymentManagementService $payments): RefundResource
+    {
+        return new RefundResource($payments->refund($school, $refund));
+    }
+
+    public function processRefund(School $school, int $refund, PaymentManagementService $payments, AuditService $audit, Request $request): RefundResource
+    {
+        $record = $payments->processRefund($school, $refund, $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'refund.processed', $record::class, $record->getKey(), ['payment_id' => $record->payment_id]);
+
+        return new RefundResource($record);
+    }
+
+    public function reconciliation(Request $request, School $school, PaymentManagementService $payments): JsonResponse
+    {
+        $records = $payments->reconciliation($school, $request->only(['provider', 'status', 'currency', 'date_from', 'date_to', 'per_page']));
+
+        return response()->json(['data' => $records->through(fn ($record): array => [
+            'id' => $record->id,
+            'payment_id' => $record->payment_id,
+            'provider' => $record->provider,
+            'external_reference' => $record->external_reference,
+            'statement_date' => $record->statement_date?->toDateString(),
+            'amount_minor' => (int) $record->amount_minor,
+            'amount' => Money::fromMinor((int) $record->amount_minor),
+            'currency' => $record->currency,
+            'status' => $record->status,
+            'matched_at' => $record->matched_at?->toISOString(),
+        ])]);
+    }
+
+    public function storeReconciliation(PaymentReconciliationRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse
+    {
+        $record = $payments->createReconciliation($school, $request->validated(), $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'payment.reconciliation_created', PaymentReconciliation::class, $record->getKey(), ['external_reference' => $record->external_reference]);
+
+        return response()->json(['data' => $record], 201);
+    }
+
+    public function matchReconciliation(PaymentReconciliationMatchRequest $request, School $school, int $reconciliation, PaymentManagementService $payments, AuditService $audit): JsonResponse
+    {
+        $record = $payments->matchReconciliation($school, $reconciliation, $request->integer('payment_id'), $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'payment.reconciliation_matched', PaymentReconciliation::class, $record->getKey(), ['payment_id' => $record->payment_id]);
+
+        return response()->json(['data' => $record]);
+    }
+
+    public function gatewayAccounts(School $school, PaymentManagementService $payments): JsonResponse
+    {
+        return response()->json(['data' => $payments->gatewayAccounts($school)]);
+    }
+
+    public function storeGatewayAccount(PaymentGatewayAccountRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse
+    {
+        $account = $payments->createGatewayAccount($school, $request->validated());
+        $audit->record($school, 'payment.gateway_account_updated', $account::class, $account->getKey(), ['provider' => $account->provider, 'account_key' => $account->account_key]);
+
+        return response()->json(['data' => $account], 201);
+    }
+
+    private function perPage(Request $request): int
+    {
+        return min(max($request->integer('per_page', 25), 10), 100);
+    }
 }

@@ -35,7 +35,9 @@ class TenantService
             'fee_categories', 'fee_types', 'fee_structures', 'fee_structure_items', 'fee_installments', 'student_fee_assignments',
             'fee_invoices', 'fee_invoice_items', 'fee_transactions', 'fee_discounts', 'scholarships', 'fee_adjustments', 'fee_penalties',
             'fee_credit_notes', 'payment_gateway_accounts', 'payments', 'payment_attempts', 'payment_transactions', 'payment_allocations',
-            'payment_webhook_events', 'payment_receipts', 'refund_requests', 'refunds', 'payment_reconciliations', 'school_settings', 'audit_logs', 'marketplace_orders',
+            'payment_webhook_events', 'payment_receipts', 'refund_requests', 'refunds', 'payment_reconciliations', 'financial_years', 'account_groups',
+            'chart_of_accounts', 'accounting_periods', 'journal_entries', 'journal_entry_lines', 'income_categories', 'expense_categories', 'expenses',
+            'income_records', 'bank_accounts', 'bank_reconciliations', 'bank_transactions', 'budgets', 'school_settings', 'audit_logs', 'marketplace_orders',
         ];
 
         return response()->streamDownload(function () use ($schoolIds, $schoolTables, $tenant): void {

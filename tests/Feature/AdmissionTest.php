@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AdmissionApplication;
 use App\Models\School;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -80,5 +81,34 @@ class AdmissionTest extends TestCase
             'contact' => '+94 77 123 4567',
             'status' => 'new',
         ]);
+    }
+
+    public function test_school_admin_can_save_an_admission_application_draft_from_the_wizard(): void
+    {
+        $school = School::query()->create([
+            'name' => 'Draft Academy',
+            'slug' => 'draft-academy',
+            'status' => 'active',
+            'currency' => 'INR',
+        ]);
+        $admin = User::factory()->create([
+            'school_id' => $school->id,
+            'role' => 'school_admin',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($admin)->post(route('school-admin.admissions.applications.store'), [
+            '_action' => 'draft',
+            'first_name' => 'Draft',
+            'last_name' => 'Applicant',
+        ]);
+
+        $application = AdmissionApplication::query()->where('school_id', $school->id)->firstOrFail();
+
+        $response
+            ->assertRedirect(route('school-admin.admissions.details', ['application' => $application->application_number]))
+            ->assertSessionHas('status', 'Application draft saved.');
+        $this->assertSame('draft', $application->status);
+        $this->assertSame('Draft', $application->first_name);
     }
 }
