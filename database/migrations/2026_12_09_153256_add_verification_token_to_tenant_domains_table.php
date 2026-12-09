@@ -12,7 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('tenant_domains', function (Blueprint $table): void {
-            $table->string('verification_token', 64)->nullable()->after('verified_at');
+            if (! Schema::hasColumn('tenant_domains', 'verification_token')) {
+                $table->string('verification_token', 64)->nullable()->after('verified_at');
+            }
         });
     }
 

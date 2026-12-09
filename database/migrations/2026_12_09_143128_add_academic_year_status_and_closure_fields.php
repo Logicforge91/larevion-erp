@@ -13,11 +13,19 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('academic_years', function (Blueprint $table): void {
-            $table->string('status', 20)->default('open')->after('is_current');
-            $table->timestamp('closed_at')->nullable()->after('status');
+            if (! Schema::hasColumn('academic_years', 'status')) {
+                $table->string('status', 20)->default('open')->after('is_current');
+            }
+
+            if (! Schema::hasColumn('academic_years', 'closed_at')) {
+                $table->timestamp('closed_at')->nullable()->after('status');
+            }
         });
         DB::table('academic_years')->whereNull('status')->update(['status' => 'open']);
-        DB::table('academic_years')->where('is_current', true)->update(['status' => 'active']);
+        DB::table('academic_years')
+            ->where('is_current', true)
+            ->where('status', 'open')
+            ->update(['status' => 'active']);
     }
 
     /**
