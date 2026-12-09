@@ -1,0 +1,13 @@
+<?php
+
+/**
+ * School administration routes are isolated by operating module.
+ */
+require __DIR__.'/school-admin/admissions.php';
+require __DIR__.'/school-admin/students.php';
+require __DIR__.'/school-admin/academics.php';
+require __DIR__.'/school-admin/attendance.php';
+require __DIR__.'/school-admin/timetable.php';
+require __DIR__.'/school-admin/examinations.php';
+require __DIR__.'/school-admin/finance.php';
+require __DIR__.'/school-admin/operations.php';

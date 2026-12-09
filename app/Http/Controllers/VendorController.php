@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\InventoryAdjustment;
+use App\Models\School;
 use App\Models\Vendor;
 use App\Models\VendorOrderItem;
 use App\Models\VendorProduct;
+use App\Models\VendorProductSchoolMapping;
+use App\Models\VendorSchoolAssignment;
+use App\Support\Money;
 use App\Support\VendorNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -98,6 +102,84 @@ class VendorController extends Controller
         return redirect()->route('vendor.screen', ['screen' => 'stock'])->with('status', 'Inventory updated and adjustment recorded.');
     }
 
+    public function requestSchoolAssignment(Request $request): RedirectResponse
+    {
+        $vendor = $request->attributes->get('vendor');
+        $data = $request->validate(['school_id' => ['required', 'integer', 'exists:schools,id']]);
+        $school = School::query()->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
+        $assignment = VendorSchoolAssignment::query()->firstOrCreate(
+            ['vendor_id' => $vendor->getKey(), 'school_id' => $school->getKey()],
+            ['status' => 'pending'],
+        );
+
+        if (in_array($assignment->status, ['rejected', 'suspended'], true)) {
+            $assignment->update(['status' => 'pending', 'approved_by' => null, 'approved_at' => null]);
+        }
+
+        return back()->with('status', 'School assignment request submitted for review.');
+    }
+
+    public function storeProductSchoolMapping(Request $request): RedirectResponse
+    {
+        $vendor = $request->attributes->get('vendor');
+        $data = $request->validate([
+            'vendor_product_id' => ['required', 'integer'],
+            'school_id' => ['required', 'integer', 'exists:schools,id'],
+            'branch_id' => ['nullable', 'integer'],
+            'class_eligibility' => ['nullable', 'string', 'max:1000'],
+            'price' => ['nullable', 'numeric', 'min:0.01', 'max:99999999'],
+        ]);
+
+        $product = $vendor->products()->whereKey($data['vendor_product_id'])->firstOrFail();
+        $school = School::query()->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
+        abort_unless($vendor->schoolAssignments()->where('school_id', $school->getKey())->where('status', 'active')->exists(), 422, 'The vendor must have an approved school assignment before mapping products.');
+
+        if (! empty($data['branch_id'])) {
+            abort_unless($school->branches()->whereKey($data['branch_id'])->exists(), 422, 'The selected branch does not belong to this school.');
+        }
+
+        $classEligibility = collect(preg_split('/\s*,\s*/', (string) ($data['class_eligibility'] ?? ''), -1, PREG_SPLIT_NO_EMPTY))
+            ->map(fn (string $class): string => trim($class))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        VendorProductSchoolMapping::query()->updateOrCreate(
+            [
+                'vendor_product_id' => $product->getKey(),
+                'school_id' => $school->getKey(),
+                'branch_id' => $data['branch_id'] ?? null,
+            ],
+            [
+                'vendor_id' => $vendor->getKey(),
+                'class_eligibility' => $classEligibility ?: null,
+                'price' => filled($data['price'] ?? null) ? Money::fromMinor(Money::toMinor($data['price'])) : null,
+                'status' => 'active',
+            ],
+        );
+
+        return back()->with('status', 'Product added to the school catalogue.');
+    }
+
+    public function approveSchoolAssignment(Request $request, VendorSchoolAssignment $assignment): RedirectResponse
+    {
+        abort_unless($request->user()?->role === 'super_admin', 403);
+        abort_unless($assignment->status === 'pending', 422, 'Only pending school assignments can be approved.');
+        $assignment->update(['status' => 'active', 'approved_by' => $request->user()->getKey(), 'approved_at' => now()]);
+
+        return back()->with('status', 'Vendor school assignment approved.');
+    }
+
+    public function rejectSchoolAssignment(Request $request, VendorSchoolAssignment $assignment): RedirectResponse
+    {
+        abort_unless($request->user()?->role === 'super_admin', 403);
+        abort_unless($assignment->status === 'pending', 422, 'Only pending school assignments can be rejected.');
+        $assignment->update(['status' => 'rejected', 'approved_by' => $request->user()->getKey(), 'approved_at' => null]);
+
+        return back()->with('status', 'Vendor school assignment rejected.');
+    }
+
     public function updateOrderItem(Request $request, VendorOrderItem $item): RedirectResponse
     {
         $vendor = $request->attributes->get('vendor');
@@ -159,7 +241,7 @@ class VendorController extends Controller
         $config = $this->catalog()[$module];
 
         return view('vendor.index', [
-            'vendor' => ['name' => $vendor->business_name, 'initials' => collect(explode(' ', $vendor->business_name))->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode(''), 'schools' => 0, 'products' => $vendor->products()->count()],
+            'vendor' => ['name' => $vendor->business_name, 'initials' => collect(explode(' ', $vendor->business_name))->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode(''), 'schools' => $vendor->schoolAssignments()->where('status', 'active')->count(), 'products' => $vendor->products()->count()],
             'module' => $module,
             'screen' => $screen,
             'moduleConfig' => $config,
@@ -169,6 +251,8 @@ class VendorController extends Controller
             'rows' => $this->rows($vendor, $module, $screen),
             'fields' => $this->fields($module, $screen, $vendor),
             'products' => $vendor->products()->orderBy('name')->get(['id', 'name', 'sku', 'stock_quantity']),
+            'availableSchools' => School::query()->whereIn('status', ['active', 'approved'])->whereDoesntHave('vendorAssignments', fn ($query) => $query->where('vendor_id', $vendor->getKey()))->orderBy('name')->get(['id', 'name']),
+            'catalogueSchools' => $vendor->schoolAssignments()->where('status', 'active')->with('school:id,name')->get(),
             'detailBlocks' => $this->detailBlocks($vendor),
             'sidebarGroups' => $this->navigation->visibleGroups(),
             'activeSidebarKey' => $module,
@@ -248,6 +332,14 @@ class VendorController extends Controller
 
     private function columns(string $module, string $screen): array
     {
+        if ($module === 'schools' && $screen === 'assigned-schools') {
+            return [['key' => 'name', 'label' => 'School'], ['key' => 'detail', 'label' => 'Assignment'], ['key' => 'owner', 'label' => 'Catalogue products'], ['key' => 'updated', 'label' => 'Last updated'], ['key' => 'status', 'label' => 'Status']];
+        }
+
+        if ($module === 'schools' && $screen === 'school-catalogues') {
+            return [['key' => 'name', 'label' => 'Product'], ['key' => 'detail', 'label' => 'School'], ['key' => 'owner', 'label' => 'Branch'], ['key' => 'updated', 'label' => 'Price'], ['key' => 'status', 'label' => 'Status']];
+        }
+
         if ($screen === 'categories') {
             return [['key' => 'name', 'label' => 'Category'], ['key' => 'detail', 'label' => 'Products'], ['key' => 'owner', 'label' => 'Stock units'], ['key' => 'updated', 'label' => 'Last updated'], ['key' => 'status', 'label' => 'Status']];
         }
@@ -316,19 +408,29 @@ class VendorController extends Controller
             return [['name' => $vendor->business_name, 'detail' => $vendor->email, 'owner' => $vendor->phone ?: '—', 'updated' => $vendor->updated_at?->format('d M Y') ?: '—', 'status' => ucfirst($vendor->status)]];
         }
 
-        if ($module === 'schools') {
-            return $vendor->orderItems()->with('order.school')->get()->map(fn (VendorOrderItem $item): array => [
-                'school' => $item->order->school,
-                'name' => $item->order->school->name,
-                'detail' => 'Marketplace customer',
-                'owner' => '1 order',
-                'updated' => $item->order->created_at->format('d M Y'),
-                'status' => ucfirst($item->status),
-            ])->unique(fn (array $row): int => $row['school']->id)->map(function (array $row): array {
-                unset($row['school']);
+        if ($module === 'schools' && $screen === 'assigned-schools') {
+            $mappingCounts = $vendor->productSchoolMappings()
+                ->selectRaw('school_id, COUNT(*) as mapping_count')
+                ->groupBy('school_id')
+                ->pluck('mapping_count', 'school_id');
 
-                return $row;
-            })->values()->all();
+            return $vendor->schoolAssignments()->with('school')->latest()->get()->map(fn (VendorSchoolAssignment $assignment): array => [
+                'name' => $assignment->school->name,
+                'detail' => ucfirst($assignment->status),
+                'owner' => (string) ($mappingCounts[$assignment->school_id] ?? 0),
+                'updated' => $assignment->updated_at?->format('d M Y') ?: '—',
+                'status' => ucfirst($assignment->status),
+            ])->all();
+        }
+
+        if ($module === 'schools' && $screen === 'school-catalogues') {
+            return $vendor->productSchoolMappings()->with(['product', 'school', 'branch'])->latest()->get()->map(fn (VendorProductSchoolMapping $mapping): array => [
+                'name' => $mapping->product->name,
+                'detail' => $mapping->school->name,
+                'owner' => $mapping->branch?->name ?: 'All branches',
+                'updated' => $mapping->price ?: 'Product price',
+                'status' => ucfirst($mapping->status),
+            ])->all();
         }
 
         return [];

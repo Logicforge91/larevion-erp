@@ -1,20 +1,3 @@
-<script>
-    (() => {
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'marketplace-toast';
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2600);
-        };
-        document.querySelectorAll('[data-marketplace-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.marketplaceToast)));
-
-        const body = document.body;
-        const sidebar = document.querySelector('#marketplaceSidebar');
-        const overlay = document.querySelector('#marketplaceOverlay');
-        const open = document.querySelector('#marketplaceOpen');
-        const close = document.querySelector('#marketplaceClose');
-        const setOpen = (value) => { sidebar?.classList.toggle('is-open', value); overlay?.classList.toggle('is-visible', value); open?.setAttribute('aria-expanded', String(value)); };
         open?.addEventListener('click', () => setOpen(true)); close?.addEventListener('click', () => setOpen(false)); overlay?.addEventListener('click', () => setOpen(false));
         document.querySelector('#marketplaceTheme')?.addEventListener('click', () => { const dark = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; localStorage.setItem('larevion-theme', dark ? 'dark' : 'light'); });
         const closeHeaderMenus = () => document.querySelectorAll('.header-menu.is-open').forEach((menu) => { menu.classList.remove('is-open'); menu.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); });
@@ -45,7 +28,7 @@
         };
         productSearch?.addEventListener('input', filterProducts); categoryChecks.forEach((input) => input.addEventListener('change', filterProducts)); price?.addEventListener('input', filterProducts);
         document.querySelector('[data-marketplace-reset]')?.addEventListener('click', () => { if (productSearch) productSearch.value = ''; categoryChecks.forEach((input) => input.checked = false); if (price) price.value = 5000; filterProducts(); toast('Filters reset'); });
-        document.querySelector('[data-marketplace-sort]')?.addEventListener('change', (event) => toast(`${event.target.value} selected`));
+        const globalSearch = document.querySelector('[data-marketplace-search]'); globalSearch?.addEventListener('input', () => { if (productSearch) productSearch.value = globalSearch.value; filterProducts(); }); const sort = document.querySelector('[data-marketplace-sort]'); sort?.addEventListener('change', (event) => { const grid = productRows[0]?.parentElement; const highToLow = event.target.value.includes('high'); const byPrice = event.target.value.includes('Price'); const sorted = [...productRows].sort((a, b) => { if (byPrice) return (Number(a.dataset.price) - Number(b.dataset.price)) * (highToLow ? -1 : 1); return (a.querySelector('h3')?.textContent || '').localeCompare(b.querySelector('h3')?.textContent || ''); }); sorted.forEach((row) => grid?.appendChild(row)); filterProducts(); toast(`${event.target.value} selected`); });
 
         document.querySelectorAll('[data-marketplace-quantity]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.marketplaceQuantity === 'increase' ? 'Quantity increased' : 'Quantity decreased')));
         document.querySelectorAll('.marketplace-quantity button').forEach((button) => button.addEventListener('click', () => { if (!button.dataset.marketplaceQuantity) toast('Quantity updated'); }));

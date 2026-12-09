@@ -235,7 +235,7 @@ class ExaminationManagementController extends Controller
         if (in_array($request->user()->role, ['student', 'parent'], true)) {
             $query->where('status', 'published');
         }
-        $record = $query->firstOrFail();
+        $record = $query->with(['exam', 'studentResult.items.subject'])->firstOrFail();
 
         return response($this->reportCardPdfService->render($record), 200, [
             'Content-Type' => 'application/pdf',
@@ -271,6 +271,9 @@ class ExaminationManagementController extends Controller
         $student = $school->students()->findOrFail($studentId);
         if ($request->user()->role === 'parent') {
             abort_unless($this->guardianService->canAccess($request->user(), $student), 403, 'This student is not linked to the current parent.');
+        }
+        if ($request->user()->role === 'student') {
+            abort_unless((int) $student->user_id === (int) $request->user()->getAuthIdentifier(), 403, 'This student record does not belong to the current account.');
         }
     }
 

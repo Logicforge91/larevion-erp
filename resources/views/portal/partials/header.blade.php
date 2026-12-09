@@ -11,6 +11,17 @@
         <span><small>{{ $portal['school'] }}</small><strong>{{ $portal['portalLabel'] }}</strong></span>
     </div>
     <div class="portal-header-actions">
+        @if ($role === 'parent' && $linkedStudents->count() > 1)
+            <form class="portal-child-switcher" method="GET" action="{{ request()->url() }}">
+                <label for="portal-student-switcher">Student</label>
+                <select id="portal-student-switcher" name="student_id" aria-label="Choose a linked student">
+                    @foreach ($linkedStudents as $linkedStudent)
+                        <option value="{{ $linkedStudent->id }}" @selected((int) $linkedStudent->id === (int) $selectedStudentId)>{{ $linkedStudent->full_name }}</option>
+                    @endforeach
+                </select>
+                <button type="submit">View</button>
+            </form>
+        @endif
         <label class="search-box portal-header-search"><svg class="icon icon-sm"><use href="#icon-search"/></svg><input type="search" placeholder="Search workspace" aria-label="Search workspace"><kbd>/</kbd></label>
         <div class="header-menu"><button class="portal-icon-button" type="button" aria-label="Notifications" data-header-menu-toggle aria-expanded="false" aria-controls="portal-notifications-menu"><svg class="icon icon-sm"><use href="#icon-bell"/></svg><i></i></button><div class="header-menu-panel header-menu-panel--notifications" id="portal-notifications-menu" data-header-menu role="menu"><div class="header-menu-heading"><strong>Notifications</strong><span>Live</span></div><div class="header-menu-empty">No new notifications for this account.</div></div></div>
         <div class="header-menu"><button class="quick-create" type="button" aria-label="Quick create" data-header-menu-toggle aria-expanded="false" aria-controls="portal-quick-menu"><svg class="icon icon-sm"><use href="#icon-plus"/></svg></button><div class="header-menu-panel header-menu-panel--quick-create" id="portal-quick-menu" data-header-menu role="menu"><div class="header-menu-heading"><strong>Quick action</strong><span>Open</span></div><a href="{{ $portalQuickRoute }}" role="menuitem"><svg class="icon icon-sm"><use href="#icon-plus"/></svg>{{ $portalQuickLabel }}</a></div></div>

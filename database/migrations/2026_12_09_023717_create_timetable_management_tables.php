@@ -11,19 +11,20 @@ return new class extends Migration
         Schema::create('classrooms', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             $table->string('name', 100);
             $table->string('code', 30);
             $table->unsignedInteger('capacity')->default(0);
             $table->string('building', 100)->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-            $table->index('school_id', 'timetable_templates_school_index');
-            $table->unique(['school_id', 'code']);
+            $table->index(['school_id', 'branch_id']);
         });
 
         Schema::create('periods', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             $table->string('name', 50);
             $table->unsignedSmallInteger('period_number');
             $table->time('starts_at');
@@ -31,14 +32,19 @@ return new class extends Migration
             $table->boolean('is_break')->default(false);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-            $table->unique(['school_id', 'period_number']);
+            $table->index(['school_id', 'branch_id', 'period_number'], 'periods_scope_number_index');
         });
 
         Schema::create('timetable_templates', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('academic_year_id')->nullable()->constrained()->nullOnDelete();
             $table->string('name', 120);
+            $table->text('description')->nullable();
             $table->json('configuration');
+            $table->string('status', 20)->default('active');
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
@@ -46,10 +52,17 @@ return new class extends Migration
         Schema::create('timetables', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('academic_year_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('timetable_template_id')->nullable()->constrained('timetable_templates')->nullOnDelete();
             $table->string('name', 120);
             $table->string('status', 20)->default('draft')->index();
             $table->unsignedInteger('version')->default(1);
+            $table->date('effective_from')->nullable();
+            $table->date('effective_to')->nullable();
+            $table->json('metadata')->nullable();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('published_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('published_at')->nullable();
             $table->timestamps();
@@ -59,6 +72,7 @@ return new class extends Migration
         Schema::create('timetable_entries', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('timetable_id')->constrained()->cascadeOnDelete();
             $table->foreignId('academic_class_id')->constrained('academic_classes')->cascadeOnDelete();
             $table->foreignId('section_id')->nullable()->constrained('academic_sections')->nullOnDelete();
@@ -67,6 +81,8 @@ return new class extends Migration
             $table->foreignId('classroom_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('period_id')->constrained()->cascadeOnDelete();
             $table->unsignedTinyInteger('day_of_week');
+            $table->string('entry_type', 20)->default('lesson');
+            $table->text('notes')->nullable();
             $table->timestamps();
             $table->index(['timetable_id', 'day_of_week', 'period_id'], 'tt_entries_timetable_slot_index');
             $table->index(['school_id', 'teacher_id', 'day_of_week', 'period_id'], 'tt_entries_teacher_slot_index');
@@ -76,6 +92,7 @@ return new class extends Migration
         Schema::create('teacher_availability', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('teacher_id')->constrained('users')->cascadeOnDelete();
             $table->unsignedTinyInteger('day_of_week');
             $table->foreignId('period_id')->nullable()->constrained()->cascadeOnDelete();
@@ -89,12 +106,17 @@ return new class extends Migration
         Schema::create('teacher_substitutions', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('timetable_entry_id')->constrained()->cascadeOnDelete();
             $table->foreignId('original_teacher_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('substitute_teacher_id')->constrained('users')->cascadeOnDelete();
             $table->date('substitution_date');
             $table->text('reason')->nullable();
+            $table->string('status', 20)->default('assigned');
             $table->foreignId('assigned_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('approved_at')->nullable();
+            $table->text('notes')->nullable();
             $table->timestamps();
             $table->unique(['timetable_entry_id', 'substitution_date'], 'teacher_substitution_date_unique');
             $table->index('school_id', 'teacher_substitutions_school_index');
@@ -103,9 +125,11 @@ return new class extends Migration
         Schema::create('timetable_versions', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('timetable_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('version');
             $table->json('snapshot');
+            $table->text('change_summary')->nullable();
             $table->foreignId('published_by')->constrained('users')->cascadeOnDelete();
             $table->timestamp('published_at');
             $table->timestamps();

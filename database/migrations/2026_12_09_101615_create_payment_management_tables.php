@@ -97,10 +97,18 @@ return new class extends Migration
             $table->json('raw_payload')->nullable();
             $table->timestamp('processed_at')->nullable();
             $table->timestamps();
-            $table->unique(['school_id', 'provider', 'provider_transaction_id']);
+            $table->unique(['school_id', 'provider', 'provider_transaction_id'], 'payment_tx_provider_unique');
             $table->index(['school_id', 'payment_id', 'transaction_type']);
             $table->index(['school_id', 'processed_at']);
         });
+
+        // MySQL can leave the new table behind when creating its indexes fails.
+        // Complete that index on retry instead of silently accepting a partial table.
+        if (Schema::hasTable('payment_transactions') && ! Schema::hasIndex('payment_transactions', 'payment_tx_provider_unique')) {
+            Schema::table('payment_transactions', function (Blueprint $table): void {
+                $table->unique(['school_id', 'provider', 'provider_transaction_id'], 'payment_tx_provider_unique');
+            });
+        }
 
         $this->createTable('payment_allocations', function (Blueprint $table): void {
             $table->id();
@@ -208,9 +216,15 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->json('raw_payload')->nullable();
             $table->timestamps();
-            $table->unique(['school_id', 'provider', 'external_reference']);
-            $table->index(['school_id', 'statement_date', 'status']);
+            $table->unique(['school_id', 'provider', 'external_reference'], 'payment_recon_external_unique');
+            $table->index(['school_id', 'statement_date', 'status'], 'payment_recon_date_status_index');
         });
+
+        if (Schema::hasTable('payment_reconciliations') && ! Schema::hasIndex('payment_reconciliations', 'payment_recon_external_unique')) {
+            Schema::table('payment_reconciliations', function (Blueprint $table): void {
+                $table->unique(['school_id', 'provider', 'external_reference'], 'payment_recon_external_unique');
+            });
+        }
     }
 
     /**

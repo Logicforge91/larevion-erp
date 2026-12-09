@@ -2,14 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\VendorSchoolAssignment;
 use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
 
 class SuperAdminController extends Controller
 {
-    public function __construct(private readonly SchoolWorkspace $workspace)
-    {
-    }
+    public function __construct(private readonly SchoolWorkspace $workspace) {}
 
     public function show(string $module): View
     {
@@ -43,10 +42,15 @@ class SuperAdminController extends Controller
 
         abort_unless(isset($pages[$module]), 404);
 
+        $vendorAssignments = $module === 'vendor-approvals'
+            ? VendorSchoolAssignment::query()->with(['vendor:id,business_name,email', 'school:id,name'])->where('status', 'pending')->latest()->get()
+            : collect();
+
         return view('super-admin.module', [
             'module' => $module,
             'page' => $pages[$module],
             'school' => $school,
+            'vendorAssignments' => $vendorAssignments,
         ]);
     }
 }

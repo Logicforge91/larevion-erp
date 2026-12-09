@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AdmissionApplication;
 use App\Models\School;
+use App\Models\SchoolApproval;
 use App\Models\Student;
+use App\Models\SubscriptionPayment;
+use App\Models\Vendor;
+use App\Support\Money;
 use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
 use Throwable;
@@ -21,25 +24,55 @@ class DashboardController extends Controller
         $activeSchools = 0;
         $studentCount = 0;
         $pendingApprovals = 0;
+        $activeVendors = 0;
+        $monthlyRevenue = Money::fromMinor(0);
+        $revenueTrend = [];
 
         try {
             $schoolCount = School::query()->count();
             $activeSchools = School::query()->whereIn('status', ['active', 'approved'])->count();
             $studentCount = Student::query()->whereNotNull('school_id')->count();
             $recentSchools = School::query()->withCount('students')->latest('id')->limit(5)->get();
-            $pendingApprovals = AdmissionApplication::query()->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
+            $pendingApprovals = SchoolApproval::query()->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
+            $activeVendors = Vendor::query()->where('status', 'active')->count();
+
+            $monthStart = now()->startOfMonth()->subMonths(5);
+            $paymentsByMonth = SubscriptionPayment::query()
+                ->where('status', 'paid')
+                ->where('created_at', '>=', $monthStart)
+                ->get(['amount', 'created_at'])
+                ->groupBy(fn (SubscriptionPayment $payment): string => $payment->created_at->format('Y-m'))
+                ->map(fn ($payments): int => (int) $payments->sum('amount'));
+            $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
+            $maxRevenueMinor = max(1, (int) $months->map(fn ($month): int => $paymentsByMonth->get($month->format('Y-m'), 0))->max());
+            $revenueTrend = $months->map(function ($month) use ($paymentsByMonth, $maxRevenueMinor): array {
+                $amountMinor = (int) $paymentsByMonth->get($month->format('Y-m'), 0);
+
+                return [
+                    'label' => $month->format('M'),
+                    'amount' => Money::fromMinor($amountMinor),
+                    'amountMinor' => $amountMinor,
+                    'height' => $amountMinor > 0 ? max(8, (int) round(($amountMinor / $maxRevenueMinor) * 100)) : 0,
+                ];
+            })->all();
+            $monthlyRevenue = Money::fromMinor((int) $paymentsByMonth->get(now()->format('Y-m'), 0));
         } catch (Throwable) {
             // Keep the dashboard available while the database is unavailable.
         }
+
+        $statusTotal = max(1, $schoolCount);
+        $activeDegrees = (int) round(($activeSchools / $statusTotal) * 360);
 
         return view('welcome', [
             'school' => $school,
             'schoolCount' => $schoolCount,
             'activeSchools' => $activeSchools,
             'studentCount' => $studentCount,
-            'activeVendors' => 0,
-            'monthlyRevenue' => 0,
+            'activeVendors' => $activeVendors,
+            'monthlyRevenue' => $monthlyRevenue,
             'pendingApprovals' => $pendingApprovals,
+            'revenueTrend' => $revenueTrend,
+            'activeDegrees' => $activeDegrees,
             'recentSchools' => $recentSchools,
             'portals' => $this->portals(),
         ]);
@@ -47,16 +80,20 @@ class DashboardController extends Controller
 
     private function portals(): array
     {
+        $rolePortals = collect(config('portals.modules', []))->map(function (array $module, string $key): array {
+            return [
+                'key' => $key,
+                'icon' => $module['icon'],
+                'tone' => $module['tone'],
+                'name' => $key === 'platform' ? 'Super Admin Portal' : $module['label'].' Portal',
+                'description' => $module['description'],
+                'platforms' => $module['platforms'] ?? ['Web'],
+                'href' => route($module['home_route'] ?? $module['route']),
+            ];
+        })->values()->all();
+
         return [
-            ['icon' => 'shield', 'tone' => 'purple', 'name' => 'Super Admin Portal', 'description' => 'Manage network governance and platform settings.', 'platforms' => ['Web']],
-            ['icon' => 'school', 'tone' => 'blue', 'name' => 'School Admin Portal', 'description' => 'Run schools, branches, users and operations.', 'platforms' => ['Web']],
-            ['icon' => 'graduation', 'tone' => 'green', 'name' => 'Principal Portal', 'description' => 'Lead academic performance and school outcomes.', 'platforms' => ['Web']],
-            ['icon' => 'book', 'tone' => 'blue', 'name' => 'Teacher Portal', 'description' => 'Plan lessons, attendance and assessments.', 'platforms' => ['Web', 'Mobile']],
-            ['icon' => 'student', 'tone' => 'orange', 'name' => 'Student Portal', 'description' => 'Give learners one place for classes and progress.', 'platforms' => ['Web', 'Mobile']],
-            ['icon' => 'heart', 'tone' => 'pink', 'name' => 'Parent Portal', 'description' => 'Keep families connected to learning and payments.', 'platforms' => ['Web', 'Mobile']],
-            ['icon' => 'calculator', 'tone' => 'green', 'name' => 'Accountant Portal', 'description' => 'Control fees, invoices and financial reporting.', 'platforms' => ['Web']],
-            ['icon' => 'briefcase', 'tone' => 'purple', 'name' => 'HR Portal', 'description' => 'Support people operations and compliance.', 'platforms' => ['Web']],
-            ['icon' => 'store', 'tone' => 'orange', 'name' => 'Vendor Portal', 'description' => 'Connect approved suppliers to schools.', 'platforms' => ['Web', 'Mobile']],
+            ...$rolePortals,
             ['icon' => 'marketplace', 'tone' => 'blue', 'name' => 'Marketplace', 'description' => 'Discover approved school resources and partners.', 'platforms' => ['Web', 'Mobile']],
             ['icon' => 'school', 'tone' => 'purple', 'name' => 'School Public Website', 'description' => 'Publish school information, locations and admissions details.', 'platforms' => ['Responsive Web']],
         ];
