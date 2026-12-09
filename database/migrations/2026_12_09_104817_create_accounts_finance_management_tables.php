@@ -1,10 +1,14 @@
 <?php
 
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('financial_years', function (Blueprint $table): void {
+        $this->createTable('financial_years', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->string('name', 100);
@@ -20,7 +24,7 @@ return new class extends Migration
             $table->index(['school_id', 'is_current']);
         });
 
-        Schema::create('account_groups', function (Blueprint $table): void {
+        $this->createTable('account_groups', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->string('name', 100);
@@ -35,7 +39,7 @@ return new class extends Migration
             $table->index(['school_id', 'account_type']);
         });
 
-        Schema::create('chart_of_accounts', function (Blueprint $table): void {
+        $this->createTable('chart_of_accounts', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('account_group_id')->constrained('account_groups')->cascadeOnDelete();
@@ -53,7 +57,7 @@ return new class extends Migration
             $table->index(['school_id', 'parent_id']);
         });
 
-        Schema::create('accounting_periods', function (Blueprint $table): void {
+        $this->createTable('accounting_periods', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('financial_year_id')->constrained('financial_years')->cascadeOnDelete();
@@ -68,7 +72,7 @@ return new class extends Migration
             $table->index(['school_id', 'status', 'starts_on']);
         });
 
-        Schema::create('journal_entries', function (Blueprint $table): void {
+        $this->createTable('journal_entries', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('financial_year_id')->constrained('financial_years')->cascadeOnDelete();
@@ -93,7 +97,7 @@ return new class extends Migration
             $table->index(['school_id', 'reference_type', 'reference_id']);
         });
 
-        Schema::create('journal_entry_lines', function (Blueprint $table): void {
+        $this->createTable('journal_entry_lines', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('journal_entry_id')->constrained('journal_entries')->cascadeOnDelete();
@@ -106,7 +110,7 @@ return new class extends Migration
             $table->index(['journal_entry_id', 'chart_of_account_id']);
         });
 
-        Schema::create('income_categories', function (Blueprint $table): void {
+        $this->createTable('income_categories', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('chart_of_account_id')->nullable()->constrained('chart_of_accounts')->nullOnDelete();
@@ -118,7 +122,7 @@ return new class extends Migration
             $table->unique(['school_id', 'code']);
         });
 
-        Schema::create('expense_categories', function (Blueprint $table): void {
+        $this->createTable('expense_categories', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('chart_of_account_id')->nullable()->constrained('chart_of_accounts')->nullOnDelete();
@@ -130,7 +134,7 @@ return new class extends Migration
             $table->unique(['school_id', 'code']);
         });
 
-        Schema::create('expenses', function (Blueprint $table): void {
+        $this->createTable('expenses', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
@@ -152,7 +156,7 @@ return new class extends Migration
             $table->index(['school_id', 'expense_date', 'status']);
         });
 
-        Schema::create('income_records', function (Blueprint $table): void {
+        $this->createTable('income_records', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
@@ -172,7 +176,7 @@ return new class extends Migration
             $table->index(['school_id', 'income_date', 'status']);
         });
 
-        Schema::create('bank_accounts', function (Blueprint $table): void {
+        $this->createTable('bank_accounts', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('chart_of_account_id')->constrained('chart_of_accounts')->restrictOnDelete();
@@ -187,7 +191,7 @@ return new class extends Migration
             $table->index(['school_id', 'is_active']);
         });
 
-        Schema::create('bank_reconciliations', function (Blueprint $table): void {
+        $this->createTable('bank_reconciliations', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('bank_account_id')->constrained('bank_accounts')->cascadeOnDelete();
@@ -202,11 +206,17 @@ return new class extends Migration
             $table->foreignId('completed_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('completed_at')->nullable();
             $table->timestamps();
-            $table->unique(['bank_account_id', 'statement_starts_on', 'statement_ends_on']);
+            $table->unique(['bank_account_id', 'statement_starts_on', 'statement_ends_on'], 'bank_recon_statement_unique');
             $table->index(['school_id', 'status', 'statement_ends_on']);
         });
 
-        Schema::create('bank_transactions', function (Blueprint $table): void {
+        if (Schema::hasTable('bank_reconciliations') && ! Schema::hasIndex('bank_reconciliations', 'bank_recon_statement_unique')) {
+            Schema::table('bank_reconciliations', function (Blueprint $table): void {
+                $table->unique(['bank_account_id', 'statement_starts_on', 'statement_ends_on'], 'bank_recon_statement_unique');
+            });
+        }
+
+        $this->createTable('bank_transactions', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('bank_account_id')->constrained('bank_accounts')->cascadeOnDelete();
@@ -226,7 +236,7 @@ return new class extends Migration
             $table->index(['school_id', 'transaction_date', 'status']);
         });
 
-        Schema::create('budgets', function (Blueprint $table): void {
+        $this->createTable('budgets', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('financial_year_id')->constrained('financial_years')->cascadeOnDelete();
@@ -238,9 +248,15 @@ return new class extends Migration
             $table->string('status', 20)->default('draft');
             $table->text('notes')->nullable();
             $table->timestamps();
-            $table->unique(['financial_year_id', 'accounting_period_id', 'chart_of_account_id']);
+            $table->unique(['financial_year_id', 'accounting_period_id', 'chart_of_account_id'], 'budget_period_account_unique');
             $table->index(['school_id', 'status']);
         });
+
+        if (Schema::hasTable('budgets') && ! Schema::hasIndex('budgets', 'budget_period_account_unique')) {
+            Schema::table('budgets', function (Blueprint $table): void {
+                $table->unique(['financial_year_id', 'accounting_period_id', 'chart_of_account_id'], 'budget_period_account_unique');
+            });
+        }
     }
 
     public function down(): void
@@ -259,5 +275,12 @@ return new class extends Migration
         Schema::dropIfExists('chart_of_accounts');
         Schema::dropIfExists('account_groups');
         Schema::dropIfExists('financial_years');
+    }
+
+    private function createTable(string $name, Closure $definition): void
+    {
+        if (! Schema::hasTable($name)) {
+            Schema::create($name, $definition);
+        }
     }
 };

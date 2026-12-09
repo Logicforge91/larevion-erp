@@ -1,7 +1,7 @@
 @props(['portal'])
 
 @php
-    $portalHref = match ($portal['name']) {
+    $portalHref = $portal['href'] ?? match ($portal['name']) {
         'School Admin Portal' => route('school-admin.dashboard'),
         'Teacher Portal' => route('teacher.portal'),
         'Student Portal' => route('student.portal'),

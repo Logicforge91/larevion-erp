@@ -96,6 +96,6 @@
 
     <div class="sidebar-bottom">
         <div class="help-card"><div class="help-icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></div><strong>Need help?</strong><p>Open the support workspace for authorized assistance.</p><a href="{{ route('super-admin.module', ['module' => 'support-tickets']) }}">Open support <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div>
-        <div class="side-user"><div class="avatar">{{ $sidebarInitials }}</div><div class="side-user-copy"><strong>{{ $sidebarName }}</strong><span>Super Admin</span></div><form method="POST" action="{{ route('account.logout') }}">@csrf<button type="submit" aria-label="Sign out"><svg class="icon icon-sm"><use href="#icon-arrow"/></svg></button></form></div>
+        <div class="side-user"><div class="avatar">{{ $sidebarInitials }}</div><div class="side-user-copy"><strong>{{ $sidebarName }}</strong><span>Super Admin</span></div><form method="POST" action="{{ route('account.logout') }}">@csrf<button type="submit" aria-label="Sign out" title="Sign out"><span class="side-user-logout-label">Sign out</span><svg class="icon icon-sm"><use href="#icon-arrow"/></svg></button></form></div>
     </div>
 </aside>

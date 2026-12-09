@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Database\Factories\SchoolFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class School extends Model
 {
+    /** @use HasFactory<SchoolFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'name',
         'tenant_id',
@@ -213,6 +218,16 @@ class School extends Model
     public function marketplaceOrders(): HasMany
     {
         return $this->hasMany(MarketplaceOrder::class);
+    }
+
+    public function vendorAssignments(): HasMany
+    {
+        return $this->hasMany(VendorSchoolAssignment::class);
+    }
+
+    public function vendorProductMappings(): HasMany
+    {
+        return $this->hasMany(VendorProductSchoolMapping::class);
     }
 
     public function settings(): HasMany

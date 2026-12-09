@@ -2,8 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Classroom;
+use App\Models\Period;
+use App\Models\TeacherAvailability;
+use App\Models\Timetable;
+use App\Models\TimetableEntry;
+use App\Services\TimetableService;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class TimetableController extends Controller
@@ -11,30 +18,80 @@ class TimetableController extends Controller
     public function __construct(
         private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
-    ) {
+    ) {}
+
+    public function index(Request $request, TimetableService $timetables): View
+    {
+        return $this->render('class', $request, $timetables);
     }
 
-    public function index(): View { return $this->render(); }
+    public function class(Request $request, TimetableService $timetables): View
+    {
+        return $this->render('class', $request, $timetables);
+    }
 
-    public function class(): View { return $this->render(); }
+    public function teacher(Request $request, TimetableService $timetables): View
+    {
+        return $this->render('teacher', $request, $timetables);
+    }
 
-    public function teacher(): View { return $this->render('teacher'); }
+    public function substitution(Request $request, TimetableService $timetables): View
+    {
+        return $this->render('substitution', $request, $timetables);
+    }
 
-    public function substitution(): View { return $this->render('substitution'); }
-
-    private function render(string $screen = 'class'): View
+    private function render(string $screen, Request $request, TimetableService $timetables): View
     {
         $school = $this->workspace->current();
-        $academicYear = $school->exists ? ($school->academicYears()->where('is_current', true)->value('name') ?: 'No academic year configured') : 'No academic year configured';
+        $branchId = $request->integer('branch_id') ?: null;
+        abort_if($branchId && ! $school->branches()->whereKey($branchId)->exists(), 404);
+        $years = $school->exists ? $school->academicYears()->orderByDesc('is_current')->orderByDesc('starts_on')->get() : collect();
+        $year = $years->firstWhere('id', $request->integer('academic_year_id')) ?? $years->firstWhere('is_current', true) ?? $years->first();
+        $classes = $school->exists ? $school->academicClasses()->where('academic_year_id', $year?->id)->with('sections:id,academic_class_id,name')->orderBy('name')->get() : collect();
+        $class = $classes->firstWhere('id', $request->integer('class_id')) ?? $classes->first();
+        $sectionId = $request->integer('section_id') ?: null;
+        $teacherId = $screen === 'teacher' ? ($request->integer('teacher_id') ?: auth()->id()) : null;
+        $timetable = $school->exists && $year ? Timetable::query()->where('school_id', $school->id)->where('academic_year_id', $year->id)->whereIn('status', ['draft', 'published'])->when(in_array($screen, ['teacher', 'substitution'], true), fn ($query) => $query->where('status', 'published'), fn ($query) => $query->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', ['draft']))->where('branch_id', $branchId)->orderByDesc('updated_at')->first() : null;
+        $entries = $timetable ? TimetableEntry::query()->where('timetable_id', $timetable->id)->when($teacherId, fn ($query) => $query->where('teacher_id', $teacherId), fn ($query) => $query->where('academic_class_id', $class?->id)->when($sectionId, fn ($sectionQuery) => $sectionQuery->where('section_id', $sectionId)))->with(['period', 'subject', 'teacher:id,name', 'classroom', 'section'])->get() : collect();
+        $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+        $periods = $school->exists ? Period::query()->where('school_id', $school->id)->where(function ($query) use ($branchId): void {
+            $query->whereNull('branch_id')->when($branchId, fn ($branchQuery) => $branchQuery->orWhere('branch_id', $branchId));
+        })->where('is_active', true)->where('is_break', false)->orderBy('period_number')->get() : collect();
+        $timeSlots = $periods->map(function (Period $period) use ($entries, $days): array {
+            $lessons = [];
+            foreach (range(1, count($days)) as $day) {
+                $matchingEntries = $entries->filter(fn (TimetableEntry $item): bool => (int) $item->day_of_week === $day && (int) $item->period_id === (int) $period->id);
+                $lessons[] = $matchingEntries->isNotEmpty()
+                    ? ['subject' => $matchingEntries->map(fn (TimetableEntry $entry): string => ($entry->subject?->name ?? 'Lesson').($entry->section ? ' ('.$entry->section->name.')' : ''))->join(', '), 'teacher' => $matchingEntries->pluck('teacher.name')->filter()->unique()->join(', '), 'room' => $matchingEntries->pluck('classroom.name')->filter()->unique()->join(', '), 'color' => 'blue']
+                    : ['subject' => '', 'teacher' => '', 'room' => '', 'color' => 'empty'];
+            }
+
+            return ['time' => substr($period->starts_at, 0, 5).'–'.substr($period->ends_at, 0, 5), 'period' => 'Period '.$period->period_number, 'lessons' => $lessons];
+        })->all();
+        $availability = $school->exists ? TeacherAvailability::query()->where('school_id', $school->id)->with('teacher:id,name')->get()->groupBy('teacher_id') : collect();
+        $teacherAvailability = $availability->map(function ($records): array {
+            $name = $records->first()?->teacher?->name ?? 'Teacher';
+            $initials = collect(explode(' ', $name))->filter()->take(2)->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->join('');
+
+            return ['name' => $name, 'initials' => $initials, 'availability' => $records->where('is_available', true)->count(), 'rate' => $records->count() > 0 ? (int) round($records->where('is_available', true)->count() / $records->count() * 100).'%' : '—'];
+        })->values()->all();
+        $classrooms = $school->exists ? Classroom::query()->where('school_id', $school->id)->where('is_active', true)->orderBy('name')->get()->map(fn (Classroom $room): array => ['name' => $room->name, 'type' => $room->building ?? 'Classroom', 'capacity' => $room->capacity.' seats', 'status' => 'Available'])->all() : [];
+        $conflicts = $timetable ? collect($timetables->validate($timetable))->map(fn (array $conflict): array => ['time' => 'Schedule', 'title' => str($conflict['type'])->replace('_', ' ')->title()->toString(), 'copy' => $conflict['message'], 'tone' => 'warning'])->all() : [];
+        $teachers = $school->exists ? $school->users()->where('role', 'teacher')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+        $substitutionEntries = $screen === 'substitution' ? $entries->filter(fn (TimetableEntry $entry): bool => $entry->entry_type === 'lesson')->values() : collect();
+        $academicYear = $year?->name ?? 'No academic year configured';
 
         return view('timetable.index', [
-            'school' => $school, 'screen' => $screen, 'activeSidebarKey' => 'timetable',
+            'school' => $school, 'screen' => $screen, 'activeSidebarKey' => 'timetable', 'selectedTimetable' => $timetable,
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'academicYear' => $academicYear,
-            'academicYearOptions' => $school->exists ? $school->academicYears()->orderByDesc('starts_on')->pluck('name')->all() : [],
-            'classOptions' => $school->exists ? $school->academicClasses()->orderBy('name')->pluck('name')->all() : [],
-            'sectionOptions' => $school->exists ? $school->academicClasses()->with('sections:id,academic_class_id,name')->get()->flatMap->sections->pluck('name')->unique()->values()->all() : [],
-            'days' => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], 'timeSlots' => [], 'teacherAvailability' => [], 'classrooms' => [], 'conflicts' => [],
+            'academicYears' => $years, 'classes' => $classes, 'selectedClass' => $class, 'selectedSectionId' => $sectionId, 'selectedTeacherId' => $teacherId, 'selectedYearId' => $year?->id,
+            'branches' => $school->exists ? $school->branches()->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect(), 'selectedBranchId' => $branchId,
+            'teachers' => $teachers, 'substitutionEntries' => $substitutionEntries,
+            'academicYearOptions' => $years->pluck('name')->all(),
+            'classOptions' => $classes->pluck('name')->all(),
+            'sectionOptions' => $classes->flatMap->sections->pluck('name')->unique()->values()->all(),
+            'days' => $days, 'timeSlots' => $timeSlots, 'teacherAvailability' => $teacherAvailability, 'classrooms' => $classrooms, 'conflicts' => $conflicts,
             'weekLabel' => now()->startOfWeek()->format('d M').' – '.now()->endOfWeek()->format('d M Y'),
         ]);
     }
