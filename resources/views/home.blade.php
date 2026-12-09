@@ -28,14 +28,8 @@
         </section>
 
         <section class="platform-home-section" id="modules"><div class="platform-home-section-heading"><div><span class="platform-home-eyebrow">ROLE-BASED PORTALS</span><h2>Start where your work happens.</h2><p>Choose a module to open its dedicated sign-in flow. Your permissions and school scope are enforced by the backend.</p></div><a class="platform-home-text-link" href="{{ route('login') }}">Open sign in <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div><div class="platform-home-module-grid">
-            @foreach ($modules as $key => $module)
-                @php
-                    $loginRoute = $module['login_route'] ?? 'module.login';
-                    $loginParameters = isset($module['login_route']) ? [] : ['module' => $key];
-                    $registerRoute = $module['register_route'] ?? 'module.register';
-                    $registerParameters = isset($module['register_route']) ? [] : ['module' => $key];
-                @endphp
-                <a class="platform-home-module-card" href="{{ route($loginRoute, $loginParameters) }}" data-module-login="{{ route('module.login', ['module' => $key]) }}" data-module-register="{{ route($registerRoute, $registerParameters) }}"><span class="platform-home-module-icon platform-home-module-icon--{{ $module['tone'] }}"><svg class="icon"><use href="#icon-{{ $module['icon'] }}"/></svg></span><span><strong>{{ $module['label'] }}</strong><small>{{ $module['description'] }}</small></span><svg class="icon icon-sm platform-home-module-arrow"><use href="#icon-arrow"/></svg></a>
+            @foreach ($modules as $module)
+                <a class="platform-home-module-card" href="{{ $module['login_url'] }}" data-module-login="{{ $module['module_login_url'] }}" data-module-register="{{ $module['register_url'] }}"><span class="platform-home-module-icon platform-home-module-icon--{{ $module['tone'] }}"><svg class="icon"><use href="#icon-{{ $module['icon'] }}"/></svg></span><span><strong>{{ $module['label'] }}</strong><small>{{ $module['description'] }}</small></span><svg class="icon icon-sm platform-home-module-arrow"><use href="#icon-arrow"/></svg></a>
             @endforeach
         </div></section>
 
@@ -43,7 +37,7 @@
 
         <section class="platform-home-cta"><div><span class="platform-home-eyebrow">READY WHEN YOU ARE</span><h2>Open the right workspace in seconds.</h2><p>Use your invitation to create an account, or sign in with an existing school or vendor account.</p></div><div class="platform-home-cta__actions"><a class="ui-button ui-button--primary" href="{{ route('login') }}">Sign in</a><a class="ui-button ui-button--outline" href="{{ route('register') }}">Use an invitation</a></div></section>
     </main>
-    <footer class="platform-home-footer"><span>© {{ now()->year }} Larevion ERP</span><span>Secure school operations, learning and community connections.</span><a href="{{ route('vendor.register') }}">Become a marketplace vendor</a></footer>
+    <footer class="platform-home-footer"><span>© {{ $currentYear }} Larevion ERP</span><span>Secure school operations, learning and community connections.</span><a href="{{ route('vendor.register') }}">Become a marketplace vendor</a></footer>
     <script>document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => { const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; localStorage.setItem('larevion-theme', next); });</script>
 </body>
 </html>

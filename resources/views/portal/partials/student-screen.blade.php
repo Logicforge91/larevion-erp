@@ -1,2 +1,1 @@
-@php($data = $screenData)
-@include('portal.partials.student-' . $screen, ['data' => $data])
+@include('portal.partials.student-' . $screen, ['data' => $screenData])
