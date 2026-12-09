@@ -3254,7 +3254,8 @@ textarea.ui-field__input { padding-top: var(--space-3); }
 .super-admin-portal .sidebar { background: linear-gradient(180deg, #10243d 0%, #0f2037 100%); }
 .super-admin-sidebar .workspace-switcher { cursor: default; }
 .super-admin-sidebar .side-user form { display: contents; }
-.super-admin-sidebar .side-user form button { display: grid; width: 28px; height: 28px; place-items: center; color: #829ab6; border: 0; border-radius: 7px; background: transparent; }
+.super-admin-sidebar .side-user form button { display: flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 28px; height: 30px; padding: 0 7px; color: #829ab6; border: 0; border-radius: 7px; background: transparent; }
+.super-admin-sidebar .side-user-logout-label { font-size: 9px; font-weight: 800; }
 .super-admin-sidebar .side-user form button:hover { color: #fff; background: rgba(255, 255, 255, .1); }
 .management-shell { min-height: 100vh; }
 .management-topbar { position: sticky; z-index: 20; top: 0; display: flex; min-height: var(--header-height); align-items: center; justify-content: space-between; gap: var(--space-5); padding: 0 clamp(var(--space-4), 4vw, var(--space-6)); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(16px); }
@@ -4342,10 +4343,14 @@ textarea.admission-field__input { min-height: 88px; resize: vertical; }
 .operations-page-size select { min-height: 30px; padding: 0 5px; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: inherit; font-size: 10px; }
 
 .portal-header-search { width: min(230px, 22vw); height: 38px; }
+.portal-child-switcher { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.portal-child-switcher label { color: var(--muted); font-size: 9px; font-weight: 700; }
+.portal-child-switcher select { max-width: 150px; color: var(--ink); border: 0; outline: 0; background: transparent; font: inherit; font-size: 10px; }
+.portal-child-switcher button { padding: 6px 9px; color: white; border: 0; border-radius: 7px; background: var(--brand-primary); font-size: 9px; font-weight: 800; }
 .header-menu--user > .portal-user-button { min-height: 44px; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: 8px; background: transparent; font: inherit; }
 .header-menu--user > .portal-user-button:hover, .header-menu--user.is-open > .portal-user-button { border-color: var(--line); background: var(--surface); }
 
-@media (max-width: 1000px) { .portal-header-search { width: 38px; padding: 0; justify-content: center; border-color: transparent; background: transparent; }.portal-header-search input, .portal-header-search kbd { display: none; } }
+@media (max-width: 1000px) { .portal-child-switcher label { display: none; }.portal-child-switcher select { max-width: 110px; }.portal-header-search { width: 38px; padding: 0; justify-content: center; border-color: transparent; background: transparent; }.portal-header-search input, .portal-header-search kbd { display: none; } }
 
 /* Public school website */
 .public-school-site { min-height: 100vh; color: var(--ink); background: var(--canvas); }

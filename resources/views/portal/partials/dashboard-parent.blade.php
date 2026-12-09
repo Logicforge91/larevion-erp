@@ -2,10 +2,10 @@
     <div class="portal-breadcrumb"><span>{{ $portal['portalLabel'] }}</span><i>/</i><strong>Home</strong></div>
     <section class="portal-welcome-row">
         <div><span class="portal-eyebrow">{{ $portal['eyebrow'] }}</span><h1>{{ $portal['greeting'] }}, {{ $portal['name'] }}</h1><p>{{ $portal['welcomeCopy'] }}</p></div>
-        <button class="portal-outline-button" type="button" data-portal-toast="Child switcher opened"><svg class="icon icon-sm"><use href="#icon-users"/></svg>Switch child</button>
+        @if ($linkedStudents->count() > 1)<a class="portal-outline-button" href="#portal-student-switcher"><svg class="icon icon-sm"><use href="#icon-users"/></svg>Switch child</a>@endif
     </section>
     <section class="portal-child-card">
-        <span class="portal-child-avatar">{{ $portal['child']['initials'] }}</span><span><small>Selected child</small><strong>{{ $portal['child']['name'] }}</strong><em>{{ $portal['child']['class'] }}</em></span><button type="button" aria-label="Change selected child" data-portal-toast="Child switcher opened"><svg class="icon icon-sm"><use href="#icon-chevron"/></svg></button>
+        <span class="portal-child-avatar">{{ $portal['child']['initials'] }}</span><span><small>Selected child</small><strong>{{ $portal['child']['name'] }}</strong><em>{{ $portal['child']['class'] }}</em></span>@if ($linkedStudents->count() > 1)<a href="#portal-student-switcher" aria-label="Change selected child"><svg class="icon icon-sm"><use href="#icon-chevron"/></svg></a>@endif
     </section>
     <section class="portal-stat-grid portal-stat-grid--parent" aria-label="Student summary">
         @foreach ($portal['stats'] as $stat)

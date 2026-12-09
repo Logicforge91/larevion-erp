@@ -1,49 +1,101 @@
 <script>
     (() => {
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'timetable-toast is-visible';
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2800);
-        };
-        const openModal = (name) => document.querySelector(`[data-timetable-modal="${name}"]`)?.removeAttribute('hidden');
-        const closeModals = () => document.querySelectorAll('[data-timetable-modal]').forEach((modal) => modal.setAttribute('hidden', 'hidden'));
-        document.querySelectorAll('[data-close-timetable-modal]').forEach((button) => button.addEventListener('click', closeModals));
-        document.querySelector('[data-preview-timetable]')?.addEventListener('click', () => openModal('preview'));
-        document.querySelectorAll('[data-open-substitution]').forEach((button) => button.addEventListener('click', () => openModal('substitution')));
-        document.querySelector('[data-save-substitution]')?.addEventListener('click', () => { closeModals(); toast('Substitution saved and conflict updated'); });
-        document.querySelectorAll('[data-print-timetable]').forEach((button) => button.addEventListener('click', () => window.print()));
-        document.querySelector('[data-download-timetable]')?.addEventListener('click', () => { toast('PDF download prepared · use Save as PDF in the print dialog'); window.setTimeout(() => window.print(), 220); });
-        document.querySelectorAll('[data-timetable-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.timetableToast)));
-        document.querySelector('[data-scroll-conflicts]')?.addEventListener('click', () => document.querySelector('#timetable-conflicts')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-        document.querySelector('[data-save-timetable]')?.addEventListener('click', () => { const saved = document.querySelector('[data-timetable-saved]'); if (saved) saved.textContent = 'Draft saved just now'; toast('Timetable draft saved'); });
-        document.querySelector('[data-publish-timetable]')?.addEventListener('click', (event) => { document.querySelector('[data-timetable-status]').textContent = 'Published timetable'; event.currentTarget.innerHTML = '<svg class="icon icon-sm"><use href="#icon-check"/></svg> Published'; event.currentTarget.disabled = true; toast('Timetable published to the school portal'); });
-        document.querySelector('[data-reset-timetable]')?.addEventListener('click', () => toast('Timetable reset to the last saved state'));
-        document.querySelectorAll('[data-open-subject-legend]').forEach((button) => button.addEventListener('click', () => toast('Subject color legend expanded')));
-        document.querySelectorAll('[data-timetable-room]').forEach((room) => room.addEventListener('click', () => { document.querySelectorAll('[data-timetable-room]').forEach((item) => item.classList.remove('is-selected')); room.classList.add('is-selected'); toast(`${room.dataset.timetableRoom} selected`); }));
+        const root = document.querySelector('.timetable-content');
+        if (!root) return;
 
-        let draggedSlot = null;
-        document.querySelectorAll('[data-timetable-slot][draggable="true"]').forEach((slot) => {
-            slot.addEventListener('dragstart', () => { draggedSlot = slot; slot.classList.add('is-dragging'); });
-            slot.addEventListener('dragend', () => { slot.classList.remove('is-dragging'); draggedSlot = null; });
-        });
-        document.querySelectorAll('[data-timetable-slot]').forEach((slot) => {
-            slot.addEventListener('dragover', (event) => { if (draggedSlot && slot !== draggedSlot && !slot.classList.contains('is-break')) { event.preventDefault(); slot.classList.add('is-drop-target'); } });
-            slot.addEventListener('dragleave', () => slot.classList.remove('is-drop-target'));
-            slot.addEventListener('drop', (event) => {
-                event.preventDefault();
-                slot.classList.remove('is-drop-target');
-                if (!draggedSlot || slot === draggedSlot || slot.classList.contains('is-break')) return;
-                const sourceHtml = draggedSlot.innerHTML;
-                const sourceClass = draggedSlot.className;
-                draggedSlot.innerHTML = slot.innerHTML;
-                draggedSlot.className = slot.className;
-                slot.innerHTML = sourceHtml;
-                slot.className = sourceClass;
-                toast('Lesson moved · conflict check updated');
+        const toast = (message) => {
+            const region = document.querySelector('[data-timetable-toast-region]');
+            if (!region) return;
+            region.textContent = message;
+            region.classList.add('is-visible');
+            window.setTimeout(() => region.classList.remove('is-visible'), 3500);
+        };
+
+        const request = async (path, payload) => {
+            const response = await fetch(path, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                },
+                body: JSON.stringify(payload ?? {}),
             });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const errors = Object.values(result.errors ?? {}).flat().join(' ');
+                throw new Error(errors || result.message || 'The timetable request failed.');
+            }
+            return result.data;
+        };
+
+        document.querySelectorAll('[data-print-timetable]').forEach((button) => button.addEventListener('click', () => window.print()));
+        document.querySelector('[data-generate-timetable]')?.addEventListener('click', async (event) => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            try {
+                const data = {
+                    academic_year_id: Number(root.dataset.academicYearId),
+                    class_ids: [Number(root.dataset.classId)],
+                    branch_id: root.dataset.branchId ? Number(root.dataset.branchId) : null,
+                    name: `${document.querySelector('#timetable-class option:checked')?.textContent.trim() ?? 'Class'} timetable`,
+                };
+                await request('/api/v1/timetables/generate', data);
+                window.location.reload();
+            } catch (error) {
+                toast(error.message);
+                button.disabled = false;
+            }
         });
-        document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeModals(); });
+
+        document.querySelector('[data-publish-timetable]')?.addEventListener('click', async (event) => {
+            const button = event.currentTarget;
+            const timetableId = root.dataset.timetableId;
+            if (!timetableId) return;
+            button.disabled = true;
+            try {
+                await request(`/api/v1/timetables/${timetableId}/publish`);
+                toast('Timetable validated and published.');
+                window.location.reload();
+            } catch (error) {
+                toast(error.message);
+                button.disabled = false;
+            }
+        });
+
+        document.querySelector('[data-open-substitution]')?.addEventListener('click', () => document.querySelector('[data-timetable-modal="substitution"]')?.removeAttribute('hidden'));
+        document.querySelectorAll('[data-close-timetable-modal]').forEach((button) => button.addEventListener('click', () => button.closest('[data-timetable-modal]')?.setAttribute('hidden', 'hidden')));
+        const substitutionForm = document.querySelector('[data-substitution-form]');
+        const updateSubstitutionDate = () => {
+            const day = Number(substitutionForm?.elements.timetable_entry_id.selectedOptions[0]?.dataset.day);
+            const dateInput = substitutionForm?.elements.substitution_date;
+            if (!day || !dateInput) return;
+            const date = new Date();
+            const daysUntil = (day - (date.getDay() || 7) + 7) % 7;
+            date.setDate(date.getDate() + daysUntil);
+            dateInput.value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        };
+        substitutionForm?.elements.timetable_entry_id.addEventListener('change', updateSubstitutionDate);
+        updateSubstitutionDate();
+
+        substitutionForm?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const payload = Object.fromEntries(new FormData(form));
+            payload.timetable_entry_id = Number(payload.timetable_entry_id);
+            payload.substitute_teacher_id = Number(payload.substitute_teacher_id);
+            try {
+                await request('/api/v1/teacher-substitutions', payload);
+                toast('Substitute assigned successfully.');
+                window.location.reload();
+            } catch (error) {
+                toast(error.message);
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') document.querySelectorAll('[data-timetable-modal]').forEach((modal) => modal.setAttribute('hidden', 'hidden'));
+        });
     })();
 </script>

@@ -152,11 +152,12 @@ class AccountController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        $loginRoute = $request->user()?->role === 'super_admin' ? 'super-admin.login' : 'login';
         Auth::guard()->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('status', 'You have been signed out.');
+        return redirect()->route($loginRoute)->with('status', 'You have been signed out.');
     }
 
     private function userCanAccessPath(string $role, string $path, bool $hasSchool): bool

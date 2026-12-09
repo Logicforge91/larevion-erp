@@ -2,11 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicClass;
+use App\Models\AcademicHoliday;
+use App\Models\AcademicSection;
+use App\Models\Assignment;
+use App\Models\Course;
+use App\Models\Exam;
+use App\Models\Lesson;
+use App\Models\ReportCard;
 use App\Models\Student;
+use App\Models\StudentResult;
+use App\Models\Timetable;
 use App\Support\SchoolWorkspace;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
-use Throwable;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PortalController extends Controller
 {
@@ -41,6 +55,25 @@ class PortalController extends Controller
         return $this->render('student', $screen);
     }
 
+    public function downloadLessonMedia(int $lesson): StreamedResponse
+    {
+        $user = request()->user();
+        abort_unless($user && $user->role === 'student', 403);
+        $student = Student::query()->where('user_id', $user->getAuthIdentifier())->firstOrFail();
+        $record = Lesson::query()
+            ->where('school_id', $student->school_id)
+            ->where('status', 'published')
+            ->whereHas('course', fn (Builder $query) => $query->where('status', 'published')
+                ->whereHas('enrollments', fn (Builder $enrollmentQuery) => $enrollmentQuery
+                    ->where('student_id', $student->id)
+                    ->whereIn('status', ['active', 'completed'])))
+            ->findOrFail($lesson);
+
+        abort_unless($record->media_path && Storage::disk('local')->exists($record->media_path), 404);
+
+        return Storage::disk('local')->download($record->media_path, basename($record->media_path));
+    }
+
     public function teacher(): View
     {
         return $this->render('teacher');
@@ -71,9 +104,12 @@ class PortalController extends Controller
     private function render(string $role, string $screen = 'dashboard'): View
     {
         $requiresStudent = in_array($role, ['parent', 'student'], true);
-        $student = $requiresStudent ? $this->selectedStudent() : null;
+        $linkedStudents = $requiresStudent ? $this->linkedStudents($role) : collect();
+        $student = $requiresStudent ? $this->selectedStudent($linkedStudents) : null;
         $parentData = $requiresStudent ? $this->parentData($student) : [];
-        $portal = $this->portal($role, $student, $parentData);
+        $studentData = $role === 'student' ? $this->studentData($student) : [];
+        $portalData = $role === 'student' ? array_replace($parentData, $studentData) : $parentData;
+        $portal = $this->portal($role, $student, $portalData);
         abort_unless($portal !== [], 404);
 
         return view('portal.index', [
@@ -83,8 +119,10 @@ class PortalController extends Controller
             'parentScreen' => $screen === 'dashboard' ? null : $this->parentScreensMeta()[$screen] ?? null,
             'parentScreens' => $this->parentScreensMeta(),
             'parentData' => $parentData,
+            'linkedStudents' => $linkedStudents,
+            'selectedStudentId' => $student?->id,
             'screenMeta' => $this->screenMeta($role, $screen),
-            'screenData' => $this->screenData($role, $screen, $student, $parentData),
+            'screenData' => $this->screenData($role, $screen, $student, $portalData),
         ]);
     }
 
@@ -98,18 +136,34 @@ class PortalController extends Controller
         return ['my-classes', 'student-list', 'attendance', 'homework', 'lesson-planning', 'timetable', 'marks-entry', 'leave', 'communication', 'payslips', 'profile'];
     }
 
-    private function selectedStudent(): ?Student
+    private function linkedStudents(string $role): Collection
     {
-        $school = $this->workspace->current();
-        try {
-            return Student::query()
-                ->with(['school', 'branch', 'academicYear'])
-                ->when($school->exists, fn ($query) => $query->where('school_id', $school->getKey()))
-                ->orderBy('id')
-                ->first();
-        } catch (Throwable) {
-            return null;
+        $user = request()->user();
+        abort_unless($user && $user->role === $role, 403);
+        $query = Student::query()->with(['school', 'branch', 'academicYear']);
+
+        if ($role === 'student') {
+            $query->where('user_id', $user->getAuthIdentifier());
+        } else {
+            $query->whereHas('guardians', function (Builder $guardianLinkQuery) use ($user): void {
+                $guardianLinkQuery->where('authorized_for_portal', true)
+                    ->whereHas('guardian', fn (Builder $guardianQuery) => $guardianQuery->where('user_id', $user->getAuthIdentifier()));
+            });
         }
+
+        return $query->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
+    }
+
+    private function selectedStudent(Collection $linkedStudents): ?Student
+    {
+        if (request()->filled('student_id')) {
+            $selectedStudent = $linkedStudents->firstWhere('id', request()->integer('student_id'));
+            abort_unless($selectedStudent, 404);
+
+            return $selectedStudent;
+        }
+
+        return $linkedStudents->first();
     }
 
     private function screenMeta(string $role, string $screen): ?array
@@ -212,8 +266,8 @@ class PortalController extends Controller
                     'number' => $transaction->reference ?: 'Payment '.$transaction->id, 'date' => optional($transaction->paid_at ?: $transaction->created_at)->format('d M Y'), 'description' => $invoice->invoice_number, 'amount' => $currency.number_format((float) $transaction->amount, 2),
                 ]))->values()->all(),
             ],
-            'examination' => ['nextExam' => ['name' => '—', 'date' => '—', 'days' => '—'], 'schedule' => [], 'marks' => [], 'reportCards' => []],
-            'homework' => ['summary' => $this->zeroSummary('homework', 'book'), 'assignments' => []],
+            'examination' => $this->examinationData($student),
+            'homework' => $this->homeworkData($student),
             'transport' => ['route' => '—', 'vehicle' => '—', 'driver' => '—', 'attendant' => '—', 'pickup' => '—', 'dropoff' => '—', 'status' => 'No route assigned', 'lastUpdated' => '—', 'stops' => []],
             'leave' => ['balance' => '—', 'requests' => []],
             'communication' => ['notices' => [], 'messages' => [], 'meeting' => ['date' => '—', 'time' => '—', 'teacher' => '—', 'status' => '—']],
@@ -231,20 +285,357 @@ class PortalController extends Controller
             return $parentData[$screen] ?? [];
         }
 
-        return $role === 'student' ? $this->studentData($student)[$screen] ?? [] : $this->teacherData()[$screen] ?? [];
+        return $role === 'student' ? $parentData[$screen] ?? [] : $this->teacherData()[$screen] ?? [];
     }
 
     private function studentData(?Student $student): array
     {
+        $homework = $this->studentHomework($student);
+        $learningData = $this->learningData($student);
+
         return [
-            'timetable' => ['days' => [], 'slots' => []], 'homework' => ['tabs' => ['Pending', 'Submitted', 'Evaluated'], 'assignments' => []],
+            'timetable' => $this->timetableData($student), 'homework' => ['tabs' => ['Pending', 'Submitted', 'Evaluated'], 'assignments' => $homework],
             'assignment-submission' => ['assignment' => ['subject' => '—', 'title' => 'No assignment selected', 'due' => '—', 'instructions' => 'Select an assignment from the homework list to submit work.'], 'files' => []],
-            'courses' => ['courses' => []], 'study-materials' => ['filters' => ['All', 'Documents', 'Videos'], 'materials' => []],
+            'courses' => ['courses' => $learningData['courses']], 'study-materials' => ['filters' => ['All', 'Documents', 'Videos'], 'materials' => $learningData['materials']],
             'online-examination' => ['exam' => ['name' => 'No active examination', 'questions' => 0, 'duration' => '—', 'attempts' => 0], 'questions' => []],
-            'results' => ['summary' => [], 'subjects' => [], 'reports' => []], 'library' => ['search' => 'Search by title, author or ISBN', 'summary' => [], 'books' => [], 'issued' => []],
-            'calendar' => ['month' => now()->format('F Y'), 'events' => [], 'holidays' => []], 'notifications' => ['filters' => ['All', 'Unread', 'School', 'Learning'], 'notifications' => []],
+            'results' => $this->resultsData($student), 'library' => ['search' => 'Search by title, author or ISBN', 'summary' => [], 'books' => [], 'issued' => []],
+            'calendar' => $this->calendarData($student), 'notifications' => ['filters' => ['All', 'Unread', 'School', 'Learning'], 'notifications' => []],
             'profile' => ['details' => $this->studentProfileDetails($student), 'access' => 'Your profile is read-only. Contact the school office to request a correction.'],
         ];
+    }
+
+    private function learningData(?Student $student): array
+    {
+        if (! $student) {
+            return ['courses' => [], 'materials' => []];
+        }
+
+        $courses = Course::query()
+            ->where('school_id', $student->school_id)
+            ->where('status', 'published')
+            ->where(fn (Builder $query) => $query->whereNull('academic_year_id')->orWhere('academic_year_id', $student->academic_year_id))
+            ->where(fn (Builder $query) => $query->whereNull('branch_id')->orWhere('branch_id', $student->branch_id))
+            ->whereHas('enrollments', fn (Builder $query) => $query->where('student_id', $student->id)->whereIn('status', ['active', 'completed']))
+            ->with(['creator:id,name', 'lessons' => fn ($query) => $query->where('status', 'published')->with(['progress' => fn ($progressQuery) => $progressQuery->where('student_id', $student->id)])])
+            ->orderBy('title')
+            ->get();
+
+        $courseCards = $courses->map(fn (Course $course) => [
+            'id' => $course->id,
+            'name' => $course->title,
+            'teacher' => $course->creator?->name ?? 'School course',
+            'lessons' => $course->lessons->count().' published lessons',
+            'progress' => $course->lessons->isEmpty() ? 0 : (int) round($course->lessons->avg(fn ($lesson) => (float) ($lesson->progress->first()?->progress_percent ?? 0))),
+            'tone' => ['blue', 'purple', 'green', 'orange'][$course->id % 4],
+        ])->values();
+
+        $materials = $courses->flatMap(fn (Course $course) => $course->lessons
+            ->filter(fn (Lesson $lesson) => in_array($lesson->lesson_type, ['document', 'video', 'link'], true))
+            ->map(fn (Lesson $lesson) => [
+                'course_id' => $course->id,
+                'subject' => $course->title,
+                'type' => match ($lesson->lesson_type) {
+                    'video' => 'Video', 'link' => 'Link', default => 'Document',
+                },
+                'title' => $lesson->title,
+                'meta' => $lesson->duration_minutes ? $lesson->duration_minutes.' min lesson' : 'Published learning material',
+                'tone' => $lesson->lesson_type === 'video' ? 'purple' : ($lesson->lesson_type === 'link' ? 'blue' : 'green'),
+                'icon' => $lesson->lesson_type === 'video' ? 'play' : ($lesson->lesson_type === 'link' ? 'arrow' : 'report'),
+                'url' => $lesson->media_url ?: ($lesson->media_path ? route('student.lesson-media', ['lesson' => $lesson->id]) : null),
+            ]))->values();
+
+        if (request()->filled('course_id')) {
+            $authorizedCourseId = $courseCards->firstWhere('id', request()->integer('course_id'))['id'] ?? null;
+            abort_unless($authorizedCourseId, 404);
+            $materials = $materials->where('course_id', $authorizedCourseId)->values();
+        }
+
+        return ['courses' => $courseCards->all(), 'materials' => $materials->all()];
+    }
+
+    private function timetableData(?Student $student): array
+    {
+        if (! $student) {
+            return ['days' => [], 'slots' => []];
+        }
+
+        $timetable = Timetable::query()
+            ->where('school_id', $student->school_id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->where('status', 'published')
+            ->where(function (Builder $branchQuery) use ($student): void {
+                $branchQuery->whereNull('branch_id');
+                if ($student->branch_id) {
+                    $branchQuery->orWhere('branch_id', $student->branch_id);
+                }
+            })
+            ->whereHas('entries', fn (Builder $query) => $query->where('academic_class_id', $this->classId($student))
+                ->where(function (Builder $sectionQuery) use ($student): void {
+                    $sectionQuery->whereNull('section_id');
+                    if ($sectionId = $this->sectionId($student)) {
+                        $sectionQuery->orWhere('section_id', $sectionId);
+                    }
+                }))
+            ->with(['entries' => fn ($query) => $query
+                ->where('academic_class_id', $this->classId($student))
+                ->where(function (Builder $sectionQuery) use ($student): void {
+                    $sectionQuery->whereNull('section_id');
+                    if ($sectionId = $this->sectionId($student)) {
+                        $sectionQuery->orWhere('section_id', $sectionId);
+                    }
+                })
+                ->with(['period', 'subject', 'classroom'])])
+            ->latest('published_at')
+            ->first();
+
+        if (! $timetable) {
+            return ['days' => [], 'slots' => []];
+        }
+
+        $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        $entries = $timetable->entries->sortBy(fn ($entry) => sprintf('%03d-%03d', $entry->period?->period_number ?? 0, $entry->day_of_week));
+        $periods = $entries->pluck('period')->filter()->unique('id')->sortBy('period_number');
+
+        return [
+            'days' => $days,
+            'slots' => $periods->map(fn ($period) => [
+                'time' => substr((string) $period->starts_at, 0, 5).' – '.substr((string) $period->ends_at, 0, 5),
+                'lessons' => collect($days)->map(function (string $day, int $index) use ($entries, $period): array|string {
+                    $entry = $entries->first(fn ($item) => $item->period_id === $period->id && $item->day_of_week === $index + 1);
+
+                    return $entry ? [
+                        'subject' => $entry->subject?->name ?? ($entry->entry_type === 'break' ? 'Break' : 'Class'),
+                        'room' => $entry->classroom?->name,
+                        'is_break' => $entry->entry_type === 'break' || $period->is_break,
+                    ] : '';
+                })->all(),
+            ])->values()->all(),
+        ];
+    }
+
+    private function studentHomework(?Student $student): array
+    {
+        if (! $student) {
+            return [];
+        }
+
+        return Assignment::query()
+            ->where('school_id', $student->school_id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->where('academic_class_id', $this->classId($student))
+            ->where(function (Builder $query) use ($student): void {
+                $query->whereNull('academic_section_id');
+                if ($sectionId = $this->sectionId($student)) {
+                    $query->orWhere('academic_section_id', $sectionId);
+                }
+            })
+            ->where('status', 'published')
+            ->with(['subject', 'submissions' => fn ($query) => $query->where('student_id', $student->id)->with(['evaluation' => fn ($evaluationQuery) => $evaluationQuery->where('status', 'published')])])
+            ->orderBy('due_at')
+            ->get()
+            ->map(fn (Assignment $assignment) => [
+                'subject' => $assignment->subject?->name ?? 'General',
+                'title' => $assignment->title,
+                'due' => $assignment->due_at?->format('d M Y, h:i A') ?? 'No due date',
+                'status' => $this->assignmentStatus($assignment),
+                'tone' => $this->assignmentTone($assignment),
+                'score' => $assignment->submissions->first()?->evaluation?->marks,
+                'progress' => $assignment->submissions->isNotEmpty() ? '100%' : '0%',
+            ])->all();
+    }
+
+    private function homeworkData(?Student $student): array
+    {
+        $assignments = $this->studentHomework($student);
+        $pending = collect($assignments)->where('status', 'Pending')->count();
+        $submitted = collect($assignments)->where('status', 'Submitted')->count();
+        $evaluated = collect($assignments)->where('status', 'Evaluated')->count();
+
+        return [
+            'summary' => [
+                ['value' => (string) $pending, 'label' => 'Pending', 'hint' => 'Due or upcoming', 'tone' => 'orange', 'icon' => 'book'],
+                ['value' => (string) $submitted, 'label' => 'Submitted', 'hint' => 'Awaiting review', 'tone' => 'blue', 'icon' => 'check'],
+                ['value' => (string) $evaluated, 'label' => 'Evaluated', 'hint' => 'Feedback available', 'tone' => 'green', 'icon' => 'chart'],
+            ],
+            'assignments' => $assignments,
+        ];
+    }
+
+    private function calendarData(?Student $student): array
+    {
+        $holidays = $student ? AcademicHoliday::query()
+            ->where('school_id', $student->school_id)
+            ->where(function (Builder $query) use ($student): void {
+                $query->whereNull('branch_id')->orWhere('branch_id', $student->branch_id);
+            })
+            ->whereDate('starts_on', '<=', now()->copy()->addMonths(3)->endOfMonth())
+            ->whereDate('ends_on', '>=', now()->startOfMonth())
+            ->orderBy('starts_on')->get() : collect();
+
+        return [
+            'month' => now()->format('F Y'),
+            'events' => $holidays->map(fn (AcademicHoliday $holiday) => [
+                'date' => $holiday->starts_on->format('d'), 'month' => $holiday->starts_on->format('M'),
+                'title' => $holiday->name, 'type' => ucfirst($holiday->type), 'tone' => 'green',
+            ])->all(),
+            'holidays' => $holidays->map(fn (AcademicHoliday $holiday) => [
+                'name' => $holiday->name,
+                'date' => $holiday->starts_on->format('d M Y').($holiday->ends_on->format('Y-m-d') !== $holiday->starts_on->format('Y-m-d') ? ' – '.$holiday->ends_on->format('d M Y') : ''),
+            ])->all(),
+        ];
+    }
+
+    private function examinationData(?Student $student): array
+    {
+        if (! $student) {
+            return ['nextExam' => ['name' => '—', 'date' => '—', 'days' => '—'], 'schedule' => [], 'marks' => [], 'reportCards' => []];
+        }
+
+        $exams = Exam::query()
+            ->where('school_id', $student->school_id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->whereIn('status', ['scheduled', 'marks_entry', 'marks_verified', 'results_calculated', 'approved', 'published'])
+            ->where(fn (Builder $branchQuery) => $branchQuery->whereNull('branch_id')->orWhere('branch_id', $student->branch_id))
+            ->where(function (Builder $examQuery): void {
+                $examQuery->whereDate('starts_on', '>=', now()->toDateString())
+                    ->orWhereHas('results', fn (Builder $resultQuery) => $resultQuery->where('status', 'published'));
+            })
+            ->whereHas('subjects', fn (Builder $query) => $query->where('academic_class_id', $this->classId($student))
+                ->where(function (Builder $sectionQuery) use ($student): void {
+                    $sectionQuery->whereNull('academic_section_id');
+                    if ($sectionId = $this->sectionId($student)) {
+                        $sectionQuery->orWhere('academic_section_id', $sectionId);
+                    }
+                }))
+            ->with(['schedules' => fn ($query) => $query->whereHas('examSubject', fn (Builder $subjectQuery) => $subjectQuery
+                ->where('academic_class_id', $this->classId($student))
+                ->where(function (Builder $sectionQuery) use ($student): void {
+                    $sectionQuery->whereNull('academic_section_id');
+                    if ($sectionId = $this->sectionId($student)) {
+                        $sectionQuery->orWhere('academic_section_id', $sectionId);
+                    }
+                }))->with('examSubject.subject')])
+            ->orderBy('starts_on')
+            ->get();
+
+        $schedule = $exams->flatMap(fn (Exam $exam) => $exam->schedules->map(fn ($item) => [
+            'exam' => $exam->name,
+            'date' => $item->exam_date->format('d M Y'),
+            'day' => $item->exam_date->format('l'),
+            'subject' => $item->examSubject?->subject?->name ?? 'Subject',
+            'time' => substr((string) $item->starts_at, 0, 5).' – '.substr((string) $item->ends_at, 0, 5),
+            'room' => $item->room ?: 'To be announced',
+            'exam_date' => $item->exam_date->format('Y-m-d'),
+        ]))->sortBy('exam_date')->values();
+        $nextExam = $schedule->first(fn (array $item) => $item['exam_date'] >= now()->toDateString());
+        $publishedResults = $this->publishedResults($student);
+        $reportCards = ReportCard::query()
+            ->where('school_id', $student->school_id)
+            ->where('student_id', $student->id)
+            ->where('status', 'published')
+            ->with(['exam', 'studentResult' => fn ($query) => $query->where('status', 'published')])
+            ->orderByDesc('published_at')
+            ->get();
+
+        return [
+            'nextExam' => $nextExam ? [
+                'name' => $nextExam['exam'].' · '.$nextExam['subject'],
+                'date' => $nextExam['date'],
+                'days' => now()->diffForHumans(Carbon::parse($nextExam['exam_date']), ['parts' => 2, 'syntax' => Carbon::DIFF_ABSOLUTE]),
+            ] : ['name' => '—', 'date' => 'No upcoming exams', 'days' => '—'],
+            'schedule' => $schedule->map(fn (array $item) => collect($item)->except(['exam_date', 'exam'])->all())->all(),
+            'marks' => $publishedResults->first()?->items->map(fn ($item) => [
+                'subject' => $item->subject?->name ?? 'Subject',
+                'score' => $item->marks.'/'.$item->maximum_marks,
+                'grade' => $item->grade ?: ucfirst($item->result_status),
+                'tone' => $item->result_status === 'fail' ? 'orange' : ($item->result_status === 'pass' ? 'green' : 'blue'),
+            ])->all() ?? [],
+            'reportCards' => $reportCards->map(fn (ReportCard $card) => [
+                'name' => $card->exam?->name ?? 'Report card',
+                'date' => $card->published_at?->format('d M Y') ?? 'Published',
+                'size' => $card->file_path ? 'Available' : 'Digital record',
+                'grade' => $card->studentResult?->grade ?? 'Published',
+                'url' => route('api.v1.examinations.student-report-card-pdf', ['id' => $student->id, 'reportCard' => $card->id]),
+            ])->all(),
+        ];
+    }
+
+    private function resultsData(?Student $student): array
+    {
+        if (! $student) {
+            return ['summary' => [], 'subjects' => [], 'reports' => []];
+        }
+
+        $results = $this->publishedResults($student);
+        $latest = $results->first();
+        $items = $latest?->items ?? collect();
+
+        return [
+            'summary' => [
+                ['value' => $latest?->percentage !== null ? number_format((float) $latest->percentage, 1).'%' : '—', 'label' => 'Latest overall', 'hint' => $latest?->exam?->name ?? 'No published result', 'tone' => 'purple', 'icon' => 'chart'],
+                ['value' => (string) $results->count(), 'label' => 'Published exams', 'hint' => 'Available result records', 'tone' => 'blue', 'icon' => 'report'],
+                ['value' => (string) $items->count(), 'label' => 'Subjects graded', 'hint' => 'Latest published exam', 'tone' => 'green', 'icon' => 'graduation'],
+            ],
+            'subjects' => $items->map(fn ($item) => [
+                'subject' => $item->subject?->name ?? 'Subject',
+                'marks' => $item->marks.'/'.$item->maximum_marks,
+                'grade' => $item->grade ?: ucfirst($item->result_status),
+                'feedback' => $item->remarks ?: 'No additional feedback',
+                'tone' => $item->result_status === 'fail' ? 'orange' : ($item->result_status === 'pass' ? 'green' : 'blue'),
+            ])->all(),
+            'reports' => ReportCard::query()->where('school_id', $student->school_id)->where('student_id', $student->id)
+                ->where('status', 'published')->with(['exam', 'studentResult' => fn ($query) => $query->where('status', 'published')])->orderByDesc('published_at')->get()
+                ->map(fn (ReportCard $card) => ['name' => $card->exam?->name ?? 'Report card', 'date' => $card->published_at?->format('d M Y') ?? 'Published', 'url' => route('api.v1.examinations.student-report-card-pdf', ['id' => $student->id, 'reportCard' => $card->id])])->all(),
+        ];
+    }
+
+    private function publishedResults(Student $student): Collection
+    {
+        return StudentResult::query()
+            ->where('school_id', $student->school_id)
+            ->where('student_id', $student->id)
+            ->where('status', 'published')
+            ->with(['exam', 'items' => fn ($query) => $query->whereIn('result_status', ['pass', 'fail', 'exempted'])->with('subject')])
+            ->orderByDesc('published_at')
+            ->get();
+    }
+
+    private function classId(Student $student): ?int
+    {
+        $enrollment = $student->enrollments()->where('academic_year_id', $student->academic_year_id)->where('status', 'active')->first();
+
+        return AcademicClass::query()->where('school_id', $student->school_id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->where('name', $enrollment?->class_name ?? $student->class_name)
+            ->value('id');
+    }
+
+    private function sectionId(Student $student): ?int
+    {
+        $enrollment = $student->enrollments()->where('academic_year_id', $student->academic_year_id)->where('status', 'active')->first();
+
+        return AcademicSection::query()->whereHas('academicClass', fn (Builder $query) => $query
+            ->where('school_id', $student->school_id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->where('name', $enrollment?->class_name ?? $student->class_name))
+            ->where('name', $enrollment?->section ?? $student->section)
+            ->value('id');
+    }
+
+    private function assignmentStatus(Assignment $assignment): string
+    {
+        if ($evaluation = $assignment->submissions->first()?->evaluation) {
+            return $evaluation->status === 'published' ? 'Evaluated' : 'Submitted';
+        }
+
+        return $assignment->submissions->isNotEmpty() ? 'Submitted' : 'Pending';
+    }
+
+    private function assignmentTone(Assignment $assignment): string
+    {
+        return match ($this->assignmentStatus($assignment)) {
+            'Evaluated' => 'green', 'Submitted' => 'blue', default => $assignment->due_at?->isPast() ? 'red' : 'orange',
+        };
     }
 
     private function teacherData(): array
@@ -396,12 +787,12 @@ class PortalController extends Controller
 
     private function parentStats(array $data): array
     {
-        return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => $data['fees']['summary'][0]['value'], 'label' => 'Fees due', 'hint' => 'Current balance', 'icon' => 'calculator', 'tone' => 'orange'], ['value' => '0', 'label' => 'Homework', 'hint' => 'No assignments recorded', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
+        return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => $data['fees']['summary'][0]['value'], 'label' => 'Fees due', 'hint' => 'Current balance', 'icon' => 'calculator', 'tone' => 'orange'], ['value' => (string) collect($data['homework']['assignments'] ?? [])->where('status', 'Pending')->count(), 'label' => 'Homework', 'hint' => 'Assignments to complete', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
     }
 
     private function studentStats(array $data): array
     {
-        return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => '0', 'label' => 'Homework', 'hint' => 'No assignments recorded', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
+        return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => (string) collect($data['homework']['assignments'] ?? [])->where('status', 'Pending')->count(), 'label' => 'Homework', 'hint' => 'Assignments to complete', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
     }
 
     private function teacherStats(): array
