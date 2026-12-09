@@ -37,7 +37,7 @@ class TenantProvisioningService
             ], ['school_id', 'key'], ['value', 'updated_at']);
             DB::table('school_subscriptions')->insert(['school_id' => $school->id, 'tenant_id' => $tenant->id, 'plan_code' => 'starter', 'status' => 'pending_activation', 'limits' => json_encode(['students' => 500, 'users' => 25, 'branches' => 1]), 'created_at' => now(), 'updated_at' => now()]);
             app(SubscriptionService::class)->provisionPending($tenant, $school);
-            $tenant->features()->createMany(collect(['admissions', 'students', 'attendance', 'finance', 'marketplace'])->map(fn (string $feature): array => ['feature' => $feature, 'enabled' => true])->all());
+            $this->ensureDefaultFeatures($tenant);
             TenantProvisioned::dispatch($tenant, $school);
 
             return $tenant;
@@ -95,10 +95,26 @@ class TenantProvisioningService
             $subscriptions = app(SubscriptionService::class);
             $subscriptions->provisionPending($tenant, $school);
             $subscriptions->activatePendingForTenant($tenant, false);
-            $tenant->features()->createMany(collect(['admissions', 'students', 'attendance', 'finance', 'marketplace'])->map(fn (string $feature): array => ['feature' => $feature, 'enabled' => true])->all());
+            $this->ensureDefaultFeatures($tenant);
             TenantProvisioned::dispatch($tenant, $school);
 
             return $tenant;
         });
+    }
+
+    private function ensureDefaultFeatures(Tenant $tenant): void
+    {
+        $now = now();
+        $features = collect(['admissions', 'students', 'attendance', 'finance', 'marketplace'])
+            ->map(fn (string $feature): array => [
+                'tenant_id' => $tenant->getKey(),
+                'feature' => $feature,
+                'enabled' => true,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->all();
+
+        DB::table('tenant_features')->upsert($features, ['tenant_id', 'feature'], ['updated_at']);
     }
 }

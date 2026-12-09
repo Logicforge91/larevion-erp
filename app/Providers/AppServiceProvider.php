@@ -33,7 +33,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Queue::createPayloadUsing(fn (string $connection, string $queue, array $payload): array => [
+        Queue::createPayloadUsing(fn (string $connection, ?string $queue, array $payload): array => [
             'tenant_id' => app(TenantContext::class)->id(),
         ]);
         Queue::before(function (JobProcessing $event): void {
