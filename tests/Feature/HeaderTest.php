@@ -2,13 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Tests\TestCase;
 
 class HeaderTest extends TestCase
 {
     public function test_the_global_header_exposes_workspace_context_and_user_actions(): void
     {
-        $response = $this->get('/');
+        $response = $this->actingAs(User::factory()->make(['role' => 'super_admin']))->get(route('dashboard'));
 
         $response->assertSuccessful();
         $response->assertSee('headerSchoolLogo', false);

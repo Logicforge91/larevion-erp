@@ -46,7 +46,7 @@
             });
             if (status === 'Submitted') { if (submitButton) submitButton.hidden = true; if (approveButton) approveButton.hidden = false; }
             if (status === 'Approved') { if (approveButton) approveButton.hidden = true; }
-            if (lastSaved) lastSaved.textContent = `Today, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by Alex Silva`;
+            if (lastSaved) lastSaved.textContent = `Today, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by {{ addslashes(auth()->user()?->name ?: 'authorized user') }}`;
         };
         saveButton?.addEventListener('click', () => { setWorkflow('Draft'); toast('Attendance draft saved'); });
         submitButton?.addEventListener('click', () => { setWorkflow('Submitted'); toast('Attendance submitted for approval'); });
@@ -78,7 +78,7 @@
 
         document.querySelectorAll('[data-copy-summary]').forEach((button) => button.addEventListener('click', async () => {
             const summary = `${document.querySelector('[data-total-count]')?.textContent || 0} students · ${['Present', 'Absent', 'Leave'].map((status) => `${document.querySelector(`[data-summary-count="${status}"]`)?.textContent || 0} ${status.toLowerCase()}`).join(' · ')}`;
-            try { await navigator.clipboard.writeText(summary); } catch (error) { /* Clipboard access is optional in the demo. */ }
+            try { await navigator.clipboard.writeText(summary); } catch (error) { /* Clipboard access is optional. */ }
             toast('Attendance summary copied');
         }));
     })();

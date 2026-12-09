@@ -3,6 +3,7 @@
 use App\Models\User;
 
 return [
+    'require_email_verification' => env('AUTH_REQUIRE_EMAIL_VERIFICATION', false),
 
     /*
     |--------------------------------------------------------------------------

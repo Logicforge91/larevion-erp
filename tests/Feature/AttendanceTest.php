@@ -2,23 +2,37 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AttendanceTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
     public function test_student_attendance_screen_renders(): void
     {
+        $this->signInAs('school_admin');
+
         foreach ([route('school-admin.attendance.index'), route('school-admin.attendance.student')] as $url) {
             $response = $this->get($url);
 
             $response->assertSuccessful();
             $response->assertSee('Mark Student Attendance', false);
-            $response->assertSee('Class 10 – Section A', false);
+            $response->assertSee('No class selected', false);
         }
     }
 
     public function test_attendance_screen_exposes_marking_and_approval_workflow(): void
     {
+        $this->signInAs('school_admin');
+
         $response = $this->get(route('school-admin.attendance.student'));
 
         $response->assertSuccessful();
@@ -29,6 +43,8 @@ class AttendanceTest extends TestCase
 
     public function test_additional_attendance_screens_render_with_their_core_workflows(): void
     {
+        $this->signInAs('school_admin');
+
         $screens = [
             ['daily', 'Daily attendance', 'Class attendance completion'],
             ['monthly', 'Monthly attendance calendar', 'Attendance trend'],

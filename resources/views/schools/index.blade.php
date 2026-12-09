@@ -1,14 +1,3 @@
-@php
-    $schools = [
-        ['id' => 1, 'name' => 'Northbridge Academy', 'branch' => 'Northbridge', 'students' => '1,240', 'plan' => 'Enterprise', 'status' => 'active', 'updated' => 'Today, 09:42'],
-        ['id' => 2, 'name' => 'Riverside College', 'branch' => 'Riverside', 'students' => '986', 'plan' => 'Professional', 'status' => 'active', 'updated' => 'Yesterday'],
-        ['id' => 3, 'name' => 'Hillcrest School', 'branch' => 'Northbridge', 'students' => '742', 'plan' => 'Professional', 'status' => 'pending', 'updated' => '18 Oct 2026'],
-        ['id' => 4, 'name' => 'Lakeside Primary', 'branch' => 'Lakeside', 'students' => '518', 'plan' => 'Starter', 'status' => 'inactive', 'updated' => '16 Oct 2026'],
-        ['id' => 5, 'name' => 'Greenfield Academy', 'branch' => 'Riverside', 'students' => '1,104', 'plan' => 'Enterprise', 'status' => 'approved', 'updated' => '14 Oct 2026'],
-        ['id' => 6, 'name' => 'Cedar Grove School', 'branch' => 'Lakeside', 'students' => '386', 'plan' => 'Starter', 'status' => 'active', 'updated' => '12 Oct 2026'],
-    ];
-    $statusLabels = ['active' => 'Active', 'pending' => 'Pending', 'inactive' => 'Inactive', 'approved' => 'Approved'];
-@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
@@ -28,7 +17,7 @@
             <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
         @endif
     </head>
-    <body class="management-page">
+    <body class="management-page super-admin-portal">
         <svg aria-hidden="true" class="icon-sprite">
             <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
             <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
@@ -42,11 +31,30 @@
             <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .2 2-2 1.2-1.5-1.3a7.8 7.8 0 0 1-2.1.9l-.4 1.9h-2.4l-.4-1.9a7.8 7.8 0 0 1-2.1-.9l-1.5 1.3-2-1.2.2-2a7.7 7.7 0 0 1-1.2-1.9l-1.8-.6v-2.4l1.8-.6c.3-.7.7-1.3 1.2-1.9l-.2-2 2-1.2 1.5 1.3a7.8 7.8 0 0 1 2.1-.9l.4-1.9h2.4l.4 1.9a7.8 7.8 0 0 1 2.1.9l1.5-1.3 2 1.2-.2 2c.5.6.9 1.2 1.2 1.9l1.8.6v2.4l-1.8.6a7.7 7.7 0 0 1-1.2 1.9Z"/></symbol>
             <symbol id="icon-school" viewBox="0 0 24 24"><path d="m3 10 9-5 9 5-9 5-9-5Z"/><path d="M6 12v5.2c0 1.5 2.7 2.8 6 2.8s6-1.3 6-2.8V12M21 10v6"/></symbol>
             <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></symbol>
+            <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+            <symbol id="icon-branch" viewBox="0 0 24 24"><path d="M5 20V8M5 8h14M19 8v12M12 8v12"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="20" r="2"/></symbol>
+            <symbol id="icon-calculator" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M14 11h2M8 15h2M14 15h2M8 18h2M14 18h2"/></symbol>
+            <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01M16 17h.01"/></symbol>
+            <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="m7 15 3-3 3 2 5-6"/></symbol>
+            <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
+            <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+            <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+            <symbol id="icon-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 0 1 4.6 1c0 1.7-2.3 2-2.3 3.5M12 16.5h.01"/></symbol>
+            <symbol id="icon-report" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></symbol>
+            <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.4-2.8 8.2-7 10-4.2-1.8-7-5.6-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+            <symbol id="icon-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6"/><path d="M3 10c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/></symbol>
+            <symbol id="icon-tag" viewBox="0 0 24 24"><path d="M4 5v6l9 9 7-7-9-9H4Z"/><circle cx="8" cy="8" r="1"/></symbol>
+            <symbol id="icon-users" viewBox="0 0 24 24"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3"/><path d="M16 11a3 3 0 1 0-1.4-5.65M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35"/></symbol>
+            <symbol id="icon-sidebar" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M14 9h3M14 12h3M14 15h3"/></symbol>
         </svg>
 
-        <div class="management-shell">
+        <div class="app-shell">
+            @include('super-admin.partials.sidebar', ['activeSidebarKey' => 'schools'])
+            <div class="overlay" id="superAdminOverlay"></div>
+            <div class="main-panel">
             <header class="management-topbar">
-                <a class="management-brand" href="{{ url('/') }}" aria-label="Back to Larevion ERP dashboard">
+                <button class="mobile-menu" id="superAdminOpen" type="button" aria-controls="superAdminSidebar" aria-expanded="false" aria-label="Open navigation"><svg class="ui-icon" aria-hidden="true"><use href="#icon-menu"/></svg></button>
+                <a class="management-brand" href="{{ route('dashboard') }}" aria-label="Back to Larevion ERP dashboard">
                     <span class="management-brand__mark"><svg class="ui-icon" aria-hidden="true"><use href="#icon-school"/></svg></span>
                     <span><strong>Larevion</strong><small>ERP workspace</small></span>
                 </a>
@@ -55,13 +63,13 @@
                     <button class="ui-button ui-button--icon" type="button" data-theme-toggle aria-label="Toggle dark mode">
                         <span data-theme-icon>☾</span>
                     </button>
-                    <a class="management-back-link" href="{{ url('/') }}"><span>Dashboard</span><svg class="ui-icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
+                    <a class="management-back-link" href="{{ route('dashboard') }}"><span>Dashboard</span><svg class="ui-icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
                 </div>
             </header>
 
             <main class="management-content">
                 <nav class="management-breadcrumbs" aria-label="Breadcrumbs">
-                    <a href="{{ url('/') }}">Workspace</a>
+                    <a href="{{ route('dashboard') }}">Workspace</a>
                     <span aria-hidden="true">/</span>
                     <strong>Schools &amp; branches</strong>
                 </nav>
@@ -125,18 +133,14 @@
                             <label for="filter-branch">Branch</label>
                             <select id="filter-branch" data-filter-branch>
                                 <option value="">All branches</option>
-                                <option value="Northbridge">Northbridge</option>
-                                <option value="Riverside">Riverside</option>
-                                <option value="Lakeside">Lakeside</option>
+                                @foreach (collect($schools)->pluck('branch')->filter()->unique() as $branch)<option value="{{ $branch }}">{{ $branch }}</option>@endforeach
                             </select>
                         </div>
                         <div class="listing-filter">
                             <label for="filter-plan">Subscription</label>
                             <select id="filter-plan" data-filter-plan>
                                 <option value="">All plans</option>
-                                <option value="Enterprise">Enterprise</option>
-                                <option value="Professional">Professional</option>
-                                <option value="Starter">Starter</option>
+                                <option value="—">Not configured</option>
                             </select>
                         </div>
                         <button class="listing-reset" type="button" data-filter-reset>Reset filters</button>
@@ -146,7 +150,7 @@
                         <div><strong data-record-count>{{ count($schools) }} records</strong><span data-selection-count hidden>0 selected</span></div>
                         <div class="listing-meta-actions">
                             <label class="bulk-action-select" data-bulk-controls hidden><span class="sr-only">Bulk action</span><select data-bulk-action><option value="">Bulk actions</option><option value="archive">Archive selected</option><option value="activate">Activate selected</option><option value="delete">Delete selected</option></select><button class="ui-button ui-button--outline" type="button" data-bulk-apply>Apply</button></label>
-                            <span class="listing-hint">{{ count($schools) }} schools across 3 branches</span>
+                            <span class="listing-hint">{{ count($schools) }} schools across {{ collect($schools)->pluck('branch')->filter()->unique()->count() }} branches</span>
                         </div>
                     </div>
 
@@ -199,6 +203,7 @@
                     </div>
                 </section>
             </main>
+            </div>
         </div>
 
         <div class="ui-modal" data-confirm-modal aria-hidden="true">
@@ -216,7 +221,7 @@
                 <div class="ui-modal__header"><div><p class="eyebrow">Quick create</p><h2 id="create-title">Add a school</h2></div><button class="ui-button ui-button--icon" type="button" data-create-close aria-label="Close form"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
                 <form class="listing-create-form" data-create-form>
                     <x-ui.input label="School name" name="school_name" placeholder="e.g. Westside Academy" required />
-                    <label class="ui-field"><span class="ui-field__label">Branch</span><select class="ui-field__input" name="branch" required><option value="">Choose a branch</option><option>Northbridge</option><option>Riverside</option><option>Lakeside</option></select></label>
+                    <label class="ui-field"><span class="ui-field__label">Branch</span><select class="ui-field__input" name="branch" required><option value="">Choose a branch</option>@foreach ($branchOptions as $branch)<option>{{ $branch }}</option>@endforeach</select></label>
                     <label class="ui-field"><span class="ui-field__label">Subscription plan</span><select class="ui-field__input" name="plan" required><option value="">Choose a plan</option><option>Enterprise</option><option>Professional</option><option>Starter</option></select></label>
                     <div class="ui-modal__actions"><x-ui.button variant="outline" type="button" data-create-close>Cancel</x-ui.button><x-ui.button type="submit">Create school</x-ui.button></div>
                 </form>
@@ -224,6 +229,8 @@
         </div>
 
         <div class="ui-toast-stack" data-toast-stack aria-live="polite"></div>
+
+        @include('super-admin.partials.scripts')
 
         <script>
             (() => {

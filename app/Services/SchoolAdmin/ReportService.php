@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Services\SchoolAdmin;
+
+use App\Models\AttendanceRecord;
+use App\Models\FeeInvoice;
+use App\Models\School;
+use App\Models\Student;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+
+class ReportService
+{
+    public const CATEGORIES = [
+        'student-reports', 'attendance-reports', 'academic-reports', 'financial-reports',
+        'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports',
+    ];
+
+    public function __construct(private readonly Request $request)
+    {
+    }
+
+    public function summary(School $school, string $category): array
+    {
+        abort_unless(in_array($category, self::CATEGORIES, true), 404);
+        [$from, $to] = $this->dateRange();
+        $filters = $this->filters($school);
+        $cacheKey = 'school-report:'.$school->getKey().':'.$category.':'.md5(json_encode([$from->toDateString(), $to->toDateString(), $filters]));
+
+        return Cache::remember($cacheKey, now()->addMinutes(5), function () use ($school, $category, $from, $to, $filters): array {
+            return match ($category) {
+                'student-reports' => $this->studentSummary($school, $filters),
+                'attendance-reports' => $this->attendanceSummary($school, $from, $to, $filters),
+                'financial-reports' => $this->financeSummary($school, $from, $to, $filters),
+                default => [
+                    'category' => $category,
+                    'date_range' => [$from->toDateString(), $to->toDateString()],
+                    'filters' => $filters,
+                    'status' => 'ready',
+                    'message' => 'The module report adapter is ready for its domain tables.',
+                ],
+            };
+        });
+    }
+
+    private function studentSummary(School $school, array $filters): array
+    {
+        $query = Student::query()->where('school_id', $school->getKey());
+        $this->applyStudentFilters($query, $filters);
+
+        $totals = $query->selectRaw("COUNT(*) as students, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active, SUM(CASE WHEN status IN ('inactive', 'transferred', 'alumni') THEN 1 ELSE 0 END) as inactive")->first();
+
+        return [
+            'category' => 'student-reports',
+            'filters' => $filters,
+            'totals' => [
+                'students' => (int) $totals->students,
+                'active' => (int) $totals->active,
+                'inactive' => (int) $totals->inactive,
+            ],
+        ];
+    }
+
+    private function attendanceSummary(School $school, CarbonImmutable $from, CarbonImmutable $to, array $filters): array
+    {
+        $query = AttendanceRecord::query()
+            ->where('school_id', $school->getKey())
+            ->whereBetween('attendance_date', [$from->toDateString(), $to->toDateString()]);
+
+        $this->applyAttendanceFilters($query, $filters);
+        $totals = $query->selectRaw("COUNT(*) as records, SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) as present, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) as absent, SUM(CASE WHEN status = 'leave' THEN 1 ELSE 0 END) as leave_count")->first();
+        $total = (int) $totals->records;
+        $present = (int) $totals->present;
+
+        return [
+            'category' => 'attendance-reports',
+            'date_range' => [$from->toDateString(), $to->toDateString()],
+            'filters' => $filters,
+            'totals' => ['records' => $total, 'present' => $present, 'absent' => (int) $totals->absent, 'leave' => (int) $totals->leave_count],
+            'attendance_rate' => $total > 0 ? round(($present / $total) * 100, 2) : 0,
+        ];
+    }
+
+    private function financeSummary(School $school, CarbonImmutable $from, CarbonImmutable $to, array $filters): array
+    {
+        $query = FeeInvoice::query()
+            ->where('school_id', $school->getKey())
+            ->whereBetween('due_date', [$from->toDateString(), $to->toDateString()]);
+
+        $this->applyFinanceFilters($query, $filters);
+        $totals = $query->selectRaw('COUNT(*) as invoices, COALESCE(SUM(total), 0) as billed, COALESCE(SUM(amount_paid), 0) as collected')->first();
+
+        return [
+            'category' => 'financial-reports',
+            'date_range' => [$from->toDateString(), $to->toDateString()],
+            'filters' => $filters,
+            'totals' => ['invoices' => (int) $totals->invoices, 'billed' => (float) $totals->billed, 'collected' => (float) $totals->collected, 'outstanding' => (float) $totals->billed - (float) $totals->collected],
+        ];
+    }
+
+    private function dateRange(): array
+    {
+        $from = CarbonImmutable::parse($this->request->input('date_from', now()->startOfMonth()->toDateString()));
+        $to = CarbonImmutable::parse($this->request->input('date_to', now()->toDateString()));
+        abort_if($from->gt($to), 422, 'date_from must be before date_to.');
+
+        return [$from, $to];
+    }
+
+    private function filters(School $school): array
+    {
+        return [
+            'branch_id' => $this->request->integer('branch_id') ?: null,
+            'class_name' => $this->request->string('class_name')->trim()->value() ?: null,
+            'section' => $this->request->string('section')->trim()->value() ?: null,
+            'academic_year_id' => $this->request->integer('academic_year_id') ?: null,
+            'school_id' => $school->getKey(),
+        ];
+    }
+
+    private function applyStudentFilters($query, array $filters): void
+    {
+        foreach (['branch_id', 'academic_year_id', 'class_name', 'section'] as $filter) {
+            if ($filters[$filter] !== null) $query->where($filter, $filters[$filter]);
+        }
+    }
+
+    private function applyAttendanceFilters($query, array $filters): void
+    {
+        foreach (['branch_id', 'academic_year_id'] as $filter) {
+            if ($filters[$filter] !== null) $query->where($filter, $filters[$filter]);
+        }
+        if ($filters['class_name'] !== null || $filters['section'] !== null) {
+            $query->whereHas('student', function ($studentQuery) use ($filters): void {
+                $this->applyStudentFilters($studentQuery, $filters);
+            });
+        }
+    }
+
+    private function applyFinanceFilters($query, array $filters): void
+    {
+        foreach (['branch_id', 'academic_year_id'] as $filter) {
+            if ($filters[$filter] !== null) $query->where($filter, $filters[$filter]);
+        }
+        if ($filters['class_name'] !== null || $filters['section'] !== null) {
+            $query->whereHas('student', function ($studentQuery) use ($filters): void {
+                $this->applyStudentFilters($studentQuery, $filters);
+            });
+        }
+    }
+}

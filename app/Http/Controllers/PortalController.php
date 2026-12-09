@@ -2,10 +2,30 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicClass;
+use App\Models\AcademicHoliday;
+use App\Models\AcademicSection;
+use App\Models\Assignment;
+use App\Models\Course;
+use App\Models\Exam;
+use App\Models\Lesson;
+use App\Models\ReportCard;
+use App\Models\Student;
+use App\Models\StudentResult;
+use App\Models\Timetable;
+use App\Support\SchoolWorkspace;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PortalController extends Controller
 {
+    public function __construct(private readonly SchoolWorkspace $workspace) {}
+
     public function parent(): View
     {
         return $this->render('parent');
@@ -20,10 +40,7 @@ class PortalController extends Controller
 
     public static function parentScreens(): array
     {
-        return [
-            'child-profile', 'attendance', 'fees', 'examination', 'homework',
-            'transport', 'leave', 'communication', 'marketplace', 'profile',
-        ];
+        return ['child-profile', 'attendance', 'fees', 'examination', 'homework', 'transport', 'leave', 'communication', 'marketplace', 'profile'];
     }
 
     public function student(): View
@@ -38,9 +55,43 @@ class PortalController extends Controller
         return $this->render('student', $screen);
     }
 
+    public function downloadLessonMedia(int $lesson): StreamedResponse
+    {
+        $user = request()->user();
+        abort_unless($user && $user->role === 'student', 403);
+        $student = Student::query()->where('user_id', $user->getAuthIdentifier())->firstOrFail();
+        $record = Lesson::query()
+            ->where('school_id', $student->school_id)
+            ->where('status', 'published')
+            ->whereHas('course', fn (Builder $query) => $query->where('status', 'published')
+                ->whereHas('enrollments', fn (Builder $enrollmentQuery) => $enrollmentQuery
+                    ->where('student_id', $student->id)
+                    ->whereIn('status', ['active', 'completed'])))
+            ->findOrFail($lesson);
+
+        abort_unless($record->media_path && Storage::disk('local')->exists($record->media_path), 404);
+
+        return Storage::disk('local')->download($record->media_path, basename($record->media_path));
+    }
+
     public function teacher(): View
     {
         return $this->render('teacher');
+    }
+
+    public function principal(): View
+    {
+        return $this->render('principal');
+    }
+
+    public function accountant(): View
+    {
+        return $this->render('accountant');
+    }
+
+    public function hr(): View
+    {
+        return $this->render('hr');
     }
 
     public function teacherScreen(string $screen): View
@@ -52,19 +103,26 @@ class PortalController extends Controller
 
     private function render(string $role, string $screen = 'dashboard'): View
     {
-        $portals = $this->portals();
-
-        abort_unless(isset($portals[$role]), 404);
+        $requiresStudent = in_array($role, ['parent', 'student'], true);
+        $linkedStudents = $requiresStudent ? $this->linkedStudents($role) : collect();
+        $student = $requiresStudent ? $this->selectedStudent($linkedStudents) : null;
+        $parentData = $requiresStudent ? $this->parentData($student) : [];
+        $studentData = $role === 'student' ? $this->studentData($student) : [];
+        $portalData = $role === 'student' ? array_replace($parentData, $studentData) : $parentData;
+        $portal = $this->portal($role, $student, $portalData);
+        abort_unless($portal !== [], 404);
 
         return view('portal.index', [
             'role' => $role,
             'screen' => $screen,
-            'portal' => $portals[$role],
+            'portal' => $portal,
             'parentScreen' => $screen === 'dashboard' ? null : $this->parentScreensMeta()[$screen] ?? null,
             'parentScreens' => $this->parentScreensMeta(),
-            'parentData' => $this->parentData(),
+            'parentData' => $parentData,
+            'linkedStudents' => $linkedStudents,
+            'selectedStudentId' => $student?->id,
             'screenMeta' => $this->screenMeta($role, $screen),
-            'screenData' => $this->screenData($role, $screen),
+            'screenData' => $this->screenData($role, $screen, $student, $portalData),
         ]);
     }
 
@@ -78,10 +136,40 @@ class PortalController extends Controller
         return ['my-classes', 'student-list', 'attendance', 'homework', 'lesson-planning', 'timetable', 'marks-entry', 'leave', 'communication', 'payslips', 'profile'];
     }
 
+    private function linkedStudents(string $role): Collection
+    {
+        $user = request()->user();
+        abort_unless($user && $user->role === $role, 403);
+        $query = Student::query()->with(['school', 'branch', 'academicYear']);
+
+        if ($role === 'student') {
+            $query->where('user_id', $user->getAuthIdentifier());
+        } else {
+            $query->whereHas('guardians', function (Builder $guardianLinkQuery) use ($user): void {
+                $guardianLinkQuery->where('authorized_for_portal', true)
+                    ->whereHas('guardian', fn (Builder $guardianQuery) => $guardianQuery->where('user_id', $user->getAuthIdentifier()));
+            });
+        }
+
+        return $query->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
+    }
+
+    private function selectedStudent(Collection $linkedStudents): ?Student
+    {
+        if (request()->filled('student_id')) {
+            $selectedStudent = $linkedStudents->firstWhere('id', request()->integer('student_id'));
+            abort_unless($selectedStudent, 404);
+
+            return $selectedStudent;
+        }
+
+        return $linkedStudents->first();
+    }
+
     private function screenMeta(string $role, string $screen): ?array
     {
         if ($screen === 'dashboard') {
-            return ['title' => $role === 'student' ? 'Student Portal' : ($role === 'teacher' ? 'Teacher Portal' : 'Parent Portal'), 'description' => ''];
+            return ['title' => ucfirst($role).' Portal', 'description' => ''];
         }
 
         return match ($role) {
@@ -128,7 +216,7 @@ class PortalController extends Controller
     private function parentScreensMeta(): array
     {
         return [
-            'child-profile' => ['title' => 'Child profile', 'description' => 'Academic and school information for Student A.', 'icon' => 'student'],
+            'child-profile' => ['title' => 'Child profile', 'description' => 'Academic and school information for the selected child.', 'icon' => 'student'],
             'attendance' => ['title' => 'Attendance', 'description' => 'Review the monthly calendar and absence history.', 'icon' => 'chart'],
             'fees' => ['title' => 'Fees', 'description' => 'View pending invoices, payments and receipts.', 'icon' => 'calculator'],
             'examination' => ['title' => 'Examination', 'description' => 'Keep up with schedules, marks and report cards.', 'icon' => 'graduation'],
@@ -141,264 +229,645 @@ class PortalController extends Controller
         ];
     }
 
-    private function parentData(): array
+    private function parentData(?Student $student): array
     {
+        $attendance = $student?->attendanceRecords()->whereBetween('attendance_date', [now()->startOfMonth(), now()->endOfMonth()])->get() ?? collect();
+        $invoices = $student?->feeInvoices()->with('transactions')->latest('due_date')->get() ?? collect();
+        $school = $student?->school ?: $this->workspace->current();
+        $present = $attendance->where('status', 'present')->count();
+        $absent = $attendance->where('status', 'absent')->count();
+        $leave = $attendance->where('status', 'leave')->count();
+        $totalAttendance = $present + $absent + $leave;
+        $currency = $school->currency ?: '₹';
+
         return [
-            'student' => [
-                'name' => 'Student A', 'admission' => 'ADM-001', 'class' => '10-A', 'section' => 'A', 'roll' => '01',
-                'academicYear' => '2026 / 27', 'status' => 'Active', 'dateOfBirth' => '08 February 2010', 'gender' => 'Female',
-                'bloodGroup' => 'O+', 'admissionDate' => '06 January 2022', 'school' => 'Northbridge Academy',
-                'branch' => 'North campus', 'classTeacher' => 'Ms. Anjali Fernando', 'guardian' => 'Anoma Perera',
-            ],
+            'student' => $this->studentRecord($student, $school),
             'attendance' => [
-                'month' => 'October 2026', 'present' => '19', 'absent' => '1', 'leave' => '1', 'percentage' => '96%',
-                'statusMap' => [1 => 'present', 2 => 'present', 3 => 'present', 4 => 'present', 5 => 'present', 6 => 'weekend', 7 => 'weekend', 8 => 'present', 9 => 'present', 10 => 'absent', 11 => 'present', 12 => 'leave', 13 => 'weekend', 14 => 'weekend', 15 => 'present', 16 => 'present', 17 => 'present', 18 => 'present', 19 => 'present', 20 => 'present', 21 => 'present', 22 => 'present', 23 => 'weekend', 24 => 'weekend', 25 => 'present', 26 => 'present', 27 => 'present', 28 => 'present', 29 => 'present', 30 => 'present', 31 => 'present'],
-                'history' => [
-                    ['date' => '10 Oct 2026', 'period' => 'Full day', 'reason' => 'Medical appointment', 'status' => 'Absent', 'tone' => 'danger'],
-                    ['date' => '12 Oct 2026', 'period' => 'Morning', 'reason' => 'Family leave approved', 'status' => 'Leave', 'tone' => 'warning'],
-                    ['date' => '18 Sep 2026', 'period' => 'Full day', 'reason' => 'Medical appointment', 'status' => 'Absent', 'tone' => 'danger'],
-                ],
+                'month' => now()->format('F Y'), 'present' => (string) $present, 'absent' => (string) $absent, 'leave' => (string) $leave,
+                'percentage' => $totalAttendance ? round(($present / $totalAttendance) * 100).'%' : '—',
+                'statusMap' => $attendance->mapWithKeys(fn ($record) => [$record->attendance_date->day => $record->status])->all(),
+                'history' => $attendance->whereIn('status', ['absent', 'leave'])->map(fn ($record) => [
+                    'date' => $record->attendance_date?->format('d M Y') ?? '', 'period' => $record->period,
+                    'reason' => $record->remarks ?: 'No remarks recorded', 'status' => ucfirst($record->status), 'tone' => $record->status === 'absent' ? 'danger' : 'warning',
+                ])->values()->all(),
             ],
             'fees' => [
-                'summary' => [['value' => '₹5,000', 'label' => 'Pending fees', 'hint' => 'Due 31 Oct 2026', 'tone' => 'orange', 'icon' => 'calculator'], ['value' => '₹1.2L', 'label' => 'Paid this year', 'hint' => '7 receipts', 'tone' => 'green', 'icon' => 'check'], ['value' => '0', 'label' => 'Overdue', 'hint' => 'Account in good standing', 'tone' => 'purple', 'icon' => 'chart']],
-                'invoices' => [
-                    ['number' => 'INV-2026-1284', 'title' => 'Transport fee · Term 3', 'date' => '01 Oct 2026', 'amount' => '₹12,500', 'balance' => '₹5,000', 'status' => 'Partial', 'tone' => 'warning'],
-                    ['number' => 'INV-2026-1092', 'title' => 'Term 2 tuition fee', 'date' => '01 Jul 2026', 'amount' => '₹85,000', 'balance' => '₹0', 'status' => 'Paid', 'tone' => 'approved'],
-                    ['number' => 'INV-2026-0844', 'title' => 'Annual activity fee', 'date' => '01 Apr 2026', 'amount' => '₹8,500', 'balance' => '₹0', 'status' => 'Paid', 'tone' => 'approved'],
+                'summary' => [
+                    ['value' => $currency.number_format((float) $invoices->sum(fn ($invoice) => max(0, (float) $invoice->total - (float) $invoice->amount_paid)), 2), 'label' => 'Pending fees', 'hint' => 'Current balance', 'tone' => 'orange', 'icon' => 'calculator'],
+                    ['value' => $currency.number_format((float) $invoices->sum('amount_paid'), 2), 'label' => 'Paid this year', 'hint' => 'Recorded payments', 'tone' => 'green', 'icon' => 'check'],
+                    ['value' => (string) $invoices->where('status', 'overdue')->count(), 'label' => 'Overdue invoices', 'hint' => 'Needs review', 'tone' => 'purple', 'icon' => 'chart'],
                 ],
-                'receipts' => [['number' => 'REC-2026-4471', 'date' => '18 Oct 2026', 'description' => 'Term 2 tuition fee', 'amount' => '₹42,500'], ['number' => 'REC-2026-4190', 'date' => '02 Sep 2026', 'description' => 'Annual activity fee', 'amount' => '₹8,500']],
+                'invoices' => $invoices->map(fn ($invoice) => [
+                    'number' => $invoice->invoice_number, 'title' => collect($invoice->items ?: [])->pluck('name')->filter()->join(', ') ?: 'Fee invoice',
+                    'date' => optional($invoice->due_date)->format('d M Y') ?: '—', 'amount' => $currency.number_format((float) $invoice->total, 2),
+                    'balance' => $currency.number_format(max(0, (float) $invoice->total - (float) $invoice->amount_paid), 2), 'status' => ucfirst($invoice->status), 'tone' => $invoice->status === 'paid' ? 'approved' : 'warning',
+                ])->values()->all(),
+                'receipts' => $invoices->flatMap(fn ($invoice) => $invoice->transactions->map(fn ($transaction) => [
+                    'number' => $transaction->reference ?: 'Payment '.$transaction->id, 'date' => optional($transaction->paid_at ?: $transaction->created_at)->format('d M Y'), 'description' => $invoice->invoice_number, 'amount' => $currency.number_format((float) $transaction->amount, 2),
+                ]))->values()->all(),
             ],
-            'examination' => [
-                'nextExam' => ['name' => 'Term 3 assessment', 'date' => '12 Nov 2026', 'days' => '22 days away'],
-                'schedule' => [['date' => '12 Nov', 'day' => 'Thursday', 'subject' => 'Mathematics', 'time' => '9:00 AM – 11:00 AM', 'room' => 'Hall A'], ['date' => '14 Nov', 'day' => 'Saturday', 'subject' => 'Science', 'time' => '9:00 AM – 11:00 AM', 'room' => 'Lab 2'], ['date' => '16 Nov', 'day' => 'Monday', 'subject' => 'English', 'time' => '9:00 AM – 10:30 AM', 'room' => 'Hall A'], ['date' => '18 Nov', 'day' => 'Wednesday', 'subject' => 'History', 'time' => '9:00 AM – 10:30 AM', 'room' => 'Hall B']],
-                'marks' => [['subject' => 'Mathematics', 'score' => '92%', 'grade' => 'A', 'tone' => 'green'], ['subject' => 'Science', 'score' => '88%', 'grade' => 'A−', 'tone' => 'blue'], ['subject' => 'English', 'score' => '82%', 'grade' => 'B+', 'tone' => 'purple'], ['subject' => 'History', 'score' => '90%', 'grade' => 'A', 'tone' => 'orange']],
-                'reportCards' => [['name' => 'Term 2 report card', 'date' => '12 Sep 2026', 'grade' => 'A', 'size' => 'PDF · 2.1 MB'], ['name' => 'Mid-year report card', 'date' => '18 Jun 2026', 'grade' => 'A−', 'size' => 'PDF · 1.8 MB']],
-            ],
-            'homework' => [
-                'summary' => [['value' => '4', 'label' => 'To submit', 'hint' => 'Due this week', 'tone' => 'orange', 'icon' => 'book'], ['value' => '12', 'label' => 'Completed', 'hint' => 'This term', 'tone' => 'green', 'icon' => 'check'], ['value' => '86%', 'label' => 'On-time rate', 'hint' => 'Keep it going', 'tone' => 'purple', 'icon' => 'chart']],
-                'assignments' => [['subject' => 'Science', 'title' => 'Build a simple model', 'due' => 'Due tomorrow · 5:00 PM', 'status' => 'Not submitted', 'tone' => 'warning', 'progress' => '0%'], ['subject' => 'Mathematics', 'title' => 'Algebra practice set', 'due' => 'Due 24 Oct 2026', 'status' => 'In progress', 'tone' => 'information', 'progress' => '60%'], ['subject' => 'English', 'title' => 'Reading reflection', 'due' => 'Submitted 18 Oct 2026', 'status' => 'Submitted', 'tone' => 'approved', 'progress' => '100%'], ['subject' => 'History', 'title' => 'Local history timeline', 'due' => 'Due 28 Oct 2026', 'status' => 'Not started', 'tone' => 'inactive', 'progress' => '0%']],
-            ],
-            'transport' => [
-                'route' => 'Route 04 · Colombo South', 'vehicle' => 'NB-24', 'driver' => 'Mrs. Fernando', 'attendant' => 'Mr. Ruwan Dias',
-                'pickup' => 'Park Road stop · 07:10', 'dropoff' => 'Park Road stop · 15:45', 'status' => 'On route', 'lastUpdated' => 'Updated 2 minutes ago',
-                'stops' => [['time' => '06:55', 'name' => 'Lake Road', 'status' => 'Completed'], ['time' => '07:10', 'name' => 'Park Road', 'status' => 'Student pickup'], ['time' => '07:25', 'name' => 'Northbridge Academy', 'status' => 'Next stop'], ['time' => '15:45', 'name' => 'Park Road', 'status' => 'Afternoon drop-off']],
-            ],
-            'leave' => [
-                'balance' => '12 days available',
-                'requests' => [['type' => 'Medical leave', 'dates' => '10 Oct 2026 · 1 day', 'reason' => 'Medical appointment', 'status' => 'Approved', 'tone' => 'approved'], ['type' => 'Family leave', 'dates' => '12 Oct 2026 · Morning', 'reason' => 'Family commitment', 'status' => 'Approved', 'tone' => 'approved'], ['type' => 'Personal leave', 'dates' => '04 Nov 2026 · 1 day', 'reason' => 'Family event', 'status' => 'Pending approval', 'tone' => 'pending']],
-            ],
-            'communication' => [
-                'notices' => [['title' => 'Parent-teacher meeting schedule', 'copy' => 'Book a 15-minute meeting with Student A’s class teacher.', 'date' => 'Today', 'tone' => 'purple'], ['title' => 'Sports day registration', 'copy' => 'Registration closes on 30 October 2026.', 'date' => 'Yesterday', 'tone' => 'green'], ['title' => 'Term 3 examination circular', 'copy' => 'The schedule and instructions are now available.', 'date' => '18 Oct 2026', 'tone' => 'orange']],
-                'messages' => [['from' => 'Ms. Anjali Fernando', 'role' => 'Class teacher', 'subject' => 'Student A’s progress', 'time' => 'Today, 09:20', 'unread' => true], ['from' => 'Northbridge Finance Office', 'role' => 'School office', 'subject' => 'Fee payment reminder', 'time' => 'Yesterday, 14:12', 'unread' => false], ['from' => 'Transport desk', 'role' => 'School transport', 'subject' => 'Route 04 update', 'time' => '17 Oct 2026', 'unread' => false]],
-                'meeting' => ['date' => '28 Oct 2026', 'time' => '3:30 PM', 'teacher' => 'Ms. Anjali Fernando', 'status' => 'Booking open'],
-            ],
-            'marketplace' => [
-                'products' => [['name' => 'Textbook bundle', 'price' => '₹1,499', 'detail' => 'Class 10 essentials', 'tone' => 'purple'], ['name' => 'School uniform', 'price' => '₹899', 'detail' => 'Daily wear · All sizes', 'tone' => 'blue'], ['name' => 'Stationery kit', 'price' => '₹399', 'detail' => 'Ready for every class', 'tone' => 'green']],
-                'cartCount' => '2 items', 'cartTotal' => '₹2,398', 'order' => 'ORD-2026-2048',
-            ],
-            'profile' => [
-                'contact' => [['label' => 'Full name', 'value' => 'Anoma Perera'], ['label' => 'Relationship', 'value' => 'Mother / Guardian'], ['label' => 'Mobile number', 'value' => '+94 77 458 2109'], ['label' => 'Email address', 'value' => 'anoma.perera@example.com'], ['label' => 'Address', 'value' => '18 Park Road, Colombo 05']],
-                'preferences' => [['label' => 'Attendance alerts', 'hint' => 'Notify me when attendance is marked absent', 'enabled' => true], ['label' => 'Fee reminders', 'hint' => 'Send upcoming and overdue payment reminders', 'enabled' => true], ['label' => 'School notices', 'hint' => 'Receive important announcements by email', 'enabled' => true], ['label' => 'Marketing updates', 'hint' => 'Occasional marketplace and partner updates', 'enabled' => false]],
-            ],
+            'examination' => $this->examinationData($student),
+            'homework' => $this->homeworkData($student),
+            'transport' => ['route' => '—', 'vehicle' => '—', 'driver' => '—', 'attendant' => '—', 'pickup' => '—', 'dropoff' => '—', 'status' => 'No route assigned', 'lastUpdated' => '—', 'stops' => []],
+            'leave' => ['balance' => '—', 'requests' => []],
+            'communication' => ['notices' => [], 'messages' => [], 'meeting' => ['date' => '—', 'time' => '—', 'teacher' => '—', 'status' => '—']],
+            'marketplace' => ['products' => [], 'cartCount' => '0 items', 'cartTotal' => $currency.'0.00', 'order' => '—'],
+            'profile' => ['contact' => $this->profileContact(), 'preferences' => []],
         ];
     }
 
-    private function screenData(string $role, string $screen): array
+    private function screenData(string $role, string $screen, ?Student $student, array $parentData = []): array
     {
         if ($screen === 'dashboard') {
             return [];
         }
+        if ($role === 'parent') {
+            return $parentData[$screen] ?? [];
+        }
 
-        return $role === 'student' ? $this->studentData()[$screen] ?? [] : ($this->teacherData()[$screen] ?? []);
+        return $role === 'student' ? $parentData[$screen] ?? [] : $this->teacherData()[$screen] ?? [];
     }
 
-    private function studentData(): array
+    private function studentData(?Student $student): array
     {
+        $homework = $this->studentHomework($student);
+        $learningData = $this->learningData($student);
+
         return [
-            'timetable' => [
-                'days' => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-                'slots' => [['time' => '9:00', 'lessons' => ['Mathematics', 'English', 'Science', 'Mathematics', 'English']], ['time' => '10:00', 'lessons' => ['Science', 'Mathematics', 'English', 'Social studies', 'Mathematics']], ['time' => '11:00', 'lessons' => ['English', 'Science', 'Mathematics', 'English', 'Science']], ['time' => '12:00', 'lessons' => ['Lunch', 'Lunch', 'Lunch', 'Lunch', 'Lunch']], ['time' => '1:00', 'lessons' => ['Social studies', 'Computer', 'Social studies', 'Science', 'Computer']], ['time' => '2:00', 'lessons' => ['Computer', 'Sports', 'Library', 'Art', 'Sports']]],
-            ],
-            'homework' => [
-                'tabs' => ['Pending', 'Submitted', 'Evaluated'],
-                'assignments' => [['subject' => 'Science', 'title' => 'Build a simple model', 'due' => 'Due tomorrow · 5:00 PM', 'status' => 'Pending', 'tone' => 'warning', 'score' => ''], ['subject' => 'Mathematics', 'title' => 'Algebra practice set', 'due' => 'Due 24 Oct 2026', 'status' => 'Pending', 'tone' => 'warning', 'score' => ''], ['subject' => 'English', 'title' => 'Reading reflection', 'due' => 'Submitted 18 Oct 2026', 'status' => 'Submitted', 'tone' => 'information', 'score' => ''], ['subject' => 'History', 'title' => 'Local history timeline', 'due' => 'Evaluated 16 Oct 2026', 'status' => 'Evaluated', 'tone' => 'approved', 'score' => '18 / 20']],
-            ],
-            'assignment-submission' => ['assignment' => ['subject' => 'Science', 'title' => 'Build a simple model', 'due' => '21 Oct 2026 · 5:00 PM', 'instructions' => 'Create a working model that demonstrates one energy transfer. Add a short explanation and one photo of your work.'], 'files' => [['name' => 'science-model-notes.pdf', 'size' => '842 KB', 'status' => 'Ready to submit'], ['name' => 'model-photo.jpg', 'size' => '1.4 MB', 'status' => 'Ready to submit']]],
-            'courses' => ['courses' => [['name' => 'Mathematics', 'teacher' => 'Mr. Daniel', 'lessons' => '18 of 24 lessons', 'progress' => 75, 'tone' => 'purple'], ['name' => 'Science', 'teacher' => 'Ms. Perera', 'lessons' => '16 of 20 lessons', 'progress' => 80, 'tone' => 'green'], ['name' => 'English', 'teacher' => 'Mrs. Silva', 'lessons' => '12 of 18 lessons', 'progress' => 67, 'tone' => 'blue'], ['name' => 'History', 'teacher' => 'Mr. Jayasuriya', 'lessons' => '14 of 20 lessons', 'progress' => 70, 'tone' => 'orange']]],
-            'study-materials' => ['filters' => ['All materials', 'Documents', 'Videos'], 'materials' => [['title' => 'Term 3 algebra revision pack', 'subject' => 'Mathematics', 'type' => 'Document', 'meta' => 'PDF · 2.4 MB', 'icon' => 'report', 'tone' => 'purple'], ['title' => 'Energy transfer experiment', 'subject' => 'Science', 'type' => 'Video', 'meta' => '12 min · Stream', 'icon' => 'chart', 'tone' => 'green'], ['title' => 'How to write a persuasive essay', 'subject' => 'English', 'type' => 'Video', 'meta' => '18 min · Stream', 'icon' => 'book', 'tone' => 'blue'], ['title' => 'Sri Lankan independence timeline', 'subject' => 'History', 'type' => 'Document', 'meta' => 'PDF · 1.1 MB', 'icon' => 'calendar', 'tone' => 'orange']]],
-            'online-examination' => ['exam' => ['name' => 'Science · Term 3 practice test', 'questions' => '20 questions', 'duration' => '30 minutes', 'attempts' => '1 attempt available'], 'questions' => [['number' => 1, 'text' => 'Which form of energy is stored in a stretched spring?', 'options' => ['Kinetic energy', 'Elastic potential energy', 'Sound energy', 'Chemical energy']], ['number' => 2, 'text' => 'Which unit is used to measure force?', 'options' => ['Joule', 'Watt', 'Newton', 'Volt']]]],
-            'results' => ['summary' => [['value' => '86%', 'label' => 'Average score', 'hint' => 'Term 2', 'tone' => 'purple', 'icon' => 'chart'], ['value' => 'A', 'label' => 'Overall grade', 'hint' => 'Term 2', 'tone' => 'green', 'icon' => 'graduation'], ['value' => '04', 'label' => 'Class rank', 'hint' => 'Of 32 students', 'tone' => 'orange', 'icon' => 'student']], 'subjects' => [['subject' => 'Mathematics', 'marks' => '92 / 100', 'grade' => 'A', 'feedback' => 'Strong problem solving and clear working.', 'tone' => 'green'], ['subject' => 'Science', 'marks' => '88 / 100', 'grade' => 'A−', 'feedback' => 'Excellent practical understanding.', 'tone' => 'blue'], ['subject' => 'English', 'marks' => '82 / 100', 'grade' => 'B+', 'feedback' => 'Good expression; develop evidence in essays.', 'tone' => 'purple'], ['subject' => 'History', 'marks' => '90 / 100', 'grade' => 'A', 'feedback' => 'Thoughtful answers and accurate recall.', 'tone' => 'orange']]],
-            'library' => ['search' => 'Search by title, author or ISBN', 'books' => [['title' => 'The Blue Umbrella', 'author' => 'Ruskin Bond', 'category' => 'Fiction', 'availability' => 'Available', 'tone' => 'approved'], ['title' => 'A Brief History of Time', 'author' => 'Stephen Hawking', 'category' => 'Science', 'availability' => 'Issued to you', 'tone' => 'information'], ['title' => 'The Young Scientist', 'author' => 'R. K. Narayan', 'category' => 'Reference', 'availability' => 'Available', 'tone' => 'approved']], 'issued' => [['title' => 'A Brief History of Time', 'issued' => '02 Oct 2026', 'due' => '16 Oct 2026', 'status' => 'Overdue'], ['title' => 'The Blue Umbrella', 'issued' => '08 Oct 2026', 'due' => '22 Oct 2026', 'status' => 'Due soon']]],
-            'calendar' => ['month' => 'October 2026', 'events' => [['date' => '21', 'title' => 'Science assignment due', 'type' => 'Homework', 'tone' => 'purple'], ['date' => '28', 'title' => 'Parent-teacher meeting', 'type' => 'School event', 'tone' => 'blue'], ['date' => '12', 'title' => 'Term 3 assessment begins', 'type' => 'Examination', 'tone' => 'orange'], ['date' => '24', 'title' => 'School holiday', 'type' => 'Holiday', 'tone' => 'green']], 'holidays' => [['date' => '24 Oct', 'name' => 'School holiday'], ['date' => '28 Oct', 'name' => 'Deepavali observance']]],
-            'notifications' => ['notifications' => [['title' => 'Term 3 examination schedule published', 'copy' => 'Review subjects, dates and rooms before your next assessment.', 'time' => 'Today, 09:30', 'icon' => 'calendar', 'tone' => 'purple', 'unread' => true], ['title' => 'New Science study video', 'copy' => 'Ms. Perera shared a 12-minute lesson on energy transfer.', 'time' => 'Yesterday, 16:20', 'icon' => 'book', 'tone' => 'green', 'unread' => true], ['title' => 'Library book due reminder', 'copy' => 'A Brief History of Time is overdue. Please contact the library.', 'time' => '18 Oct 2026', 'icon' => 'bell', 'tone' => 'orange', 'unread' => false]]],
-            'profile' => ['details' => [['label' => 'Full name', 'value' => 'Student A'], ['label' => 'Admission number', 'value' => 'ADM-001'], ['label' => 'Class and section', 'value' => '10-A · Section A'], ['label' => 'Roll number', 'value' => '01'], ['label' => 'Academic year', 'value' => '2026 / 27'], ['label' => 'Account status', 'value' => 'Active']], 'access' => 'Your profile is read-only. Contact the school office to request a correction.'],
+            'timetable' => $this->timetableData($student), 'homework' => ['tabs' => ['Pending', 'Submitted', 'Evaluated'], 'assignments' => $homework],
+            'assignment-submission' => ['assignment' => ['subject' => '—', 'title' => 'No assignment selected', 'due' => '—', 'instructions' => 'Select an assignment from the homework list to submit work.'], 'files' => []],
+            'courses' => ['courses' => $learningData['courses']], 'study-materials' => ['filters' => ['All', 'Documents', 'Videos'], 'materials' => $learningData['materials']],
+            'online-examination' => ['exam' => ['name' => 'No active examination', 'questions' => 0, 'duration' => '—', 'attempts' => 0], 'questions' => []],
+            'results' => $this->resultsData($student), 'library' => ['search' => 'Search by title, author or ISBN', 'summary' => [], 'books' => [], 'issued' => []],
+            'calendar' => $this->calendarData($student), 'notifications' => ['filters' => ['All', 'Unread', 'School', 'Learning'], 'notifications' => []],
+            'profile' => ['details' => $this->studentProfileDetails($student), 'access' => 'Your profile is read-only. Contact the school office to request a correction.'],
         ];
+    }
+
+    private function learningData(?Student $student): array
+    {
+        if (! $student) {
+            return ['courses' => [], 'materials' => []];
+        }
+
+        $courses = Course::query()
+            ->where('school_id', $student->school_id)
+            ->where('status', 'published')
+            ->where(fn (Builder $query) => $query->whereNull('academic_year_id')->orWhere('academic_year_id', $student->academic_year_id))
+            ->where(fn (Builder $query) => $query->whereNull('branch_id')->orWhere('branch_id', $student->branch_id))
+            ->whereHas('enrollments', fn (Builder $query) => $query->where('student_id', $student->id)->whereIn('status', ['active', 'completed']))
+            ->with(['creator:id,name', 'lessons' => fn ($query) => $query->where('status', 'published')->with(['progress' => fn ($progressQuery) => $progressQuery->where('student_id', $student->id)])])
+            ->orderBy('title')
+            ->get();
+
+        $courseCards = $courses->map(fn (Course $course) => [
+            'id' => $course->id,
+            'name' => $course->title,
+            'teacher' => $course->creator?->name ?? 'School course',
+            'lessons' => $course->lessons->count().' published lessons',
+            'progress' => $course->lessons->isEmpty() ? 0 : (int) round($course->lessons->avg(fn ($lesson) => (float) ($lesson->progress->first()?->progress_percent ?? 0))),
+            'tone' => ['blue', 'purple', 'green', 'orange'][$course->id % 4],
+        ])->values();
+
+        $materials = $courses->flatMap(fn (Course $course) => $course->lessons
+            ->filter(fn (Lesson $lesson) => in_array($lesson->lesson_type, ['document', 'video', 'link'], true))
+            ->map(fn (Lesson $lesson) => [
+                'course_id' => $course->id,
+                'subject' => $course->title,
+                'type' => match ($lesson->lesson_type) {
+                    'video' => 'Video', 'link' => 'Link', default => 'Document',
+                },
+                'title' => $lesson->title,
+                'meta' => $lesson->duration_minutes ? $lesson->duration_minutes.' min lesson' : 'Published learning material',
+                'tone' => $lesson->lesson_type === 'video' ? 'purple' : ($lesson->lesson_type === 'link' ? 'blue' : 'green'),
+                'icon' => $lesson->lesson_type === 'video' ? 'play' : ($lesson->lesson_type === 'link' ? 'arrow' : 'report'),
+                'url' => $lesson->media_url ?: ($lesson->media_path ? route('student.lesson-media', ['lesson' => $lesson->id]) : null),
+            ]))->values();
+
+        if (request()->filled('course_id')) {
+            $authorizedCourseId = $courseCards->firstWhere('id', request()->integer('course_id'))['id'] ?? null;
+            abort_unless($authorizedCourseId, 404);
+            $materials = $materials->where('course_id', $authorizedCourseId)->values();
+        }
+
+        return ['courses' => $courseCards->all(), 'materials' => $materials->all()];
+    }
+
+    private function timetableData(?Student $student): array
+    {
+        if (! $student) {
+            return ['days' => [], 'slots' => []];
+        }
+
+        $timetable = Timetable::query()
+            ->where('school_id', $student->school_id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->where('status', 'published')
+            ->where(function (Builder $branchQuery) use ($student): void {
+                $branchQuery->whereNull('branch_id');
+                if ($student->branch_id) {
+                    $branchQuery->orWhere('branch_id', $student->branch_id);
+                }
+            })
+            ->whereHas('entries', fn (Builder $query) => $query->where('academic_class_id', $this->classId($student))
+                ->where(function (Builder $sectionQuery) use ($student): void {
+                    $sectionQuery->whereNull('section_id');
+                    if ($sectionId = $this->sectionId($student)) {
+                        $sectionQuery->orWhere('section_id', $sectionId);
+                    }
+                }))
+            ->with(['entries' => fn ($query) => $query
+                ->where('academic_class_id', $this->classId($student))
+                ->where(function (Builder $sectionQuery) use ($student): void {
+                    $sectionQuery->whereNull('section_id');
+                    if ($sectionId = $this->sectionId($student)) {
+                        $sectionQuery->orWhere('section_id', $sectionId);
+                    }
+                })
+                ->with(['period', 'subject', 'classroom'])])
+            ->latest('published_at')
+            ->first();
+
+        if (! $timetable) {
+            return ['days' => [], 'slots' => []];
+        }
+
+        $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        $entries = $timetable->entries->sortBy(fn ($entry) => sprintf('%03d-%03d', $entry->period?->period_number ?? 0, $entry->day_of_week));
+        $periods = $entries->pluck('period')->filter()->unique('id')->sortBy('period_number');
+
+        return [
+            'days' => $days,
+            'slots' => $periods->map(fn ($period) => [
+                'time' => substr((string) $period->starts_at, 0, 5).' – '.substr((string) $period->ends_at, 0, 5),
+                'lessons' => collect($days)->map(function (string $day, int $index) use ($entries, $period): array|string {
+                    $entry = $entries->first(fn ($item) => $item->period_id === $period->id && $item->day_of_week === $index + 1);
+
+                    return $entry ? [
+                        'subject' => $entry->subject?->name ?? ($entry->entry_type === 'break' ? 'Break' : 'Class'),
+                        'room' => $entry->classroom?->name,
+                        'is_break' => $entry->entry_type === 'break' || $period->is_break,
+                    ] : '';
+                })->all(),
+            ])->values()->all(),
+        ];
+    }
+
+    private function studentHomework(?Student $student): array
+    {
+        if (! $student) {
+            return [];
+        }
+
+        return Assignment::query()
+            ->where('school_id', $student->school_id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->where('academic_class_id', $this->classId($student))
+            ->where(function (Builder $query) use ($student): void {
+                $query->whereNull('academic_section_id');
+                if ($sectionId = $this->sectionId($student)) {
+                    $query->orWhere('academic_section_id', $sectionId);
+                }
+            })
+            ->where('status', 'published')
+            ->with(['subject', 'submissions' => fn ($query) => $query->where('student_id', $student->id)->with(['evaluation' => fn ($evaluationQuery) => $evaluationQuery->where('status', 'published')])])
+            ->orderBy('due_at')
+            ->get()
+            ->map(fn (Assignment $assignment) => [
+                'subject' => $assignment->subject?->name ?? 'General',
+                'title' => $assignment->title,
+                'due' => $assignment->due_at?->format('d M Y, h:i A') ?? 'No due date',
+                'status' => $this->assignmentStatus($assignment),
+                'tone' => $this->assignmentTone($assignment),
+                'score' => $assignment->submissions->first()?->evaluation?->marks,
+                'progress' => $assignment->submissions->isNotEmpty() ? '100%' : '0%',
+            ])->all();
+    }
+
+    private function homeworkData(?Student $student): array
+    {
+        $assignments = $this->studentHomework($student);
+        $pending = collect($assignments)->where('status', 'Pending')->count();
+        $submitted = collect($assignments)->where('status', 'Submitted')->count();
+        $evaluated = collect($assignments)->where('status', 'Evaluated')->count();
+
+        return [
+            'summary' => [
+                ['value' => (string) $pending, 'label' => 'Pending', 'hint' => 'Due or upcoming', 'tone' => 'orange', 'icon' => 'book'],
+                ['value' => (string) $submitted, 'label' => 'Submitted', 'hint' => 'Awaiting review', 'tone' => 'blue', 'icon' => 'check'],
+                ['value' => (string) $evaluated, 'label' => 'Evaluated', 'hint' => 'Feedback available', 'tone' => 'green', 'icon' => 'chart'],
+            ],
+            'assignments' => $assignments,
+        ];
+    }
+
+    private function calendarData(?Student $student): array
+    {
+        $holidays = $student ? AcademicHoliday::query()
+            ->where('school_id', $student->school_id)
+            ->where(function (Builder $query) use ($student): void {
+                $query->whereNull('branch_id')->orWhere('branch_id', $student->branch_id);
+            })
+            ->whereDate('starts_on', '<=', now()->copy()->addMonths(3)->endOfMonth())
+            ->whereDate('ends_on', '>=', now()->startOfMonth())
+            ->orderBy('starts_on')->get() : collect();
+
+        return [
+            'month' => now()->format('F Y'),
+            'events' => $holidays->map(fn (AcademicHoliday $holiday) => [
+                'date' => $holiday->starts_on->format('d'), 'month' => $holiday->starts_on->format('M'),
+                'title' => $holiday->name, 'type' => ucfirst($holiday->type), 'tone' => 'green',
+            ])->all(),
+            'holidays' => $holidays->map(fn (AcademicHoliday $holiday) => [
+                'name' => $holiday->name,
+                'date' => $holiday->starts_on->format('d M Y').($holiday->ends_on->format('Y-m-d') !== $holiday->starts_on->format('Y-m-d') ? ' – '.$holiday->ends_on->format('d M Y') : ''),
+            ])->all(),
+        ];
+    }
+
+    private function examinationData(?Student $student): array
+    {
+        if (! $student) {
+            return ['nextExam' => ['name' => '—', 'date' => '—', 'days' => '—'], 'schedule' => [], 'marks' => [], 'reportCards' => []];
+        }
+
+        $exams = Exam::query()
+            ->where('school_id', $student->school_id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->whereIn('status', ['scheduled', 'marks_entry', 'marks_verified', 'results_calculated', 'approved', 'published'])
+            ->where(fn (Builder $branchQuery) => $branchQuery->whereNull('branch_id')->orWhere('branch_id', $student->branch_id))
+            ->where(function (Builder $examQuery): void {
+                $examQuery->whereDate('starts_on', '>=', now()->toDateString())
+                    ->orWhereHas('results', fn (Builder $resultQuery) => $resultQuery->where('status', 'published'));
+            })
+            ->whereHas('subjects', fn (Builder $query) => $query->where('academic_class_id', $this->classId($student))
+                ->where(function (Builder $sectionQuery) use ($student): void {
+                    $sectionQuery->whereNull('academic_section_id');
+                    if ($sectionId = $this->sectionId($student)) {
+                        $sectionQuery->orWhere('academic_section_id', $sectionId);
+                    }
+                }))
+            ->with(['schedules' => fn ($query) => $query->whereHas('examSubject', fn (Builder $subjectQuery) => $subjectQuery
+                ->where('academic_class_id', $this->classId($student))
+                ->where(function (Builder $sectionQuery) use ($student): void {
+                    $sectionQuery->whereNull('academic_section_id');
+                    if ($sectionId = $this->sectionId($student)) {
+                        $sectionQuery->orWhere('academic_section_id', $sectionId);
+                    }
+                }))->with('examSubject.subject')])
+            ->orderBy('starts_on')
+            ->get();
+
+        $schedule = $exams->flatMap(fn (Exam $exam) => $exam->schedules->map(fn ($item) => [
+            'exam' => $exam->name,
+            'date' => $item->exam_date->format('d M Y'),
+            'day' => $item->exam_date->format('l'),
+            'subject' => $item->examSubject?->subject?->name ?? 'Subject',
+            'time' => substr((string) $item->starts_at, 0, 5).' – '.substr((string) $item->ends_at, 0, 5),
+            'room' => $item->room ?: 'To be announced',
+            'exam_date' => $item->exam_date->format('Y-m-d'),
+        ]))->sortBy('exam_date')->values();
+        $nextExam = $schedule->first(fn (array $item) => $item['exam_date'] >= now()->toDateString());
+        $publishedResults = $this->publishedResults($student);
+        $reportCards = ReportCard::query()
+            ->where('school_id', $student->school_id)
+            ->where('student_id', $student->id)
+            ->where('status', 'published')
+            ->with(['exam', 'studentResult' => fn ($query) => $query->where('status', 'published')])
+            ->orderByDesc('published_at')
+            ->get();
+
+        return [
+            'nextExam' => $nextExam ? [
+                'name' => $nextExam['exam'].' · '.$nextExam['subject'],
+                'date' => $nextExam['date'],
+                'days' => now()->diffForHumans(Carbon::parse($nextExam['exam_date']), ['parts' => 2, 'syntax' => Carbon::DIFF_ABSOLUTE]),
+            ] : ['name' => '—', 'date' => 'No upcoming exams', 'days' => '—'],
+            'schedule' => $schedule->map(fn (array $item) => collect($item)->except(['exam_date', 'exam'])->all())->all(),
+            'marks' => $publishedResults->first()?->items->map(fn ($item) => [
+                'subject' => $item->subject?->name ?? 'Subject',
+                'score' => $item->marks.'/'.$item->maximum_marks,
+                'grade' => $item->grade ?: ucfirst($item->result_status),
+                'tone' => $item->result_status === 'fail' ? 'orange' : ($item->result_status === 'pass' ? 'green' : 'blue'),
+            ])->all() ?? [],
+            'reportCards' => $reportCards->map(fn (ReportCard $card) => [
+                'name' => $card->exam?->name ?? 'Report card',
+                'date' => $card->published_at?->format('d M Y') ?? 'Published',
+                'size' => $card->file_path ? 'Available' : 'Digital record',
+                'grade' => $card->studentResult?->grade ?? 'Published',
+                'url' => route('api.v1.examinations.student-report-card-pdf', ['id' => $student->id, 'reportCard' => $card->id]),
+            ])->all(),
+        ];
+    }
+
+    private function resultsData(?Student $student): array
+    {
+        if (! $student) {
+            return ['summary' => [], 'subjects' => [], 'reports' => []];
+        }
+
+        $results = $this->publishedResults($student);
+        $latest = $results->first();
+        $items = $latest?->items ?? collect();
+
+        return [
+            'summary' => [
+                ['value' => $latest?->percentage !== null ? number_format((float) $latest->percentage, 1).'%' : '—', 'label' => 'Latest overall', 'hint' => $latest?->exam?->name ?? 'No published result', 'tone' => 'purple', 'icon' => 'chart'],
+                ['value' => (string) $results->count(), 'label' => 'Published exams', 'hint' => 'Available result records', 'tone' => 'blue', 'icon' => 'report'],
+                ['value' => (string) $items->count(), 'label' => 'Subjects graded', 'hint' => 'Latest published exam', 'tone' => 'green', 'icon' => 'graduation'],
+            ],
+            'subjects' => $items->map(fn ($item) => [
+                'subject' => $item->subject?->name ?? 'Subject',
+                'marks' => $item->marks.'/'.$item->maximum_marks,
+                'grade' => $item->grade ?: ucfirst($item->result_status),
+                'feedback' => $item->remarks ?: 'No additional feedback',
+                'tone' => $item->result_status === 'fail' ? 'orange' : ($item->result_status === 'pass' ? 'green' : 'blue'),
+            ])->all(),
+            'reports' => ReportCard::query()->where('school_id', $student->school_id)->where('student_id', $student->id)
+                ->where('status', 'published')->with(['exam', 'studentResult' => fn ($query) => $query->where('status', 'published')])->orderByDesc('published_at')->get()
+                ->map(fn (ReportCard $card) => ['name' => $card->exam?->name ?? 'Report card', 'date' => $card->published_at?->format('d M Y') ?? 'Published', 'url' => route('api.v1.examinations.student-report-card-pdf', ['id' => $student->id, 'reportCard' => $card->id])])->all(),
+        ];
+    }
+
+    private function publishedResults(Student $student): Collection
+    {
+        return StudentResult::query()
+            ->where('school_id', $student->school_id)
+            ->where('student_id', $student->id)
+            ->where('status', 'published')
+            ->with(['exam', 'items' => fn ($query) => $query->whereIn('result_status', ['pass', 'fail', 'exempted'])->with('subject')])
+            ->orderByDesc('published_at')
+            ->get();
+    }
+
+    private function classId(Student $student): ?int
+    {
+        $enrollment = $student->enrollments()->where('academic_year_id', $student->academic_year_id)->where('status', 'active')->first();
+
+        return AcademicClass::query()->where('school_id', $student->school_id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->where('name', $enrollment?->class_name ?? $student->class_name)
+            ->value('id');
+    }
+
+    private function sectionId(Student $student): ?int
+    {
+        $enrollment = $student->enrollments()->where('academic_year_id', $student->academic_year_id)->where('status', 'active')->first();
+
+        return AcademicSection::query()->whereHas('academicClass', fn (Builder $query) => $query
+            ->where('school_id', $student->school_id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->where('name', $enrollment?->class_name ?? $student->class_name))
+            ->where('name', $enrollment?->section ?? $student->section)
+            ->value('id');
+    }
+
+    private function assignmentStatus(Assignment $assignment): string
+    {
+        if ($evaluation = $assignment->submissions->first()?->evaluation) {
+            return $evaluation->status === 'published' ? 'Evaluated' : 'Submitted';
+        }
+
+        return $assignment->submissions->isNotEmpty() ? 'Submitted' : 'Pending';
+    }
+
+    private function assignmentTone(Assignment $assignment): string
+    {
+        return match ($this->assignmentStatus($assignment)) {
+            'Evaluated' => 'green', 'Submitted' => 'blue', default => $assignment->due_at?->isPast() ? 'red' : 'orange',
+        };
     }
 
     private function teacherData(): array
     {
         return [
-            'my-classes' => ['classes' => [['name' => 'Grade 10-A', 'subject' => 'Mathematics', 'students' => '30 students', 'room' => 'B-204', 'progress' => '75%', 'tone' => 'purple'], ['name' => 'Grade 10-B', 'subject' => 'Mathematics', 'students' => '28 students', 'room' => 'B-205', 'progress' => '68%', 'tone' => 'blue'], ['name' => 'Grade 9-A', 'subject' => 'Mathematics', 'students' => '29 students', 'room' => 'B-103', 'progress' => '81%', 'tone' => 'green'], ['name' => 'Grade 9-B', 'subject' => 'Mathematics', 'students' => '28 students', 'room' => 'B-104', 'progress' => '73%', 'tone' => 'orange']]],
-            'student-list' => ['students' => [['name' => 'Student A', 'initials' => 'SA', 'class' => '10-A', 'roll' => '01', 'attendance' => '96%', 'status' => 'Active', 'tone' => 'approved'], ['name' => 'Student B', 'initials' => 'SB', 'class' => '10-A', 'roll' => '02', 'attendance' => '93%', 'status' => 'Active', 'tone' => 'approved'], ['name' => 'Student C', 'initials' => 'SC', 'class' => '10-A', 'roll' => '03', 'attendance' => '88%', 'status' => 'Needs attention', 'tone' => 'warning'], ['name' => 'Student D', 'initials' => 'SD', 'class' => '10-A', 'roll' => '04', 'attendance' => '98%', 'status' => 'Active', 'tone' => 'approved'], ['name' => 'Student E', 'initials' => 'SE', 'class' => '10-B', 'roll' => '05', 'attendance' => '95%', 'status' => 'Active', 'tone' => 'approved']]],
-            'attendance' => ['selectedClass' => 'Grade 10-A', 'date' => '21 October 2026', 'summary' => [['value' => '26', 'label' => 'Present', 'tone' => 'green'], ['value' => '2', 'label' => 'Absent', 'tone' => 'danger'], ['value' => '2', 'label' => 'Leave', 'tone' => 'orange']], 'students' => [['name' => 'Student A', 'roll' => '01', 'status' => 'Present', 'tone' => 'approved'], ['name' => 'Student B', 'roll' => '02', 'status' => 'Present', 'tone' => 'approved'], ['name' => 'Student C', 'roll' => '03', 'status' => 'Absent', 'tone' => 'danger'], ['name' => 'Student D', 'roll' => '04', 'status' => 'Present', 'tone' => 'approved'], ['name' => 'Student E', 'roll' => '05', 'status' => 'Leave', 'tone' => 'warning']]],
-            'homework' => ['assignments' => [['title' => 'Algebra practice set', 'class' => 'Grade 10-A', 'submitted' => '26 / 30', 'due' => '22 Oct 2026', 'status' => 'Review pending', 'tone' => 'warning'], ['title' => 'Geometry reflection', 'class' => 'Grade 10-B', 'submitted' => '28 / 28', 'due' => '20 Oct 2026', 'status' => 'Ready to evaluate', 'tone' => 'information'], ['title' => 'Fractions revision', 'class' => 'Grade 9-A', 'submitted' => '29 / 29', 'due' => '18 Oct 2026', 'status' => 'Evaluated', 'tone' => 'approved']]],
-            'lesson-planning' => ['plans' => [['date' => '21 Oct', 'class' => 'Grade 10-A', 'lesson' => 'Quadratic equations', 'progress' => 'Unit 7 · 75%', 'tone' => 'purple'], ['date' => '22 Oct', 'class' => 'Grade 10-B', 'lesson' => 'Coordinate geometry', 'progress' => 'Unit 6 · 68%', 'tone' => 'blue'], ['date' => '23 Oct', 'class' => 'Grade 9-A', 'lesson' => 'Linear equations', 'progress' => 'Unit 8 · 81%', 'tone' => 'green']], 'syllabus' => [['name' => 'Grade 10-A', 'completed' => '9 of 12 units', 'progress' => 75], ['name' => 'Grade 10-B', 'completed' => '8 of 12 units', 'progress' => 68], ['name' => 'Grade 9-A', 'completed' => '10 of 12 units', 'progress' => 81]]],
-            'timetable' => ['days' => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], 'slots' => [['time' => '9:00', 'lessons' => ['10-A · Math', '10-B · Math', '9-A · Math', '10-A · Math', '10-B · Math']], ['time' => '10:00', 'lessons' => ['10-B · Math', '10-A · Math', 'Planning', '9-B · Math', '9-A · Math']], ['time' => '11:00', 'lessons' => ['9-A · Math', '9-B · Math', '10-A · Math', 'Planning', '10-B · Math']], ['time' => '12:00', 'lessons' => ['Lunch', 'Lunch', 'Lunch', 'Lunch', 'Lunch']], ['time' => '1:00', 'lessons' => ['9-B · Math', '10-A · Math', '10-B · Math', '9-A · Math', 'Planning']]]],
-            'marks-entry' => ['assessment' => 'Term 3 class test', 'class' => 'Grade 10-A', 'subjects' => ['Algebra', 'Geometry', 'Statistics'], 'students' => [['name' => 'Student A', 'roll' => '01', 'marks' => ['18', '16', '19']], ['name' => 'Student B', 'roll' => '02', 'marks' => ['16', '15', '17']], ['name' => 'Student C', 'roll' => '03', 'marks' => ['12', '14', '15']], ['name' => 'Student D', 'roll' => '04', 'marks' => ['19', '18', '18']]], 'max' => '20'],
-            'leave' => ['balance' => '14 days remaining', 'requests' => [['type' => 'Personal leave', 'dates' => '04 Nov 2026 · 1 day', 'reason' => 'Family event', 'status' => 'Pending approval', 'tone' => 'pending'], ['type' => 'Medical leave', 'dates' => '12 Sep 2026 · 1 day', 'reason' => 'Medical appointment', 'status' => 'Approved', 'tone' => 'approved'], ['type' => 'Personal leave', 'dates' => '18 Aug 2026 · 2 days', 'reason' => 'Personal commitment', 'status' => 'Approved', 'tone' => 'approved']]],
-            'communication' => ['messages' => [['from' => 'Anoma Perera', 'role' => 'Parent · Student A', 'subject' => 'Question about Term 3 preparation', 'time' => 'Today, 09:20', 'unread' => true], ['from' => 'Academic Office', 'role' => 'School administration', 'subject' => 'Marks verification deadline', 'time' => 'Yesterday, 14:12', 'unread' => false], ['from' => 'Mr. Daniel Silva', 'role' => 'Teacher team', 'subject' => 'Shared lesson resource', 'time' => '18 Oct 2026', 'unread' => false]], 'notices' => [['title' => 'Parent-teacher meeting week', 'copy' => 'Meeting slots are open for all Grade 10 families.', 'date' => 'Today', 'tone' => 'purple'], ['title' => 'Staff development session', 'copy' => 'Attendance is required for Friday’s assessment workshop.', 'date' => 'Yesterday', 'tone' => 'green']]],
-            'payslips' => ['payslips' => [['month' => 'October 2026', 'gross' => '₹1,45,000', 'net' => '₹1,28,400', 'status' => 'Available'], ['month' => 'September 2026', 'gross' => '₹1,45,000', 'net' => '₹1,28,400', 'status' => 'Available'], ['month' => 'August 2026', 'gross' => '₹1,45,000', 'net' => '₹1,28,400', 'status' => 'Available']]],
-            'profile' => ['details' => [['label' => 'Full name', 'value' => 'Ms. Anjali Fernando'], ['label' => 'Employee ID', 'value' => 'EMP-0042'], ['label' => 'Department', 'value' => 'Mathematics'], ['label' => 'Designation', 'value' => 'Senior Teacher'], ['label' => 'Work email', 'value' => 'anjali.fernando@northbridge.edu'], ['label' => 'Joining date', 'value' => '06 January 2022']], 'access' => 'Your employee record is managed by HR. Contact HR to request a correction.'],
+            'my-classes' => ['classes' => []], 'student-list' => ['students' => []], 'attendance' => ['selectedClass' => '', 'date' => now()->format('d F Y'), 'summary' => $this->attendanceSummary(), 'students' => []],
+            'homework' => ['assignments' => []], 'lesson-planning' => ['plans' => [], 'syllabus' => []], 'timetable' => ['days' => [], 'slots' => []],
+            'marks-entry' => ['assessment' => '', 'class' => '', 'subjects' => [], 'students' => [], 'max' => 0], 'leave' => ['balance' => '—', 'requests' => []],
+            'communication' => ['messages' => [], 'notices' => []], 'payslips' => ['payslips' => []], 'profile' => ['details' => $this->teacherProfileDetails(), 'access' => 'Your employee record is managed by HR.'],
         ];
     }
 
-    private function portals(): array
+    private function portal(string $role, ?Student $student, array $parentData): array
     {
-        return [
-            'parent' => [
-                'portalLabel' => 'Parent Portal',
-                'portalDescription' => 'A simple view of your child’s school day.',
-                'eyebrow' => 'Family space',
-                'name' => 'Anoma Perera',
-                'greeting' => 'Welcome back',
-                'welcomeCopy' => 'Stay connected with Student A’s school day.',
-                'initials' => 'AP',
-                'accent' => 'purple',
-                'child' => ['name' => 'Student A', 'class' => 'Class 10 – Section A', 'initials' => 'SA'],
-                'stats' => [
-                    ['value' => '96%', 'label' => 'Attendance', 'hint' => 'This academic year', 'icon' => 'chart', 'tone' => 'purple'],
-                    ['value' => '₹5,000', 'label' => 'Fees due', 'hint' => 'Due 31 Oct 2026', 'icon' => 'calculator', 'tone' => 'orange'],
-                    ['value' => '4', 'label' => 'Homework', 'hint' => 'Needs attention', 'icon' => 'book', 'tone' => 'blue'],
-                    ['value' => 'A', 'label' => 'Latest grade', 'hint' => 'Term 2 results', 'icon' => 'graduation', 'tone' => 'green'],
-                ],
-                'quickAccess' => [
-                    ['label' => 'Fees', 'hint' => 'View balance', 'icon' => 'calculator'],
-                    ['label' => 'Results', 'hint' => 'Latest report', 'icon' => 'graduation'],
-                    ['label' => 'Bus', 'hint' => 'Route 04', 'icon' => 'branch'],
-                    ['label' => 'Leave', 'hint' => 'Request leave', 'icon' => 'calendar'],
-                    ['label' => 'Notices', 'hint' => '3 new updates', 'icon' => 'bell'],
-                    ['label' => 'Store', 'hint' => 'School essentials', 'icon' => 'store'],
-                ],
-                'activity' => [
-                    ['title' => 'Term 2 report card published', 'copy' => 'Student A received an A grade in the latest assessment.', 'time' => 'Today, 09:42', 'icon' => 'graduation', 'tone' => 'purple'],
-                    ['title' => 'Science homework due tomorrow', 'copy' => 'Build a simple model and upload a photo before 5:00 PM.', 'time' => 'Yesterday, 16:10', 'icon' => 'book', 'tone' => 'blue'],
-                    ['title' => 'Bus route reminder', 'copy' => 'Route 04 pickup is scheduled for 07:10 tomorrow morning.', 'time' => '18 Oct 2026', 'icon' => 'branch', 'tone' => 'green'],
-                ],
-                'nav' => [
-                    ['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'],
-                    ['label' => 'Activity', 'icon' => 'chart', 'screen' => 'attendance'],
-                    ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'communication'],
-                    ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile'],
-                ],
-                'screenNav' => [
-                    ['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard'],
-                    ['label' => 'Child profile', 'icon' => 'student', 'screen' => 'child-profile'],
-                    ['label' => 'Attendance', 'icon' => 'chart', 'screen' => 'attendance'],
-                    ['label' => 'Fees', 'icon' => 'calculator', 'screen' => 'fees'],
-                    ['label' => 'Examination', 'icon' => 'graduation', 'screen' => 'examination'],
-                    ['label' => 'Homework', 'icon' => 'book', 'screen' => 'homework'],
-                    ['label' => 'Transport', 'icon' => 'branch', 'screen' => 'transport'],
-                    ['label' => 'Leave', 'icon' => 'calendar', 'screen' => 'leave'],
-                    ['label' => 'Communication', 'icon' => 'bell', 'screen' => 'communication'],
-                    ['label' => 'Marketplace', 'icon' => 'store', 'screen' => 'marketplace'],
-                    ['label' => 'Profile', 'icon' => 'settings', 'screen' => 'profile'],
-                ],
+        $user = auth()->user();
+        $school = $student?->school ?: $this->workspace->current();
+        $name = $user?->name ?: '—';
+        $initials = $this->initials($name);
+        $record = $this->studentRecord($student, $school);
+        $studentName = $record['name'];
+        $studentInitials = $this->initials($studentName);
+        $schoolName = $school->name ?: 'School workspace';
+
+        return match ($role) {
+            'parent' => $this->portalConfig('Parent Portal', 'Family space', $name, $initials, 'purple', 'Stay connected with the selected child.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->parentStats($parentData), $this->parentNav(), $schoolName),
+            'student' => $this->portalConfig('Student Portal', 'Learner space', $studentName, $studentInitials, 'blue', 'Your classes, learning and school updates in one place.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->studentStats($parentData), $this->studentNav(), $schoolName),
+            'teacher' => $this->portalConfig('Teacher Portal', 'Teaching space', $name, $initials, 'green', 'Plan lessons, support learners and stay on top of today.', ['name' => $name, 'class' => '—', 'initials' => $initials], $this->teacherStats(), $this->teacherNav(), $schoolName),
+            'principal' => $this->portalConfig('Principal Portal', 'Leadership space', $name, $initials, 'purple', 'Monitor school performance, attendance and outcomes.', ['name' => $name, 'class' => 'School leadership', 'initials' => $initials], $this->leadershipStats($school), $this->genericNav('principal'), $schoolName),
+            'accountant' => $this->portalConfig('Accountant Portal', 'Finance space', $name, $initials, 'orange', 'Manage collections, invoices and financial reporting.', ['name' => $name, 'class' => 'Finance team', 'initials' => $initials], $this->accountantStats($school), $this->genericNav('accountant'), $schoolName),
+            'hr' => $this->portalConfig('HR Portal', 'People space', $name, $initials, 'blue', 'Manage employee records, leave and payroll workflows.', ['name' => $name, 'class' => 'People operations', 'initials' => $initials], $this->hrStats($school), $this->genericNav('hr'), $schoolName),
+            default => [],
+        };
+    }
+
+    private function portalConfig(string $label, string $eyebrow, string $name, string $initials, string $accent, string $copy, array $child, array $stats, array $nav, string $school): array
+    {
+        $quickAccess = $label === 'Parent Portal' ? [
+            ['label' => 'Fees', 'hint' => 'Invoices and receipts', 'icon' => 'calculator'],
+            ['label' => 'Results', 'hint' => 'Marks and report cards', 'icon' => 'graduation'],
+            ['label' => 'Bus', 'hint' => 'Authorized transport', 'icon' => 'branch'],
+            ['label' => 'Leave', 'hint' => 'Requests and approvals', 'icon' => 'calendar'],
+            ['label' => 'Notices', 'hint' => 'School announcements', 'icon' => 'bell'],
+            ['label' => 'Store', 'hint' => 'Approved catalogue', 'icon' => 'store'],
+        ] : [];
+        $learning = $nav['cards'] ?? match ($label) {
+            'Student Portal' => [
+                ['label' => 'Homework', 'hint' => 'Assignments and submissions', 'icon' => 'book', 'tone' => 'blue'],
+                ['label' => 'Courses', 'hint' => 'Lessons and progress', 'icon' => 'graduation', 'tone' => 'purple'],
+                ['label' => 'Exams', 'hint' => 'Schedules and results', 'icon' => 'report', 'tone' => 'orange'],
+                ['label' => 'Library', 'hint' => 'Books and reservations', 'icon' => 'book', 'tone' => 'green'],
             ],
-            'student' => [
-                'portalLabel' => 'Student Portal',
-                'portalDescription' => 'Your classes, learning and school updates in one place.',
-                'eyebrow' => 'Learner space',
-                'name' => 'Student A',
-                'greeting' => 'Welcome back',
-                'welcomeCopy' => 'Ready to learn?',
-                'initials' => 'SA',
-                'accent' => 'blue',
-                'child' => ['name' => 'Student A', 'class' => 'Class 10 – Section A', 'initials' => 'SA'],
-                'stats' => [
-                    ['value' => '96%', 'label' => 'Attendance', 'hint' => 'Great consistency', 'icon' => 'chart', 'tone' => 'purple'],
-                    ['value' => '4', 'label' => 'Homework', 'hint' => 'Due this week', 'icon' => 'book', 'tone' => 'blue'],
-                    ['value' => 'A', 'label' => 'Latest grade', 'hint' => 'Term 2 results', 'icon' => 'graduation', 'tone' => 'green'],
-                ],
-                'classes' => [
-                    ['subject' => 'Mathematics', 'time' => '9:00 AM', 'teacher' => 'Mr. Daniel', 'room' => 'Room B-204', 'icon' => 'chart', 'tone' => 'purple'],
-                    ['subject' => 'Science', 'time' => '10:00 AM', 'teacher' => 'Ms. Perera', 'room' => 'Lab 2', 'icon' => 'report', 'tone' => 'green'],
-                    ['subject' => 'English', 'time' => '11:00 AM', 'teacher' => 'Mrs. Silva', 'room' => 'Room B-204', 'icon' => 'book', 'tone' => 'blue'],
-                ],
-                'learning' => [
-                    ['label' => 'Homework', 'hint' => '4 due this week', 'icon' => 'book', 'tone' => 'purple'],
-                    ['label' => 'Courses', 'hint' => '6 active courses', 'icon' => 'graduation', 'tone' => 'blue'],
-                    ['label' => 'Exams', 'hint' => 'Next exam in 12 days', 'icon' => 'calendar', 'tone' => 'orange'],
-                    ['label' => 'Library', 'hint' => '2 books issued', 'icon' => 'store', 'tone' => 'green'],
-                ],
-                'nav' => [
-                    ['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'],
-                    ['label' => 'Classes', 'icon' => 'calendar', 'screen' => 'timetable'],
-                    ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'notifications'],
-                    ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile'],
-                ],
-                'screenNav' => [
-                    ['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard'],
-                    ['label' => 'Timetable', 'icon' => 'calendar', 'screen' => 'timetable'],
-                    ['label' => 'Homework', 'icon' => 'book', 'screen' => 'homework'],
-                    ['label' => 'Assignment submission', 'icon' => 'upload', 'screen' => 'assignment-submission'],
-                    ['label' => 'Courses', 'icon' => 'graduation', 'screen' => 'courses'],
-                    ['label' => 'Study materials', 'icon' => 'report', 'screen' => 'study-materials'],
-                    ['label' => 'Online examination', 'icon' => 'clock', 'screen' => 'online-examination'],
-                    ['label' => 'Results', 'icon' => 'chart', 'screen' => 'results'],
-                    ['label' => 'Library', 'icon' => 'book', 'screen' => 'library'],
-                    ['label' => 'Calendar', 'icon' => 'calendar', 'screen' => 'calendar'],
-                    ['label' => 'Notifications', 'icon' => 'bell', 'screen' => 'notifications'],
-                    ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile'],
-                ],
+            'Teacher Portal' => [
+                ['label' => 'Attendance', 'hint' => 'Mark class attendance', 'icon' => 'check', 'tone' => 'green'],
+                ['label' => 'Homework', 'hint' => 'Review submissions', 'icon' => 'book', 'tone' => 'blue'],
+                ['label' => 'Timetable', 'hint' => 'View teaching schedule', 'icon' => 'calendar', 'tone' => 'purple'],
+                ['label' => 'Marks entry', 'hint' => 'Enter and verify marks', 'icon' => 'report', 'tone' => 'orange'],
             ],
-            'teacher' => [
-                'portalLabel' => 'Teacher Portal',
-                'portalDescription' => 'Plan lessons, support learners and stay on top of today.',
-                'eyebrow' => 'Teaching space',
-                'name' => 'Ms. Anjali Fernando',
-                'greeting' => 'Good morning',
-                'welcomeCopy' => 'Your classes are ready for today.',
-                'initials' => 'AF',
-                'accent' => 'green',
-                'child' => ['name' => 'Ms. Anjali Fernando', 'class' => 'Mathematics · Grade 10', 'initials' => 'AF'],
-                'stats' => [
-                    ['value' => '5', 'label' => 'Classes today', 'hint' => 'First class at 9:00 AM', 'icon' => 'calendar', 'tone' => 'purple'],
-                    ['value' => '168', 'label' => 'Students', 'hint' => 'Across 5 sections', 'icon' => 'users', 'tone' => 'blue'],
-                    ['value' => '12', 'label' => 'Pending tasks', 'hint' => 'Marks and homework', 'icon' => 'report', 'tone' => 'orange'],
-                    ['value' => '3', 'label' => 'New messages', 'hint' => 'Since yesterday', 'icon' => 'bell', 'tone' => 'green'],
-                ],
-                'classes' => [
-                    ['subject' => 'Mathematics', 'time' => '9:00 AM', 'teacher' => 'Class 10-A', 'room' => 'Room B-204', 'icon' => 'chart', 'tone' => 'purple'],
-                    ['subject' => 'Mathematics', 'time' => '10:00 AM', 'teacher' => 'Class 10-B', 'room' => 'Room B-205', 'icon' => 'chart', 'tone' => 'blue'],
-                    ['subject' => 'Mathematics', 'time' => '1:00 PM', 'teacher' => 'Class 9-A', 'room' => 'Room B-103', 'icon' => 'chart', 'tone' => 'green'],
-                ],
-                'learning' => [
-                    ['label' => 'Attendance', 'hint' => 'Mark today’s classes', 'icon' => 'check', 'tone' => 'purple'],
-                    ['label' => 'Homework', 'hint' => 'Review 8 submissions', 'icon' => 'book', 'tone' => 'blue'],
-                    ['label' => 'Marks', 'hint' => '12 entries pending', 'icon' => 'report', 'tone' => 'orange'],
-                    ['label' => 'Messages', 'hint' => '3 unread messages', 'icon' => 'bell', 'tone' => 'green'],
-                ],
-                'nav' => [
-                    ['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'],
-                    ['label' => 'Classes', 'icon' => 'calendar', 'screen' => 'timetable'],
-                    ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'communication'],
-                    ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile'],
-                ],
-                'screenNav' => [
-                    ['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard'],
-                    ['label' => 'My classes', 'icon' => 'school', 'screen' => 'my-classes'],
-                    ['label' => 'Student list', 'icon' => 'student', 'screen' => 'student-list'],
-                    ['label' => 'Attendance', 'icon' => 'check', 'screen' => 'attendance'],
-                    ['label' => 'Homework', 'icon' => 'book', 'screen' => 'homework'],
-                    ['label' => 'Lesson planning', 'icon' => 'calendar', 'screen' => 'lesson-planning'],
-                    ['label' => 'Timetable', 'icon' => 'calendar', 'screen' => 'timetable'],
-                    ['label' => 'Marks entry', 'icon' => 'report', 'screen' => 'marks-entry'],
-                    ['label' => 'Leave', 'icon' => 'calendar', 'screen' => 'leave'],
-                    ['label' => 'Communication', 'icon' => 'bell', 'screen' => 'communication'],
-                    ['label' => 'Payslips', 'icon' => 'calculator', 'screen' => 'payslips'],
-                    ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile'],
-                ],
+            'Principal Portal' => [
+                ['label' => 'Academics', 'hint' => 'Review school setup', 'icon' => 'graduation', 'tone' => 'purple'],
+                ['label' => 'Attendance', 'hint' => 'Monitor daily trends', 'icon' => 'check', 'tone' => 'green'],
+                ['label' => 'Examinations', 'hint' => 'Review outcomes', 'icon' => 'report', 'tone' => 'orange'],
+                ['label' => 'Reports', 'hint' => 'Open school reports', 'icon' => 'chart', 'tone' => 'blue'],
             ],
-        ];
+            'Accountant Portal' => [
+                ['label' => 'Collections', 'hint' => 'Review fee payments', 'icon' => 'check', 'tone' => 'green'],
+                ['label' => 'Invoices', 'hint' => 'Manage fee invoices', 'icon' => 'calculator', 'tone' => 'orange'],
+                ['label' => 'Reports', 'hint' => 'View financial reports', 'icon' => 'chart', 'tone' => 'purple'],
+                ['label' => 'Reconciliation', 'hint' => 'Match bank activity', 'icon' => 'report', 'tone' => 'blue'],
+            ],
+            'HR Portal' => [
+                ['label' => 'Employees', 'hint' => 'Manage employee records', 'icon' => 'users', 'tone' => 'blue'],
+                ['label' => 'Leave', 'hint' => 'Review leave workflows', 'icon' => 'calendar', 'tone' => 'orange'],
+                ['label' => 'Payroll', 'hint' => 'Run salary workflows', 'icon' => 'calculator', 'tone' => 'purple'],
+                ['label' => 'Reports', 'hint' => 'Open people reports', 'icon' => 'chart', 'tone' => 'green'],
+            ],
+            default => [],
+        };
+
+        return ['portalLabel' => $label, 'portalDescription' => $copy, 'eyebrow' => $eyebrow, 'name' => $name, 'greeting' => 'Welcome', 'welcomeCopy' => $copy, 'initials' => $initials, 'accent' => $accent, 'child' => $child, 'stats' => $stats, 'classes' => [], 'learning' => $learning, 'activity' => [], 'quickAccess' => $quickAccess, 'nav' => $nav['nav'], 'screenNav' => $nav['screenNav'], 'homeRoute' => $nav['homeRoute'] ?? null, 'profileRoute' => $nav['profileRoute'] ?? null, 'screenRoutes' => $nav['screenRoutes'] ?? [], 'quickRoute' => $nav['quickRoute'] ?? null, 'quickLabel' => $nav['quickLabel'] ?? null, 'school' => $school];
+    }
+
+    private function genericNav(string $role): array
+    {
+        $config = [
+            'principal' => ['home' => 'principal.portal', 'profile' => 'principal.portal', 'quick' => 'school-admin.academics.index', 'quickLabel' => 'Open academics', 'items' => [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard', 'href' => route('principal.portal')], ['label' => 'Academics', 'icon' => 'graduation', 'screen' => 'academics', 'href' => route('school-admin.academics.index')], ['label' => 'Attendance', 'icon' => 'check', 'screen' => 'attendance', 'href' => route('school-admin.attendance.index')], ['label' => 'Examinations', 'icon' => 'report', 'screen' => 'examinations', 'href' => route('school-admin.examinations.index')], ['label' => 'Reports', 'icon' => 'chart', 'screen' => 'reports', 'href' => route('school-admin.operations.index', ['module' => 'reports'])]]],
+            'accountant' => ['home' => 'accountant.portal', 'profile' => 'accountant.portal', 'quick' => 'school-admin.finance.index', 'quickLabel' => 'Open fee management', 'items' => [['label' => 'Dashboard', 'icon' => 'calculator', 'screen' => 'dashboard', 'href' => route('accountant.portal')], ['label' => 'Fees', 'icon' => 'calculator', 'screen' => 'fees', 'href' => route('school-admin.finance.index')], ['label' => 'Collection', 'icon' => 'check', 'screen' => 'collection', 'href' => route('school-admin.finance.screen', ['screen' => 'collection'])], ['label' => 'Reports', 'icon' => 'chart', 'screen' => 'reports', 'href' => route('school-admin.finance.screen', ['screen' => 'reports'])], ['label' => 'Reconciliation', 'icon' => 'report', 'screen' => 'reconciliation', 'href' => route('school-admin.finance.screen', ['screen' => 'reconciliation'])]]],
+            'hr' => ['home' => 'hr.portal', 'profile' => 'hr.portal', 'quick' => 'school-admin.operations.index', 'quickParams' => ['module' => 'hr'], 'quickLabel' => 'Open employee records', 'items' => [['label' => 'Dashboard', 'icon' => 'users', 'screen' => 'dashboard', 'href' => route('hr.portal')], ['label' => 'Employees', 'icon' => 'users', 'screen' => 'employees', 'href' => route('school-admin.operations.index', ['module' => 'hr'])], ['label' => 'Leave', 'icon' => 'calendar', 'screen' => 'leave', 'href' => route('school-admin.operations.screen', ['module' => 'hr', 'screen' => 'leave'])], ['label' => 'Payroll', 'icon' => 'calculator', 'screen' => 'payroll', 'href' => route('school-admin.operations.index', ['module' => 'payroll'])], ['label' => 'Reports', 'icon' => 'chart', 'screen' => 'reports', 'href' => route('school-admin.operations.screen', ['module' => 'reports', 'screen' => 'hr-payroll'])]]],
+        ][$role];
+
+        $cards = collect($config['items'])
+            ->reject(fn (array $item): bool => $item['screen'] === 'dashboard')
+            ->take(4)
+            ->values()
+            ->map(fn (array $item, int $index): array => [
+                'label' => $item['label'],
+                'hint' => match ($role) {
+                    'principal' => ['Review academic setup', 'Monitor daily trends', 'Review outcomes', 'Open school reports'][$index] ?? 'Open workspace',
+                    'accountant' => ['Review fee payments', 'Manage fee invoices', 'View financial reports', 'Match bank activity'][$index] ?? 'Open workspace',
+                    'hr' => ['Manage employee records', 'Review leave workflows', 'Run salary workflows', 'Open people reports'][$index] ?? 'Open workspace',
+                    default => 'Open workspace',
+                },
+                'icon' => $item['icon'],
+                'tone' => ['purple', 'green', 'orange', 'blue'][$index] ?? 'blue',
+                'href' => $item['href'],
+            ])
+            ->all();
+
+        return ['nav' => array_slice($config['items'], 0, 4), 'screenNav' => $config['items'], 'cards' => $cards, 'homeRoute' => route($config['home']), 'profileRoute' => route($config['profile']), 'quickRoute' => route($config['quick'], $config['quickParams'] ?? []), 'quickLabel' => $config['quickLabel']];
+    }
+
+    private function leadershipStats($school): array
+    {
+        try {
+            $students = $school->exists ? $school->students()->count() : 0;
+            $attendance = $school->exists ? $school->attendanceRecords()->whereDate('attendance_date', today()) : null;
+            $attendanceTotal = $attendance?->count() ?? 0;
+            $present = $attendance?->whereIn('status', ['present', 'late'])->count() ?? 0;
+
+            return [['value' => (string) $students, 'label' => 'Students', 'hint' => 'Current school roster', 'icon' => 'student', 'tone' => 'purple'], ['value' => $attendanceTotal ? round(($present / $attendanceTotal) * 100).'%' : '—', 'label' => 'Attendance today', 'hint' => 'Recorded attendance', 'icon' => 'check', 'tone' => 'green'], ['value' => (string) ($school->exists ? $school->academicClasses()->count() : 0), 'label' => 'Classes', 'hint' => 'Academic setup', 'icon' => 'school', 'tone' => 'blue'], ['value' => (string) ($school->exists ? $school->admissionApplications()->count() : 0), 'label' => 'Applications', 'hint' => 'Admission pipeline', 'icon' => 'report', 'tone' => 'orange']];
+        } catch (Throwable) {
+            return $this->zeroPortalStats(['Students', 'Attendance today', 'Classes', 'Applications']);
+        }
+    }
+
+    private function accountantStats($school): array
+    {
+        try {
+            $summary = $school->exists ? $school->feeInvoices()
+                ->selectRaw('COUNT(*) as invoice_count, COALESCE(SUM(amount_paid), 0) as collected, COALESCE(SUM(CASE WHEN total > amount_paid THEN total - amount_paid ELSE 0 END), 0) as outstanding')
+                ->first() : null;
+            $overdue = $school->exists ? $school->feeInvoices()->where('status', 'overdue')->count() : 0;
+            $currency = $school->currency ?: '₹';
+
+            return [['value' => (string) ($summary?->invoice_count ?? 0), 'label' => 'Invoices', 'hint' => 'Recorded fee invoices', 'icon' => 'calculator', 'tone' => 'purple'], ['value' => $currency.number_format((float) ($summary?->collected ?? 0), 2), 'label' => 'Collected', 'hint' => 'Recorded payments', 'icon' => 'check', 'tone' => 'green'], ['value' => $currency.number_format((float) ($summary?->outstanding ?? 0), 2), 'label' => 'Outstanding', 'hint' => 'Current balances', 'icon' => 'report', 'tone' => 'orange'], ['value' => (string) $overdue, 'label' => 'Overdue', 'hint' => 'Needs review', 'icon' => 'warning', 'tone' => 'blue']];
+        } catch (Throwable) {
+            return $this->zeroPortalStats(['Invoices', 'Collected', 'Outstanding', 'Overdue']);
+        }
+    }
+
+    private function hrStats($school): array
+    {
+        return [['value' => (string) ($school->staff_count ?? 0), 'label' => 'Employees', 'hint' => 'School staff records', 'icon' => 'users', 'tone' => 'purple'], ['value' => '0', 'label' => 'Open leave', 'hint' => 'No leave records', 'icon' => 'calendar', 'tone' => 'orange'], ['value' => '0', 'label' => 'Payroll run', 'hint' => 'No payroll records', 'icon' => 'calculator', 'tone' => 'green'], ['value' => '0', 'label' => 'Recruitment', 'hint' => 'No open requisitions', 'icon' => 'report', 'tone' => 'blue']];
+    }
+
+    private function zeroPortalStats(array $labels): array
+    {
+        return collect($labels)->map(fn ($label, $index) => ['value' => '0', 'label' => $label, 'hint' => 'No records available', 'icon' => ['report', 'check', 'school', 'users'][$index] ?? 'report', 'tone' => ['purple', 'green', 'blue', 'orange'][$index] ?? 'blue'])->all();
+    }
+
+    private function parentStats(array $data): array
+    {
+        return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => $data['fees']['summary'][0]['value'], 'label' => 'Fees due', 'hint' => 'Current balance', 'icon' => 'calculator', 'tone' => 'orange'], ['value' => (string) collect($data['homework']['assignments'] ?? [])->where('status', 'Pending')->count(), 'label' => 'Homework', 'hint' => 'Assignments to complete', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
+    }
+
+    private function studentStats(array $data): array
+    {
+        return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => (string) collect($data['homework']['assignments'] ?? [])->where('status', 'Pending')->count(), 'label' => 'Homework', 'hint' => 'Assignments to complete', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
+    }
+
+    private function teacherStats(): array
+    {
+        return [['value' => '0', 'label' => 'Classes today', 'hint' => 'No timetable records', 'icon' => 'calendar', 'tone' => 'purple'], ['value' => '0', 'label' => 'Students', 'hint' => 'No assigned students', 'icon' => 'users', 'tone' => 'blue'], ['value' => '0', 'label' => 'Pending tasks', 'hint' => 'No pending tasks', 'icon' => 'report', 'tone' => 'orange'], ['value' => '0', 'label' => 'New messages', 'hint' => 'No unread messages', 'icon' => 'bell', 'tone' => 'green']];
+    }
+
+    private function parentNav(): array
+    {
+        $screenNav = [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard']];
+        foreach (self::parentScreens() as $screen) {
+            $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->parentScreensMeta()[$screen]['icon'], 'screen' => $screen];
+        }
+
+        return ['nav' => [['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'], ['label' => 'Activity', 'icon' => 'chart', 'screen' => 'attendance'], ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'communication'], ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile']], 'screenNav' => $screenNav];
+    }
+
+    private function studentNav(): array
+    {
+        $screenNav = [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard']];
+        foreach (self::studentScreens() as $screen) {
+            $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->studentScreenMeta()[$screen]['icon'], 'screen' => $screen];
+        }
+
+        return ['nav' => [['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'], ['label' => 'Classes', 'icon' => 'calendar', 'screen' => 'timetable'], ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'notifications'], ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile']], 'screenNav' => $screenNav];
+    }
+
+    private function teacherNav(): array
+    {
+        $screenNav = [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard']];
+        foreach (self::teacherScreens() as $screen) {
+            $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->teacherScreenMeta()[$screen]['icon'], 'screen' => $screen];
+        }
+
+        return ['nav' => [['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'], ['label' => 'Classes', 'icon' => 'calendar', 'screen' => 'timetable'], ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'communication'], ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile']], 'screenNav' => $screenNav];
+    }
+
+    private function studentRecord(?Student $student, $school): array
+    {
+        return ['name' => $student?->full_name ?: '—', 'admission' => $student?->admission_number ?: '—', 'class' => $student?->class_name ?: '—', 'section' => $student?->section ?: '—', 'roll' => $student?->roll_number ?: '—', 'academicYear' => $student?->academicYear?->name ?: '—', 'status' => $student?->status ? ucfirst($student->status) : '—', 'dateOfBirth' => optional($student?->date_of_birth)->format('d F Y') ?: '—', 'gender' => $student?->gender ?: '—', 'bloodGroup' => $student?->blood_group ?: '—', 'admissionDate' => optional($student?->admission_date)->format('d F Y') ?: '—', 'school' => $school?->name ?: '—', 'branch' => $student?->branch?->name ?: '—', 'classTeacher' => '—', 'guardian' => $student?->guardian_name ?: '—'];
+    }
+
+    private function studentProfileDetails(?Student $student): array
+    {
+        $record = $this->studentRecord($student, $student?->school ?: $this->workspace->current());
+
+        return [['label' => 'Full name', 'value' => $record['name']], ['label' => 'Admission number', 'value' => $record['admission']], ['label' => 'Class and section', 'value' => $record['class'].' · Section '.$record['section']], ['label' => 'Roll number', 'value' => $record['roll']], ['label' => 'Academic year', 'value' => $record['academicYear']], ['label' => 'Account status', 'value' => $record['status']]];
+    }
+
+    private function profileContact(): array
+    {
+        $user = auth()->user();
+
+        return [['label' => 'Full name', 'value' => $user?->name ?: '—'], ['label' => 'Email address', 'value' => $user?->email ?: '—']];
+    }
+
+    private function teacherProfileDetails(): array
+    {
+        $user = auth()->user();
+
+        return [['label' => 'Full name', 'value' => $user?->name ?: '—'], ['label' => 'Work email', 'value' => $user?->email ?: '—'], ['label' => 'Role', 'value' => $user?->role ? ucfirst($user->role) : '—']];
+    }
+
+    private function zeroSummary(string $label, string $icon): array
+    {
+        return [['value' => '0', 'label' => 'To submit', 'hint' => 'No '.$label.' records', 'tone' => 'orange', 'icon' => $icon], ['value' => '0', 'label' => 'Completed', 'hint' => 'No records', 'tone' => 'green', 'icon' => 'check'], ['value' => '—', 'label' => 'On-time rate', 'hint' => 'No records', 'tone' => 'purple', 'icon' => 'chart']];
+    }
+
+    private function attendanceSummary(): array
+    {
+        return [['value' => '0', 'label' => 'Present', 'tone' => 'green'], ['value' => '0', 'label' => 'Absent', 'tone' => 'danger'], ['value' => '0', 'label' => 'Leave', 'tone' => 'orange']];
+    }
+
+    private function initials(string $name): string
+    {
+        return Str::of($name)->trim()->explode(' ')->filter()->take(2)->map(fn ($part) => Str::upper(Str::substr($part, 0, 1)))->implode('') ?: '—';
     }
 }

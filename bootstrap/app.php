@@ -1,5 +1,13 @@
 <?php
 
+use App\Http\Middleware\AuthenticateAccessToken;
+use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\EnsureSubscriptionFeature;
+use App\Http\Middleware\EnsureTenantMembershipMiddleware;
+use App\Http\Middleware\EnsureVendorAccess;
+use App\Http\Middleware\ResolveTenantMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,7 +20,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->appendToGroup('web', EnsureActiveAccount::class);
+        $middleware->alias([
+            'vendor.access' => EnsureVendorAccess::class,
+            'role' => EnsureRole::class,
+            'tenant.resolve' => ResolveTenantMiddleware::class,
+            'tenant.member' => EnsureTenantMembershipMiddleware::class,
+            'auth.token' => AuthenticateAccessToken::class,
+            'permission' => EnsurePermission::class,
+            'subscription.feature' => EnsureSubscriptionFeature::class,
+            'subscription.limit' => EnsureSubscriptionFeature::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

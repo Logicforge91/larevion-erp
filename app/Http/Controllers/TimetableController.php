@@ -2,99 +2,97 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\School;
+use App\Models\Classroom;
+use App\Models\Period;
+use App\Models\TeacherAvailability;
+use App\Models\Timetable;
+use App\Models\TimetableEntry;
+use App\Services\TimetableService;
 use App\Support\SchoolAdminNavigation;
+use App\Support\SchoolWorkspace;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class TimetableController extends Controller
 {
-    public function __construct(private readonly SchoolAdminNavigation $navigation)
+    public function __construct(
+        private readonly SchoolAdminNavigation $navigation,
+        private readonly SchoolWorkspace $workspace,
+    ) {}
+
+    public function index(Request $request, TimetableService $timetables): View
     {
+        return $this->render('class', $request, $timetables);
     }
 
-    public function index(): View
+    public function class(Request $request, TimetableService $timetables): View
     {
-        return $this->render();
+        return $this->render('class', $request, $timetables);
     }
 
-    public function class(): View
+    public function teacher(Request $request, TimetableService $timetables): View
     {
-        return $this->render();
+        return $this->render('teacher', $request, $timetables);
     }
 
-    private function render(): View
+    public function substitution(Request $request, TimetableService $timetables): View
     {
+        return $this->render('substitution', $request, $timetables);
+    }
+
+    private function render(string $screen, Request $request, TimetableService $timetables): View
+    {
+        $school = $this->workspace->current();
+        $branchId = $request->integer('branch_id') ?: null;
+        abort_if($branchId && ! $school->branches()->whereKey($branchId)->exists(), 404);
+        $years = $school->exists ? $school->academicYears()->orderByDesc('is_current')->orderByDesc('starts_on')->get() : collect();
+        $year = $years->firstWhere('id', $request->integer('academic_year_id')) ?? $years->firstWhere('is_current', true) ?? $years->first();
+        $classes = $school->exists ? $school->academicClasses()->where('academic_year_id', $year?->id)->with('sections:id,academic_class_id,name')->orderBy('name')->get() : collect();
+        $class = $classes->firstWhere('id', $request->integer('class_id')) ?? $classes->first();
+        $sectionId = $request->integer('section_id') ?: null;
+        $teacherId = $screen === 'teacher' ? ($request->integer('teacher_id') ?: auth()->id()) : null;
+        $timetable = $school->exists && $year ? Timetable::query()->where('school_id', $school->id)->where('academic_year_id', $year->id)->whereIn('status', ['draft', 'published'])->when(in_array($screen, ['teacher', 'substitution'], true), fn ($query) => $query->where('status', 'published'), fn ($query) => $query->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', ['draft']))->where('branch_id', $branchId)->orderByDesc('updated_at')->first() : null;
+        $entries = $timetable ? TimetableEntry::query()->where('timetable_id', $timetable->id)->when($teacherId, fn ($query) => $query->where('teacher_id', $teacherId), fn ($query) => $query->where('academic_class_id', $class?->id)->when($sectionId, fn ($sectionQuery) => $sectionQuery->where('section_id', $sectionId)))->with(['period', 'subject', 'teacher:id,name', 'classroom', 'section'])->get() : collect();
+        $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+        $periods = $school->exists ? Period::query()->where('school_id', $school->id)->where(function ($query) use ($branchId): void {
+            $query->whereNull('branch_id')->when($branchId, fn ($branchQuery) => $branchQuery->orWhere('branch_id', $branchId));
+        })->where('is_active', true)->where('is_break', false)->orderBy('period_number')->get() : collect();
+        $timeSlots = $periods->map(function (Period $period) use ($entries, $days): array {
+            $lessons = [];
+            foreach (range(1, count($days)) as $day) {
+                $matchingEntries = $entries->filter(fn (TimetableEntry $item): bool => (int) $item->day_of_week === $day && (int) $item->period_id === (int) $period->id);
+                $lessons[] = $matchingEntries->isNotEmpty()
+                    ? ['subject' => $matchingEntries->map(fn (TimetableEntry $entry): string => ($entry->subject?->name ?? 'Lesson').($entry->section ? ' ('.$entry->section->name.')' : ''))->join(', '), 'teacher' => $matchingEntries->pluck('teacher.name')->filter()->unique()->join(', '), 'room' => $matchingEntries->pluck('classroom.name')->filter()->unique()->join(', '), 'color' => 'blue']
+                    : ['subject' => '', 'teacher' => '', 'room' => '', 'color' => 'empty'];
+            }
+
+            return ['time' => substr($period->starts_at, 0, 5).'–'.substr($period->ends_at, 0, 5), 'period' => 'Period '.$period->period_number, 'lessons' => $lessons];
+        })->all();
+        $availability = $school->exists ? TeacherAvailability::query()->where('school_id', $school->id)->with('teacher:id,name')->get()->groupBy('teacher_id') : collect();
+        $teacherAvailability = $availability->map(function ($records): array {
+            $name = $records->first()?->teacher?->name ?? 'Teacher';
+            $initials = collect(explode(' ', $name))->filter()->take(2)->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->join('');
+
+            return ['name' => $name, 'initials' => $initials, 'availability' => $records->where('is_available', true)->count(), 'rate' => $records->count() > 0 ? (int) round($records->where('is_available', true)->count() / $records->count() * 100).'%' : '—'];
+        })->values()->all();
+        $classrooms = $school->exists ? Classroom::query()->where('school_id', $school->id)->where('is_active', true)->orderBy('name')->get()->map(fn (Classroom $room): array => ['name' => $room->name, 'type' => $room->building ?? 'Classroom', 'capacity' => $room->capacity.' seats', 'status' => 'Available'])->all() : [];
+        $conflicts = $timetable ? collect($timetables->validate($timetable))->map(fn (array $conflict): array => ['time' => 'Schedule', 'title' => str($conflict['type'])->replace('_', ' ')->title()->toString(), 'copy' => $conflict['message'], 'tone' => 'warning'])->all() : [];
+        $teachers = $school->exists ? $school->users()->where('role', 'teacher')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+        $substitutionEntries = $screen === 'substitution' ? $entries->filter(fn (TimetableEntry $entry): bool => $entry->entry_type === 'lesson')->values() : collect();
+        $academicYear = $year?->name ?? 'No academic year configured';
+
         return view('timetable.index', [
-            'school' => new School([
-                'name' => 'Northbridge Academy',
-                'branches_count' => 3,
-                'students_count' => 1240,
-                'staff_count' => 86,
-            ]),
-            'screen' => 'class',
-            'activeSidebarKey' => 'timetable',
+            'school' => $school, 'screen' => $screen, 'activeSidebarKey' => 'timetable', 'selectedTimetable' => $timetable,
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
-            'days' => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-            'timeSlots' => [
-                ['time' => '9:00', 'period' => 'Period 1', 'lessons' => [
-                    ['subject' => 'Math', 'fullSubject' => 'Mathematics', 'teacher' => 'Ms. Anjali Fernando', 'room' => 'Room B-204', 'color' => 'indigo'],
-                    ['subject' => 'English', 'fullSubject' => 'English Language', 'teacher' => 'Mrs. Maya Silva', 'room' => 'Room B-204', 'color' => 'blue'],
-                    ['subject' => 'Science', 'fullSubject' => 'Science', 'teacher' => 'Ms. Priyanka Perera', 'room' => 'Science Lab', 'color' => 'green'],
-                    ['subject' => 'Math', 'fullSubject' => 'Mathematics', 'teacher' => 'Ms. Anjali Fernando', 'room' => 'Room B-204', 'color' => 'indigo'],
-                    ['subject' => 'English', 'fullSubject' => 'English Language', 'teacher' => 'Mrs. Maya Silva', 'room' => 'Room B-204', 'color' => 'blue'],
-                ]],
-                ['time' => '10:00', 'period' => 'Period 2', 'lessons' => [
-                    ['subject' => 'Science', 'fullSubject' => 'Science', 'teacher' => 'Ms. Priyanka Perera', 'room' => 'Science Lab', 'color' => 'green'],
-                    ['subject' => 'Math', 'fullSubject' => 'Mathematics', 'teacher' => 'Ms. Anjali Fernando', 'room' => 'Room B-204', 'color' => 'indigo'],
-                    ['subject' => 'English', 'fullSubject' => 'English Language', 'teacher' => 'Mrs. Maya Silva', 'room' => 'Room B-204', 'color' => 'blue'],
-                    ['subject' => 'Social', 'fullSubject' => 'Social Studies', 'teacher' => 'Mr. Ruwan Jayasuriya', 'room' => 'Room B-204', 'color' => 'orange'],
-                    ['subject' => 'Math', 'fullSubject' => 'Mathematics', 'teacher' => 'Ms. Anjali Fernando', 'room' => 'Room B-204', 'color' => 'indigo'],
-                ]],
-                ['time' => '11:00', 'period' => 'Period 3', 'lessons' => [
-                    ['subject' => 'English', 'fullSubject' => 'English Language', 'teacher' => 'Mrs. Maya Silva', 'room' => 'Room B-204', 'color' => 'blue'],
-                    ['subject' => 'Science', 'fullSubject' => 'Science', 'teacher' => 'Ms. Priyanka Perera', 'room' => 'Science Lab', 'color' => 'green'],
-                    ['subject' => 'Math', 'fullSubject' => 'Mathematics', 'teacher' => 'Ms. Anjali Fernando', 'room' => 'Room B-204', 'color' => 'indigo', 'conflict' => true],
-                    ['subject' => 'English', 'fullSubject' => 'English Language', 'teacher' => 'Mrs. Maya Silva', 'room' => 'Room B-204', 'color' => 'blue'],
-                    ['subject' => 'Science', 'fullSubject' => 'Science', 'teacher' => 'Ms. Priyanka Perera', 'room' => 'Science Lab', 'color' => 'green'],
-                ]],
-                ['time' => '12:00', 'period' => 'Break', 'lessons' => [
-                    ['subject' => 'Lunch', 'fullSubject' => 'Lunch break', 'teacher' => '', 'room' => 'Cafeteria', 'color' => 'lunch', 'break' => true],
-                    ['subject' => 'Lunch', 'fullSubject' => 'Lunch break', 'teacher' => '', 'room' => 'Cafeteria', 'color' => 'lunch', 'break' => true],
-                    ['subject' => 'Lunch', 'fullSubject' => 'Lunch break', 'teacher' => '', 'room' => 'Cafeteria', 'color' => 'lunch', 'break' => true],
-                    ['subject' => 'Lunch', 'fullSubject' => 'Lunch break', 'teacher' => '', 'room' => 'Cafeteria', 'color' => 'lunch', 'break' => true],
-                    ['subject' => 'Lunch', 'fullSubject' => 'Lunch break', 'teacher' => '', 'room' => 'Cafeteria', 'color' => 'lunch', 'break' => true],
-                ]],
-                ['time' => '1:00', 'period' => 'Period 4', 'lessons' => [
-                    ['subject' => 'Social', 'fullSubject' => 'Social Studies', 'teacher' => 'Mr. Ruwan Jayasuriya', 'room' => 'Room B-204', 'color' => 'orange'],
-                    ['subject' => 'Computer', 'fullSubject' => 'Computer Science', 'teacher' => 'Mr. Alex Silva', 'room' => 'Computer Lab', 'color' => 'purple'],
-                    ['subject' => 'Social', 'fullSubject' => 'Social Studies', 'teacher' => 'Mr. Ruwan Jayasuriya', 'room' => 'Room B-204', 'color' => 'orange'],
-                    ['subject' => 'Science', 'fullSubject' => 'Science', 'teacher' => 'Ms. Priyanka Perera', 'room' => 'Science Lab', 'color' => 'green'],
-                    ['subject' => 'Computer', 'fullSubject' => 'Computer Science', 'teacher' => 'Mr. Alex Silva', 'room' => 'Computer Lab', 'color' => 'purple', 'conflict' => true],
-                ]],
-                ['time' => '2:00', 'period' => 'Period 5', 'lessons' => [
-                    ['subject' => 'Computer', 'fullSubject' => 'Computer Science', 'teacher' => 'Mr. Alex Silva', 'room' => 'Computer Lab', 'color' => 'purple'],
-                    ['subject' => 'Sports', 'fullSubject' => 'Physical Education', 'teacher' => 'Mr. Ruwan Dias', 'room' => 'Sports Ground', 'color' => 'teal'],
-                    ['subject' => 'Library', 'fullSubject' => 'Library Studies', 'teacher' => 'Ms. Nadeesha Silva', 'room' => 'Library', 'color' => 'pink'],
-                    ['subject' => 'Art', 'fullSubject' => 'Visual Arts', 'teacher' => 'Ms. Hana Malik', 'room' => 'Art Studio', 'color' => 'rose'],
-                    ['subject' => 'Sports', 'fullSubject' => 'Physical Education', 'teacher' => 'Mr. Ruwan Dias', 'room' => 'Sports Ground', 'color' => 'teal'],
-                ]],
-            ],
-            'teacherAvailability' => [
-                ['name' => 'Ms. Anjali Fernando', 'initials' => 'AF', 'availability' => '32 / 35', 'rate' => '91%', 'tone' => 'good'],
-                ['name' => 'Mrs. Maya Silva', 'initials' => 'MS', 'availability' => '35 / 35', 'rate' => '100%', 'tone' => 'good'],
-                ['name' => 'Ms. Priyanka Perera', 'initials' => 'PP', 'availability' => '34 / 35', 'rate' => '97%', 'tone' => 'good'],
-                ['name' => 'Mr. Alex Silva', 'initials' => 'AS', 'availability' => '28 / 35', 'rate' => '80%', 'tone' => 'watch'],
-            ],
-            'classrooms' => [
-                ['name' => 'Room B-204', 'type' => 'Standard classroom', 'capacity' => '32 seats', 'status' => 'Selected', 'tone' => 'selected'],
-                ['name' => 'Science Lab', 'type' => 'Laboratory', 'capacity' => '28 seats', 'status' => 'Available', 'tone' => 'available'],
-                ['name' => 'Computer Lab', 'type' => 'Specialist room', 'capacity' => '30 seats', 'status' => 'Conflict at 1:00', 'tone' => 'conflict'],
-                ['name' => 'Sports Ground', 'type' => 'Outdoor facility', 'capacity' => '60 students', 'status' => 'Available', 'tone' => 'available'],
-            ],
-            'conflicts' => [
-                ['time' => 'Wed · 11:00', 'title' => 'Teacher availability conflict', 'copy' => 'Ms. Anjali Fernando is unavailable during this period.', 'tone' => 'warning'],
-                ['time' => 'Fri · 1:00', 'title' => 'Classroom conflict', 'copy' => 'Computer Lab is already assigned to Grade 11.', 'tone' => 'danger'],
-            ],
+            'academicYear' => $academicYear,
+            'academicYears' => $years, 'classes' => $classes, 'selectedClass' => $class, 'selectedSectionId' => $sectionId, 'selectedTeacherId' => $teacherId, 'selectedYearId' => $year?->id,
+            'branches' => $school->exists ? $school->branches()->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect(), 'selectedBranchId' => $branchId,
+            'teachers' => $teachers, 'substitutionEntries' => $substitutionEntries,
+            'academicYearOptions' => $years->pluck('name')->all(),
+            'classOptions' => $classes->pluck('name')->all(),
+            'sectionOptions' => $classes->flatMap->sections->pluck('name')->unique()->values()->all(),
+            'days' => $days, 'timeSlots' => $timeSlots, 'teacherAvailability' => $teacherAvailability, 'classrooms' => $classrooms, 'conflicts' => $conflicts,
+            'weekLabel' => now()->startOfWeek()->format('d M').' – '.now()->endOfWeek()->format('d M Y'),
         ]);
     }
 }
