@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\TenantScope;
 use Database\Factories\SchoolFactory;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+#[ScopedBy([TenantScope::class])]
 class School extends Model
 {
     /** @use HasFactory<SchoolFactory> */

@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\School;
 use App\Models\SchoolApproval;
 use App\Models\Student;
-use App\Models\SubscriptionPayment;
 use App\Models\Vendor;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Throwable;
 
@@ -27,6 +27,7 @@ class DashboardController extends Controller
         $activeVendors = 0;
         $monthlyRevenue = Money::fromMinor(0);
         $revenueTrend = [];
+        $hasRevenueData = false;
 
         try {
             $schoolCount = School::query()->count();
@@ -36,17 +37,24 @@ class DashboardController extends Controller
             $pendingApprovals = SchoolApproval::query()->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
             $activeVendors = Vendor::query()->where('status', 'active')->count();
 
-            $monthStart = now()->startOfMonth()->subMonths(5);
-            $paymentsByMonth = SubscriptionPayment::query()
-                ->where('status', 'paid')
-                ->where('created_at', '>=', $monthStart)
-                ->get(['amount', 'created_at'])
-                ->groupBy(fn (SubscriptionPayment $payment): string => $payment->created_at->format('Y-m'))
-                ->map(fn ($payments): int => (int) $payments->sum('amount'));
             $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
-            $maxRevenueMinor = max(1, (int) $months->map(fn ($month): int => $paymentsByMonth->get($month->format('Y-m'), 0))->max());
-            $revenueTrend = $months->map(function ($month) use ($paymentsByMonth, $maxRevenueMinor): array {
-                $amountMinor = (int) $paymentsByMonth->get($month->format('Y-m'), 0);
+            $revenueExpressions = [];
+            $revenueBindings = [];
+            foreach ($months as $index => $month) {
+                $revenueExpressions[] = "COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? THEN amount ELSE 0 END), 0) AS month_{$index}";
+                $revenueBindings[] = $month->toDateTimeString();
+                $revenueBindings[] = $month->copy()->addMonth()->toDateTimeString();
+            }
+            $revenue = DB::table('subscription_payments')
+                ->where('status', 'paid')
+                ->where('created_at', '>=', $months->first())
+                ->where('created_at', '<', $months->last()->copy()->addMonth())
+                ->selectRaw(implode(', ', $revenueExpressions), $revenueBindings)
+                ->first();
+            $monthlyAmounts = $months->keys()->map(fn (int $index): int => (int) ($revenue->{'month_'.$index} ?? 0));
+            $maxRevenueMinor = max(1, (int) $monthlyAmounts->max());
+            $revenueTrend = $months->values()->map(function ($month, int $index) use ($monthlyAmounts, $maxRevenueMinor): array {
+                $amountMinor = $monthlyAmounts->get($index, 0);
 
                 return [
                     'label' => $month->format('M'),
@@ -55,7 +63,8 @@ class DashboardController extends Controller
                     'height' => $amountMinor > 0 ? max(8, (int) round(($amountMinor / $maxRevenueMinor) * 100)) : 0,
                 ];
             })->all();
-            $monthlyRevenue = Money::fromMinor((int) $paymentsByMonth->get(now()->format('Y-m'), 0));
+            $hasRevenueData = (int) $monthlyAmounts->sum() > 0;
+            $monthlyRevenue = Money::fromMinor((int) $monthlyAmounts->last());
         } catch (Throwable) {
             // Keep the dashboard available while the database is unavailable.
         }
@@ -72,6 +81,7 @@ class DashboardController extends Controller
             'monthlyRevenue' => $monthlyRevenue,
             'pendingApprovals' => $pendingApprovals,
             'revenueTrend' => $revenueTrend,
+            'hasRevenueData' => $hasRevenueData,
             'activeDegrees' => $activeDegrees,
             'recentSchools' => $recentSchools,
             'portals' => $this->portals(),

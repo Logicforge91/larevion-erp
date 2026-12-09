@@ -9,9 +9,9 @@
             (() => { try { const saved = localStorage.getItem('larevion-theme'); document.documentElement.dataset.theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (error) { document.documentElement.dataset.theme = 'light'; } })();
         </script>
         @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
+            @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/js/app.js'])
         @else
-            <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
+            <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}</style>
         @endif
     </head>
     <body class="erp-2026 school-admin-portal examination-module">

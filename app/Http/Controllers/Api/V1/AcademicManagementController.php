@@ -34,6 +34,7 @@ class AcademicManagementController extends Controller
             'name' => ['required', 'string', 'max:30', Rule::unique('academic_years')->where('school_id', $school->id)],
             'starts_on' => ['required', 'date'], 'ends_on' => ['required', 'date', 'after:starts_on'], 'is_current' => ['sometimes', 'boolean'],
         ]);
+        abort_if($school->academicYears()->where('starts_on', '<=', $data['ends_on'])->where('ends_on', '>=', $data['starts_on'])->exists(), 422, 'Academic year dates cannot overlap another year for this school.');
         $year = $service->createYear($school, $data);
         $audit->record($school, 'academic_year.created', AcademicYear::class, $year->id);
 
@@ -77,7 +78,15 @@ class AcademicManagementController extends Controller
             'name' => ['required', 'string', 'max:50'], 'starts_on' => ['required', 'date'], 'ends_on' => ['required', 'date', 'after:starts_on'],
         ]);
         $service->assertYearOpen($school, $data['academic_year_id']);
-        $term = $school->academicYears()->findOrFail($data['academic_year_id'])->terms()->create($data + ['school_id' => $school->id]);
+        $year = $school->academicYears()->findOrFail($data['academic_year_id']);
+        abort_unless($data['starts_on'] >= $year->starts_on->toDateString() && $data['ends_on'] <= $year->ends_on->toDateString(), 422, 'Term dates must fall within the selected academic year.');
+        abort_if($year->terms()->where('starts_on', '<=', $data['ends_on'])->where('ends_on', '>=', $data['starts_on'])->exists(), 422, 'Term dates cannot overlap another term in this academic year.');
+        $term = DB::transaction(function () use ($school, $year, $data): AcademicTerm {
+            $lockedYear = $school->academicYears()->lockForUpdate()->findOrFail($year->id);
+            abort_unless($lockedYear->status !== 'closed', 409, 'The academic year is closed.');
+
+            return $lockedYear->terms()->create($data + ['school_id' => $school->id]);
+        });
         $audit->record($school, 'academic_term.created', AcademicTerm::class, $term->id);
 
         return response()->json(['data' => $term], 201);

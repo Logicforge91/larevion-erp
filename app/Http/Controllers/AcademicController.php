@@ -19,8 +19,7 @@ class AcademicController extends Controller
     public function __construct(
         private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
-    ) {
-    }
+    ) {}
 
     public function index(): View
     {
@@ -62,6 +61,7 @@ class AcademicController extends Controller
             'promotionStudents' => $promotionStudents,
             'academicYear' => $academicYear,
             'academicYearOptions' => $years->pluck('name')->values()->all(),
+            'academicYearsForTerms' => $years->where('status', 'open')->map(fn (AcademicYear $year): array => ['id' => $year->id, 'name' => $year->name])->values()->all(),
             'calendarMonth' => ['label' => $calendarMonth->format('F Y'), 'days' => $calendarMonth->daysInMonth, 'year' => $academicYear],
             'academicStats' => [
                 'currentYear' => $academicYear,
@@ -83,7 +83,10 @@ class AcademicController extends Controller
     private function years($years): array
     {
         return $years->map(fn (AcademicYear $year): array => [
+            'id' => $year->id,
             'name' => $year->name,
+            'starts_on' => $year->starts_on?->format('Y-m-d'),
+            'ends_on' => $year->ends_on?->format('Y-m-d'),
             'start' => $year->starts_on?->format('d M Y') ?: '—',
             'end' => $year->ends_on?->format('d M Y') ?: '—',
             'terms' => $year->terms_count.' terms',
@@ -99,6 +102,8 @@ class AcademicController extends Controller
         }
 
         return AcademicTerm::query()->where('school_id', $school->getKey())->with('academicYear:id,name')->orderBy('starts_on')->get()->map(fn (AcademicTerm $term): array => [
+            'id' => $term->id,
+            'academic_year_id' => $term->academic_year_id,
             'name' => $term->name,
             'year' => $term->academicYear?->name ?? '—',
             'start' => $term->starts_on?->format('d M Y') ?: '—',
