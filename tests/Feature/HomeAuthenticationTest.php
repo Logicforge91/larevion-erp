@@ -42,6 +42,17 @@ class HomeAuthenticationTest extends TestCase
             ->assertSee('action="'.route('module.login.store', ['module' => 'vendor']).'"', false);
     }
 
+    public function test_registration_selector_exposes_each_registration_workspace_and_vendor_registration(): void
+    {
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('Register for a workspace')
+            ->assertSee(route('module.register', ['module' => 'platform']), false)
+            ->assertSee(route('module.register', ['module' => 'student']), false)
+            ->assertSee(route('module.register', ['module' => 'parent']), false)
+            ->assertSee(route('vendor.register'), false);
+    }
+
     public function test_vendor_compatibility_login_url_uses_the_locked_vendor_workspace(): void
     {
         $user = User::factory()->create([
