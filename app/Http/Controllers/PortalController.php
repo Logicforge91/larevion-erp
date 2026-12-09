@@ -10,15 +10,17 @@ use Throwable;
 
 class PortalController extends Controller
 {
-    public function __construct(private readonly SchoolWorkspace $workspace)
-    {
-    }
+    public function __construct(private readonly SchoolWorkspace $workspace) {}
 
-    public function parent(): View { return $this->render('parent'); }
+    public function parent(): View
+    {
+        return $this->render('parent');
+    }
 
     public function parentScreen(string $screen): View
     {
         abort_unless(array_key_exists($screen, $this->parentScreensMeta()), 404);
+
         return $this->render('parent', $screen);
     }
 
@@ -27,25 +29,42 @@ class PortalController extends Controller
         return ['child-profile', 'attendance', 'fees', 'examination', 'homework', 'transport', 'leave', 'communication', 'marketplace', 'profile'];
     }
 
-    public function student(): View { return $this->render('student'); }
+    public function student(): View
+    {
+        return $this->render('student');
+    }
 
     public function studentScreen(string $screen): View
     {
         abort_unless(in_array($screen, self::studentScreens(), true), 404);
+
         return $this->render('student', $screen);
     }
 
-    public function teacher(): View { return $this->render('teacher'); }
+    public function teacher(): View
+    {
+        return $this->render('teacher');
+    }
 
-    public function principal(): View { return $this->render('principal'); }
+    public function principal(): View
+    {
+        return $this->render('principal');
+    }
 
-    public function accountant(): View { return $this->render('accountant'); }
+    public function accountant(): View
+    {
+        return $this->render('accountant');
+    }
 
-    public function hr(): View { return $this->render('hr'); }
+    public function hr(): View
+    {
+        return $this->render('hr');
+    }
 
     public function teacherScreen(string $screen): View
     {
         abort_unless(in_array($screen, self::teacherScreens(), true), 404);
+
         return $this->render('teacher', $screen);
     }
 
@@ -93,7 +112,10 @@ class PortalController extends Controller
 
     private function screenMeta(string $role, string $screen): ?array
     {
-        if ($screen === 'dashboard') return ['title' => ucfirst($role).' Portal', 'description' => ''];
+        if ($screen === 'dashboard') {
+            return ['title' => ucfirst($role).' Portal', 'description' => ''];
+        }
+
         return match ($role) {
             'student' => $this->studentScreenMeta()[$screen] ?? null,
             'teacher' => $this->teacherScreenMeta()[$screen] ?? null,
@@ -200,8 +222,13 @@ class PortalController extends Controller
 
     private function screenData(string $role, string $screen, ?Student $student): array
     {
-        if ($screen === 'dashboard') return [];
-        if ($role === 'parent') return $this->parentData($student)[$screen] ?? [];
+        if ($screen === 'dashboard') {
+            return [];
+        }
+        if ($role === 'parent') {
+            return $this->parentData($student)[$screen] ?? [];
+        }
+
         return $role === 'student' ? $this->studentData($student)[$screen] ?? [] : $this->teacherData()[$screen] ?? [];
     }
 
@@ -212,8 +239,8 @@ class PortalController extends Controller
             'assignment-submission' => ['assignment' => ['subject' => '—', 'title' => 'No assignment selected', 'due' => '—', 'instructions' => 'Select an assignment from the homework list to submit work.'], 'files' => []],
             'courses' => ['courses' => []], 'study-materials' => ['filters' => ['All', 'Documents', 'Videos'], 'materials' => []],
             'online-examination' => ['exam' => ['name' => 'No active examination', 'questions' => 0, 'duration' => '—', 'attempts' => 0], 'questions' => []],
-            'results' => ['summary' => [], 'subjects' => [], 'reports' => []], 'library' => ['summary' => [], 'books' => []],
-            'calendar' => ['month' => now()->format('F Y'), 'events' => []], 'notifications' => ['filters' => ['All', 'Unread', 'School', 'Learning'], 'notifications' => []],
+            'results' => ['summary' => [], 'subjects' => [], 'reports' => []], 'library' => ['search' => 'Search by title, author or ISBN', 'summary' => [], 'books' => [], 'issued' => []],
+            'calendar' => ['month' => now()->format('F Y'), 'events' => [], 'holidays' => []], 'notifications' => ['filters' => ['All', 'Unread', 'School', 'Learning'], 'notifications' => []],
             'profile' => ['details' => $this->studentProfileDetails($student), 'access' => 'Your profile is read-only. Contact the school office to request a correction.'],
         ];
     }
@@ -313,6 +340,7 @@ class PortalController extends Controller
             $students = $school->exists ? $school->students()->count() : 0;
             $attendance = $school->exists ? $school->attendanceRecords()->whereDate('attendance_date', today())->get() : collect();
             $present = $attendance->whereIn('status', ['present', 'late'])->count();
+
             return [['value' => (string) $students, 'label' => 'Students', 'hint' => 'Current school roster', 'icon' => 'student', 'tone' => 'purple'], ['value' => $attendance->count() ? round(($present / $attendance->count()) * 100).'%' : '—', 'label' => 'Attendance today', 'hint' => 'Recorded attendance', 'icon' => 'check', 'tone' => 'green'], ['value' => (string) ($school->exists ? $school->academicClasses()->count() : 0), 'label' => 'Classes', 'hint' => 'Academic setup', 'icon' => 'school', 'tone' => 'blue'], ['value' => (string) ($school->exists ? $school->admissionApplications()->count() : 0), 'label' => 'Applications', 'hint' => 'Admission pipeline', 'icon' => 'report', 'tone' => 'orange']];
         } catch (Throwable) {
             return $this->zeroPortalStats(['Students', 'Attendance today', 'Classes', 'Applications']);
@@ -324,6 +352,7 @@ class PortalController extends Controller
         try {
             $invoices = $school->exists ? $school->feeInvoices()->get() : collect();
             $currency = $school->currency ?: '₹';
+
             return [['value' => (string) $invoices->count(), 'label' => 'Invoices', 'hint' => 'Recorded fee invoices', 'icon' => 'calculator', 'tone' => 'purple'], ['value' => $currency.number_format((float) $invoices->sum('amount_paid'), 2), 'label' => 'Collected', 'hint' => 'Recorded payments', 'icon' => 'check', 'tone' => 'green'], ['value' => $currency.number_format((float) $invoices->sum(fn ($invoice) => max(0, (float) $invoice->total - (float) $invoice->amount_paid)), 2), 'label' => 'Outstanding', 'hint' => 'Current balances', 'icon' => 'report', 'tone' => 'orange'], ['value' => (string) $invoices->where('status', 'overdue')->count(), 'label' => 'Overdue', 'hint' => 'Needs review', 'icon' => 'warning', 'tone' => 'blue']];
         } catch (Throwable) {
             return $this->zeroPortalStats(['Invoices', 'Collected', 'Outstanding', 'Overdue']);
@@ -343,12 +372,14 @@ class PortalController extends Controller
     private function parentStats(?Student $student): array
     {
         $data = $this->parentData($student);
+
         return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => $data['fees']['summary'][0]['value'], 'label' => 'Fees due', 'hint' => 'Current balance', 'icon' => 'calculator', 'tone' => 'orange'], ['value' => '0', 'label' => 'Homework', 'hint' => 'No assignments recorded', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
     }
 
     private function studentStats(?Student $student): array
     {
         $data = $this->parentData($student);
+
         return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => '0', 'label' => 'Homework', 'hint' => 'No assignments recorded', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
     }
 
@@ -360,21 +391,30 @@ class PortalController extends Controller
     private function parentNav(): array
     {
         $screenNav = [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard']];
-        foreach (self::parentScreens() as $screen) $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->parentScreensMeta()[$screen]['icon'], 'screen' => $screen];
+        foreach (self::parentScreens() as $screen) {
+            $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->parentScreensMeta()[$screen]['icon'], 'screen' => $screen];
+        }
+
         return ['nav' => [['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'], ['label' => 'Activity', 'icon' => 'chart', 'screen' => 'attendance'], ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'communication'], ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile']], 'screenNav' => $screenNav];
     }
 
     private function studentNav(): array
     {
         $screenNav = [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard']];
-        foreach (self::studentScreens() as $screen) $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->studentScreenMeta()[$screen]['icon'], 'screen' => $screen];
+        foreach (self::studentScreens() as $screen) {
+            $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->studentScreenMeta()[$screen]['icon'], 'screen' => $screen];
+        }
+
         return ['nav' => [['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'], ['label' => 'Classes', 'icon' => 'calendar', 'screen' => 'timetable'], ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'notifications'], ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile']], 'screenNav' => $screenNav];
     }
 
     private function teacherNav(): array
     {
         $screenNav = [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard']];
-        foreach (self::teacherScreens() as $screen) $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->teacherScreenMeta()[$screen]['icon'], 'screen' => $screen];
+        foreach (self::teacherScreens() as $screen) {
+            $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->teacherScreenMeta()[$screen]['icon'], 'screen' => $screen];
+        }
+
         return ['nav' => [['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'], ['label' => 'Classes', 'icon' => 'calendar', 'screen' => 'timetable'], ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'communication'], ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile']], 'screenNav' => $screenNav];
     }
 
@@ -386,18 +426,21 @@ class PortalController extends Controller
     private function studentProfileDetails(?Student $student): array
     {
         $record = $this->studentRecord($student, $student?->school ?: $this->workspace->current());
+
         return [['label' => 'Full name', 'value' => $record['name']], ['label' => 'Admission number', 'value' => $record['admission']], ['label' => 'Class and section', 'value' => $record['class'].' · Section '.$record['section']], ['label' => 'Roll number', 'value' => $record['roll']], ['label' => 'Academic year', 'value' => $record['academicYear']], ['label' => 'Account status', 'value' => $record['status']]];
     }
 
     private function profileContact(): array
     {
         $user = auth()->user();
+
         return [['label' => 'Full name', 'value' => $user?->name ?: '—'], ['label' => 'Email address', 'value' => $user?->email ?: '—']];
     }
 
     private function teacherProfileDetails(): array
     {
         $user = auth()->user();
+
         return [['label' => 'Full name', 'value' => $user?->name ?: '—'], ['label' => 'Work email', 'value' => $user?->email ?: '—'], ['label' => 'Role', 'value' => $user?->role ? ucfirst($user->role) : '—']];
     }
 

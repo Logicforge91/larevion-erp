@@ -18,7 +18,9 @@ class QuestionOptionFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'option_text' => fake()->sentence(3),
+            'sort_order' => 1,
+            'is_correct' => false,
         ];
     }
 }

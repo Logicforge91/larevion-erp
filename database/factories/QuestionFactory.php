@@ -18,7 +18,11 @@ class QuestionFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'question_type' => 'single_choice',
+            'prompt' => fake()->sentence(10),
+            'marks' => 1,
+            'sort_order' => 1,
+            'evaluation_mode' => 'automatic',
         ];
     }
 }

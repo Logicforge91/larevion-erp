@@ -18,7 +18,13 @@ class LessonFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'title' => fake()->sentence(5),
+            'description' => fake()->optional()->paragraph(),
+            'content' => fake()->optional()->paragraphs(2, true),
+            'lesson_type' => 'text',
+            'media_processing_status' => 'ready',
+            'sort_order' => 1,
+            'status' => 'draft',
         ];
     }
 }

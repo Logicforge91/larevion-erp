@@ -1,24 +1,23 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        //
+        $now = now();
+        foreach (DB::table('subscription_plans')->pluck('id') as $planId) {
+            DB::table('plan_features')->updateOrInsert(
+                ['subscription_plan_id' => $planId, 'feature' => 'lms'],
+                ['enabled' => true, 'created_at' => $now, 'updated_at' => $now],
+            );
+        }
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        //
+        DB::table('plan_features')->where('feature', 'lms')->delete();
     }
 };

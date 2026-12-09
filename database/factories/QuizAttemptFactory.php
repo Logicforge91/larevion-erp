@@ -18,7 +18,9 @@ class QuizAttemptFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'attempt_number' => 1,
+            'status' => 'in_progress',
+            'started_at' => now(),
         ];
     }
 }

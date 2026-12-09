@@ -46,6 +46,18 @@ class DatabaseSeeder extends Seeder
         ]);
         $user->update(['school_id' => $school->id, 'role' => 'school_admin']);
 
+        foreach (config('portals.demo_credentials', []) as $role => $credentials) {
+            $demoUser = User::query()->firstOrNew(['email' => $credentials['email']]);
+            $demoUser->forceFill([
+                'name' => ucfirst($role).' Demo',
+                'email_verified_at' => now(),
+                'password' => $credentials['password'],
+                'school_id' => $school->id,
+                'role' => $role,
+                'is_active' => true,
+            ])->save();
+        }
+
         foreach ([
             ['admission_number' => 'ADM-001', 'first_name' => 'Student', 'last_name' => 'A', 'class_name' => '10', 'section' => 'A', 'roll_number' => 1],
             ['admission_number' => 'ADM-002', 'first_name' => 'Student', 'last_name' => 'B', 'class_name' => '10', 'section' => 'B', 'roll_number' => 2],

@@ -18,7 +18,9 @@ class LessonProgressFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'status' => 'not_started',
+            'progress_percent' => 0,
+            'last_accessed_at' => now(),
         ];
     }
 }
