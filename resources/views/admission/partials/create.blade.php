@@ -2,7 +2,11 @@
     <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><strong>New application</strong></div>
     <section class="page-heading admission-page-heading"><div><div class="eyebrow"><i></i> Admission registration</div><h1>Create application</h1><p>Complete the application in five steps. You can save a draft and return to it later.</p></div><div class="heading-actions"><span class="admission-config-note"><svg class="icon icon-sm"><use href="#icon-settings"/></svg> School-configured form</span></div></section>
 
-    <form class="module-card admission-form-card" data-admission-wizard novalidate>
+    <form class="module-card admission-form-card" method="POST" action="{{ route('school-admin.admissions.applications.store') }}" enctype="multipart/form-data" data-admission-wizard novalidate>
+        @csrf
+        @if ($errors->any())
+            <div class="vendor-error-notice" role="alert">Please correct the application fields and try again.</div>
+        @endif
         <div class="admission-form-card__top"><div><h2>Student personal information</h2><p>Fields marked with <strong>*</strong> are required. Your school can show, hide and require fields from Settings.</p></div><span class="admission-draft-status" data-draft-status>Draft not saved</span></div>
         <div class="admission-stepper" role="tablist" aria-label="Application steps">
             @foreach ($formSections as $index => $section)
@@ -39,6 +43,6 @@
             </section>
         @endforeach
 
-        <div class="module-form-actions admission-form-actions"><span data-step-status>Step 1 of {{ count($formSections) }} · Personal information</span><a class="ui-button ui-button--quiet" href="{{ route('school-admin.admissions.index') }}">Cancel</a><button class="ui-button ui-button--outline" type="button" data-step-back disabled>Back</button><button class="ui-button ui-button--outline" type="button" data-save-draft>Save draft</button><button class="ui-button ui-button--primary" type="button" data-step-next>Save &amp; continue</button></div>
+        <div class="module-form-actions admission-form-actions"><span data-step-status>Step 1 of {{ count($formSections) }} · Personal information</span><a class="ui-button ui-button--quiet" href="{{ route('school-admin.admissions.index') }}">Cancel</a><button class="ui-button ui-button--outline" type="button" data-step-back disabled>Back</button><button class="ui-button ui-button--outline" type="submit" name="_action" value="draft" data-save-draft>Save draft</button><button class="ui-button ui-button--primary" type="button" data-step-next>Save &amp; continue</button></div>
     </form>
 </main>

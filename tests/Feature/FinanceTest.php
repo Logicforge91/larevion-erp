@@ -2,12 +2,24 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class FinanceTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
     public function test_finance_workflow_screens_are_route_backed(): void
     {
+        $this->signInAs('school_admin');
+
         $screens = [
             'dashboard' => 'Fee Management',
             'categories' => 'Fee categories',
@@ -37,18 +49,21 @@ class FinanceTest extends TestCase
 
     public function test_finance_screens_expose_the_requested_components(): void
     {
+        $this->signInAs('school_admin');
+
         $this->get('/school-admin/finance/dashboard')
-            ->assertSee('₹32.5L', false)
             ->assertSee('Collection progress', false)
-            ->assertSee('REC-1001', false);
+            ->assertSee('Billed from invoices', false)
+            ->assertSee('No fee transactions', false);
 
         $this->get('/school-admin/finance/categories')
             ->assertSee('Fee name', false)
-            ->assertSee('Description', false);
+            ->assertSee('Description', false)
+            ->assertSee('0 categories', false);
 
         $this->get('/school-admin/finance/structure')
             ->assertSee('Academic fee structures', false)
-            ->assertSee('3 instalments', false);
+            ->assertSee('0 configured structures', false);
 
         $this->get('/school-admin/finance/collection')
             ->assertSee('Student fee balances', false)

@@ -2,16 +2,28 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class SchoolAdminPortalTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
     public function test_the_school_admin_portal_exposes_the_complete_sidebar_navigation(): void
     {
+        $this->signInAs('school_admin');
+
         $response = $this->get('/school-admin');
 
         $response->assertSuccessful();
-        $response->assertSee('School Admin · 3 branches', false);
+        $response->assertSee('School Admin · 1 branches', false);
         $response->assertSee('data-submenu-toggle', false);
         $response->assertSee('school-admin-submenu-dashboard', false);
 
@@ -41,5 +53,10 @@ class SchoolAdminPortalTest extends TestCase
         ] as $label) {
             $response->assertSee($label, false);
         }
+    }
+
+    public function test_guest_cannot_open_the_school_admin_portal(): void
+    {
+        $this->get('/school-admin')->assertRedirect(route('login'));
     }
 }

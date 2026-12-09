@@ -48,7 +48,6 @@
         document.querySelectorAll('[data-student-tab]').forEach((tab) => tab.addEventListener('click', () => activateTab(tab.dataset.studentTab)));
         document.querySelectorAll('[data-student-tab-link]').forEach((link) => link.addEventListener('click', () => activateTab(link.dataset.studentTabLink)));
         document.querySelector('[data-print-student]')?.addEventListener('click', () => window.print());
-        document.querySelector('[data-save-student]')?.addEventListener('click', () => toast('Student profile saved'));
         document.querySelector('[data-edit-student]')?.addEventListener('click', () => toast('Student editing mode enabled'));
     })();
 </script>

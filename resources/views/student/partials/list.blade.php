@@ -1,5 +1,8 @@
 <main class="content school-admin-content student-content" id="main-content" tabindex="-1">
     <div class="student-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><strong>Students</strong></div>
+    @if (session('status'))
+        <div class="vendor-success-notice" role="status">{{ session('status') }}</div>
+    @endif
     <section class="page-heading student-page-heading"><div><div class="eyebrow"><i></i> Student management</div><h1>Students</h1><p>Manage enrolled learners, academic records and family connections from one place.</p></div><div class="heading-actions"><a class="btn btn-primary" href="{{ route('school-admin.students.create') }}"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Add Student</a></div></section>
 
     <section class="module-card student-list-card">

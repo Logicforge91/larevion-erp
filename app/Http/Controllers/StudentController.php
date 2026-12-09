@@ -6,8 +6,15 @@ use App\Models\AuditLog;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\SubjectAllocation;
+use App\Models\User;
+use App\Services\SchoolAdmin\AuditService;
+use App\Services\StudentService;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class StudentController extends Controller
@@ -15,8 +22,7 @@ class StudentController extends Controller
     public function __construct(
         private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
-    ) {
-    }
+    ) {}
 
     public function index(): View
     {
@@ -26,6 +32,54 @@ class StudentController extends Controller
     public function create(): View
     {
         return $this->render('create');
+    }
+
+    public function store(Request $request, StudentService $students, AuditService $audit): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        $actor = $request->user();
+        abort_unless($school->exists && $actor instanceof User, 422, 'Select an active school workspace before registering a student.');
+
+        $data = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'date_of_birth' => ['required', 'date', 'before:today'],
+            'class_name' => [
+                'nullable',
+                'string',
+                'max:50',
+                Rule::exists('academic_classes', 'name')->where(fn ($query) => $query->where('school_id', $school->getKey())->where('is_active', true)),
+            ],
+            'section' => ['nullable', 'string', 'max:30'],
+            'guardian_name' => ['required', 'string', 'max:150'],
+            'guardian_phone' => ['required', 'string', 'max:40'],
+            'guardian_email' => ['nullable', 'email', 'max:150'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $data['academic_year_id'] = $school->academicYears()->where('is_current', true)->value('id');
+        $data['branch_id'] = $school->branches()->where('is_active', true)->value('id');
+        $data['admission_date'] = today()->toDateString();
+        $photoPath = null;
+
+        try {
+            if ($request->hasFile('photo')) {
+                $photoPath = $request->file('photo')->store('students/photos', 'public');
+                $data['photo_path'] = $photoPath;
+            }
+
+            $student = $students->create($school, $data, $actor);
+        } catch (\Throwable $exception) {
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+
+            throw $exception;
+        }
+
+        $audit->record($school, 'student.created', Student::class, $student->getKey(), ['admission_number' => $student->admission_number]);
+
+        return redirect()->route('school-admin.students.index')->with('status', 'Student registered successfully.');
     }
 
     public function show(string $admissionNumber): View
@@ -43,7 +97,8 @@ class StudentController extends Controller
             'activeSidebarKey' => 'students',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'students' => $this->students($school),
-            'classOptions' => $school->exists ? $school->students()->whereNotNull('class_name')->distinct()->orderBy('class_name')->pluck('class_name')->all() : [],
+            'classOptions' => $this->classOptions($school),
+            'sectionOptions' => $this->sectionOptions($school),
             'statusOptions' => $school->exists ? $school->students()->whereNotNull('status')->distinct()->orderBy('status')->pluck('status')->map(fn (string $status): string => ucfirst($status))->all() : [],
         ], $extra));
     }
@@ -69,6 +124,26 @@ class StudentController extends Controller
                 'tone' => $this->statusTone($student->status),
                 'roll_number' => (string) ($student->roll_number ?? '—'),
             ])->all();
+    }
+
+    private function classOptions(School $school): array
+    {
+        if (! $school->exists) {
+            return [];
+        }
+
+        return $school->academicClasses()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+    }
+
+    private function sectionOptions(School $school): array
+    {
+        if (! $school->exists) {
+            return ['A', 'B', 'C'];
+        }
+
+        $sections = $school->academicClasses()->with('sections:id,academic_class_id,name')->get()->flatMap(fn ($class) => $class->sections->pluck('name'))->filter()->unique()->sort()->values()->all();
+
+        return $sections ?: ['A', 'B', 'C'];
     }
 
     private function profile(School $school, string $admissionNumber): array

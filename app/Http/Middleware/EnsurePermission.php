@@ -6,6 +6,10 @@ use App\Models\AdmissionApplication;
 use App\Models\AdmissionEnquiry;
 use App\Models\AttendanceRecord;
 use App\Models\FeeInvoice;
+use App\Models\Payment;
+use App\Models\PaymentReconciliation;
+use App\Models\Refund;
+use App\Models\RefundRequest;
 use App\Models\Student;
 use App\Services\PermissionService;
 use Closure;
@@ -33,6 +37,10 @@ class EnsurePermission
                 'student' => [Student::class, 'students.'],
                 'attendance' => [AttendanceRecord::class, 'attendance.'],
                 'invoice' => [FeeInvoice::class, 'fees.'],
+                'payment' => [Payment::class, 'fees.'],
+                'refundRequest' => [RefundRequest::class, 'fees.'],
+                'refund' => [Refund::class, 'fees.'],
+                'reconciliation' => [PaymentReconciliation::class, 'fees.'],
                 'application' => [AdmissionApplication::class, 'admissions.'],
                 'enquiry' => [AdmissionEnquiry::class, 'admissions.'],
             ];

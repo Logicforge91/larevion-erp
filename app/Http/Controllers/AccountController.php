@@ -19,11 +19,10 @@ class AccountController extends Controller
         $selectedModule = $module ? ($modules[$module] ?? null) : null;
         abort_unless($module === null || is_array($selectedModule), 404);
 
-        return view('auth.login', [
+        return view('auth.index', [
+            'mode' => 'login',
             'modules' => $modules,
-            'registerableModules' => collect(config('portals.modules', []))
-                ->only(config('portals.invitation_roles', []))
-                ->all(),
+            'registrationModules' => $this->registrationModules($modules),
             'module' => $module,
             'selectedModule' => $selectedModule,
         ]);
@@ -31,14 +30,14 @@ class AccountController extends Controller
 
     public function registerForm(?string $module = null): View
     {
-        $modules = collect(config('portals.modules', []))
-            ->only(config('portals.invitation_roles', []))
-            ->all();
+        $modules = config('portals.modules', []);
         $selectedModule = $module ? ($modules[$module] ?? null) : null;
         abort_unless($module === null || is_array($selectedModule), 404);
 
-        return view('auth.register', [
+        return view('auth.index', [
+            'mode' => 'register',
             'modules' => $modules,
+            'registrationModules' => $this->registrationModules($modules),
             'module' => $module,
             'selectedModule' => $selectedModule,
         ]);
@@ -200,5 +199,16 @@ class AccountController extends Controller
         }
 
         return route('dashboard');
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $modules
+     * @return array<string, array<string, mixed>>
+     */
+    private function registrationModules(array $modules): array
+    {
+        return collect($modules)
+            ->only(array_merge(config('portals.invitation_roles', []), ['vendor']))
+            ->all();
     }
 }

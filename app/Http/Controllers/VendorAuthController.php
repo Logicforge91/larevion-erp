@@ -16,7 +16,17 @@ class VendorAuthController extends Controller
 {
     public function registerForm(): View
     {
-        return view('vendor.auth.register');
+        $modules = config('portals.modules', []);
+
+        return view('auth.index', [
+            'mode' => 'register',
+            'modules' => $modules,
+            'registrationModules' => collect($modules)
+                ->only(array_merge(config('portals.invitation_roles', []), ['vendor']))
+                ->all(),
+            'module' => 'vendor',
+            'selectedModule' => $modules['vendor'] ?? null,
+        ]);
     }
 
     public function register(Request $request): RedirectResponse

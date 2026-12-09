@@ -8,30 +8,46 @@ use Throwable;
 
 final class SchoolWorkspace
 {
+    private bool $resolved = false;
+
+    private ?School $cachedSchool = null;
+
     public function current(): School
     {
+        if ($this->resolved) {
+            return $this->cachedSchool;
+        }
+
         $user = Auth::user();
         $school = $user?->school;
 
         if ($school) {
-            return $school->loadCount(['branches', 'students']);
+            return $this->cache($school->loadCount(['branches', 'students']));
         }
 
         try {
             $school = School::query()->first();
 
             if ($school) {
-                return $school->loadCount(['branches', 'students']);
+                return $this->cache($school->loadCount(['branches', 'students']));
             }
         } catch (Throwable) {
             // Public/demo routes remain renderable while the database is offline.
         }
 
-        return new School([
+        return $this->cache(new School([
             'name' => 'School workspace',
             'branches_count' => 0,
             'students_count' => 0,
             'staff_count' => 0,
-        ]);
+        ]));
+    }
+
+    private function cache(School $school): School
+    {
+        $this->resolved = true;
+        $this->cachedSchool = $school;
+
+        return $school;
     }
 }

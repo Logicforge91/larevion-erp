@@ -4,9 +4,12 @@ namespace Database\Seeders;
 
 use App\Models\AcademicYear;
 use App\Models\Branch;
+use App\Models\Guardian;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\StudentGuardian;
 use App\Models\User;
+use App\Models\Vendor;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -46,16 +49,28 @@ class DatabaseSeeder extends Seeder
         ]);
         $user->update(['school_id' => $school->id, 'role' => 'school_admin']);
 
-        foreach (config('portals.demo_credentials', []) as $role => $credentials) {
+        foreach (config('portals.demo_credentials', []) as $moduleKey => $credentials) {
+            $module = config('portals.modules.'.$moduleKey, []);
+            $role = is_array($module) ? ($module['role'] ?? $moduleKey) : $moduleKey;
+            $label = is_array($module) ? ($module['label'] ?? ucfirst($moduleKey)) : ucfirst($moduleKey);
             $demoUser = User::query()->firstOrNew(['email' => $credentials['email']]);
             $demoUser->forceFill([
-                'name' => ucfirst($role).' Demo',
+                'name' => $label.' Demo',
                 'email_verified_at' => now(),
                 'password' => $credentials['password'],
-                'school_id' => $school->id,
+                'school_id' => in_array($role, ['super_admin', 'vendor'], true) ? null : $school->id,
                 'role' => $role,
                 'is_active' => true,
             ])->save();
+
+            if ($role === 'vendor') {
+                Vendor::updateOrCreate(['user_id' => $demoUser->id], [
+                    'business_name' => 'Larevion Demo Supplies',
+                    'slug' => 'larevion-demo-supplies',
+                    'email' => $credentials['email'],
+                    'status' => 'active',
+                ]);
+            }
         }
 
         foreach ([
@@ -69,6 +84,26 @@ class DatabaseSeeder extends Seeder
             Student::updateOrCreate(
                 ['school_id' => $school->id, 'admission_number' => $student['admission_number']],
                 $student + ['branch_id' => $branch->id, 'academic_year_id' => $academicYear->id, 'status' => 'active'],
+            );
+        }
+
+        $demoStudentUser = User::query()->where('email', config('portals.demo_credentials.student.email'))->first();
+        $demoParentUser = User::query()->where('email', config('portals.demo_credentials.parent.email'))->first();
+        $demoStudent = Student::query()->where('school_id', $school->id)->where('admission_number', 'ADM-001')->first();
+
+        if ($demoStudent && $demoStudentUser) {
+            $demoStudent->update(['user_id' => $demoStudentUser->id]);
+        }
+
+        if ($demoStudent && $demoParentUser) {
+            $guardian = Guardian::updateOrCreate(
+                ['school_id' => $school->id, 'user_id' => $demoParentUser->id],
+                ['name' => $demoParentUser->name, 'email' => $demoParentUser->email, 'phone' => '+94 77 000 0000'],
+            );
+
+            StudentGuardian::updateOrCreate(
+                ['school_id' => $school->id, 'student_id' => $demoStudent->id, 'guardian_id' => $guardian->id],
+                ['relationship' => 'Parent', 'is_primary' => true, 'authorized_for_portal' => true, 'receives_academic_notices' => true, 'receives_financial_notices' => true],
             );
         }
     }

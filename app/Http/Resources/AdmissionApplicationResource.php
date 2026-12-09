@@ -28,7 +28,6 @@ class AdmissionApplicationResource extends JsonResource
             'status_history' => $this->whenLoaded('statusHistory', fn () => $this->statusHistory->map(fn ($history): array => $history->only(['id', 'from_status', 'to_status', 'note', 'changed_by', 'created_at']))),
             'fee_transactions' => $this->whenLoaded('feeTransactions', fn () => $this->feeTransactions->map(fn ($transaction): array => $transaction->only(['id', 'receipt_number', 'type', 'amount', 'payment_method', 'reference', 'note', 'processed_at']))),
             'form_data' => $this->form_data ?? [],
-            'fee_transactions' => $this->whenLoaded('feeTransactions', fn () => $this->feeTransactions->map(fn ($transaction): array => $transaction->only(['id', 'receipt_number', 'type', 'amount', 'payment_method', 'reference', 'note', 'processed_at']))),
         ];
     }
 }

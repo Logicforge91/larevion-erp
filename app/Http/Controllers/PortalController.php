@@ -70,19 +70,21 @@ class PortalController extends Controller
 
     private function render(string $role, string $screen = 'dashboard'): View
     {
-        $student = $this->selectedStudent();
-        $portals = $this->portals($student);
-        abort_unless(isset($portals[$role]), 404);
+        $requiresStudent = in_array($role, ['parent', 'student'], true);
+        $student = $requiresStudent ? $this->selectedStudent() : null;
+        $parentData = $requiresStudent ? $this->parentData($student) : [];
+        $portal = $this->portal($role, $student, $parentData);
+        abort_unless($portal !== [], 404);
 
         return view('portal.index', [
             'role' => $role,
             'screen' => $screen,
-            'portal' => $portals[$role],
+            'portal' => $portal,
             'parentScreen' => $screen === 'dashboard' ? null : $this->parentScreensMeta()[$screen] ?? null,
             'parentScreens' => $this->parentScreensMeta(),
-            'parentData' => $this->parentData($student),
+            'parentData' => $parentData,
             'screenMeta' => $this->screenMeta($role, $screen),
-            'screenData' => $this->screenData($role, $screen, $student),
+            'screenData' => $this->screenData($role, $screen, $student, $parentData),
         ]);
     }
 
@@ -220,13 +222,13 @@ class PortalController extends Controller
         ];
     }
 
-    private function screenData(string $role, string $screen, ?Student $student): array
+    private function screenData(string $role, string $screen, ?Student $student, array $parentData = []): array
     {
         if ($screen === 'dashboard') {
             return [];
         }
         if ($role === 'parent') {
-            return $this->parentData($student)[$screen] ?? [];
+            return $parentData[$screen] ?? [];
         }
 
         return $role === 'student' ? $this->studentData($student)[$screen] ?? [] : $this->teacherData()[$screen] ?? [];
@@ -255,7 +257,7 @@ class PortalController extends Controller
         ];
     }
 
-    private function portals(?Student $student): array
+    private function portal(string $role, ?Student $student, array $parentData): array
     {
         $user = auth()->user();
         $school = $student?->school ?: $this->workspace->current();
@@ -266,14 +268,15 @@ class PortalController extends Controller
         $studentInitials = $this->initials($studentName);
         $schoolName = $school->name ?: 'School workspace';
 
-        return [
-            'parent' => $this->portalConfig('Parent Portal', 'Family space', $name, $initials, 'purple', 'Stay connected with the selected child.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->parentStats($student), $this->parentNav(), $schoolName),
-            'student' => $this->portalConfig('Student Portal', 'Learner space', $studentName, $studentInitials, 'blue', 'Your classes, learning and school updates in one place.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->studentStats($student), $this->studentNav(), $schoolName),
+        return match ($role) {
+            'parent' => $this->portalConfig('Parent Portal', 'Family space', $name, $initials, 'purple', 'Stay connected with the selected child.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->parentStats($parentData), $this->parentNav(), $schoolName),
+            'student' => $this->portalConfig('Student Portal', 'Learner space', $studentName, $studentInitials, 'blue', 'Your classes, learning and school updates in one place.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->studentStats($parentData), $this->studentNav(), $schoolName),
             'teacher' => $this->portalConfig('Teacher Portal', 'Teaching space', $name, $initials, 'green', 'Plan lessons, support learners and stay on top of today.', ['name' => $name, 'class' => '—', 'initials' => $initials], $this->teacherStats(), $this->teacherNav(), $schoolName),
             'principal' => $this->portalConfig('Principal Portal', 'Leadership space', $name, $initials, 'purple', 'Monitor school performance, attendance and outcomes.', ['name' => $name, 'class' => 'School leadership', 'initials' => $initials], $this->leadershipStats($school), $this->genericNav('principal'), $schoolName),
             'accountant' => $this->portalConfig('Accountant Portal', 'Finance space', $name, $initials, 'orange', 'Manage collections, invoices and financial reporting.', ['name' => $name, 'class' => 'Finance team', 'initials' => $initials], $this->accountantStats($school), $this->genericNav('accountant'), $schoolName),
             'hr' => $this->portalConfig('HR Portal', 'People space', $name, $initials, 'blue', 'Manage employee records, leave and payroll workflows.', ['name' => $name, 'class' => 'People operations', 'initials' => $initials], $this->hrStats($school), $this->genericNav('hr'), $schoolName),
-        ];
+            default => [],
+        };
     }
 
     private function portalConfig(string $label, string $eyebrow, string $name, string $initials, string $accent, string $copy, array $child, array $stats, array $nav, string $school): array
@@ -338,10 +341,11 @@ class PortalController extends Controller
     {
         try {
             $students = $school->exists ? $school->students()->count() : 0;
-            $attendance = $school->exists ? $school->attendanceRecords()->whereDate('attendance_date', today())->get() : collect();
-            $present = $attendance->whereIn('status', ['present', 'late'])->count();
+            $attendance = $school->exists ? $school->attendanceRecords()->whereDate('attendance_date', today()) : null;
+            $attendanceTotal = $attendance?->count() ?? 0;
+            $present = $attendance?->whereIn('status', ['present', 'late'])->count() ?? 0;
 
-            return [['value' => (string) $students, 'label' => 'Students', 'hint' => 'Current school roster', 'icon' => 'student', 'tone' => 'purple'], ['value' => $attendance->count() ? round(($present / $attendance->count()) * 100).'%' : '—', 'label' => 'Attendance today', 'hint' => 'Recorded attendance', 'icon' => 'check', 'tone' => 'green'], ['value' => (string) ($school->exists ? $school->academicClasses()->count() : 0), 'label' => 'Classes', 'hint' => 'Academic setup', 'icon' => 'school', 'tone' => 'blue'], ['value' => (string) ($school->exists ? $school->admissionApplications()->count() : 0), 'label' => 'Applications', 'hint' => 'Admission pipeline', 'icon' => 'report', 'tone' => 'orange']];
+            return [['value' => (string) $students, 'label' => 'Students', 'hint' => 'Current school roster', 'icon' => 'student', 'tone' => 'purple'], ['value' => $attendanceTotal ? round(($present / $attendanceTotal) * 100).'%' : '—', 'label' => 'Attendance today', 'hint' => 'Recorded attendance', 'icon' => 'check', 'tone' => 'green'], ['value' => (string) ($school->exists ? $school->academicClasses()->count() : 0), 'label' => 'Classes', 'hint' => 'Academic setup', 'icon' => 'school', 'tone' => 'blue'], ['value' => (string) ($school->exists ? $school->admissionApplications()->count() : 0), 'label' => 'Applications', 'hint' => 'Admission pipeline', 'icon' => 'report', 'tone' => 'orange']];
         } catch (Throwable) {
             return $this->zeroPortalStats(['Students', 'Attendance today', 'Classes', 'Applications']);
         }
@@ -350,10 +354,13 @@ class PortalController extends Controller
     private function accountantStats($school): array
     {
         try {
-            $invoices = $school->exists ? $school->feeInvoices()->get() : collect();
+            $summary = $school->exists ? $school->feeInvoices()
+                ->selectRaw('COUNT(*) as invoice_count, COALESCE(SUM(amount_paid), 0) as collected, COALESCE(SUM(CASE WHEN total > amount_paid THEN total - amount_paid ELSE 0 END), 0) as outstanding')
+                ->first() : null;
+            $overdue = $school->exists ? $school->feeInvoices()->where('status', 'overdue')->count() : 0;
             $currency = $school->currency ?: '₹';
 
-            return [['value' => (string) $invoices->count(), 'label' => 'Invoices', 'hint' => 'Recorded fee invoices', 'icon' => 'calculator', 'tone' => 'purple'], ['value' => $currency.number_format((float) $invoices->sum('amount_paid'), 2), 'label' => 'Collected', 'hint' => 'Recorded payments', 'icon' => 'check', 'tone' => 'green'], ['value' => $currency.number_format((float) $invoices->sum(fn ($invoice) => max(0, (float) $invoice->total - (float) $invoice->amount_paid)), 2), 'label' => 'Outstanding', 'hint' => 'Current balances', 'icon' => 'report', 'tone' => 'orange'], ['value' => (string) $invoices->where('status', 'overdue')->count(), 'label' => 'Overdue', 'hint' => 'Needs review', 'icon' => 'warning', 'tone' => 'blue']];
+            return [['value' => (string) ($summary?->invoice_count ?? 0), 'label' => 'Invoices', 'hint' => 'Recorded fee invoices', 'icon' => 'calculator', 'tone' => 'purple'], ['value' => $currency.number_format((float) ($summary?->collected ?? 0), 2), 'label' => 'Collected', 'hint' => 'Recorded payments', 'icon' => 'check', 'tone' => 'green'], ['value' => $currency.number_format((float) ($summary?->outstanding ?? 0), 2), 'label' => 'Outstanding', 'hint' => 'Current balances', 'icon' => 'report', 'tone' => 'orange'], ['value' => (string) $overdue, 'label' => 'Overdue', 'hint' => 'Needs review', 'icon' => 'warning', 'tone' => 'blue']];
         } catch (Throwable) {
             return $this->zeroPortalStats(['Invoices', 'Collected', 'Outstanding', 'Overdue']);
         }
@@ -369,17 +376,13 @@ class PortalController extends Controller
         return collect($labels)->map(fn ($label, $index) => ['value' => '0', 'label' => $label, 'hint' => 'No records available', 'icon' => ['report', 'check', 'school', 'users'][$index] ?? 'report', 'tone' => ['purple', 'green', 'blue', 'orange'][$index] ?? 'blue'])->all();
     }
 
-    private function parentStats(?Student $student): array
+    private function parentStats(array $data): array
     {
-        $data = $this->parentData($student);
-
         return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => $data['fees']['summary'][0]['value'], 'label' => 'Fees due', 'hint' => 'Current balance', 'icon' => 'calculator', 'tone' => 'orange'], ['value' => '0', 'label' => 'Homework', 'hint' => 'No assignments recorded', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
     }
 
-    private function studentStats(?Student $student): array
+    private function studentStats(array $data): array
     {
-        $data = $this->parentData($student);
-
         return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => '0', 'label' => 'Homework', 'hint' => 'No assignments recorded', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
     }
 
