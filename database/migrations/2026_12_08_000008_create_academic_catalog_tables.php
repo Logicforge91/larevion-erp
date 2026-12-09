@@ -60,6 +60,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('subject_allocations');
+        Schema::dropIfExists('syllabus_topics');
+        Schema::dropIfExists('curriculums');
         Schema::dropIfExists('subjects');
         Schema::dropIfExists('academic_sections');
         Schema::dropIfExists('academic_classes');

@@ -10,11 +10,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[ScopedBy([TenantScope::class])]
 class TimetableEntry extends Model
 {
-    protected $fillable = ['school_id', 'timetable_id', 'academic_class_id', 'section_id', 'subject_id', 'teacher_id', 'classroom_id', 'period_id', 'day_of_week'];
+    protected $fillable = ['school_id', 'branch_id', 'timetable_id', 'academic_class_id', 'section_id', 'subject_id', 'teacher_id', 'classroom_id', 'period_id', 'day_of_week', 'entry_type', 'notes'];
+
+    protected $attributes = ['entry_type' => 'lesson'];
 
     public function timetable(): BelongsTo
     {
         return $this->belongsTo(Timetable::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
     }
 
     public function academicClass(): BelongsTo
