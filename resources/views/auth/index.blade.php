@@ -5,14 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $mode === 'login' ? 'Sign in' : 'Create account' }} · Larevion ERP</title>
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/js/app.js'])
     @else
-        <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
+        <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}</style>
     @endif
     <style>{!! file_get_contents(resource_path('css/erp-2026.css')) !!}</style>
     <style>
-        body.account-auth{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--canvas)}
-        .account-auth-card{width:min(100%,520px);padding:32px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow-sm)}
+        body.account-auth{min-height:100vh;display:grid;place-items:center;padding:32px;background:radial-gradient(ellipse at 8% 5%,#c7d2fe 0,transparent 34%),radial-gradient(ellipse at 95% 90%,#ccfbf1 0,transparent 31%),#f3f6fc}
+        .account-auth-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(420px,.95fr);width:min(100%,1100px);min-height:690px;overflow:hidden;border:1px solid rgba(255,255,255,.8);border-radius:26px;background:var(--surface);box-shadow:0 34px 100px rgba(30,41,89,.17)}
+        .account-auth-story{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-width:0;overflow:hidden;padding:38px;color:#fff;background:linear-gradient(145deg,#172554 0%,#312e81 52%,#0f766e 130%)}
+        .account-auth-story:before,.account-auth-story:after{position:absolute;z-index:0;border:1px solid rgba(255,255,255,.12);border-radius:50%;content:"";pointer-events:none}
+        .account-auth-story:before{top:-180px;right:-150px;width:460px;height:460px}.account-auth-story:after{right:-60px;bottom:-240px;width:500px;height:500px}
+        .account-auth-story>*{position:relative;z-index:1}
+        .account-auth-story-brand{display:inline-flex;align-items:center;gap:11px;width:max-content;color:#fff;text-decoration:none}
+        .account-auth-story-brand__mark{display:grid;width:42px;height:42px;place-items:center;border:1px solid rgba(255,255,255,.2);border-radius:14px;background:rgba(255,255,255,.12);box-shadow:0 8px 20px rgba(15,23,42,.16)}
+        .account-auth-story-brand strong{display:block;font-size:17px;letter-spacing:-.04em}.account-auth-story-brand small{display:block;margin-top:2px;color:#c7d2fe;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+        .account-auth-story-copy{max-width:440px;margin:50px 0 34px}.account-auth-story-kicker{display:inline-flex;align-items:center;gap:8px;color:#a7f3d0;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}.account-auth-story-kicker i{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 5px rgba(52,211,153,.14)}
+        .account-auth-story h2{max-width:420px;margin:18px 0 13px;color:#fff;font-size:clamp(34px,4vw,48px);line-height:1.04;letter-spacing:-.065em}.account-auth-story-copy>p{max-width:390px;margin:0;color:#cbd5e1;font-size:14px;line-height:1.7}
+        .account-auth-workspace-preview{padding:16px;border:1px solid rgba(255,255,255,.16);border-radius:18px;background:rgba(15,23,42,.24);box-shadow:0 18px 40px rgba(15,23,42,.15);backdrop-filter:blur(12px)}
+        .account-auth-workspace-preview__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 1px 15px;color:#e2e8f0;font-size:10px;font-weight:700}.account-auth-workspace-preview__head span:last-child{display:inline-flex;align-items:center;gap:6px;color:#a7f3d0;font-size:9px}.account-auth-workspace-preview__head i{width:6px;height:6px;border-radius:50%;background:#34d399}
+        .account-auth-workspace-preview__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.account-auth-workspace-preview__grid span{display:flex;align-items:center;gap:9px;min-height:54px;padding:10px;border:1px solid rgba(255,255,255,.11);border-radius:12px;background:rgba(255,255,255,.07);color:#f8fafc;font-size:10px;font-weight:700}.account-auth-workspace-preview__grid i{display:grid;width:29px;height:29px;flex:0 0 auto;place-items:center;border-radius:9px;background:rgba(129,140,248,.22);color:#c7d2fe}.account-auth-workspace-preview__grid span:nth-child(2) i{background:rgba(45,212,191,.18);color:#99f6e4}.account-auth-workspace-preview__grid span:nth-child(3) i{background:rgba(251,191,36,.16);color:#fde68a}.account-auth-workspace-preview__grid span:nth-child(4) i{background:rgba(192,132,252,.18);color:#e9d5ff}
+        .account-auth-story-foot{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:23px;color:#cbd5e1;font-size:10px}.account-auth-story-foot span{display:inline-flex;align-items:center;gap:6px}.account-auth-story-foot .icon{color:#6ee7b7}
+        .account-auth-card{align-self:center;width:100%;max-width:530px;margin:auto;padding:46px 48px;border:0;border-radius:0;background:var(--surface);box-shadow:none}
         .account-auth-card h1{margin:10px 0;color:var(--ink);font-size:26px}
         .account-auth-card p{color:var(--muted);font-size:13px;line-height:1.55}
         .account-auth-form{display:grid;gap:14px;margin-top:22px}
@@ -35,6 +49,8 @@
         .account-auth-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 12px;margin-top:18px}
         .account-auth-link{color:var(--brand-primary);font-size:12px}
         .account-auth-home{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}
+        @media(max-width:800px){body.account-auth{padding:18px}.account-auth-layout{grid-template-columns:1fr;width:min(100%,540px);min-height:0;border-radius:22px}.account-auth-story{display:none}.account-auth-card{padding:34px 30px}}
+        @media(max-width:420px){body.account-auth{padding:10px}.account-auth-layout{border-radius:17px}.account-auth-card{padding:27px 21px}.account-auth-card h1{font-size:23px}}
     </style>
 </head>
 <body class="erp-auth-2026 account-auth">
@@ -66,6 +82,15 @@
         $switchUrl = $isLogin ? route('register') : route('login');
     @endphp
 
+    <div class="account-auth-layout">
+    <aside class="account-auth-story" aria-label="About Larevion ERP">
+        <a class="account-auth-story-brand" href="{{ route('home') }}"><span class="account-auth-story-brand__mark"><svg class="icon"><use href="#icon-school"/></svg></span><span><strong>Larevion</strong><small>School ERP</small></span></a>
+        <div>
+            <div class="account-auth-story-copy"><span class="account-auth-story-kicker"><i></i> One connected school workspace</span><h2>Every role has a place to move work forward.</h2><p>Bring school operations, teaching, learning, families, and approved vendors into a workspace designed around the people who use it.</p></div>
+            <div class="account-auth-workspace-preview" aria-hidden="true"><div class="account-auth-workspace-preview__head"><span>Connected workspaces</span><span><i></i> Ready for your role</span></div><div class="account-auth-workspace-preview__grid"><span><i><svg class="icon icon-sm"><use href="#icon-users"/></svg></i>People & admissions</span><span><i><svg class="icon icon-sm"><use href="#icon-book"/></svg></i>Learning & academics</span><span><i><svg class="icon icon-sm"><use href="#icon-chart"/></svg></i>Finance & operations</span><span><i><svg class="icon icon-sm"><use href="#icon-store"/></svg></i>School marketplace</span></div></div>
+        </div>
+        <div class="account-auth-story-foot"><span><svg class="icon icon-sm"><use href="#icon-shield"/></svg> Role-aware access</span><span><svg class="icon icon-sm"><use href="#icon-check"/></svg> Tenant-scoped workspaces</span></div>
+    </aside>
     <main class="account-auth-card">
         <a class="account-auth-home" href="{{ route('home') }}">← Larevion ERP</a>
         <span class="vendor-eyebrow">{{ $isLogin ? 'Secure workspace access' : 'Workspace onboarding' }}</span>
@@ -143,6 +168,7 @@
             @endif
         </div>
     </main>
+    </div>
 
     <script>
         (() => {
