@@ -18,7 +18,10 @@ class CourseModuleFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'title' => fake()->sentence(3),
+            'description' => fake()->optional()->paragraph(),
+            'sort_order' => 1,
+            'status' => 'draft',
         ];
     }
 }

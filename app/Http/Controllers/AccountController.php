@@ -2,40 +2,135 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use App\Services\InvitationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AccountController extends Controller
 {
-    public function loginForm(): View
+    public function loginForm(?string $module = null): View
     {
-        return view('auth.login');
+        $modules = config('portals.modules', []);
+        $selectedModule = $module ? ($modules[$module] ?? null) : null;
+        abort_unless($module === null || is_array($selectedModule), 404);
+
+        return view('auth.login', [
+            'modules' => $modules,
+            'registerableModules' => collect(config('portals.modules', []))
+                ->only(config('portals.invitation_roles', []))
+                ->all(),
+            'module' => $module,
+            'selectedModule' => $selectedModule,
+        ]);
     }
 
-    public function authenticate(Request $request): RedirectResponse
+    public function registerForm(?string $module = null): View
     {
-        $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
+        $modules = collect(config('portals.modules', []))
+            ->only(config('portals.invitation_roles', []))
+            ->all();
+        $selectedModule = $module ? ($modules[$module] ?? null) : null;
+        abort_unless($module === null || is_array($selectedModule), 404);
 
-        if (! Auth::attempt($credentials + ['is_active' => true], $request->boolean('remember'))) {
+        return view('auth.register', [
+            'modules' => $modules,
+            'module' => $module,
+            'selectedModule' => $selectedModule,
+        ]);
+    }
+
+    public function register(Request $request, InvitationService $invitations, ?string $module = null): RedirectResponse
+    {
+        $hasInvitationToken = filled($request->input('invitation_token'));
+        $registrationModules = collect(config('portals.modules', []))
+            ->only(config('portals.invitation_roles', []))
+            ->all();
+        $allowedModules = $module ? [$module] : array_keys($registrationModules);
+        $data = $request->validate([
+            'module' => ['required', Rule::in($allowedModules)],
+            'invitation_token' => ['nullable', 'string', 'max:255'],
+            'email' => [
+                Rule::requiredIf(! $hasInvitationToken),
+                'nullable',
+                'email',
+                'max:255',
+                Rule::when(! $hasInvitationToken, [Rule::unique('users', 'email')]),
+            ],
+            'name' => ['required', 'string', 'max:150'],
+            'password' => ['required', 'string', 'min:12', 'confirmed'],
+        ]);
+
+        $selectedModule = config('portals.modules.'.$data['module']);
+        $selectedRole = is_array($selectedModule) ? ($selectedModule['role'] ?? null) : null;
+
+        if (! $hasInvitationToken) {
+            if (! in_array($selectedRole, ['student', 'parent'], true)) {
+                throw ValidationException::withMessages(['invitation_token' => 'An invitation token is required for this workspace.']);
+            }
+
+            $user = User::query()->create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'role' => $selectedRole,
+                'is_active' => true,
+            ]);
+            $user->sendEmailVerificationNotification();
+
+            return redirect()->route('module.login', ['module' => $data['module']])->with('status', 'Your account was created. Verify your email before signing in.');
+        }
+
+        $invitationRole = $invitations->roleForToken($data['invitation_token']);
+        if (! $invitationRole) {
+            throw ValidationException::withMessages(['invitation_token' => 'This invitation is invalid or expired.']);
+        }
+
+        if (! is_array($selectedModule) || $invitationRole !== $selectedRole) {
+            throw ValidationException::withMessages(['module' => 'This invitation is for a different workspace.']);
+        }
+
+        $invitations->accept($data['invitation_token'], $data['name'], $data['password']);
+
+        return redirect()->route('module.login', ['module' => $data['module']])->with('status', 'Your account was created. Verify your email before signing in.');
+    }
+
+    public function authenticate(Request $request, ?string $module = null): RedirectResponse
+    {
+        $loginModules = config('portals.modules', []);
+        $allowedModules = $module ? [$module] : array_merge(['auto'], array_keys($loginModules));
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+            'module' => [$module ? 'nullable' : 'required', Rule::in($allowedModules)],
+        ]);
+
+        if (! Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'is_active' => true], $request->boolean('remember'))) {
             return back()->withErrors(['email' => 'These credentials do not match our records.'])->onlyInput('email');
+        }
+
+        $selectedModuleKey = $module ?? $credentials['module'];
+        $selectedModule = config('portals.modules.'.$selectedModuleKey);
+        if ($selectedModuleKey !== 'auto' && (! is_array($selectedModule) || $request->user()->role !== $selectedModule['role'])) {
+            Auth::logout();
+
+            return back()->withErrors(['module' => 'This account does not have access to the selected workspace.'])->withInput();
+        }
+
+        if ($request->user()->role === 'vendor' && ! $request->user()->vendor()->exists()) {
+            Auth::logout();
+
+            return back()->withErrors(['email' => 'This account does not have a vendor workspace.'])->onlyInput('email');
         }
 
         $request->session()->regenerate();
         $request->user()->forceFill(['last_login_at' => now()])->save();
 
-        $destination = match ($request->user()->role) {
-            'vendor' => route('vendor.dashboard'),
-            'school_admin' => route('school-admin.dashboard'),
-            'principal' => route('principal.portal'),
-            'teacher' => route('teacher.portal'),
-            'student' => route('student.portal'),
-            'parent' => route('parent.portal'),
-            'accountant' => route('accountant.portal'),
-            'hr' => route('hr.portal'),
-            default => route('dashboard'),
-        };
+        $destination = $this->destinationForRole($request->user()->role);
 
         $intended = $request->query('intended', $request->session()->pull('url.intended'));
         $intendedPath = is_string($intended) ? parse_url($intended, PHP_URL_PATH) : null;
@@ -94,5 +189,16 @@ class AccountController extends Controller
         }
 
         return false;
+    }
+
+    private function destinationForRole(string $role): string
+    {
+        foreach (config('portals.modules', []) as $module) {
+            if (($module['role'] ?? null) === $role) {
+                return route($module['route']);
+            }
+        }
+
+        return route('dashboard');
     }
 }

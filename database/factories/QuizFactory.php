@@ -18,7 +18,12 @@ class QuizFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'title' => fake()->sentence(4),
+            'description' => fake()->optional()->paragraph(),
+            'status' => 'draft',
+            'attempts_allowed' => 1,
+            'evaluation_policy' => 'immediate',
+            'show_correct_answers' => false,
         ];
     }
 }

@@ -20,15 +20,24 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
     public function invite(Request $request, InvitationService $invitations, PermissionService $permissions): JsonResponse
     {
         abort_unless($permissions->allows($request->user(), 'users.invite'), 403, 'Permission denied.');
-        $data = $request->validate(['email' => ['required', 'email'], 'role' => ['required', 'in:school_admin,principal,teacher,student,parent,accountant,hr']]);
+        $invitableRoles = collect(config('portals.invitation_roles', []))
+            ->map(fn (string $module): ?string => config('portals.modules.'.$module.'.role'))
+            ->filter()
+            ->values()
+            ->all();
+        $data = $request->validate(['email' => ['required', 'email'], 'role' => ['required', Rule::in($invitableRoles)]]);
+        abort_if($data['role'] === 'super_admin' && $request->user()->role !== 'super_admin', 403, 'Only a platform administrator can invite a platform administrator.');
         abort_if($request->user()->role !== 'super_admin' && $data['role'] === 'school_admin', 403, 'Only a platform administrator can invite a school administrator.');
-        $tenantId = app(TenantContext::class)->id() ?? $request->user()->school?->tenant_id;
+        $tenantId = $data['role'] === 'super_admin'
+            ? null
+            : (app(TenantContext::class)->id() ?? $request->user()->school?->tenant_id);
 
         return response()->json(['data' => ['invitation_token' => $invitations->invite($data['email'], $data['role'], $tenantId, $request->user()->id)]], 201);
     }

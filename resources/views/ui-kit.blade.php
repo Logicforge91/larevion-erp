@@ -52,7 +52,7 @@
 
         <div class="ui-kit-shell">
             <header class="ui-kit-header">
-                <a class="ui-kit-brand" href="/" aria-label="Back to Larevion dashboard">
+                <a class="ui-kit-brand" href="{{ route('dashboard') }}" aria-label="Back to Larevion dashboard">
                     <span class="ui-kit-brand__mark"><svg class="ui-icon"><use href="#icon-grid"/></svg></span>
                     <span>Larevion <em>ERP</em></span>
                 </a>
@@ -62,7 +62,7 @@
                         <svg class="ui-icon ui-theme-icon--sun"><use href="#icon-sun"/></svg>
                         <svg class="ui-icon ui-theme-icon--moon"><use href="#icon-moon"/></svg>
                     </button>
-                    <a class="ui-button ui-button--outline" href="/">Back to dashboard</a>
+                    <a class="ui-button ui-button--outline" href="{{ route('dashboard') }}">Back to dashboard</a>
                 </div>
             </header>
 

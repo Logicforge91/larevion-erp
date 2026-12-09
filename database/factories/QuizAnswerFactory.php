@@ -18,7 +18,7 @@ class QuizAnswerFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'evaluation_status' => 'pending',
         ];
     }
 }

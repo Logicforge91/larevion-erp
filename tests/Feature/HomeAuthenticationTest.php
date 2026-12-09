@@ -1,0 +1,258 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Models\Vendor;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+class HomeAuthenticationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_public_home_links_to_the_role_based_authentication_flow(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('One calm workspace for every part of school life.')
+            ->assertSee('Super Admin')
+            ->assertSee('School Admin')
+            ->assertSee(route('module.login', ['module' => 'teacher']), false)
+            ->assertSee(route('register'), false);
+    }
+
+    public function test_shared_login_selector_includes_vendor_workspace(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Vendor')
+            ->assertSee('data-auth-action="'.route('module.login.store', ['module' => 'vendor']).'"', false);
+
+        $this->get(route('module.login', ['module' => 'vendor']))
+            ->assertOk()
+            ->assertSee('Vendor')
+            ->assertSee('action="'.route('module.login.store', ['module' => 'vendor']).'"', false);
+
+        $this->get(route('vendor.login'))
+            ->assertOk()
+            ->assertSee('Vendor')
+            ->assertSee('action="'.route('module.login.store', ['module' => 'vendor']).'"', false);
+    }
+
+    public function test_registration_selector_exposes_each_registration_workspace_and_vendor_registration(): void
+    {
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('Register for a workspace')
+            ->assertSee(route('module.register', ['module' => 'platform']), false)
+            ->assertSee(route('module.register', ['module' => 'student']), false)
+            ->assertSee(route('module.register', ['module' => 'parent']), false)
+            ->assertSee(route('vendor.register'), false);
+    }
+
+    public function test_vendor_compatibility_login_url_uses_the_locked_vendor_workspace(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'vendor',
+            'password' => 'VendorPass123',
+        ]);
+        Vendor::query()->create([
+            'user_id' => $user->id,
+            'business_name' => 'North Star Supplies',
+            'slug' => 'north-star-supplies',
+            'email' => $user->email,
+            'status' => 'active',
+        ]);
+
+        $this->post(route('vendor.login.store'), [
+            'email' => $user->email,
+            'password' => 'VendorPass123',
+        ])->assertRedirect(route('vendor.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_each_web_module_has_a_locked_login_and_registration_route(): void
+    {
+        $this->get(route('module.login', ['module' => 'teacher']))
+            ->assertOk()
+            ->assertSee('Teacher')
+            ->assertSee('name="module" value="teacher"', false)
+            ->assertDontSee('Choose automatically', false)
+            ->assertSee('Change module', false);
+
+        $this->get(route('module.register', ['module' => 'parent']))
+            ->assertOk()
+            ->assertSee('Parent')
+            ->assertSee('name="module" value="parent"', false)
+            ->assertSee('(optional)', false)
+            ->assertDontSee('Change module', false);
+
+        $this->get(route('module.login', ['module' => 'student']))
+            ->assertOk()
+            ->assertSee('Demo credentials')
+            ->assertSee('student.demo@larevion.test')
+            ->assertSee('Student@12345')
+            ->assertSee('value="student.demo@larevion.test"', false)
+            ->assertSee('value="Student@12345"', false)
+            ->assertDontSee('Change module', false);
+    }
+
+    public function test_login_rejects_a_user_from_the_wrong_selected_module(): void
+    {
+        $user = User::factory()->create(['role' => 'teacher', 'password' => 'TeacherPass123']);
+
+        $this->post(route('login.store'), [
+            'module' => 'parent',
+            'email' => $user->email,
+            'password' => 'TeacherPass123',
+        ])->assertRedirect()
+            ->assertSessionHasErrors('module');
+
+        $this->assertGuest();
+    }
+
+    public function test_super_admin_can_sign_in_from_the_platform_module(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'super_admin',
+            'password' => 'PlatformPass123',
+        ]);
+
+        $this->post(route('login.store'), [
+            'module' => 'platform',
+            'email' => $user->email,
+            'password' => 'PlatformPass123',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_super_admin_can_register_with_a_platform_invitation(): void
+    {
+        Notification::fake();
+        $token = 'platform-invitation-token';
+        DB::table('user_invitations')->insert([
+            'email' => 'invited-platform@example.test',
+            'role' => 'super_admin',
+            'token_hash' => hash('sha256', $token),
+            'expires_at' => now()->addDay(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('Super Admin');
+
+        $this->post(route('register.store'), [
+            'module' => 'platform',
+            'invitation_token' => $token,
+            'name' => 'Invited Platform Admin',
+            'password' => 'PlatformPass123',
+            'password_confirmation' => 'PlatformPass123',
+        ])->assertRedirect(route('module.login', ['module' => 'platform']))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'invited-platform@example.test',
+            'role' => 'super_admin',
+        ]);
+        $this->assertGuest();
+    }
+
+    public function test_super_admin_registration_without_an_invitation_is_rejected(): void
+    {
+        $this->post(route('module.register.store', ['module' => 'platform']), [
+            'module' => 'platform',
+            'email' => 'platform-without-invitation@example.test',
+            'name' => 'Platform Admin',
+            'password' => 'PlatformPass123',
+            'password_confirmation' => 'PlatformPass123',
+        ])->assertRedirect()
+            ->assertSessionHasErrors('invitation_token');
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'platform-without-invitation@example.test',
+        ]);
+        $this->assertGuest();
+    }
+
+    public function test_students_and_parents_can_register_without_an_invitation(): void
+    {
+        Notification::fake();
+
+        foreach (['student', 'parent'] as $module) {
+            $email = $module.'-without-invitation@example.test';
+
+            $this->post(route('module.register.store', ['module' => $module]), [
+                'module' => $module,
+                'email' => $email,
+                'name' => ucfirst($module).' Account',
+                'password' => 'PortalPass123',
+                'password_confirmation' => 'PortalPass123',
+            ])->assertRedirect(route('module.login', ['module' => $module]))
+                ->assertSessionHas('status');
+
+            $this->assertDatabaseHas('users', [
+                'email' => $email,
+                'role' => $module,
+            ]);
+            $this->assertGuest();
+        }
+    }
+
+    public function test_non_platform_registration_still_requires_an_invitation_token(): void
+    {
+        $this->post(route('register.store'), [
+            'module' => 'teacher',
+            'email' => 'teacher-without-invitation@example.test',
+            'name' => 'Uninvited Teacher',
+            'password' => 'TeacherPass123',
+            'password_confirmation' => 'TeacherPass123',
+        ])->assertRedirect()
+            ->assertSessionHasErrors('invitation_token');
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'teacher-without-invitation@example.test',
+        ]);
+        $this->assertGuest();
+    }
+
+    public function test_an_invitation_registers_the_selected_module_account(): void
+    {
+        Notification::fake();
+        $token = 'teacher-invitation-token';
+        DB::table('user_invitations')->insert([
+            'email' => 'invited-teacher@example.test',
+            'role' => 'teacher',
+            'token_hash' => hash('sha256', $token),
+            'expires_at' => now()->addDay(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->post(route('register.store'), [
+            'module' => 'teacher',
+            'invitation_token' => $token,
+            'name' => 'Invited Teacher',
+            'password' => 'TeacherPass123',
+            'password_confirmation' => 'TeacherPass123',
+        ])->assertRedirect(route('module.login', ['module' => 'teacher']))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'invited-teacher@example.test',
+            'role' => 'teacher',
+        ]);
+        $this->assertGuest();
+    }
+
+    public function test_dashboard_is_separate_from_the_public_home(): void
+    {
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+    }
+}

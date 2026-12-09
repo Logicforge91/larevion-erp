@@ -142,15 +142,36 @@ return new class extends Migration
             });
         }
 
-        Schema::table('teacher_substitutions', function (Blueprint $table): void {
-            if (! Schema::hasIndex('teacher_substitutions', 'teacher_substitutions_school_index')) {
-                $table->index('school_id', 'teacher_substitutions_school_index');
-            }
-            $table->dropIndex('teacher_substitutions_scope_index');
-            $table->dropForeign(['branch_id']);
-            $table->dropForeign(['approved_by']);
-            $table->dropColumn(['branch_id', 'status', 'approved_by', 'approved_at', 'notes']);
-        });
+        if (Schema::hasTable('teacher_substitutions')) {
+            Schema::table('teacher_substitutions', function (Blueprint $table): void {
+                $hasScopeIndex = Schema::hasIndex('teacher_substitutions', 'teacher_substitutions_scope_index');
+                $hasSchoolIndex = Schema::hasIndex('teacher_substitutions', ['school_id']);
+
+                if ($hasScopeIndex && ! $hasSchoolIndex) {
+                    // The original school foreign key may be using the new composite index.
+                    // Keep a single-column index in place before removing that composite index.
+                    $table->index('school_id', 'teacher_substitutions_school_index');
+                }
+                if ($hasScopeIndex) {
+                    $table->dropIndex('teacher_substitutions_scope_index');
+                }
+                if (Schema::hasForeignKey('teacher_substitutions', 'teacher_substitutions_branch_id_foreign')) {
+                    $table->dropForeign('teacher_substitutions_branch_id_foreign');
+                }
+                if (Schema::hasForeignKey('teacher_substitutions', 'teacher_substitutions_approved_by_foreign')) {
+                    $table->dropForeign('teacher_substitutions_approved_by_foreign');
+                }
+
+                $columns = array_values(array_filter(
+                    ['branch_id', 'status', 'approved_by', 'approved_at', 'notes'],
+                    fn (string $column): bool => Schema::hasColumn('teacher_substitutions', $column),
+                ));
+
+                if ($columns !== []) {
+                    $table->dropColumn($columns);
+                }
+            });
+        }
 
         Schema::table('teacher_availability', function (Blueprint $table): void {
             $table->dropIndex('teacher_availability_branch_scope_index');

@@ -11,6 +11,7 @@ use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Notifications\LoginOtpNotification;
+use App\Notifications\UserInvitationNotification;
 use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,6 +51,25 @@ class AuthenticationManagementTest extends TestCase
         $user = User::factory()->create(['email' => 'mfa@example.test', 'password' => 'SafePass12345', 'mfa_enabled' => true]);
         $this->postJson('/api/v1/auth/login', ['login' => $user->email, 'password' => 'SafePass12345'])->assertStatus(202);
         Notification::assertSentOnDemand(LoginOtpNotification::class);
+    }
+
+    public function test_super_admin_can_invite_another_super_admin(): void
+    {
+        Notification::fake();
+        $platformAdmin = User::factory()->create(['role' => 'super_admin']);
+
+        $response = $this->actingAs($platformAdmin)->postJson('/api/v1/auth/invitations', [
+            'email' => 'new-platform-admin@example.test',
+            'role' => 'super_admin',
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('user_invitations', [
+            'email' => 'new-platform-admin@example.test',
+            'role' => 'super_admin',
+            'tenant_id' => null,
+        ]);
+        $this->assertNotEmpty($response->json('data.invitation_token'));
+        Notification::assertSentOnDemand(UserInvitationNotification::class);
     }
 
     public function test_school_admin_can_create_roles_and_grant_permissions(): void
