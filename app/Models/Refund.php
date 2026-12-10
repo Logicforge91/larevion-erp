@@ -14,7 +14,7 @@ class Refund extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['school_id', 'payment_id', 'refund_request_id', 'refund_number', 'amount_minor', 'currency', 'provider', 'provider_refund_id', 'status', 'processed_by', 'processed_at', 'failure_message', 'metadata'];
+    protected $fillable = ['school_id', 'payment_id', 'refund_request_id', 'marketplace_order_id', 'order_return_id', 'order_item_id', 'refund_number', 'amount_minor', 'currency', 'provider', 'provider_refund_id', 'status', 'processed_by', 'processed_at', 'failure_message', 'metadata'];
 
     protected function casts(): array
     {
@@ -26,6 +26,12 @@ class Refund extends Model
     public function payment(): BelongsTo { return $this->belongsTo(Payment::class); }
 
     public function request(): BelongsTo { return $this->belongsTo(RefundRequest::class, 'refund_request_id'); }
+
+    public function marketplaceOrder(): BelongsTo { return $this->belongsTo(Order::class, 'marketplace_order_id'); }
+
+    public function orderReturn(): BelongsTo { return $this->belongsTo(OrderReturn::class, 'order_return_id'); }
+
+    public function orderItem(): BelongsTo { return $this->belongsTo(OrderItem::class, 'order_item_id'); }
 
     public function amount(): string { return Money::fromMinor((int) $this->amount_minor); }
 }

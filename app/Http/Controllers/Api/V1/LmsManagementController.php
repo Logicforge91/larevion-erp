@@ -8,6 +8,7 @@ use App\Models\School;
 use App\Services\CourseService;
 use App\Services\LearningProgressService;
 use App\Services\LessonService;
+use App\Services\QuestionBankService;
 use App\Services\QuizService;
 use App\Services\TenantService;
 use App\Support\TenantContext;
@@ -97,6 +98,46 @@ class LmsManagementController extends Controller
         return response()->json(['data' => $progress->forCourse($this->school($request), $request->user(), $id)]);
     }
 
+    public function questionBanks(Request $request, QuestionBankService $questionBanks): JsonResponse
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => [Rule::in(['draft', 'active', 'archived'])],
+            'subject_id' => ['nullable', 'integer'],
+            'per_page' => ['nullable', 'integer', 'between:10,100'],
+        ]);
+
+        return response()->json(['data' => $questionBanks->paginateForViewer($this->school($request), $request->user(), $filters)]);
+    }
+
+    public function storeQuestionBank(Request $request, QuestionBankService $questionBanks): JsonResponse
+    {
+        $school = $this->school($request);
+        $data = $request->validate(array_merge([
+            'subject_id' => ['nullable', 'integer', Rule::exists('subjects', 'id')->where('school_id', $school->getKey())],
+            'academic_class_id' => ['nullable', 'integer', Rule::exists('academic_classes', 'id')->where('school_id', $school->getKey())],
+            'name' => ['required', 'string', 'max:200'],
+            'code' => ['required', 'string', 'max:60', Rule::unique('question_banks', 'code')->where('school_id', $school->getKey())],
+            'description' => ['nullable', 'string', 'max:20000'],
+            'status' => [Rule::in(['draft', 'active', 'archived'])],
+            'metadata' => ['nullable', 'array'],
+        ], $this->questionBankQuestionRules()));
+
+        return response()->json(['data' => $questionBanks->create($school, $request->user(), $data)], 201);
+    }
+
+    public function showQuestionBank(Request $request, int $id, QuestionBankService $questionBanks): JsonResponse
+    {
+        return response()->json(['data' => $questionBanks->findForViewer($this->school($request), $request->user(), $id)]);
+    }
+
+    public function addQuestionBankQuestions(Request $request, int $id, QuestionBankService $questionBanks): JsonResponse
+    {
+        $data = $request->validate($this->questionBankQuestionRules());
+
+        return response()->json(['data' => $questionBanks->addQuestions($this->school($request), $request->user(), $id, $data)], 201);
+    }
+
     public function quizzes(Request $request, QuizService $quizzes): JsonResponse
     {
         $filters = $request->validate([
@@ -115,12 +156,14 @@ class LmsManagementController extends Controller
             'attempts_allowed' => ['nullable', 'integer', 'min:1', 'max:20'], 'time_limit_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
             'pass_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'], 'evaluation_policy' => [Rule::in(['immediate', 'manual'])],
             'show_correct_answers' => ['sometimes', 'boolean'], 'reveal_answers_at' => ['nullable', 'date'], 'metadata' => ['nullable', 'array'],
-            'questions' => ['required', 'array', 'min:1'], 'questions.*.question_type' => [Rule::in(['single_choice', 'multiple_choice', 'true_false', 'short_answer', 'essay'])],
+            'questions' => ['nullable', 'array', 'min:1'], 'questions.*.question_type' => [Rule::in(['single_choice', 'multiple_choice', 'true_false', 'short_answer', 'essay'])],
             'questions.*.prompt' => ['required', 'string', 'max:10000'], 'questions.*.marks' => ['nullable', 'numeric', 'gt:0'],
             'questions.*.sort_order' => ['nullable', 'integer', 'min:1'], 'questions.*.evaluation_mode' => [Rule::in(['automatic', 'manual'])],
             'questions.*.answer_key' => ['nullable', 'array'], 'questions.*.options' => ['nullable', 'array'],
             'questions.*.options.*.option_text' => ['required', 'string', 'max:2000'], 'questions.*.options.*.sort_order' => ['nullable', 'integer', 'min:1'],
             'questions.*.options.*.is_correct' => ['sometimes', 'boolean'],
+            'question_bank_question_ids' => ['nullable', 'array', 'min:1'],
+            'question_bank_question_ids.*' => ['integer', 'distinct'],
         ]);
 
         return response()->json(['data' => $quizzes->create($this->school($request), $request->user(), $data)], 201);
@@ -183,5 +226,25 @@ class LmsManagementController extends Controller
         abort_unless($tenant->schools()->count() === 1, 409, 'This user must have a school assigned for LMS management.');
 
         return $tenant->schools()->firstOrFail();
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function questionBankQuestionRules(): array
+    {
+        return [
+            'questions' => ['required', 'array', 'min:1'],
+            'questions.*.question_type' => [Rule::in(['single_choice', 'multiple_choice', 'true_false', 'short_answer', 'essay'])],
+            'questions.*.prompt' => ['required', 'string', 'max:10000'],
+            'questions.*.marks' => ['nullable', 'numeric', 'gt:0'],
+            'questions.*.sort_order' => ['nullable', 'integer', 'min:1'],
+            'questions.*.evaluation_mode' => [Rule::in(['automatic', 'manual'])],
+            'questions.*.answer_key' => ['nullable', 'array'],
+            'questions.*.options' => ['nullable', 'array'],
+            'questions.*.options.*.option_text' => ['required', 'string', 'max:2000'],
+            'questions.*.options.*.sort_order' => ['nullable', 'integer', 'min:1'],
+            'questions.*.options.*.is_correct' => ['sometimes', 'boolean'],
+        ];
     }
 }

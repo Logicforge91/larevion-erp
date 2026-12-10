@@ -10,6 +10,7 @@ use App\Models\VendorOrderItem;
 use App\Models\VendorProduct;
 use App\Models\VendorProductSchoolMapping;
 use App\Models\VendorSchoolAssignment;
+use App\Services\PlatformAuditService;
 use App\Support\Money;
 use App\Support\VendorNavigation;
 use Illuminate\Http\RedirectResponse;
@@ -108,7 +109,7 @@ class VendorController extends Controller
         $vendor = $request->attributes->get('vendor');
         $data = $request->validate(['school_id' => ['required', 'integer', 'exists:schools,id']]);
         $school = School::withoutGlobalScope(TenantScope::class)->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
-        $assignment = VendorSchoolAssignment::query()->firstOrCreate(
+        $assignment = VendorSchoolAssignment::withoutGlobalScope(TenantScope::class)->firstOrCreate(
             ['vendor_id' => $vendor->getKey(), 'school_id' => $school->getKey()],
             ['status' => 'pending'],
         );
@@ -133,10 +134,10 @@ class VendorController extends Controller
 
         $product = $vendor->products()->whereKey($data['vendor_product_id'])->firstOrFail();
         $school = School::withoutGlobalScope(TenantScope::class)->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
-        abort_unless($vendor->schoolAssignments()->where('school_id', $school->getKey())->where('status', 'active')->exists(), 422, 'The vendor must have an approved school assignment before mapping products.');
+        abort_unless($vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->where('school_id', $school->getKey())->where('status', 'active')->exists(), 422, 'The vendor must have an approved school assignment before mapping products.');
 
         if (! empty($data['branch_id'])) {
-            abort_unless($school->branches()->whereKey($data['branch_id'])->exists(), 422, 'The selected branch does not belong to this school.');
+            abort_unless($school->branches()->withoutGlobalScope(TenantScope::class)->whereKey($data['branch_id'])->exists(), 422, 'The selected branch does not belong to this school.');
         }
 
         $classEligibility = collect(preg_split('/\s*,\s*/', (string) ($data['class_eligibility'] ?? ''), -1, PREG_SPLIT_NO_EMPTY))
@@ -146,7 +147,7 @@ class VendorController extends Controller
             ->values()
             ->all();
 
-        VendorProductSchoolMapping::query()->updateOrCreate(
+        VendorProductSchoolMapping::withoutGlobalScope(TenantScope::class)->updateOrCreate(
             [
                 'vendor_product_id' => $product->getKey(),
                 'school_id' => $school->getKey(),
@@ -163,20 +164,24 @@ class VendorController extends Controller
         return back()->with('status', 'Product added to the school catalogue.');
     }
 
-    public function approveSchoolAssignment(Request $request, VendorSchoolAssignment $assignment): RedirectResponse
+    public function approveSchoolAssignment(Request $request, string $assignment, PlatformAuditService $audit): RedirectResponse
     {
         abort_unless($request->user()?->role === 'super_admin', 403);
+        $assignment = VendorSchoolAssignment::withoutGlobalScope(TenantScope::class)->findOrFail($assignment);
         abort_unless($assignment->status === 'pending', 422, 'Only pending school assignments can be approved.');
         $assignment->update(['status' => 'active', 'approved_by' => $request->user()->getKey(), 'approved_at' => now()]);
+        $audit->record($request, 'platform.vendor_school_assignment.approved', $assignment);
 
         return back()->with('status', 'Vendor school assignment approved.');
     }
 
-    public function rejectSchoolAssignment(Request $request, VendorSchoolAssignment $assignment): RedirectResponse
+    public function rejectSchoolAssignment(Request $request, string $assignment, PlatformAuditService $audit): RedirectResponse
     {
         abort_unless($request->user()?->role === 'super_admin', 403);
+        $assignment = VendorSchoolAssignment::withoutGlobalScope(TenantScope::class)->findOrFail($assignment);
         abort_unless($assignment->status === 'pending', 422, 'Only pending school assignments can be rejected.');
         $assignment->update(['status' => 'rejected', 'approved_by' => $request->user()->getKey(), 'approved_at' => null]);
+        $audit->record($request, 'platform.vendor_school_assignment.rejected', $assignment);
 
         return back()->with('status', 'Vendor school assignment rejected.');
     }
@@ -242,7 +247,7 @@ class VendorController extends Controller
         $config = $this->catalog()[$module];
 
         return view('vendor.index', [
-            'vendor' => ['name' => $vendor->business_name, 'initials' => collect(explode(' ', $vendor->business_name))->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode(''), 'schools' => $vendor->schoolAssignments()->where('status', 'active')->count(), 'products' => $vendor->products()->count()],
+            'vendor' => ['name' => $vendor->business_name, 'initials' => collect(explode(' ', $vendor->business_name))->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode(''), 'schools' => $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->count(), 'products' => $vendor->products()->count()],
             'module' => $module,
             'screen' => $screen,
             'moduleConfig' => $config,
@@ -252,8 +257,8 @@ class VendorController extends Controller
             'rows' => $this->rows($vendor, $module, $screen),
             'fields' => $this->fields($module, $screen, $vendor),
             'products' => $vendor->products()->orderBy('name')->get(['id', 'name', 'sku', 'stock_quantity']),
-            'availableSchools' => School::withoutGlobalScope(TenantScope::class)->whereIn('status', ['active', 'approved'])->whereDoesntHave('vendorAssignments', fn ($query) => $query->where('vendor_id', $vendor->getKey()))->orderBy('name')->get(['id', 'name']),
-            'catalogueSchools' => $vendor->schoolAssignments()->where('status', 'active')->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)->select(['id', 'name'])])->get(),
+            'availableSchools' => School::withoutGlobalScope(TenantScope::class)->whereIn('status', ['active', 'approved'])->whereDoesntHave('vendorAssignments', fn ($query) => $query->withoutGlobalScope(TenantScope::class)->where('vendor_id', $vendor->getKey()))->orderBy('name')->get(['id', 'name']),
+            'catalogueSchools' => $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)->select(['id', 'name'])])->get(),
             'detailBlocks' => $this->detailBlocks($vendor),
             'sidebarGroups' => $this->navigation->visibleGroups(),
             'activeSidebarKey' => $module,
@@ -413,12 +418,12 @@ class VendorController extends Controller
         }
 
         if ($module === 'schools' && $screen === 'assigned-schools') {
-            $mappingCounts = $vendor->productSchoolMappings()
+            $mappingCounts = $vendor->productSchoolMappings()->withoutGlobalScope(TenantScope::class)
                 ->selectRaw('school_id, COUNT(*) as mapping_count')
                 ->groupBy('school_id')
                 ->pluck('mapping_count', 'school_id');
 
-            return $vendor->schoolAssignments()->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->get()->map(fn (VendorSchoolAssignment $assignment): array => [
+            return $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->get()->map(fn (VendorSchoolAssignment $assignment): array => [
                 'name' => $assignment->school->name,
                 'detail' => ucfirst($assignment->status),
                 'owner' => (string) ($mappingCounts[$assignment->school_id] ?? 0),
@@ -428,7 +433,7 @@ class VendorController extends Controller
         }
 
         if ($module === 'schools' && $screen === 'school-catalogues') {
-            return $vendor->productSchoolMappings()->with([
+            return $vendor->productSchoolMappings()->withoutGlobalScope(TenantScope::class)->with([
                 'product',
                 'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
                 'branch' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),

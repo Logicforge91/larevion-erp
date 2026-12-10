@@ -6,14 +6,15 @@ use App\Http\Requests\Api\SchoolAdmin\FeeInvoiceRequest;
 use App\Http\Requests\Api\SchoolAdmin\FeePaymentRequest;
 use App\Http\Resources\FeeInvoiceResource;
 use App\Models\FeeInvoice;
+use App\Models\Payment;
 use App\Models\School;
+use App\Services\PaymentManagementService;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 class FinanceController extends ApiController
 {
@@ -92,38 +93,26 @@ class FinanceController extends ApiController
         return new FeeInvoiceResource($record->refresh()->load('student:id,admission_number,first_name,last_name'));
     }
 
-    public function payment(FeePaymentRequest $request, School $school, int $invoice, AuditService $audit): FeeInvoiceResource
+    public function payment(FeePaymentRequest $request, School $school, int $invoice, PaymentManagementService $payments, AuditService $audit): FeeInvoiceResource
     {
         $data = $request->validated();
         $userId = $request->user()?->getAuthIdentifier();
 
-        $record = DB::transaction(function () use ($school, $invoice, $data, $userId): FeeInvoice {
-            $record = $school->feeInvoices()->lockForUpdate()->findOrFail($invoice);
-            $amountMinor = Money::toMinor($data['amount']);
-            $outstandingMinor = max(0, Money::toMinor($record->total) - Money::toMinor($record->amount_paid));
-            abort_if($amountMinor > $outstandingMinor, 422, 'Payment exceeds the outstanding balance.');
+        $record = $school->feeInvoices()->findOrFail($invoice);
+        $payment = $payments->recordOffline($school, [
+            'student_id' => $record->student_id,
+            'fee_invoice_id' => $record->getKey(),
+            'amount' => $data['amount'],
+            'currency' => $record->currency ?: ($school->currency ?: 'INR'),
+            'payment_method' => $data['payment_method'],
+            'idempotency_key' => 'legacy-fee-payment-'.$record->getKey().'-'.$data['receipt_number'],
+            'receipt_number' => $data['receipt_number'],
+            'transaction_reference' => $data['reference'] ?? null,
+            'paid_at' => $data['paid_at'] ?? now(),
+        ], $userId);
+        $audit->record($school, 'fee_payment.recorded', Payment::class, $payment->getKey(), ['amount' => $data['amount'], 'payment_number' => $payment->payment_number]);
 
-            $record->transactions()->create([
-                'school_id' => $school->getKey(),
-                'receipt_number' => $data['receipt_number'],
-                'amount' => Money::fromMinor($amountMinor),
-                'payment_method' => $data['payment_method'],
-                'reference' => $data['reference'] ?? null,
-                'paid_at' => $data['paid_at'] ?? now(),
-                'received_by' => $userId,
-            ]);
-            $newPaidMinor = Money::toMinor($record->amount_paid) + $amountMinor;
-            $isPastDue = $record->due_date?->isBefore(today()) === true;
-            $record->update([
-                'amount_paid' => Money::fromMinor($newPaidMinor),
-                'status' => $newPaidMinor >= Money::toMinor($record->total) ? 'paid' : ($isPastDue ? 'overdue' : ($newPaidMinor > 0 ? 'partially_paid' : 'issued')),
-            ]);
-
-            return $record;
-        });
-        $audit->record($school, 'fee_payment.recorded', FeeInvoice::class, $record->getKey(), ['amount' => $data['amount']]);
-
-        return new FeeInvoiceResource($record->refresh()->load('student:id,admission_number,first_name,last_name', 'transactions'));
+        return new FeeInvoiceResource($payment->invoice->refresh()->load('student:id,admission_number,first_name,last_name', 'transactions'));
     }
 
     private function invoice(School $school, int $invoice): FeeInvoice

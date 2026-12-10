@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\AuthenticationAuditService;
 use App\Services\AuthService;
 use App\Services\InvitationService;
 use App\Services\LoginAction;
@@ -91,7 +92,8 @@ class AuthController extends Controller
     {
         $token = $request->attributes->get('access_token_id');
         if ($token) {
-            DB::table('personal_access_tokens')->where('id', $token)->delete();
+            app(AuthenticationAuditService::class)->record('auth.logout', $request->user(), $request);
+            DB::table('personal_access_tokens')->where('id', $token)->where('user_id', $request->user()->id)->delete();
         }
         if ($request->hasSession()) {
             Auth::logout();
@@ -104,6 +106,7 @@ class AuthController extends Controller
 
     public function logoutAll(Request $request, SessionService $sessions): JsonResponse
     {
+        app(AuthenticationAuditService::class)->record('auth.logout_all', $request->user(), $request);
         $sessions->revokeOthers($request->user(), $request->hasSession() ? $request->session()->getId() : null);
         DB::table('personal_access_tokens')->where('user_id', $request->user()->id)->delete();
         if ($request->hasSession()) {
@@ -118,7 +121,7 @@ class AuthController extends Controller
     public function forgotPassword(Request $request, PasswordResetService $passwords): JsonResponse
     {
         $data = $request->validate(['email' => ['required', 'email']]);
-        $status = $passwords->send($data['email']);
+        $passwords->send($data['email']);
 
         return response()->json(['message' => 'If the account exists, a password reset link has been sent.']);
     }
@@ -155,7 +158,12 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json(['data' => $request->user()->load('tenantMemberships.tenant:id,name,slug,status')]);
+        return response()->json(['data' => $request->user()->load([
+            'tenantMemberships' => fn ($query) => $query
+                ->withoutGlobalScope(TenantScope::class)
+                ->where('status', 'active')
+                ->with('tenant:id,name,slug,status'),
+        ])]);
     }
 
     public function sessions(Request $request, SessionService $sessions): JsonResponse
@@ -175,6 +183,7 @@ class AuthController extends Controller
         $data = $request->validate(['current_password' => ['required', 'current_password'], 'password' => ['required', 'string', 'min:12', 'confirmed']]);
         $request->user()->forceFill(['password' => $data['password'], 'remember_token' => Str::random(60)])->save();
         DB::table('personal_access_tokens')->where('user_id', $request->user()->id)->delete();
+        app(AuthenticationAuditService::class)->record('auth.password_changed', $request->user(), $request);
 
         return response()->json(['message' => 'Password changed. Sign in again on your other devices.']);
     }

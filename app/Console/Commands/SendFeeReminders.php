@@ -25,10 +25,10 @@ class SendFeeReminders extends Command
             ->whereColumn('amount_paid', '<', 'total')
             ->whereDate('due_date', '<=', $cutoff)
             ->when($schoolId, fn ($query) => $query->where('school_id', (int) $schoolId))
-            ->select('id')
+            ->select(['id', 'tenant_id'])
             ->chunkById(100, function ($invoices) use (&$queued): void {
                 foreach ($invoices as $invoice) {
-                    SendFeeReminder::dispatch($invoice->id);
+                    SendFeeReminder::dispatch($invoice->id, $invoice->tenant_id);
                     $queued++;
                 }
             });

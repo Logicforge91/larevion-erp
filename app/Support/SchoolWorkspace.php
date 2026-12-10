@@ -24,6 +24,14 @@ final class SchoolWorkspace
         $school = $user?->school;
         $tenant = app(TenantContext::class)->get();
 
+        if (! $tenant && $user?->school_id) {
+            $school = School::withoutGlobalScope(TenantScope::class)->with('tenant')->find($user->school_id);
+            if ($school?->tenant && $user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $school->tenant_id)->where('status', 'active')->exists()) {
+                $tenant = $school->tenant;
+                app(TenantContext::class)->set($tenant);
+            }
+        }
+
         if ($tenant) {
             if (! $school || (int) $school->tenant_id !== (int) $tenant->getKey()) {
                 $school = $tenant->schools()->first();

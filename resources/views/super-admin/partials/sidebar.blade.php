@@ -1,5 +1,5 @@
 @php
-    $activeSidebarKey = $activeSidebarKey ?? (request()->routeIs('schools.index') ? 'schools' : (request()->route('module') ?: 'dashboard'));
+    $activeSidebarKey = $activeSidebarKey ?? (request()->routeIs('super-admin.schools') ? 'schools' : (request()->route('module') ?: 'dashboard'));
     $sidebarUser = auth()->user();
     $sidebarName = $sidebarUser?->name ?: 'Signed out';
     $sidebarInitials = collect(explode(' ', $sidebarName))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
@@ -13,7 +13,7 @@
         [
             'label' => 'School Management',
             'items' => [
-                ['key' => 'schools', 'label' => 'All schools', 'icon' => 'school', 'href' => route('schools.index')],
+                ['key' => 'schools', 'label' => 'All schools', 'icon' => 'school', 'href' => route('super-admin.schools')],
                 ['key' => 'create-school', 'label' => 'Add school', 'icon' => 'plus', 'href' => route('super-admin.module', ['module' => 'create-school'])],
                 ['key' => 'branches', 'label' => 'Branches', 'icon' => 'branch', 'href' => route('super-admin.module', ['module' => 'branches'])],
                 ['key' => 'tenants', 'label' => 'Tenant workspaces', 'icon' => 'settings', 'href' => route('super-admin.module', ['module' => 'tenants'])],

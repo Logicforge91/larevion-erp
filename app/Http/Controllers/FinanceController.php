@@ -2,10 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ChartOfAccount;
+use App\Models\Expense;
 use App\Models\FeeCategory;
 use App\Models\FeeInvoice;
 use App\Models\FeeStructure;
 use App\Models\FeeTransaction;
+use App\Models\IncomeRecord;
+use App\Models\JournalEntry;
+use App\Models\PaymentReconciliation;
+use App\Models\RefundRequest;
 use App\Models\Scholarship;
 use App\Models\School;
 use App\Support\Money;
@@ -49,6 +55,7 @@ class FinanceController extends Controller
         $studentsWithBalance = $openInvoices->pluck('student_id')->unique()->count();
         $outstandingInvoices = $openInvoices->count();
         $overdueInvoices = $activeInvoices->filter(fn (FeeInvoice $invoice): bool => $this->isOverdue($invoice))->count();
+        $financeSnapshot = $this->financeSnapshot($school, $screen);
 
         return view('finance.index', [
             'school' => $school,
@@ -69,16 +76,246 @@ class FinanceController extends Controller
             'branchOptions' => $branches,
             'classOptions' => $classOptions,
             'outstandingSummary' => ['students' => $studentsWithBalance, 'invoices' => $outstandingInvoices, 'overdueInvoices' => $overdueInvoices, 'rate' => $collectionRate],
-            'accountSummary' => ['cash' => $this->money($collected, $school), 'income' => $this->money($collected, $school), 'expenses' => $this->money(0, $school)],
-            'reconciliationSummary' => ['matched' => 0, 'unmatched' => 0, 'missing' => 0, 'rate' => 0],
+            'accountSummary' => ['cash' => $this->money($collected, $school), 'income' => $this->money($collected + $financeSnapshot['income_total'], $school), 'expenses' => $this->money($financeSnapshot['expense_total'], $school)],
+            'reconciliationSummary' => $financeSnapshot['reconciliationSummary'],
             'feeCategories' => $this->feeCategories($school), 'feeStructures' => $this->feeStructures($school),
             'collectionRows' => $this->collectionRows($activeInvoices, $school),
             'invoices' => $this->invoices($invoices, $school),
             'receipt' => $this->receipt($transactions->first(), $school),
             'outstandingRows' => $this->outstandingRows($activeInvoices, $school),
-            'refunds' => [], 'scholarships' => $this->scholarships($school), 'scholarshipDiscountTotal' => $this->scholarshipDiscountTotal($school), 'incomeRows' => [], 'expenseRows' => [],
-            'accounts' => [], 'ledgerRows' => [], 'reconciliationRows' => [], 'reportRows' => [],
+            'refunds' => $financeSnapshot['refunds'], 'scholarships' => $this->scholarships($school), 'scholarshipDiscountTotal' => $this->scholarshipDiscountTotal($school), 'incomeRows' => $financeSnapshot['incomeRows'], 'expenseRows' => $financeSnapshot['expenseRows'],
+            'accounts' => $financeSnapshot['accounts'], 'ledgerRows' => $financeSnapshot['ledgerRows'], 'reconciliationRows' => $financeSnapshot['reconciliationRows'], 'reportRows' => $financeSnapshot['reportRows'],
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function financeSnapshot(School $school, string $screen): array
+    {
+        $empty = [
+            'accounts' => [], 'ledgerRows' => [], 'incomeRows' => [], 'expenseRows' => [], 'refunds' => [], 'reconciliationRows' => [],
+            'reportRows' => $this->reportRows(), 'income_total' => 0, 'expense_total' => 0,
+            'reconciliationSummary' => ['matched' => 0, 'unmatched' => 0, 'missing' => 0, 'rate' => 0],
+        ];
+
+        if (! $school->exists) {
+            return $empty;
+        }
+
+        $accounts = $screen === 'accounts' ? $this->accountRows($school) : [];
+        $ledgerRows = $screen === 'accounts' ? $this->ledgerRows($school) : [];
+        $incomeRows = $screen === 'income' ? $this->incomeRows($school) : [];
+        $expenseRows = $screen === 'expenses' ? $this->expenseRows($school) : [];
+        $refunds = $screen === 'refunds' ? $this->refundRows($school) : [];
+        $reconciliationRows = $screen === 'reconciliation' ? $this->reconciliationRows($school) : [];
+        $matched = collect($reconciliationRows)->where('status_key', 'matched')->count();
+        $reconciliationCount = count($reconciliationRows);
+        $incomeTotal = in_array($screen, ['dashboard', 'accounts', 'reports'], true) ? $this->postedIncomeTotal($school) : (int) collect($incomeRows)->where('status_key', 'posted')->sum('amount_minor');
+        $expenseTotal = in_array($screen, ['dashboard', 'accounts', 'reports'], true) ? $this->postedExpenseTotal($school) : (int) collect($expenseRows)->where('status_key', 'posted')->sum('amount_minor');
+
+        return [
+            'accounts' => $accounts,
+            'ledgerRows' => $ledgerRows,
+            'incomeRows' => $incomeRows,
+            'expenseRows' => $expenseRows,
+            'refunds' => $refunds,
+            'reconciliationRows' => collect($reconciliationRows)->map(fn (array $row): array => collect($row)->except('status_key')->all())->all(),
+            'reportRows' => $this->reportRows(),
+            'income_total' => $incomeTotal,
+            'expense_total' => $expenseTotal,
+            'reconciliationSummary' => [
+                'matched' => $matched,
+                'unmatched' => $reconciliationCount - $matched,
+                'missing' => 0,
+                'rate' => $reconciliationCount > 0 ? round($matched * 100 / $reconciliationCount) : 0,
+            ],
+        ];
+    }
+
+    private function postedIncomeTotal(School $school): int
+    {
+        if (! Schema::hasTable('income_records')) {
+            return 0;
+        }
+
+        return (int) IncomeRecord::query()->where('school_id', $school->getKey())->where('status', 'posted')->sum('amount_minor');
+    }
+
+    private function postedExpenseTotal(School $school): int
+    {
+        if (! Schema::hasTable('expenses')) {
+            return 0;
+        }
+
+        return (int) Expense::query()->where('school_id', $school->getKey())->where('status', 'posted')->sum('amount_minor');
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function accountRows(School $school): array
+    {
+        if (! Schema::hasTable('chart_of_accounts') || ! Schema::hasTable('journal_entry_lines') || ! Schema::hasTable('journal_entries')) {
+            return [];
+        }
+
+        return ChartOfAccount::query()->with(['journalEntryLines.journalEntry'])->where('school_id', $school->getKey())->where('is_active', true)->orderBy('code')->get()->map(function (ChartOfAccount $account) use ($school): array {
+            $postedLines = $account->journalEntryLines->filter(fn ($line): bool => $line->journalEntry?->status === 'posted');
+            $debit = (int) $postedLines->sum('debit_minor');
+            $credit = (int) $postedLines->sum('credit_minor');
+            $balance = in_array($account->account_type, ['income', 'liability', 'equity'], true) ? $credit - $debit : $debit - $credit;
+
+            return [
+                'code' => $account->code,
+                'name' => $account->name,
+                'type' => ucfirst($account->account_type),
+                'debit' => $this->money($debit, $school),
+                'credit' => $this->money($credit, $school),
+                'balance' => $this->money($balance, $school),
+                'tone' => $account->account_type,
+            ];
+        })->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function ledgerRows(School $school): array
+    {
+        if (! Schema::hasTable('journal_entries') || ! Schema::hasTable('journal_entry_lines')) {
+            return [];
+        }
+
+        return JournalEntry::query()->with('lines')->where('school_id', $school->getKey())->where('status', 'posted')->latest('entry_date')->latest('id')->limit(8)->get()->map(function (JournalEntry $entry) use ($school): array {
+            $debit = (int) $entry->lines->sum('debit_minor');
+            $credit = (int) $entry->lines->sum('credit_minor');
+
+            return [
+                'date' => $entry->entry_date?->format('d M Y') ?: '—',
+                'description' => $entry->description,
+                'reference' => $entry->entry_number,
+                'debit' => $this->money($debit, $school),
+                'credit' => $this->money($credit, $school),
+                'direction' => $debit > 0 ? 'debit' : 'credit',
+            ];
+        })->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function incomeRows(School $school): array
+    {
+        if (! Schema::hasTable('income_records')) {
+            return [];
+        }
+
+        return IncomeRecord::query()->with(['category', 'journalEntry.lines.account'])->where('school_id', $school->getKey())->latest('income_date')->latest('id')->limit(100)->get()->map(function (IncomeRecord $income) use ($school): array {
+            $account = $income->journalEntry?->lines->first(fn ($line): bool => (int) $line->credit_minor > 0)?->account?->name ?: '—';
+
+            return [
+                'category' => $income->category?->name ?: 'Uncategorised',
+                'reference' => $income->income_number,
+                'amount' => $this->money((int) $income->amount_minor, $school),
+                'amount_minor' => (int) $income->amount_minor,
+                'date' => $income->income_date?->format('d M Y') ?: '—',
+                'account' => $account,
+                'status' => ucfirst(str_replace('_', ' ', $income->status)),
+                'status_key' => $income->status,
+                'tone' => $this->tone($income->status),
+            ];
+        })->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function expenseRows(School $school): array
+    {
+        if (! Schema::hasTable('expenses')) {
+            return [];
+        }
+
+        return Expense::query()->with('category')->where('school_id', $school->getKey())->latest('expense_date')->latest('id')->limit(100)->get()->map(function (Expense $expense) use ($school): array {
+            return [
+                'category' => $expense->category?->name ?: 'Uncategorised',
+                'vendor' => $expense->vendor_name ?: '—',
+                'amount' => $this->money((int) $expense->amount_minor, $school),
+                'amount_minor' => (int) $expense->amount_minor,
+                'date' => $expense->expense_date?->format('d M Y') ?: '—',
+                'reference' => $expense->expense_number,
+                'status' => ucfirst(str_replace('_', ' ', $expense->status)),
+                'status_key' => $expense->status,
+                'tone' => $this->tone($expense->status),
+                'attachments' => is_array($expense->attachments) ? count($expense->attachments) : 0,
+            ];
+        })->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function refundRows(School $school): array
+    {
+        if (! Schema::hasTable('refund_requests') || ! Schema::hasTable('payments')) {
+            return [];
+        }
+
+        return RefundRequest::query()->with(['payment.student', 'refund'])->where('school_id', $school->getKey())->latest()->limit(100)->get()->map(function (RefundRequest $refund) use ($school): array {
+            $status = $refund->refund?->status ?: $refund->status;
+            $documents = $refund->metadata['documents'] ?? [];
+
+            return [
+                'request' => 'RR-'.$refund->getKey(),
+                'student' => $refund->payment?->student?->full_name ?: '—',
+                'reason' => $refund->reason,
+                'amount' => $this->money((int) $refund->amount_minor, $school),
+                'requested' => $refund->created_at?->format('d M Y') ?: '—',
+                'documents' => is_array($documents) ? count($documents) : 0,
+                'status' => ucfirst(str_replace('_', ' ', $status)),
+                'tone' => in_array($status, ['approved', 'processed', 'completed'], true) ? 'approved' : ($status === 'rejected' ? 'inactive' : 'pending'),
+            ];
+        })->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function reconciliationRows(School $school): array
+    {
+        if (! Schema::hasTable('payment_reconciliations') || ! Schema::hasTable('payments')) {
+            return [];
+        }
+
+        return PaymentReconciliation::query()->with('payment')->where('school_id', $school->getKey())->latest('statement_date')->latest('id')->limit(100)->get()->map(function (PaymentReconciliation $reconciliation): array {
+            $status = $reconciliation->status ?: 'unmatched';
+
+            return [
+                'date' => $reconciliation->statement_date?->format('d M Y') ?: '—',
+                'bank' => $reconciliation->provider,
+                'erp' => $reconciliation->payment?->payment_number ?: 'Not linked',
+                'reference' => $reconciliation->external_reference,
+                'status' => ucfirst(str_replace('_', ' ', $status)),
+                'status_key' => $status,
+                'tone' => $status === 'matched' ? 'approved' : 'pending',
+            ];
+        })->all();
+    }
+
+    /**
+     * @return array<int, array<string, string>>
+     */
+    private function reportRows(): array
+    {
+        $updated = now()->format('d M Y');
+
+        return [
+            ['name' => 'Fee collection report', 'description' => 'Invoices, payments and outstanding balances.', 'updated' => $updated, 'format' => 'CSV / PDF', 'tone' => 'blue'],
+            ['name' => 'Income statement', 'description' => 'Posted income and expense activity.', 'updated' => $updated, 'format' => 'PDF', 'tone' => 'green'],
+            ['name' => 'General ledger', 'description' => 'Posted journal entries by account.', 'updated' => $updated, 'format' => 'CSV', 'tone' => 'orange'],
+            ['name' => 'Bank reconciliation', 'description' => 'Matched and unmatched payment records.', 'updated' => $updated, 'format' => 'CSV', 'tone' => 'purple'],
+        ];
     }
 
     private function transactions($transactions, School $school): array

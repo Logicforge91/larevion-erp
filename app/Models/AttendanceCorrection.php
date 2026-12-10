@@ -21,4 +21,14 @@ class AttendanceCorrection extends Model
     {
         return $this->belongsTo(StudentAttendance::class, 'student_attendance_id');
     }
+
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
 }

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\SchoolActivated;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -38,7 +39,7 @@ class InvitationService
         [$user, $activatedSchool] = DB::transaction(function () use ($token, $name, $password): array {
             $invitation = DB::table('user_invitations')->where('token_hash', hash('sha256', $token))->whereNull('accepted_at')->where('expires_at', '>', now())->lockForUpdate()->first();
             abort_unless($invitation, 422, 'This invitation is invalid or expired.');
-            abort_if(User::query()->where('email', $invitation->email)->exists(), 422, 'An account already exists for this invitation.');
+            abort_if(User::withoutGlobalScope(TenantScope::class)->where('email', $invitation->email)->exists(), 422, 'An account already exists for this invitation.');
             $schoolId = $invitation->tenant_id ? DB::table('schools')->where('tenant_id', $invitation->tenant_id)->value('id') : null;
             $user = User::query()->create(['name' => $name, 'email' => $invitation->email, 'password' => Hash::make($password), 'role' => $invitation->role, 'school_id' => $schoolId, 'is_active' => true]);
             if ($invitation->tenant_id) {
@@ -46,10 +47,10 @@ class InvitationService
                 $tenant = Tenant::query()->findOrFail($invitation->tenant_id);
                 if ($tenant->status === 'pending_activation') {
                     $tenant->forceFill(['status' => 'active', 'suspension_reason' => null])->save();
-                    School::query()->where('tenant_id', $tenant->id)->update(['status' => 'active']);
+                    School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->update(['status' => 'active']);
                     DB::table('school_subscriptions')->where('tenant_id', $tenant->id)->update(['status' => 'active', 'starts_at' => now(), 'updated_at' => now()]);
                     app(SubscriptionService::class)->activatePendingForTenant($tenant);
-                    $activatedSchool = School::query()->where('tenant_id', $tenant->id)->first();
+                    $activatedSchool = School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->first();
                 } else {
                     $activatedSchool = null;
                 }

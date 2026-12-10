@@ -38,7 +38,7 @@ class FeeDueReminderNotification extends Notification implements ShouldQueue
             ->line('A fee balance is due for '.$this->invoice->student?->full_name.'.')
             ->line('Outstanding balance: '.$this->invoice->currency.' '.$outstanding)
             ->line('Due date: '.$this->invoice->due_date?->toFormattedDateString())
-            ->action('Review fee invoice', url('/parent-portal/fees'));
+            ->action('Review fee invoice', route('parent.screen', ['screen' => 'fees']));
     }
 
     public function toArray(object $notifiable): array

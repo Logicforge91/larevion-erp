@@ -3,7 +3,7 @@
 use App\Http\Controllers\VendorController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'vendor.access'])->group(function (): void {
+Route::middleware(['auth', 'role:vendor', 'vendor.access'])->group(function (): void {
     Route::get('/vendor', [VendorController::class, 'index'])->name('vendor.dashboard');
     Route::get('/vendor/{screen}', [VendorController::class, 'show'])
         ->whereIn('screen', VendorController::screens())

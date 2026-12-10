@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\Branch;
+use App\Models\PlatformTransaction;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\Subscription;
 use App\Models\SubscriptionCoupon;
 use App\Models\SubscriptionInvoice;
@@ -28,7 +30,11 @@ class SubscriptionService
 
     public function current(Tenant $tenant): ?Subscription
     {
-        return $tenant->subscriptions()->with(['plan.features', 'plan.limits', 'items', 'invoices' => fn ($query) => $query->latest()->limit(10)])->latest()->first();
+        return Subscription::withoutGlobalScope(TenantScope::class)
+            ->where('tenant_id', $tenant->id)
+            ->with(['plan.features', 'plan.limits', 'items', 'invoices' => fn ($query) => $query->latest()->limit(10)])
+            ->latest()
+            ->first();
     }
 
     public function subscribe(Tenant $tenant, School $school, SubscriptionPlan $plan, string $interval, ?string $couponCode = null): Subscription
@@ -38,13 +44,13 @@ class SubscriptionService
         abort_unless((int) $school->tenant_id === (int) $tenant->id, 404);
 
         return DB::transaction(function () use ($tenant, $school, $plan, $interval, $couponCode): Subscription {
-            $current = Subscription::query()->where('tenant_id', $tenant->id)->whereIn('status', ['pending_activation', 'trialing', 'active', 'grace_period', 'past_due'])->lockForUpdate()->first();
+            $current = Subscription::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->whereIn('status', ['pending_activation', 'trialing', 'active', 'grace_period', 'past_due'])->lockForUpdate()->first();
             abort_if($current, 409, 'This tenant already has a subscription. Use the plan change endpoint.');
 
             $coupon = $couponCode ? $this->resolveCoupon($couponCode) : null;
             $now = now();
             $trialEnd = $plan->trial_days > 0 ? $now->copy()->addDays($plan->trial_days) : null;
-            $subscription = Subscription::query()->create([
+            $subscription = Subscription::withoutGlobalScope(TenantScope::class)->create([
                 'tenant_id' => $tenant->id,
                 'school_id' => $school->id,
                 'subscription_plan_id' => $plan->id,
@@ -73,7 +79,7 @@ class SubscriptionService
     {
         $plan = SubscriptionPlan::query()->where('code', 'starter')->firstOrFail();
 
-        return Subscription::query()->firstOrCreate(
+        return Subscription::withoutGlobalScope(TenantScope::class)->firstOrCreate(
             ['tenant_id' => $tenant->id],
             ['school_id' => $school->id, 'subscription_plan_id' => $plan->id, 'billing_interval' => 'monthly', 'status' => 'pending_activation'],
         );
@@ -81,7 +87,7 @@ class SubscriptionService
 
     public function activatePendingForTenant(Tenant $tenant, bool $syncPlanLimits = true): void
     {
-        $subscription = Subscription::query()->where('tenant_id', $tenant->id)->where('status', 'pending_activation')->with('plan')->first();
+        $subscription = Subscription::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->where('status', 'pending_activation')->with('plan')->first();
         if (! $subscription) {
             return;
         }
@@ -148,7 +154,7 @@ class SubscriptionService
         abort_unless(in_array($status, ['succeeded', 'failed'], true), 422, 'Payment reconciliation status must be succeeded or failed.');
 
         return DB::transaction(function () use ($payment, $reviewer, $status, $reference): SubscriptionPayment {
-            $payment = SubscriptionPayment::query()->with('invoice.subscription')->lockForUpdate()->findOrFail($payment->id);
+            $payment = SubscriptionPayment::query()->with(['invoice.subscription' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->lockForUpdate()->findOrFail($payment->id);
             abort_unless($payment->status === 'pending', 409, 'Only pending payments can be reconciled.');
             $invoice = $payment->invoice;
             $subscription = $invoice->subscription;
@@ -164,7 +170,7 @@ class SubscriptionService
                 }
                 if ($subscription->suspended_by_billing && $subscription->tenant->suspension_reason === 'subscription_past_due') {
                     $subscription->tenant->forceFill(['status' => 'active', 'suspension_reason' => null])->save();
-                    $subscription->tenant->schools()->where('status', 'suspended')->update(['status' => 'active']);
+                    School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $subscription->tenant_id)->where('status', 'suspended')->update(['status' => 'active']);
                     $subscription->update(['suspended_by_billing' => false]);
                 }
                 $subscription->update(['status' => 'active', 'trial_ends_at' => null, 'current_period_start' => $invoice->period_start ?? now(), 'current_period_end' => $invoice->period_end, 'grace_ends_at' => null, 'cancel_at_period_end' => false]);
@@ -176,10 +182,10 @@ class SubscriptionService
 
     public function usage(Tenant $tenant): array
     {
-        $schoolIds = $tenant->schools()->pluck('id');
+        $schoolIds = School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->pluck('id');
         $current = [
             'students' => DB::table('students')->whereIn('school_id', $schoolIds)->count(),
-            'branches' => Branch::query()->whereIn('school_id', $schoolIds)->count(),
+            'branches' => Branch::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
             'users' => DB::table('users')->whereIn('school_id', $schoolIds)->count(),
         ];
 
@@ -192,15 +198,15 @@ class SubscriptionService
     public function calculateUsage(): int
     {
         $count = 0;
-        Tenant::query()->whereHas('schools')->with('schools')->chunkById(100, function ($tenants) use (&$count): void {
+        Tenant::query()->whereHas('schools', fn ($query) => $query->withoutGlobalScope(TenantScope::class))->with(['schools' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->chunkById(100, function ($tenants) use (&$count): void {
             foreach ($tenants as $tenant) {
                 $schoolIds = $tenant->schools->modelKeys();
                 foreach ([
                     'students' => DB::table('students')->whereIn('school_id', $schoolIds)->count(),
-                    'branches' => Branch::query()->whereIn('school_id', $schoolIds)->count(),
-                    'users' => User::query()->whereIn('school_id', $schoolIds)->count(),
+                    'branches' => Branch::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
+                    'users' => User::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
                 ] as $metric => $quantity) {
-                    SubscriptionUsage::query()->updateOrCreate(
+                    SubscriptionUsage::withoutGlobalScope(TenantScope::class)->updateOrCreate(
                         ['tenant_id' => $tenant->id, 'metric' => $metric, 'period_start' => now()->toDateString()],
                         ['quantity' => $quantity],
                     );
@@ -214,12 +220,12 @@ class SubscriptionService
 
     public function featureEnabled(Tenant $tenant, string $feature): bool
     {
-        $tenantFeatureEnabled = $tenant->features()->where('feature', $feature)->value('enabled');
+        $tenantFeatureEnabled = $tenant->features()->withoutGlobalScope(TenantScope::class)->where('feature', $feature)->value('enabled');
         if ($tenantFeatureEnabled !== null && ! (bool) $tenantFeatureEnabled) {
             return false;
         }
 
-        $subscription = Subscription::query()->where('tenant_id', $tenant->id)->whereIn('status', ['trialing', 'active', 'grace_period'])->with('plan.features')->latest()->first();
+        $subscription = Subscription::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->whereIn('status', ['trialing', 'active', 'grace_period'])->with('plan.features')->latest()->first();
 
         return $subscription?->plan->features->contains(fn ($item): bool => $item->feature === $feature && $item->enabled) ?? false;
     }
@@ -229,7 +235,7 @@ class SubscriptionService
         if (isset($tenant->limits[$metric])) {
             return (int) $tenant->limits[$metric];
         }
-        $subscription = Subscription::query()->where('tenant_id', $tenant->id)->whereIn('status', ['trialing', 'active', 'grace_period'])->with('plan.limits')->latest()->first();
+        $subscription = Subscription::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->whereIn('status', ['trialing', 'active', 'grace_period'])->with('plan.limits')->latest()->first();
 
         return $subscription?->plan->limits->firstWhere('metric', $metric)?->quantity;
     }
@@ -243,7 +249,7 @@ class SubscriptionService
     public function checkExpired(): int
     {
         $count = 0;
-        Subscription::query()->whereIn('status', ['active', 'trialing'])->whereNotNull('current_period_end')->where('current_period_end', '<=', now())->chunkById(100, function ($subscriptions) use (&$count): void {
+        Subscription::withoutGlobalScope(TenantScope::class)->whereIn('status', ['active', 'trialing'])->whereNotNull('current_period_end')->where('current_period_end', '<=', now())->chunkById(100, function ($subscriptions) use (&$count): void {
             foreach ($subscriptions as $subscription) {
                 if ($subscription->cancel_at_period_end) {
                     $subscription->update(['status' => 'canceled', 'canceled_at' => now()]);
@@ -260,7 +266,7 @@ class SubscriptionService
     public function sendRenewalReminders(): int
     {
         $count = 0;
-        Subscription::query()->whereIn('status', ['active', 'trialing'])->where('current_period_end', '>', now())->where('current_period_end', '<=', now()->addDays(7))->with(['plan', 'school.contacts'])->chunkById(100, function ($subscriptions) use (&$count): void {
+        Subscription::withoutGlobalScope(TenantScope::class)->whereIn('status', ['active', 'trialing'])->where('current_period_end', '>', now())->where('current_period_end', '<=', now()->addDays(7))->with(['plan', 'school.contacts' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->chunkById(100, function ($subscriptions) use (&$count): void {
             foreach ($subscriptions as $subscription) {
                 $emails = $subscription->school->contacts->where('is_primary', true)->pluck('email')->unique();
                 foreach ($emails as $email) {
@@ -276,7 +282,7 @@ class SubscriptionService
     public function generateRecurringInvoices(): int
     {
         $count = 0;
-        Subscription::query()->whereIn('status', ['active', 'trialing', 'grace_period'])->whereNotNull('current_period_end')->where('current_period_end', '<=', now()->addDays(7))->with(['plan', 'pendingPlan', 'coupon'])->chunkById(100, function ($subscriptions) use (&$count): void {
+        Subscription::withoutGlobalScope(TenantScope::class)->whereIn('status', ['active', 'trialing', 'grace_period'])->whereNotNull('current_period_end')->where('current_period_end', '<=', now()->addDays(7))->with(['plan', 'pendingPlan', 'coupon'])->chunkById(100, function ($subscriptions) use (&$count): void {
             foreach ($subscriptions as $subscription) {
                 if ($subscription->cancel_at_period_end) {
                     if ($subscription->current_period_end <= now()) {
@@ -298,13 +304,13 @@ class SubscriptionService
     public function applyGracePeriodPolicy(): int
     {
         $count = 0;
-        Subscription::query()->where('status', 'grace_period')->whereNotNull('grace_ends_at')->where('grace_ends_at', '<=', now())->with('tenant')->chunkById(100, function ($subscriptions) use (&$count): void {
+        Subscription::withoutGlobalScope(TenantScope::class)->where('status', 'grace_period')->whereNotNull('grace_ends_at')->where('grace_ends_at', '<=', now())->with('tenant')->chunkById(100, function ($subscriptions) use (&$count): void {
             foreach ($subscriptions as $subscription) {
                 DB::transaction(function () use ($subscription): void {
                     $subscription->update(['status' => 'past_due']);
                     if ($subscription->tenant->status === 'active') {
                         $subscription->tenant->update(['status' => 'suspended', 'suspension_reason' => 'subscription_past_due']);
-                        $subscription->tenant->schools()->where('status', 'active')->update(['status' => 'suspended']);
+                        School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $subscription->tenant_id)->where('status', 'active')->update(['status' => 'suspended']);
                         $subscription->update(['suspended_by_billing' => true]);
                     }
                 });
@@ -330,6 +336,32 @@ class SubscriptionService
         });
     }
 
+    public function updatePlan(SubscriptionPlan $plan, array $data): SubscriptionPlan
+    {
+        return DB::transaction(function () use ($plan, $data): SubscriptionPlan {
+            $plan->update(collect($data)->except(['features', 'limits'])->all());
+
+            if (array_key_exists('features', $data)) {
+                $plan->features()->delete();
+                foreach ($data['features'] ?? [] as $feature) {
+                    $plan->features()->create([
+                        'feature' => $feature['feature'],
+                        'enabled' => $feature['enabled'] ?? true,
+                    ]);
+                }
+            }
+
+            if (array_key_exists('limits', $data)) {
+                $plan->limits()->delete();
+                foreach ($data['limits'] ?? [] as $limit) {
+                    $plan->limits()->create($limit);
+                }
+            }
+
+            return $plan->refresh()->load(['features', 'limits']);
+        });
+    }
+
     private function createInvoice(Subscription $subscription, SubscriptionPlan $plan, int $amount, Carbon $periodStart, Carbon $periodEnd, ?SubscriptionCoupon $coupon = null, array $overageItems = [], ?string $interval = null): SubscriptionInvoice
     {
         $interval ??= $subscription->billing_interval;
@@ -349,10 +381,23 @@ class SubscriptionService
         foreach ($overageItems as $item) {
             $invoice->items()->create(['subscription_id' => $subscription->id] + $item);
         }
-        $invoice->payments()->create(['status' => 'pending', 'provider' => 'manual', 'currency' => $invoice->currency, 'amount' => $invoice->total]);
+        $payment = $invoice->payments()->create(['status' => 'pending', 'provider' => 'manual', 'currency' => $invoice->currency, 'amount' => $invoice->total]);
+        PlatformTransaction::query()->updateOrCreate(
+            ['subscription_payment_id' => $payment->id],
+            [
+                'tenant_id' => $subscription->tenant_id,
+                'subscription_invoice_id' => $invoice->id,
+                'type' => 'subscription_payment',
+                'amount' => $invoice->total,
+                'currency' => $invoice->currency,
+                'status' => 'pending',
+                'provider' => $payment->provider,
+            ],
+        );
         if ($invoice->total === 0) {
             $invoice->update(['status' => 'paid', 'paid_at' => now()]);
             $invoice->payments()->where('status', 'pending')->update(['status' => 'succeeded', 'reconciled_at' => now()]);
+            PlatformTransaction::query()->where('subscription_payment_id', $payment->id)->update(['status' => 'succeeded', 'occurred_at' => now()]);
             $subscription->update(['status' => 'active', 'trial_ends_at' => null, 'current_period_start' => $periodStart, 'current_period_end' => $periodEnd, 'grace_ends_at' => null]);
         }
 
@@ -374,19 +419,19 @@ class SubscriptionService
             $tenant->forceFill(['limits' => $subscription->plan->limits->pluck('quantity', 'metric')->all()])->save();
         }
         $planFeatures = $subscription->plan->features->keyBy('feature');
-        foreach ($tenant->features as $existingFeature) {
+        foreach ($tenant->features()->withoutGlobalScope(TenantScope::class)->get() as $existingFeature) {
             if (! $planFeatures->has($existingFeature->feature)) {
                 $existingFeature->update(['enabled' => false]);
             }
         }
         foreach ($subscription->plan->features as $feature) {
-            $tenant->features()->updateOrCreate(['feature' => $feature->feature], ['enabled' => $feature->enabled]);
+            $tenant->features()->withoutGlobalScope(TenantScope::class)->updateOrCreate(['feature' => $feature->feature], ['enabled' => $feature->enabled]);
         }
     }
 
     private function allowsMeteredOverage(Tenant $tenant, string $metric): bool
     {
-        $subscription = Subscription::query()->where('tenant_id', $tenant->id)->whereIn('status', ['trialing', 'active', 'grace_period'])->with('plan.limits')->latest()->first();
+        $subscription = Subscription::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->whereIn('status', ['trialing', 'active', 'grace_period'])->with('plan.limits')->latest()->first();
 
         return $subscription?->plan->limits->firstWhere('metric', $metric)?->overage_unit_amount !== null;
     }
@@ -396,10 +441,10 @@ class SubscriptionService
      */
     private function calculateOverages(Tenant $tenant, SubscriptionPlan $plan): array
     {
-        $schoolIds = $tenant->schools()->pluck('id');
+        $schoolIds = School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->pluck('id');
         $usage = [
             'students' => DB::table('students')->whereIn('school_id', $schoolIds)->count(),
-            'branches' => Branch::query()->whereIn('school_id', $schoolIds)->count(),
+            'branches' => Branch::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
             'users' => DB::table('users')->whereIn('school_id', $schoolIds)->count(),
         ];
         $total = 0;

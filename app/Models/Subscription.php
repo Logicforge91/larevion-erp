@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\TenantScope;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+#[ScopedBy([TenantScope::class])]
 class Subscription extends Model
 {
     protected $fillable = ['tenant_id', 'school_id', 'subscription_plan_id', 'pending_plan_id', 'coupon_id', 'billing_interval', 'pending_billing_interval', 'status', 'starts_at', 'trial_ends_at', 'current_period_start', 'current_period_end', 'grace_ends_at', 'cancel_at_period_end', 'suspended_by_billing', 'canceled_at'];

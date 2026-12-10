@@ -40,4 +40,14 @@ class AcademicClass extends Model
     {
         return $this->hasMany(TimetableEntry::class);
     }
+
+    public function lessonPlans(): HasMany
+    {
+        return $this->hasMany(LessonPlan::class);
+    }
+
+    public function studyMaterials(): HasMany
+    {
+        return $this->hasMany(StudyMaterial::class);
+    }
 }

@@ -13,8 +13,9 @@
 </head>
 <body class="account-auth">
     @include('school-admin.partials.icons')
+    @php($challengeLoginRoute = data_get(config('portals.modules.'.session('auth.pending_module')), 'login_route', 'login'))
     <main class="auth-standalone-card">
-        <a class="auth-back-link" href="{{ route('login', [], false) }}">← Back to sign in</a>
+        <a class="auth-back-link" href="{{ route($challengeLoginRoute, [], false) }}">← Back to sign in</a>
         <span class="auth-kicker">Additional verification</span>
         <h1>Verify it’s you</h1>
         <p>Enter the six-digit code sent to your registered email. You can use a recovery code if you cannot access your email.</p>

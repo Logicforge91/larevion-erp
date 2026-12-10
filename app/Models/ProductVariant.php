@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Model;
+
+class ProductVariant extends Model
+{
+    protected $fillable = ['vendor_product_id', 'sku', 'name', 'attributes', 'price', 'cost', 'is_active'];
+
+    protected function casts(): array
+    {
+        return ['attributes' => 'array', 'price' => 'decimal:2', 'cost' => 'decimal:2', 'is_active' => 'boolean'];
+    }
+
+    public function product(): BelongsTo { return $this->belongsTo(VendorProduct::class, 'vendor_product_id'); }
+
+    public function images(): HasMany { return $this->hasMany(ProductImage::class); }
+
+    public function inventory(): HasMany { return $this->hasMany(Inventory::class); }
+}

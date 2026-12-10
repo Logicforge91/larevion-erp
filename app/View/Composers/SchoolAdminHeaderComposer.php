@@ -3,6 +3,7 @@
 namespace App\View\Composers;
 
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Support\SchoolWorkspace;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -10,9 +11,7 @@ use Throwable;
 
 class SchoolAdminHeaderComposer
 {
-    public function __construct(private readonly SchoolWorkspace $workspace)
-    {
-    }
+    public function __construct(private readonly SchoolWorkspace $workspace) {}
 
     public function compose(View $view): void
     {
@@ -26,7 +25,9 @@ class SchoolAdminHeaderComposer
         try {
             $user = Auth::user();
             $schoolQuery = School::query()->orderBy('name');
-            if ($user && $user->role !== 'super_admin') {
+            if ($user?->role === 'super_admin') {
+                $schoolQuery->withoutGlobalScope(TenantScope::class);
+            } elseif ($user) {
                 $schoolQuery->whereKey($user->school_id);
             }
             $schools = $schoolQuery->get(['id', 'name', 'logo_path'])->map(fn (School $record): array => [

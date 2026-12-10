@@ -8,8 +8,19 @@ Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marke
 Route::get('/marketplace/{screen}', [MarketplaceController::class, 'show'])
     ->whereIn('screen', MarketplaceController::screens())
     ->name('marketplace.screen');
-Route::post('/marketplace/cart', [MarketplaceController::class, 'addToCart'])->name('marketplace.cart.store');
-Route::post('/marketplace/checkout', [MarketplaceController::class, 'checkout'])->middleware('auth')->name('marketplace.checkout.store');
+Route::post('/marketplace/cart', [MarketplaceController::class, 'addToCart'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('marketplace.cart.store');
+Route::post('/marketplace/checkout', [MarketplaceController::class, 'checkout'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('marketplace.checkout.store');
+Route::get('/school-site/enquire', [PublicSchoolController::class, 'enquiry'])->name('school.public.enquiry');
+Route::post('/school-site/enquire', [PublicSchoolController::class, 'storeEnquiry'])
+    ->middleware('throttle:public-enquiries')
+    ->name('school.public.enquiry.store');
+Route::get('/school-site/{slug}/enquire', [PublicSchoolController::class, 'enquiry'])
+    ->where('slug', '[a-z0-9-]+')
+    ->name('school.public.enquiry.slug');
+Route::post('/school-site/{slug}/enquire', [PublicSchoolController::class, 'storeEnquiry'])
+    ->where('slug', '[a-z0-9-]+')
+    ->middleware('throttle:public-enquiries')
+    ->name('school.public.enquiry.slug.store');
 Route::get('/school-site/{slug?}', [PublicSchoolController::class, 'index'])
     ->where('slug', '[a-z0-9-]+')
     ->name('school.public');
