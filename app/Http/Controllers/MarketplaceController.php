@@ -6,11 +6,11 @@ use App\Models\Order;
 use App\Models\School;
 use App\Models\Vendor;
 use App\Models\VendorProduct;
+use App\Services\MarketplaceOrderService;
 use App\Support\MarketplaceNavigation;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
 use App\Support\TenantContext;
-use App\Services\MarketplaceOrderService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
@@ -57,8 +57,9 @@ class MarketplaceController extends Controller
         $data = $request->validate([
             'delivery_address' => ['required', 'string', 'max:2000'],
             'payment_method' => ['required', 'in:invoice,bank_transfer,online'],
+            'idempotency_key' => ['nullable', 'string', 'max:120'],
         ]);
-        $order = $this->orders->checkout($user, $school, $data['delivery_address'], $data['payment_method']);
+        $order = $this->orders->checkout($user, $school, $data['delivery_address'], $data['payment_method'], $data['idempotency_key'] ?? null);
 
         return redirect()->route('marketplace.screen', ['screen' => 'payment-confirmation'])->with('order_number', $order->order_number);
     }
@@ -122,7 +123,11 @@ class MarketplaceController extends Controller
 
     private function authorizeMarketplaceUser(Request $request): void
     {
-        abort_unless($request->user()?->role !== 'student', 403, 'The marketplace is not available in the student workspace.');
+        abort_unless(
+            in_array($request->user()?->role, ['super_admin', 'school_admin', 'principal', 'accountant', 'parent'], true),
+            403,
+            'The marketplace is available only to authorized adult buyers.',
+        );
     }
 
     private function catalogueQuery(?School $school = null): Builder

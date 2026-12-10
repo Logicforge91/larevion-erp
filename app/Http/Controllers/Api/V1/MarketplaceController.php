@@ -5,15 +5,15 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Cart;
 use App\Models\Inventory;
-use App\Models\Offer;
+use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderReturn;
 use App\Models\ProductCategory;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\Vendor;
-use App\Models\VendorDocument;
 use App\Models\VendorOrder;
 use App\Models\VendorProduct;
 use App\Services\MarketplaceOrderService;
@@ -23,7 +23,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -83,16 +82,22 @@ class MarketplaceController extends Controller
     public function orders(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
-        $query = \App\Models\Order::query()->where('school_id', $school->getKey())->where('buyer_user_id', $request->user()->getKey())->with(['vendorOrders.vendor:id,business_name', 'vendorOrders.items.product:id,name,sku'])->latest();
+        $query = Order::query()->where('school_id', $school->getKey())->with(['vendorOrders.vendor:id,business_name', 'vendorOrders.items.product:id,name,sku'])->latest();
+        if (! in_array($request->user()->role, ['super_admin', 'school_admin', 'principal', 'accountant'], true)) {
+            $query->where('buyer_user_id', $request->user()->getKey());
+        }
 
         return response()->json($query->paginate(min($request->integer('per_page', 25), 100)));
     }
 
     public function requestReturn(Request $request, int $item, TenantContext $context, MarketplaceOrderService $orders): JsonResponse
     {
-        $this->school($request, $context);
+        $school = $this->school($request, $context);
         $data = $request->validate(['quantity' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:180']]);
-        $orderItem = OrderItem::query()->with(['vendorOrder.order'])->findOrFail($item);
+        $orderItem = OrderItem::query()
+            ->whereHas('vendorOrder.order', fn (Builder $query): Builder => $query->where('school_id', $school->getKey()))
+            ->with(['vendorOrder.order'])
+            ->findOrFail($item);
 
         return response()->json(['data' => $orders->requestReturn($request->user(), $orderItem, $data['quantity'], $data['reason'])], 201);
     }
@@ -114,6 +119,11 @@ class MarketplaceController extends Controller
             'stock_quantity' => ['required', 'integer', 'min:0', 'max:10000000'], 'low_stock_threshold' => ['required', 'integer', 'min:0', 'max:10000000'],
         ]);
         abort_unless($vendor->status === 'active', 403, 'Vendor verification is required before listing products.');
+        if (! empty($data['category_id'])) {
+            abort_unless(ProductCategory::query()->whereKey($data['category_id'])->where(function (Builder $query) use ($vendor): void {
+                $query->whereNull('vendor_id')->orWhere('vendor_id', $vendor->getKey());
+            })->exists(), 422, 'The selected category is not available to this vendor.');
+        }
         $product = $vendor->products()->create($data + ['cost' => $data['cost'] ?? 0, 'status' => 'pending', 'approval_status' => 'pending', 'is_school_eligible' => true]);
         Inventory::query()->create(['vendor_id' => $vendor->getKey(), 'vendor_product_id' => $product->getKey(), 'warehouse_code' => 'default', 'quantity_on_hand' => $product->stock_quantity, 'reorder_level' => $product->low_stock_threshold]);
 
@@ -158,7 +168,7 @@ class MarketplaceController extends Controller
         if ($request->boolean('is_primary')) {
             $product->images()->update(['is_primary' => false]);
         }
-        $image = $product->images()->create(['file_path' => $path, 'original_name' => $data['image']->getClientOriginalName(), 'alt_text' => $data['alt_text'] ?? null, 'is_primary' => $request->boolean('is_primary'), 'sort_order' => $product->images()->count()]);
+        $image = $product->images()->create(['file_path' => $path, 'alt_text' => $data['alt_text'] ?? null, 'is_primary' => $request->boolean('is_primary'), 'sort_order' => $product->images()->count()]);
 
         return response()->json(['data' => $image], 201);
     }
@@ -176,7 +186,12 @@ class MarketplaceController extends Controller
     public function vendorOrders(Request $request): JsonResponse
     {
         $vendor = $this->vendor($request);
-        $query = VendorOrder::query()->where('vendor_id', $vendor->getKey())->with(['order.school:id,name', 'items.product:id,name,sku', 'shipments'])->latest();
+        $query = VendorOrder::query()->where('vendor_id', $vendor->getKey())->with([
+            'order' => fn (Builder $query): Builder => $query->withoutGlobalScope(TenantScope::class),
+            'order.school' => fn (Builder $query): Builder => $query->withoutGlobalScope(TenantScope::class),
+            'items.product:id,name,sku',
+            'shipments',
+        ])->latest();
         if ($request->filled('status')) {
             $query->where('status', $request->string('status')->toString());
         }

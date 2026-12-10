@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $mode === 'login' ? 'Sign in' : 'Create account' }} · Larevion ERP</title>
+    <title>{{ $mode === 'login' ? 'Sign in' : 'Create account' }} · {{ config('app.name', 'Larevion') }}</title>
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/css/auth.css', 'resources/js/app.js'])
     @else
@@ -44,8 +44,8 @@
     @endphp
 
     <div class="account-auth-layout">
-    <aside class="account-auth-story" aria-label="About Larevion ERP">
-        <a class="account-auth-story-brand" href="{{ route('home', [], false) }}"><span class="account-auth-story-brand__mark"><svg class="icon"><use href="#icon-school"/></svg></span><span><strong>Larevion</strong><small>School ERP</small></span></a>
+    <aside class="account-auth-story" aria-label="About {{ config('app.name', 'Larevion') }}">
+        <a class="account-auth-story-brand" href="{{ route('home', [], false) }}"><span class="account-auth-story-brand__mark"><svg class="icon"><use href="#icon-school"/></svg></span><span><strong>{{ config('app.name', 'Larevion') }}</strong><small>School OS</small></span></a>
         <div>
             <div class="account-auth-story-copy"><span class="account-auth-story-kicker"><i></i> One connected school workspace</span><h2>Every role has a place to move work forward.</h2><p>Bring school operations, teaching, learning, families, and approved vendors into a workspace designed around the people who use it.</p></div>
             <div class="account-auth-workspace-preview" aria-hidden="true"><div class="account-auth-workspace-preview__head"><span>Connected workspaces</span><span><i></i> Ready for your role</span></div><div class="account-auth-workspace-preview__grid"><span><i><svg class="icon icon-sm"><use href="#icon-users"/></svg></i>People & admissions</span><span><i><svg class="icon icon-sm"><use href="#icon-book"/></svg></i>Learning & academics</span><span><i><svg class="icon icon-sm"><use href="#icon-chart"/></svg></i>Finance & operations</span><span><i><svg class="icon icon-sm"><use href="#icon-store"/></svg></i>School marketplace</span></div></div>
@@ -53,7 +53,7 @@
         <div class="account-auth-story-foot"><span><svg class="icon icon-sm"><use href="#icon-shield"/></svg> Role-aware access</span><span><svg class="icon icon-sm"><use href="#icon-check"/></svg> Tenant-scoped workspaces</span></div>
     </aside>
     <main class="account-auth-card">
-        <a class="account-auth-home" href="{{ route('home', [], false) }}">← Larevion ERP</a>
+        <a class="account-auth-home" href="{{ route('home', [], false) }}">← {{ config('app.name', 'Larevion') }}</a>
         <span class="vendor-eyebrow">{{ $isLogin ? 'Secure workspace access' : 'Workspace onboarding' }}</span>
         <h1>{{ $selectedModule['label'] ?? ($isLogin ? 'Sign in' : 'Create your account') }}</h1>
         <p>{{ $selectedModule ? ($isLogin ? 'Sign in to your dedicated '.$selectedModule['label'].' workspace.' : 'Create your dedicated '.$selectedModule['label'].' account.') : ($isLogin ? 'Choose your module so we can take you to the right workspace after authentication.' : 'Choose a module to create the correct account for your workspace.') }}</p>

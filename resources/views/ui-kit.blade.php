@@ -12,7 +12,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0F172A">
-        <title>Larevion ERP — UI kit</title>
+        <title>{{ config('app.name', 'Larevion') }} — UI kit</title>
 
         <script>
             (() => {
@@ -52,9 +52,9 @@
 
         <div class="ui-kit-shell">
             <header class="ui-kit-header">
-                <a class="ui-kit-brand" href="{{ route('dashboard') }}" aria-label="Back to Larevion dashboard">
+                <a class="ui-kit-brand" href="{{ route('dashboard') }}" aria-label="Back to {{ config('app.name', 'Larevion') }} dashboard">
                     <span class="ui-kit-brand__mark"><svg class="ui-icon"><use href="#icon-grid"/></svg></span>
-                    <span>Larevion <em>ERP</em></span>
+                    <span>{{ config('app.name', 'Larevion') }} <em>School OS</em></span>
                 </a>
                 <div class="ui-kit-header__actions">
                     <x-ui.badge status="information">Design system</x-ui.badge>

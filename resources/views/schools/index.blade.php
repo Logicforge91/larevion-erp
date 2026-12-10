@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#4F46E5">
-        <title>Schools & branches — Larevion ERP</title>
+        <title>Schools & branches — {{ config('app.name', 'Larevion') }}</title>
         <script>
             (() => {
                 const savedTheme = localStorage.getItem('larevion-theme');

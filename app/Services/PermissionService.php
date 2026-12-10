@@ -153,8 +153,17 @@ class PermissionService
             return true;
         }
         $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
-        if (! $tenantId || ! Permission::query()->where('name', $permission)->exists()) {
+        $permissionId = Permission::query()->where('name', $permission)->value('id');
+        if (! $permissionId) {
             return false;
+        }
+        if (! $tenantId) {
+            $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
+
+            return (bool) $legacyRoleId && DB::table('role_permissions')
+                ->where('role_id', $legacyRoleId)
+                ->where('permission_id', $permissionId)
+                ->exists();
         }
         $cacheKey = 'rbac:'.$tenantId.':user:'.$user->id;
         $grants = Cache::remember($cacheKey, now()->addMinutes(5), function () use ($user, $tenantId): array {
@@ -166,7 +175,6 @@ class PermissionService
 
             return DB::table('role_permissions')->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')->whereIn('role_permissions.role_id', $roleIds)->pluck('permissions.name')->unique()->values()->all();
         });
-        $permissionId = Permission::query()->where('name', $permission)->value('id');
         $override = DB::table('user_permissions')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('permission_id', $permissionId)->value('allowed');
         if ($override !== null) {
             return (bool) $override;
