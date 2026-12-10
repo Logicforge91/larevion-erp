@@ -19,6 +19,14 @@ class SchoolAdminController extends Controller
     public function index(): View
     {
         $school = $this->workspace->current();
+        $now = now();
+        $today = $now->copy()->startOfDay();
+        $currentDay = $today->dayOfWeekIso;
+        $greeting = match (true) {
+            $now->hour >= 17 => 'evening',
+            $now->hour >= 12 => 'afternoon',
+            default => 'morning',
+        };
         $studentTotal = $school->exists ? $school->students()->count() : 0;
         $todayAttendance = $school->exists ? $school->attendanceRecords()->whereDate('attendance_date', today()) : null;
         $attendanceTotal = $todayAttendance?->count() ?? 0;
@@ -35,12 +43,35 @@ class SchoolAdminController extends Controller
             : 0;
         $leaveRequests = $school->exists ? LeaveApplication::query()->where('school_id', $school->getKey())->where('status', 'pending')->count() : 0;
         $upcomingSchedule = $school->exists
-            ? TimetableEntry::query()->where('school_id', $school->getKey())->where('day_of_week', today()->dayOfWeekIso)->with(['period', 'subject', 'academicClass', 'section', 'teacher'])->get()->sortBy(fn (TimetableEntry $entry): int => (int) ($entry->period?->period_number ?? 0))->take(6)->map(fn (TimetableEntry $entry): array => [
-                'time' => trim(($entry->period?->starts_at ?: '—').' – '.($entry->period?->ends_at ?: '—')),
-                'title' => ($entry->subject?->name ?: 'Lesson').' · '.($entry->academicClass?->name ?: 'Class'),
-                'description' => ($entry->section?->name ? 'Section '.$entry->section->name.' · ' : '').($entry->teacher?->name ?: 'Teacher not assigned'),
-                'tone' => 'blue',
-            ])->values()->all()
+            ? TimetableEntry::query()
+                ->where('school_id', $school->getKey())
+                ->whereIn('day_of_week', collect(range(0, 6))->map(fn (int $offset): int => (($currentDay - 1 + $offset) % 7) + 1)->all())
+                ->with(['period', 'subject', 'academicClass', 'section', 'teacher'])
+                ->get()
+                ->filter(function (TimetableEntry $entry) use ($currentDay, $now): bool {
+                    $daysAhead = ((int) $entry->day_of_week - $currentDay + 7) % 7;
+
+                    return $daysAhead !== 0 || ! $entry->period?->starts_at || $entry->period->starts_at >= $now->format('H:i:s');
+                })
+                ->sortBy(function (TimetableEntry $entry) use ($currentDay): int {
+                    $daysAhead = ((int) $entry->day_of_week - $currentDay + 7) % 7;
+
+                    return ($daysAhead * 1000) + (int) ($entry->period?->period_number ?? 0);
+                })
+                ->take(6)
+                ->map(function (TimetableEntry $entry) use ($today, $currentDay): array {
+                    $daysAhead = ((int) $entry->day_of_week - $currentDay + 7) % 7;
+
+                    return [
+                        'day' => $daysAhead === 0 ? 'Today' : $today->copy()->addDays($daysAhead)->format('D, d M'),
+                        'time' => trim(($entry->period?->starts_at ?: '—').' – '.($entry->period?->ends_at ?: '—')),
+                        'title' => ($entry->subject?->name ?: 'Lesson').' · '.($entry->academicClass?->name ?: 'Class'),
+                        'description' => ($entry->section?->name ? 'Section '.$entry->section->name.' · ' : '').($entry->teacher?->name ?: 'Teacher not assigned'),
+                        'tone' => 'blue',
+                    ];
+                })
+                ->values()
+                ->all()
             : [];
         $attentionItems = [];
         if ($underReview > 0) {
@@ -55,6 +86,7 @@ class SchoolAdminController extends Controller
 
         return view('school-admin.index', [
             'school' => $school,
+            'greeting' => $greeting,
             'activeSidebarKey' => 'dashboard',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'academicYear' => $academicYear ?: 'No academic year configured',

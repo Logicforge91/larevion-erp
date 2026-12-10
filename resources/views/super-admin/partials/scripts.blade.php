@@ -6,6 +6,20 @@
         const collapseButton = document.querySelector('#superAdminCollapse');
         const openButton = document.querySelector('#superAdminOpen');
         const closeButton = document.querySelector('#superAdminClose');
+        const readStorage = (key) => {
+            try {
+                return localStorage.getItem(key);
+            } catch {
+                return null;
+            }
+        };
+        const writeStorage = (key, value) => {
+            try {
+                localStorage.setItem(key, value);
+            } catch {
+                // Storage is optional for navigation preferences.
+            }
+        };
         const setSidebarOpen = (open) => {
             sidebar?.classList.toggle('is-open', open);
             overlay?.classList.toggle('is-visible', open);
@@ -19,11 +33,11 @@
         const setCollapsed = (collapsed) => {
             body.classList.toggle('sidebar-collapsed', collapsed);
             collapseButton?.setAttribute('aria-expanded', String(!collapsed));
-            localStorage.setItem('super-admin-sidebar', collapsed ? 'collapsed' : 'expanded');
+            writeStorage('super-admin-sidebar', collapsed ? 'collapsed' : 'expanded');
         };
 
         if (collapseButton) {
-            setCollapsed(localStorage.getItem('super-admin-sidebar') === 'collapsed');
+            setCollapsed(readStorage('super-admin-sidebar') === 'collapsed');
             collapseButton.addEventListener('click', () => setCollapsed(!body.classList.contains('sidebar-collapsed')));
         }
 

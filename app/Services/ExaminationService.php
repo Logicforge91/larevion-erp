@@ -49,6 +49,7 @@ class ExaminationService
     public function createExam(School $school, User $actor, array $payload): Exam
     {
         return DB::transaction(function () use ($school, $actor, $payload): Exam {
+            $gradingSystemId = $payload['grading_system_id'] ?? $school->gradingSystems()->where('is_default', true)->value('id');
             $exam = Exam::query()->create([
                 'tenant_id' => $school->tenant_id,
                 'school_id' => $school->getKey(),
@@ -56,7 +57,7 @@ class ExaminationService
                 'academic_year_id' => $payload['academic_year_id'],
                 'academic_term_id' => $payload['academic_term_id'] ?? null,
                 'exam_type_id' => $payload['exam_type_id'] ?? null,
-                'grading_system_id' => $payload['grading_system_id'] ?? null,
+                'grading_system_id' => $gradingSystemId,
                 'name' => $payload['name'],
                 'code' => $payload['code'],
                 'starts_on' => $payload['starts_on'],

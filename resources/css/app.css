@@ -3216,8 +3216,10 @@ textarea.ui-field__input { padding-top: var(--space-3); }
 .admin-pipeline strong { color: var(--ink); font-size: 22px; letter-spacing: -.04em; }
 .admin-pipeline span { color: var(--muted); font-size: 11px; }
 .admin-schedule { display: grid; gap: 0; }
-.admin-schedule > div { display: grid; grid-template-columns: 45px 10px minmax(0, 1fr); align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
-.schedule-time { color: var(--muted); font-size: 11px; font-weight: 700; }
+.admin-schedule > div { display: grid; grid-template-columns: 72px 10px minmax(0, 1fr); align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.schedule-time { display: grid; gap: 3px; color: var(--muted); font-size: 10px; font-weight: 700; }
+.schedule-time strong { color: var(--brand-primary); font-size: 10px; }
+.schedule-time small { margin-top: 0; color: var(--muted); font-size: 9px; }
 .schedule-dot { width: 8px; height: 8px; border-radius: 50%; }
 .schedule-dot.blue { background: var(--brand-primary); }
 .schedule-dot.purple { background: var(--purple); }
