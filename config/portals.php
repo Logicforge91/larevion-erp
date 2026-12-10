@@ -11,6 +11,7 @@ return [
             'login_route' => 'super-admin.login',
             'register_route' => 'super-admin.register',
             'platforms' => ['Web'],
+            'public' => false,
             'icon' => 'shield',
             'tone' => 'purple',
         ],
