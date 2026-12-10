@@ -12,6 +12,8 @@ use App\Notifications\StudentAbsenceNotification;
 use App\Policies\StudentPolicy;
 use App\Policies\TenantPolicy;
 use App\Support\TenantContext;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobExceptionOccurred;
@@ -21,8 +23,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -33,7 +37,17 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Queue::createPayloadUsing(fn (string $connection, string $queue, array $payload): array => [
+        RateLimiter::for('login', function (Request $request): Limit {
+            $login = $request->input('login', $request->input('email', ''));
+            $module = $request->route('module', $request->input('module', 'auto'));
+            $login = is_string($login) ? Str::transliterate(Str::lower(trim($login))) : '';
+            $module = is_string($module) ? $module : 'auto';
+            $key = hash('sha256', implode('|', [$module, $login, $request->ip()]));
+
+            return Limit::perMinute(5)->by($key);
+        });
+
+        Queue::createPayloadUsing(fn (string $connection, ?string $queue, array $payload): array => [
             'tenant_id' => app(TenantContext::class)->id(),
         ]);
         Queue::before(function (JobProcessing $event): void {

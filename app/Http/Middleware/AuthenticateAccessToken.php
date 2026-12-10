@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\TenantContext;
@@ -24,7 +25,7 @@ class AuthenticateAccessToken
         if ($plainToken) {
             $token = DB::table('personal_access_tokens')->where('token_hash', hash('sha256', $plainToken))->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->first();
             abort_unless($token, 401, 'Unauthenticated.');
-            $user = User::query()->findOrFail($token->user_id);
+            $user = User::withoutGlobalScope(TenantScope::class)->findOrFail($token->user_id);
             abort_unless($user->is_active, 403, 'This account is suspended.');
             Auth::setUser($user);
             if ($token->tenant_id && $user->tenantMemberships()->where('tenant_id', $token->tenant_id)->where('status', 'active')->exists()) {

@@ -8,7 +8,7 @@ Route::get('/parent/login', [AccountController::class, 'loginForm'])
     ->name('parent.login');
 Route::post('/parent/login', [AccountController::class, 'authenticate'])
     ->defaults('module', 'parent')
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:login')
     ->name('parent.login.store');
 Route::get('/parent/register', [AccountController::class, 'registerForm'])
     ->defaults('module', 'parent')

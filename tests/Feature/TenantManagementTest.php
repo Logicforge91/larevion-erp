@@ -148,6 +148,43 @@ class TenantManagementTest extends TestCase
         $this->assertDatabaseHas('tenant_settings', ['tenant_id' => $tenant->id, 'key' => 'general.timezone']);
     }
 
+    public function test_two_school_workspaces_read_and_write_only_their_own_tenant_settings(): void
+    {
+        $firstTenant = Tenant::query()->create(['name' => 'First Workspace', 'slug' => 'first-workspace', 'status' => 'active']);
+        $secondTenant = Tenant::query()->create(['name' => 'Second Workspace', 'slug' => 'second-workspace', 'status' => 'active']);
+        $firstSchool = School::query()->create(['tenant_id' => $firstTenant->id, 'name' => 'First School', 'slug' => 'first-school']);
+        $secondSchool = School::query()->create(['tenant_id' => $secondTenant->id, 'name' => 'Second School', 'slug' => 'second-school']);
+        $firstAdmin = User::factory()->create(['school_id' => $firstSchool->id, 'role' => 'school_admin']);
+        $secondAdmin = User::factory()->create(['school_id' => $secondSchool->id, 'role' => 'school_admin']);
+        TenantMembership::query()->create(['tenant_id' => $firstTenant->id, 'user_id' => $firstAdmin->id, 'role' => 'school_admin', 'status' => 'active']);
+        TenantMembership::query()->create(['tenant_id' => $secondTenant->id, 'user_id' => $secondAdmin->id, 'role' => 'school_admin', 'status' => 'active']);
+        $firstTenant->settings()->create(['key' => 'workspace_private', 'value' => ['name' => 'First secret'], 'is_sensitive' => false]);
+        $secondTenant->settings()->create(['key' => 'workspace_private', 'value' => ['name' => 'Second secret'], 'is_sensitive' => false]);
+
+        $this->actingAs($firstAdmin)
+            ->getJson('/api/v1/tenant/settings?tenant_id='.$secondTenant->id)
+            ->assertOk()
+            ->assertJsonPath('data.workspace_private.name', 'First secret')
+            ->assertDontSee('Second secret');
+
+        $this->actingAs($firstAdmin)
+            ->patchJson('/api/v1/tenant/settings?tenant_id='.$secondTenant->id, [
+                'settings' => [['key' => 'workspace_private', 'value' => ['name' => 'Updated first secret']]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.workspace_private.name', 'Updated first secret')
+            ->assertDontSee('Second secret');
+
+        $this->assertDatabaseHas('tenant_settings', ['tenant_id' => $firstTenant->id, 'key' => 'workspace_private']);
+        $this->assertDatabaseHas('tenant_settings', ['tenant_id' => $secondTenant->id, 'key' => 'workspace_private']);
+
+        $this->actingAs($secondAdmin)
+            ->getJson('/api/v1/tenant/settings?tenant_id='.$firstTenant->id)
+            ->assertOk()
+            ->assertJsonPath('data.workspace_private.name', 'Second secret')
+            ->assertDontSee('Updated first secret');
+    }
+
     public function test_suspended_tenant_is_unavailable_to_members(): void
     {
         $school = School::query()->create(['name' => 'Oak School', 'slug' => 'oak-school']);

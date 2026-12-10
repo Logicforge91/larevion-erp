@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Services\TenantResolver;
 use App\Support\TenantContext;
@@ -27,8 +28,8 @@ class ResolveTenantMiddleware
                 $tenant = $selectedTenant;
             }
         }
-        if (! $tenant && $request->user()?->school?->tenant) {
-            $tenant = $request->user()->school->tenant;
+        if (! $tenant && $request->user()?->school_id) {
+            $tenant = $request->user()->school()->withoutGlobalScope(TenantScope::class)->first()?->tenant;
         }
         if (! $tenant && $request->user()?->role === 'super_admin') {
             return $next($request);

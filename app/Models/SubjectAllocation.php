@@ -29,4 +29,9 @@ class SubjectAllocation extends Model
     {
         return $this->belongsTo(Subject::class);
     }
+
+    public function teacher(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'teacher_id');
+    }
 }

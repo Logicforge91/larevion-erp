@@ -8,7 +8,7 @@ Route::get('/accountant/login', [AccountController::class, 'loginForm'])
     ->name('accountant.login');
 Route::post('/accountant/login', [AccountController::class, 'authenticate'])
     ->defaults('module', 'accountant')
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:login')
     ->name('accountant.login.store');
 Route::get('/accountant/register', [AccountController::class, 'registerForm'])
     ->defaults('module', 'accountant')
