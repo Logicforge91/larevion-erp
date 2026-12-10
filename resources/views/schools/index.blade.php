@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#4F46E5">
-        <title>Schools & branches — Larevion ERP</title>
+        <title>Schools & branches — {{ config('app.name', 'Larevion') }}</title>
         <script>
             (() => {
                 const savedTheme = localStorage.getItem('larevion-theme');
@@ -38,6 +38,7 @@
             <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="m7 15 3-3 3 2 5-6"/></symbol>
             <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
             <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+            <symbol id="icon-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
             <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
             <symbol id="icon-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 0 1 4.6 1c0 1.7-2.3 2-2.3 3.5M12 16.5h.01"/></symbol>
             <symbol id="icon-report" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></symbol>
@@ -52,20 +53,7 @@
             @include('super-admin.partials.sidebar', ['activeSidebarKey' => 'schools'])
             <div class="overlay" id="superAdminOverlay"></div>
             <div class="main-panel">
-            <header class="management-topbar">
-                <button class="mobile-menu" id="superAdminOpen" type="button" aria-controls="superAdminSidebar" aria-expanded="false" aria-label="Open navigation"><svg class="ui-icon" aria-hidden="true"><use href="#icon-menu"/></svg></button>
-                <a class="management-brand" href="{{ route('dashboard') }}" aria-label="Back to Larevion ERP dashboard">
-                    <span class="management-brand__mark"><svg class="ui-icon" aria-hidden="true"><use href="#icon-school"/></svg></span>
-                    <span><strong>Larevion</strong><small>ERP workspace</small></span>
-                </a>
-                <div class="management-topbar__actions">
-                    <span class="management-context">Super Admin portal</span>
-                    <button class="ui-button ui-button--icon" type="button" data-theme-toggle aria-label="Toggle dark mode">
-                        <span data-theme-icon>☾</span>
-                    </button>
-                    <a class="management-back-link" href="{{ route('dashboard') }}"><span>Dashboard</span><svg class="ui-icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
-                </div>
-            </header>
+            @include('super-admin.partials.header')
 
             <main class="management-content">
                 <nav class="management-breadcrumbs" aria-label="Breadcrumbs">
@@ -115,8 +103,8 @@
                                 </div>
                             </div>
                             <div class="listing-view-toggle" aria-label="Choose listing view" data-view-toggle data-view="table">
-                                <button type="button" class="is-active" data-view-target="table" aria-label="Table view">▤</button>
-                                <button type="button" data-view-target="grid" aria-label="Grid view">⊞</button>
+                                <button type="button" class="is-active" data-view-target="table" aria-label="Table view" aria-pressed="true"><svg class="ui-icon" aria-hidden="true"><use href="#icon-list"/></svg></button>
+                                <button type="button" data-view-target="grid" aria-label="Grid view" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-grid"/></svg></button>
                             </div>
                         </div>
                     </div>
@@ -133,7 +121,7 @@
                             <label for="filter-branch">Branch</label>
                             <select id="filter-branch" data-filter-branch>
                                 <option value="">All branches</option>
-                                @foreach (collect($schools)->pluck('branch')->filter()->unique() as $branch)<option value="{{ $branch }}">{{ $branch }}</option>@endforeach
+                                @foreach ($branchOptions as $branch)<option value="{{ $branch }}">{{ $branch }}</option>@endforeach
                             </select>
                         </div>
                         <div class="listing-filter">
@@ -147,10 +135,10 @@
                     </div>
 
                     <div class="listing-meta">
-                        <div><strong data-record-count>{{ count($schools) }} records</strong><span data-selection-count hidden>0 selected</span></div>
+                        <div><strong data-record-count>{{ $schoolCount }} {{ $recordLabel }}</strong><span data-selection-count hidden>0 selected</span></div>
                         <div class="listing-meta-actions">
                             <label class="bulk-action-select" data-bulk-controls hidden><span class="sr-only">Bulk action</span><select data-bulk-action><option value="">Bulk actions</option><option value="archive">Archive selected</option><option value="activate">Activate selected</option><option value="delete">Delete selected</option></select><button class="ui-button ui-button--outline" type="button" data-bulk-apply>Apply</button></label>
-                            <span class="listing-hint">{{ count($schools) }} schools across {{ collect($schools)->pluck('branch')->filter()->unique()->count() }} branches</span>
+                            <span class="listing-hint">{{ $schoolCount }} {{ $schoolLabel }} across {{ $branchCount }} {{ $branchLabel }}</span>
                         </div>
                     </div>
 
@@ -198,8 +186,8 @@
                     </div>
 
                     <div class="listing-pagination" aria-label="Pagination">
-                        <span data-page-info>Showing 1–4 of {{ count($schools) }}</span>
-                        <div><button class="listing-page-button" type="button" data-page-prev disabled>← Previous</button><button class="listing-page-button is-current" type="button" data-page-button="1">1</button><button class="listing-page-button" type="button" data-page-button="2">2</button><button class="listing-page-button" type="button" data-page-next>Next →</button></div>
+                        <span data-page-info>{{ $schoolCount ? 'Showing 1–'.min(4, $schoolCount).' of '.$schoolCount : 'Showing 0 of 0' }}</span>
+                        <div><button class="listing-page-button" type="button" data-page-prev disabled>← Previous</button><button class="listing-page-button is-current" type="button" data-page-button="1">1</button><button class="listing-page-button" type="button" data-page-button="2" @if($schoolCount <= 4) hidden @endif>2</button><button class="listing-page-button" type="button" data-page-next @if($schoolCount <= 4) disabled @endif>Next →</button></div>
                     </div>
                 </section>
             </main>
@@ -273,7 +261,7 @@
                     const query = state.query.trim().toLowerCase();
                     return (!query || item.dataset.search.includes(query))
                         && (!state.status || item.dataset.status === state.status)
-                        && (!state.branch || item.dataset.branch === state.branch)
+                        && (!state.branch || item.dataset.branch.split(',').map((branch) => branch.trim()).includes(state.branch))
                         && (!state.plan || item.dataset.plan === state.plan);
                 };
                 const filtered = () => rows.filter((item) => item.isConnected && matches(item)).sort((a, b) => {
@@ -330,7 +318,7 @@
                 const columnsMenu = document.querySelector('[data-columns-menu]');
                 document.querySelector('[data-columns-toggle]').addEventListener('click', () => { columnsMenu.hidden = !columnsMenu.hidden; });
                 document.querySelectorAll('[data-column-toggle]').forEach((checkbox) => checkbox.addEventListener('change', (event) => { document.querySelectorAll(`.column-${event.target.value}`).forEach((cell) => { cell.hidden = !event.target.checked; }); }));
-                document.querySelectorAll('[data-view-target]').forEach((button) => button.addEventListener('click', () => { state.view = button.dataset.viewTarget; document.querySelector('[data-table-view]').hidden = state.view !== 'table'; document.querySelector('[data-grid-view]').hidden = state.view !== 'grid'; document.querySelector('[data-view-toggle]')?.setAttribute('data-view', state.view); document.querySelectorAll('[data-view-target]').forEach((item) => item.classList.toggle('is-active', item === button)); render(); }));
+                document.querySelectorAll('[data-view-target]').forEach((button) => button.addEventListener('click', () => { state.view = button.dataset.viewTarget; document.querySelector('[data-table-view]').hidden = state.view !== 'table'; document.querySelector('[data-grid-view]').hidden = state.view !== 'grid'; document.querySelector('[data-view-toggle]')?.setAttribute('data-view', state.view); document.querySelectorAll('[data-view-target]').forEach((item) => { const isActive = item === button; item.classList.toggle('is-active', isActive); item.setAttribute('aria-pressed', String(isActive)); }); render(); }));
                 document.querySelectorAll('[data-page-button]').forEach((button) => button.addEventListener('click', () => { state.page = Number(button.dataset.pageButton); render(); }));
                 document.querySelector('[data-page-prev]').addEventListener('click', () => { state.page--; render(); });
                 document.querySelector('[data-page-next]').addEventListener('click', () => { state.page++; render(); });

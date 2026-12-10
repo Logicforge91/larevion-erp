@@ -22,8 +22,10 @@
                 @if ($loop->first)<i></i>@endif
             </a>
         @endforeach
-        <span class="portal-side-nav__label portal-side-nav__label--spaced">School</span>
-        <a class="portal-side-link" href="{{ route('marketplace.home') }}"><svg class="icon icon-sm"><use href="#icon-store"/></svg><span>School Store</span></a>
+        @if ($role === 'parent')
+            <span class="portal-side-nav__label portal-side-nav__label--spaced">School</span>
+            <a class="portal-side-link" href="{{ route('marketplace.home') }}"><svg class="icon icon-sm"><use href="#icon-store"/></svg><span>School Store</span></a>
+        @endif
         <a class="portal-side-link" href="{{ $portalHomeUrl }}"><svg class="icon icon-sm"><use href="#icon-question"/></svg><span>Help & support</span></a>
     </nav>
     <div class="portal-sidebar-footer"><span class="portal-help-icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></span><span><strong>Need help?</strong><small>Contact the school office</small></span><svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></div>

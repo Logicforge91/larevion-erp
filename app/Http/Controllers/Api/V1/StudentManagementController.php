@@ -5,14 +5,18 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\SchoolAdmin\StudentManagementRequest;
 use App\Http\Resources\StudentResource;
+use App\Models\FileAccessLog;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentDocument;
+use App\Services\CertificateService;
 use App\Services\FileStorageService;
 use App\Services\GuardianService;
+use App\Services\IdCardService;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Services\StudentEnrollmentService;
+use App\Services\StudentImportService;
 use App\Services\StudentPromotionService;
 use App\Services\StudentService;
 use App\Services\StudentTransferService;
@@ -36,6 +40,8 @@ class StudentManagementController extends Controller
         $query = $school->students()->with(['profile', 'guardians.guardian'])->withCount('enrollments');
         if ($request->user()->role === 'parent') {
             $query->whereHas('guardians', fn ($guardianQuery) => $guardianQuery->where('authorized_for_portal', true)->whereHas('guardian', fn ($userQuery) => $userQuery->where('user_id', $request->user()->id)));
+        } elseif ($request->user()->role === 'student' || $request->user()->role === 'teacher') {
+            $permissions->restrictStudentQuery($query, $request->user(), $school->id);
         } else {
             $branchIds = $permissions->scopeIds($request->user(), 'students.view', 'branch');
             if ($branchIds !== null) {
@@ -77,7 +83,7 @@ class StudentManagementController extends Controller
     public function show(Request $request, string $id, TenantContext $context): StudentResource
     {
         $school = $this->school($request, $context);
-        $student = $school->students()->with(['profile', 'guardians.guardian', 'enrollments', 'addresses'])->findOrFail($id);
+        $student = $school->students()->with(['profile', 'guardians.guardian', 'enrollments', 'promotions', 'addresses'])->findOrFail($id);
         Gate::authorize('view', $student);
 
         return new StudentResource($student);
@@ -195,16 +201,33 @@ class StudentManagementController extends Controller
         return Storage::disk($record->disk)->download($record->path, $record->original_name);
     }
 
-    public function idCard(Request $request, string $id, TenantContext $context): StreamedResponse
+    public function idCard(Request $request, string $id, TenantContext $context, IdCardService $idCards): StreamedResponse
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($id);
         Gate::authorize('view', $student);
-        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><rect width="640" height="400" rx="24" fill="#fff"/><rect width="640" height="100" rx="24" fill="#142d4e"/><text x="32" y="62" fill="#fff" font-size="28" font-family="Arial">'.e($school->name).'</text><text x="32" y="165" fill="#142d4e" font-size="34" font-family="Arial">'.e($student->full_name).'</text><text x="32" y="225" fill="#334155" font-size="22" font-family="Arial">Admission: '.e($student->admission_number).'</text><text x="32" y="270" fill="#334155" font-size="22" font-family="Arial">Class: '.e(trim(($student->class_name ?? '').' '.($student->section ?? ''))).'</text><text x="32" y="330" fill="#64748b" font-size="18" font-family="Arial">Student identification card</text></svg>';
+        $path = $idCards->generate($school, [$student], $request->user());
+        FileAccessLog::query()->create([
+            'tenant_id' => $school->tenant_id,
+            'school_id' => $school->id,
+            'actor_id' => $request->user()->id,
+            'action' => 'id_card_download',
+            'ip_address' => $request->ip(),
+            'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
+            'created_at' => now(),
+        ]);
 
-        return response()->streamDownload(static function () use ($svg): void {
-            echo $svg;
-        }, 'student-'.$student->admission_number.'.svg', ['Content-Type' => 'image/svg+xml']);
+        return response()->stream(static function () use ($path): void {
+            $stream = Storage::disk('local')->readStream($path);
+            if (is_resource($stream)) {
+                fpassthru($stream);
+                fclose($stream);
+            }
+        }, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="student-'.$student->admission_number.'.pdf"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function transfer(Request $request, string $id, TenantContext $context, StudentTransferService $transfers, PermissionService $permissions): JsonResponse
@@ -233,6 +256,25 @@ class StudentManagementController extends Controller
         abort_unless($permissions->allowsResource($request->user(), 'students.update', $student, 'branch'), 403);
 
         return new StudentResource($transfers->approve($school, $transfer, $request->user()));
+    }
+
+    public function transferCertificate(Request $request, string $id, string $transfer, TenantContext $context, StudentTransferService $transfers, CertificateService $certificates, PermissionService $permissions): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $student = $school->students()->findOrFail($id);
+        abort_unless($permissions->allowsResource($request->user(), 'certificates.generate', $student, 'branch'), 403);
+        $transferRecord = $student->transfers()->findOrFail($transfer);
+        $data = $request->validate([
+            'template_id' => ['nullable', 'integer', Rule::exists('document_templates', 'id')->where('school_id', $school->id)->where('type', 'certificate')->where('status', 'active')],
+        ]);
+        $certificate = $transfers->generateTransferCertificate($school, $transferRecord, $request->user(), $certificates, $data['template_id'] ?? null);
+        $result = $certificate->only(['id', 'certificate_type', 'certificate_number', 'status', 'issued_on']);
+        if ($certificate->wasRecentlyCreated) {
+            $result['verification_code'] = $certificate->getAttribute('verification_code');
+            $result['verification_url'] = route('api.certificates.verify', ['code' => $result['verification_code']]);
+        }
+
+        return response()->json(['data' => $result], $certificate->wasRecentlyCreated ? 201 : 200);
     }
 
     public function withdraw(Request $request, string $id, TenantContext $context, StudentService $students, PermissionService $permissions, AuditService $audit): StudentResource
@@ -282,50 +324,50 @@ class StudentManagementController extends Controller
         return response()->json(['data' => StudentResource::collection($results)]);
     }
 
-    public function import(Request $request, TenantContext $context, StudentService $students, PermissionService $permissions, SubscriptionService $subscriptions): JsonResponse
+    public function import(Request $request, TenantContext $context, StudentService $students, StudentImportService $imports, PermissionService $permissions, SubscriptionService $subscriptions): JsonResponse
     {
         $school = $this->school($request, $context);
         abort_unless($permissions->allows($request->user(), 'students.create'), 403);
-        $data = $request->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'max:10240']]);
-        $stream = fopen($data['file']->getRealPath(), 'rb');
-        abort_unless($stream !== false, 422, 'The import file could not be read.');
-        $headers = fgetcsv($stream);
-        if (is_array($headers) && isset($headers[0])) {
-            $headers[0] = ltrim($headers[0], "\xEF\xBB\xBF");
+        $data = $request->validate(['file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'extensions:csv,txt,xlsx', 'max:10240']]);
+        try {
+            $import = $imports->read($data['file']);
+        } catch (\RuntimeException $exception) {
+            abort(422, $exception->getMessage());
         }
+        $headers = $import['headers'];
         $requiredHeaders = ['first_name', 'last_name', 'date_of_birth', 'class_name', 'academic_year_id', 'branch_id'];
-        abort_unless(is_array($headers) && array_diff($requiredHeaders, $headers) === [] && array_diff($headers, $requiredHeaders) === [], 422, 'The CSV columns must be: '.implode(', ', $requiredHeaders).'.');
+        $allowedHeaders = ['first_name', 'last_name', 'date_of_birth', 'gender', 'blood_group', 'admission_date', 'class_name', 'section', 'academic_year_id', 'branch_id', 'guardian_name', 'guardian_phone', 'guardian_email'];
+        abort_unless(array_diff($requiredHeaders, $headers) === [] && array_diff($headers, $allowedHeaders) === [], 422, 'The import columns must include: '.implode(', ', $requiredHeaders).'. Optional columns are: '.implode(', ', array_diff($allowedHeaders, $requiredHeaders)).'.');
         $created = 0;
         $errors = [];
-        $processed = 0;
-        while (($row = fgetcsv($stream)) !== false && $created + count($errors) < 1000) {
-            $processed++;
-            if (count($row) > count($headers)) {
-                $errors[] = ['row' => $processed + 1, 'message' => 'Row has more values than the header.'];
-
-                continue;
-            }
-            $item = array_combine($headers, array_pad($row, count($headers), null));
+        foreach ($import['rows'] as $index => $item) {
+            $rowNumber = $index + 2;
             try {
-                validator($item, [
+                $validated = validator($item, [
                     'first_name' => ['required', 'string', 'max:100'],
-                    'last_name' => ['nullable', 'string', 'max:100'],
+                    'last_name' => ['required', 'string', 'max:100'],
                     'date_of_birth' => ['nullable', 'date', 'before:today'],
+                    'gender' => ['nullable', 'string', 'max:30'],
+                    'blood_group' => ['nullable', 'string', 'max:10'],
+                    'admission_date' => ['nullable', 'date'],
                     'class_name' => ['required', 'string', 'max:80'],
+                    'section' => ['nullable', 'string', 'max:30'],
                     'academic_year_id' => ['required', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $school->id)],
                     'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->id)],
+                    'guardian_name' => ['nullable', 'string', 'max:150'],
+                    'guardian_phone' => ['nullable', 'string', 'max:40'],
+                    'guardian_email' => ['nullable', 'email', 'max:150'],
                 ])->validate();
-                $candidate = new Student($item + ['school_id' => $school->id]);
+                $candidate = new Student($validated + ['school_id' => $school->id]);
                 abort_unless($permissions->allowsResource($request->user(), 'students.create', $candidate, 'branch'), 403, 'Import contains a branch outside your permitted scope.');
                 $tenant = $context->get();
                 $subscriptions->assertWithinLimit($tenant, 'students', DB::table('students')->whereIn('school_id', $tenant->schools()->pluck('id'))->count());
-                $students->create($school, $item, $request->user());
+                $students->create($school, $validated, $request->user());
                 $created++;
             } catch (Throwable $exception) {
-                $errors[] = ['row' => $processed + 1, 'message' => $exception instanceof ValidationException ? $exception->getMessage() : 'Row could not be imported.'];
+                $errors[] = ['row' => $rowNumber, 'message' => $exception instanceof ValidationException ? $exception->getMessage() : 'Row could not be imported.'];
             }
         }
-        fclose($stream);
 
         return response()->json(['data' => ['created' => $created, 'errors' => $errors]], $errors === [] ? 201 : 207);
     }

@@ -2,12 +2,11 @@
 
 namespace App\Support;
 
+use App\Services\PermissionService;
+
 class VendorNavigation
 {
-    private array $permissions = [
-        'vendor.dashboard', 'vendor.products', 'vendor.inventory', 'vendor.orders', 'vendor.returns',
-        'vendor.schools', 'vendor.finance', 'vendor.promotions', 'vendor.reviews', 'vendor.support', 'vendor.settings',
-    ];
+    public function __construct(private readonly PermissionService $permissions) {}
 
     public function groups(): array
     {
@@ -44,9 +43,32 @@ class VendorNavigation
 
     public function visibleGroups(): array
     {
-        return array_values(array_filter(array_map(function (array $group): ?array {
-            $items = array_values(array_filter($group['items'], fn (array $item): bool => in_array($item['permission'], $this->permissions, true)));
+        $user = auth()->user();
+        if (! $user) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(function (array $group) use ($user): ?array {
+            $permission = $this->permissionFor($group['permission']);
+            if (! $this->permissions->allows($user, $permission)) {
+                return null;
+            }
+            $items = array_values(array_filter($group['items'], fn (array $item): bool => $this->permissions->allows($user, $this->permissionFor($item['permission']))));
+
             return $items ? ['label' => $group['label'], 'items' => $items] : null;
         }, $this->groups())));
+    }
+
+    private function permissionFor(string $permission): string
+    {
+        return match ($permission) {
+            'vendor.dashboard' => 'marketplace.view',
+            'vendor.products', 'vendor.inventory' => 'marketplace.products.view',
+            'vendor.orders' => 'marketplace.orders.view',
+            'vendor.returns' => 'marketplace.returns.update',
+            'vendor.schools', 'vendor.settings', 'vendor.promotions', 'vendor.reviews', 'vendor.support' => 'marketplace.vendor.manage',
+            'vendor.finance' => 'marketplace.settlements.manage',
+            default => $permission,
+        };
     }
 }

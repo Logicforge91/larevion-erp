@@ -62,8 +62,13 @@ class StudentManagementRequest extends FormRequest
 
         $tenant = app(TenantContext::class)->get();
         abort_unless($tenant, 404, 'Tenant context is required.');
-        abort_unless($this->user()?->school_id, 409, 'This user must have a school assigned to manage students.');
+        $schoolQuery = $tenant->schools();
+        if ($this->user()?->school_id) {
+            $schoolQuery->whereKey($this->user()->school_id);
+        } else {
+            abort_unless($tenant->schools()->count() === 1, 409, 'Select a school workspace before managing students.');
+        }
 
-        return $tenant->schools()->whereKey($this->user()->school_id)->firstOrFail();
+        return $schoolQuery->firstOrFail();
     }
 }

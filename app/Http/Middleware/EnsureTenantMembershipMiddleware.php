@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Scopes\TenantScope;
 use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -22,7 +23,17 @@ class EnsureTenantMembershipMiddleware
         if ($user?->role === 'super_admin') {
             return $next($request);
         }
-        abort_unless($user && $tenantId && $user->tenantMemberships()->where('tenant_id', $tenantId)->where('status', 'active')->exists(), 403, 'You are not an active member of this workspace.');
+        abort_unless(
+            $user
+            && $tenantId
+            && $user->tenantMemberships()
+                ->withoutGlobalScope(TenantScope::class)
+                ->where('tenant_id', $tenantId)
+                ->where('status', 'active')
+                ->exists(),
+            403,
+            'You are not an active member of this workspace.',
+        );
 
         return $next($request);
     }

@@ -1,0 +1,105 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuditLog;
+use App\Models\FeatureFlag;
+use App\Models\School;
+use App\Models\Scopes\TenantScope;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+class PlatformAdminPortalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_super_admin_can_create_and_update_a_subscription_plan(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $response = $this->actingAs($admin)->postJson('/api/v1/platform/subscription-plans', [
+            'code' => 'growth-2026',
+            'name' => 'Growth 2026',
+            'description' => 'For growing schools.',
+            'monthly_price' => 9900,
+            'annual_price' => 99000,
+            'currency' => 'INR',
+            'features' => [
+                ['feature' => 'students', 'enabled' => true],
+                ['feature' => 'finance', 'enabled' => false],
+            ],
+            'limits' => [
+                ['metric' => 'students', 'quantity' => 1000, 'overage_unit_amount' => 25],
+            ],
+        ]);
+
+        $response->assertCreated()->assertJsonPath('data.code', 'growth-2026');
+        $planId = $response->json('data.id');
+
+        $this->actingAs($admin)->patchJson('/api/v1/platform/subscription-plans/'.$planId, [
+            'name' => 'Growth Plus 2026',
+            'features' => [['feature' => 'marketplace', 'enabled' => true]],
+            'limits' => [['metric' => 'users', 'quantity' => 50]],
+        ])->assertOk()->assertJsonPath('data.name', 'Growth Plus 2026');
+
+        $this->assertDatabaseHas('plan_features', ['subscription_plan_id' => $planId, 'feature' => 'marketplace', 'enabled' => true]);
+        $this->assertDatabaseMissing('plan_features', ['subscription_plan_id' => $planId, 'feature' => 'students']);
+        $this->assertDatabaseHas('plan_limits', ['subscription_plan_id' => $planId, 'metric' => 'users', 'quantity' => 50]);
+        $this->assertTrue(AuditLog::withoutGlobalScopes()->where('action', 'platform.subscription_plan.updated')->where('entity_id', $planId)->exists());
+    }
+
+    public function test_super_admin_can_onboard_review_and_approve_a_school(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $response = $this->post('/api/v1/platform/schools', [
+            'name' => 'Northstar Academy',
+            'owner_name' => 'Asha Owner',
+            'owner_email' => 'asha@example.com',
+            'documents' => [[
+                'type' => 'registration',
+                'file' => UploadedFile::fake()->create('registration.pdf', 20, 'application/pdf'),
+            ]],
+        ]);
+
+        $response->assertCreated();
+        $school = School::withoutGlobalScope(TenantScope::class)->where('name', 'Northstar Academy')->firstOrFail();
+        $document = $school->documents()->withoutGlobalScope(TenantScope::class)->firstOrFail();
+
+        $this->actingAs($admin)->postJson('/api/v1/platform/schools/'.$school->id.'/documents/'.$document->id.'/review', [
+            'verified' => true,
+        ])->assertOk();
+
+        $this->actingAs($admin)->postJson('/api/v1/platform/schools/'.$school->id.'/approve')->assertOk();
+
+        $this->assertDatabaseHas('schools', ['id' => $school->id, 'status' => 'approved']);
+        $this->assertDatabaseHas('tenants', ['name' => 'Northstar Academy', 'status' => 'pending_activation']);
+    }
+
+    public function test_super_admin_can_activate_modules_for_a_tenant(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $tenant = Tenant::query()->create(['name' => 'Module tenant', 'slug' => 'module-tenant', 'status' => 'active']);
+        FeatureFlag::query()->create(['key' => 'reports', 'label' => 'Reports', 'module' => 'analytics']);
+
+        $this->actingAs($admin)->putJson('/api/v1/platform/tenants/'.$tenant->id.'/features', [
+            'features' => [
+                ['feature' => 'reports', 'enabled' => true],
+            ],
+        ])->assertOk()->assertJsonPath('data.features.0.feature', 'reports');
+
+        $this->assertDatabaseHas('tenant_features', ['tenant_id' => $tenant->id, 'feature' => 'reports', 'enabled' => true]);
+    }
+
+    public function test_non_super_admin_cannot_open_platform_dashboard(): void
+    {
+        $user = User::factory()->create(['role' => 'school_admin']);
+
+        $this->actingAs($user)->getJson('/api/v1/platform/dashboard')->assertForbidden();
+    }
+}

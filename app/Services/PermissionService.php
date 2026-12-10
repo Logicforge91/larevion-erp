@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\Student;
 use App\Models\User;
 use App\Support\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -34,9 +36,9 @@ class PermissionService
         $schoolId = $resource->getAttribute('school_id');
         $branchId = $resource->getAttribute('branch_id');
         $className = $resource->getAttribute('class_name');
-        if ($resource->getAttribute('student_id')) {
-            $student = DB::table('students')->where('id', $resource->getAttribute('student_id'))->first(['school_id', 'branch_id', 'class_name']);
-            if (! $student || (int) $student->school_id !== (int) $user->school_id) {
+        $student = $this->studentForResource($resource);
+        if ($student) {
+            if ((int) $student->school_id !== (int) $user->school_id) {
                 return false;
             }
             $schoolId ??= $student->school_id;
@@ -57,11 +59,8 @@ class PermissionService
         if ($user->role === 'super_admin') {
             return true;
         }
-        if ($resource->getAttribute('student_id') && in_array($permission, ['students.medical.view', 'students.medical.manage'], true)) {
-            $student = DB::table('students')->where('id', $resource->getAttribute('student_id'))->first(['school_id']);
-            if (! $student || (int) $student->school_id !== (int) $user->school_id) {
-                return false;
-            }
+        if ($student && ! $this->canAccessStudentResource($user, $student, (int) $tenantId)) {
+            return false;
         }
         $classId = $resource->getAttribute('academic_class_id') ?? $resource->getAttribute('class_id');
         if (! $classId && $className && $schoolId) {
@@ -89,6 +88,50 @@ class PermissionService
         return false;
     }
 
+    public function restrictStudentQuery(Builder $query, User $user, int $schoolId): void
+    {
+        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
+        if (! $tenantId || $user->role === 'super_admin') {
+            return;
+        }
+
+        if ($this->hasRole($user, 'student', (int) $tenantId)) {
+            $query->where('user_id', $user->getKey());
+
+            return;
+        }
+
+        if ($this->hasRole($user, 'parent', (int) $tenantId)) {
+            $query->whereHas('guardians', fn (Builder $guardianQuery) => $guardianQuery
+                ->where('authorized_for_portal', true)
+                ->whereHas('guardian', fn (Builder $userQuery) => $userQuery->where('user_id', $user->getKey())));
+
+            return;
+        }
+
+        if (! $this->hasRole($user, 'teacher', (int) $tenantId)) {
+            return;
+        }
+
+        $classIds = DB::table('timetable_entries')
+            ->where('school_id', $schoolId)
+            ->where('teacher_id', $user->getKey())
+            ->pluck('academic_class_id')
+            ->merge(DB::table('subject_allocations')->where('school_id', $schoolId)->where('teacher_id', $user->getKey())->pluck('academic_class_id'))
+            ->merge(DB::table('academic_sections')->where('school_id', $schoolId)->where('class_teacher_id', $user->getKey())->pluck('academic_class_id'))
+            ->unique()
+            ->values();
+        $classNames = DB::table('academic_classes')->where('school_id', $schoolId)->whereIn('id', $classIds)->pluck('name');
+
+        if ($classNames->isEmpty()) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->whereIn('class_name', $classNames);
+    }
+
     public function allowsAnyScope(User $user, string $permission): bool
     {
         if ($user->role === 'super_admin' || $this->allows($user, $permission)) {
@@ -110,8 +153,17 @@ class PermissionService
             return true;
         }
         $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
-        if (! $tenantId || ! Permission::query()->where('name', $permission)->exists()) {
+        $permissionId = Permission::query()->where('name', $permission)->value('id');
+        if (! $permissionId) {
             return false;
+        }
+        if (! $tenantId) {
+            $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
+
+            return (bool) $legacyRoleId && DB::table('role_permissions')
+                ->where('role_id', $legacyRoleId)
+                ->where('permission_id', $permissionId)
+                ->exists();
         }
         $cacheKey = 'rbac:'.$tenantId.':user:'.$user->id;
         $grants = Cache::remember($cacheKey, now()->addMinutes(5), function () use ($user, $tenantId): array {
@@ -123,7 +175,6 @@ class PermissionService
 
             return DB::table('role_permissions')->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')->whereIn('role_permissions.role_id', $roleIds)->pluck('permissions.name')->unique()->values()->all();
         });
-        $permissionId = Permission::query()->where('name', $permission)->value('id');
         $override = DB::table('user_permissions')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('permission_id', $permissionId)->value('allowed');
         if ($override !== null) {
             return (bool) $override;
@@ -240,5 +291,74 @@ class PermissionService
         }
 
         return $this->allowsAnyScope($user, $permission);
+    }
+
+    private function studentForResource(Model $resource): ?object
+    {
+        $studentId = $resource instanceof Student
+            ? $resource->getKey()
+            : $resource->getAttribute('student_id');
+
+        if (! $studentId) {
+            return null;
+        }
+
+        return DB::table('students')->where('id', $studentId)->first(['id', 'user_id', 'school_id', 'branch_id', 'class_name', 'section']);
+    }
+
+    private function canAccessStudentResource(User $user, object $student, int $tenantId): bool
+    {
+        if ($this->hasRole($user, 'student', $tenantId)) {
+            return (int) $student->user_id === (int) $user->getKey();
+        }
+
+        if ($this->hasRole($user, 'parent', $tenantId)) {
+            return DB::table('student_guardians')
+                ->join('guardians', 'guardians.id', '=', 'student_guardians.guardian_id')
+                ->where('student_guardians.student_id', $student->id)
+                ->where('student_guardians.authorized_for_portal', true)
+                ->where('guardians.user_id', $user->getKey())
+                ->exists();
+        }
+
+        if (! $this->hasRole($user, 'teacher', $tenantId)) {
+            return true;
+        }
+
+        $classId = DB::table('academic_classes')
+            ->where('school_id', $student->school_id)
+            ->where('name', $student->class_name)
+            ->value('id');
+        if (! $classId) {
+            return false;
+        }
+        $sectionId = DB::table('academic_sections')
+            ->where('school_id', $student->school_id)
+            ->where('academic_class_id', $classId)
+            ->where('name', $student->section)
+            ->value('id');
+
+        return DB::table('timetable_entries')
+            ->where('school_id', $student->school_id)
+            ->where('teacher_id', $user->getKey())
+            ->where('academic_class_id', $classId)
+            ->where(fn ($query) => $query->whereNull('section_id')->when($sectionId, fn ($sectionQuery) => $sectionQuery->orWhere('section_id', $sectionId)))
+            ->exists()
+            || DB::table('subject_allocations')->where('school_id', $student->school_id)->where('teacher_id', $user->getKey())->where('academic_class_id', $classId)->exists()
+            || ($sectionId && DB::table('academic_sections')->where('id', $sectionId)->where('class_teacher_id', $user->getKey())->exists());
+    }
+
+    private function hasRole(User $user, string $role, int $tenantId): bool
+    {
+        if ($user->role === $role) {
+            return true;
+        }
+
+        return DB::table('user_roles')
+            ->join('roles', 'roles.id', '=', 'user_roles.role_id')
+            ->where('user_roles.tenant_id', $tenantId)
+            ->where('user_roles.user_id', $user->getKey())
+            ->where('roles.slug', $role)
+            ->exists();
     }
 }

@@ -24,7 +24,7 @@ class ResolveTenantMiddleware
         $tenant = $context->get() ?? $resolver->resolve($request);
         if ($request->user() && $request->hasSession() && $request->session()->has('tenant_id')) {
             $selectedTenant = Tenant::query()->find($request->session()->get('tenant_id'));
-            if ($selectedTenant && $selectedTenant->status === 'active' && $request->user()->tenantMemberships()->where('tenant_id', $selectedTenant->id)->where('status', 'active')->exists()) {
+            if ($selectedTenant && $selectedTenant->status === 'active' && $request->user()->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $selectedTenant->id)->where('status', 'active')->exists()) {
                 $tenant = $selectedTenant;
             }
         }

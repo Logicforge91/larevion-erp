@@ -1,4 +1,4 @@
-﻿/* Unified Larevion ERP visual system */
+﻿/* Unified Larevion visual system */
 :root {
     color-scheme: light;
     --brand-primary: #4F46E5;
@@ -95,6 +95,16 @@ body.portal-app--hr {
     background-color: var(--canvas);
 }
 
+:root[data-theme='dark'] body {
+    --canvas: #0F172A;
+    --surface: #172337;
+    --ink: #F1F5F9;
+    --ink-soft: #CBD5E1;
+    --line: #334155;
+    --erp-canvas: var(--canvas);
+    background-color: var(--canvas);
+}
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
@@ -143,7 +153,7 @@ button { cursor: pointer; }
     min-height: var(--header-height);
     color: var(--ink);
     border-bottom: 1px solid var(--line);
-    background: rgba(255, 255, 255, .94);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
     box-shadow: 0 2px 8px rgba(15, 23, 42, .03);
     backdrop-filter: blur(12px);
 }
@@ -208,6 +218,18 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand-accent); b
 .portal-app .portal-brand__mark, .portal-app .portal-user-avatar { color: #FFFFFF; background: var(--brand-primary); }
 .portal-app .portal-stat__icon, .portal-app .portal-section-icon { color: var(--brand-primary); background: #EEF2FF; }
 .portal-app .portal-progress__bar, .portal-app progress::-webkit-progress-value { background: var(--brand-secondary); }
+
+:root[data-theme='dark'] .module-table thead th,
+:root[data-theme='dark'] .data-table thead th,
+:root[data-theme='dark'] .portal-table thead th {
+    background: color-mix(in srgb, var(--surface) 88%, var(--canvas));
+}
+
+:root[data-theme='dark'] .module-table tbody tr:hover,
+:root[data-theme='dark'] .data-table tbody tr:hover,
+:root[data-theme='dark'] .portal-table tbody tr:hover {
+    background: color-mix(in srgb, var(--brand-primary) 8%, var(--surface));
+}
 
 .tenant-directory-filters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; padding: 18px 0; border-bottom: 1px solid var(--line); }
 .tenant-directory-filters > label:not(.listing-search) { display: grid; gap: 6px; color: var(--ink-soft); font-size: 12px; font-weight: 700; }

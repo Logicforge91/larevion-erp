@@ -9,12 +9,15 @@ use App\Models\School;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\StudentGuardian;
+use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Services\SubscriptionService;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
@@ -56,6 +59,34 @@ class DatabaseSeeder extends Seeder
             'ends_on' => '2026-12-31',
             'is_current' => true,
         ]);
+
+        $starterPlanId = DB::table('subscription_plans')->where('code', 'starter')->value('id');
+        $subscription = Subscription::query()->firstOrCreate(
+            ['tenant_id' => $tenant->id],
+            [
+                'school_id' => $school->id,
+                'subscription_plan_id' => $starterPlanId,
+                'billing_interval' => 'monthly',
+                'status' => 'pending_activation',
+            ],
+        );
+        if ($subscription->status === 'pending_activation') {
+            app(SubscriptionService::class)->activatePendingForTenant($tenant);
+            $subscription = $subscription->refresh();
+        }
+        DB::table('school_subscriptions')->updateOrInsert(
+            ['school_id' => $school->id],
+            [
+                'tenant_id' => $tenant->id,
+                'plan_code' => 'starter',
+                'status' => 'active',
+                'limits' => json_encode($tenant->limits ?: ['students' => 500, 'users' => 25, 'branches' => 1]),
+                'starts_at' => $subscription->starts_at ?? now(),
+                'updated_at' => now(),
+                'created_at' => now(),
+            ],
+        );
+
         $user->update(['school_id' => $school->id, 'role' => 'school_admin']);
 
         foreach (config('portals.demo_credentials', []) as $moduleKey => $credentials) {

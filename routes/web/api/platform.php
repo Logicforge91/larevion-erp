@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\AttendanceManagementController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DocumentManagementController;
 use App\Http\Controllers\Api\V1\PermissionController;
+use App\Http\Controllers\Api\V1\Platform\PlatformAdminController;
 use App\Http\Controllers\Api\V1\Platform\SchoolManagementController as ApiSchoolManagementController;
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPlanController;
 use App\Http\Controllers\Api\V1\Platform\TenantController;
@@ -59,7 +60,7 @@ Route::prefix('api/v1')->group(function (): void {
         Route::get('/users/{id}/permissions', [RoleController::class, 'userPermissions'])->whereNumber('id')->middleware('permission:roles.view');
         Route::get('/permissions', [PermissionController::class, 'index'])->middleware('permission:roles.view');
     });
-    Route::prefix('platform/tenants')->middleware(['auth', 'role:super_admin'])->group(function (): void {
+    Route::prefix('platform/tenants')->middleware(['auth.token', 'auth', 'role:super_admin'])->group(function (): void {
         Route::get('/', [TenantController::class, 'index']);
         Route::post('/', [TenantController::class, 'store']);
         Route::get('/{tenant}', [TenantController::class, 'show']);
@@ -71,12 +72,38 @@ Route::prefix('api/v1')->group(function (): void {
         Route::get('/{tenant}/export', [TenantController::class, 'export']);
     });
     Route::middleware(['auth.token', 'auth', 'role:super_admin'])->group(function (): void {
-        Route::get('/platform/dashboard', [ApiSchoolManagementController::class, 'dashboard']);
+        Route::get('/platform/dashboard', [PlatformAdminController::class, 'dashboard']);
         Route::get('/platform/schools', [ApiSchoolManagementController::class, 'platformSchools']);
+        Route::patch('/platform/schools/{id}', [ApiSchoolManagementController::class, 'update'])->whereNumber('id');
         Route::post('/platform/schools/{id}/approve', [ApiSchoolManagementController::class, 'approve'])->whereNumber('id');
         Route::post('/platform/schools/{id}/reject', [ApiSchoolManagementController::class, 'reject'])->whereNumber('id');
+        Route::post('/platform/schools/{id}/suspend', [PlatformAdminController::class, 'suspendSchool'])->whereNumber('id');
         Route::post('/platform/schools/{id}/documents/{document}/review', [ApiSchoolManagementController::class, 'reviewDocument'])->whereNumber(['id', 'document']);
+        Route::get('/platform/subscriptions', [PlatformAdminController::class, 'subscriptions']);
+        Route::post('/platform/subscriptions/maintenance', [PlatformAdminController::class, 'subscriptionMaintenance']);
+        Route::post('/platform/subscriptions/{id}/renew', [PlatformAdminController::class, 'renewSubscription'])->whereNumber('id');
+        Route::get('/platform/invoices', [PlatformAdminController::class, 'invoices']);
+        Route::get('/platform/payments', [PlatformAdminController::class, 'payments']);
+        Route::get('/platform/transactions', [PlatformAdminController::class, 'transactions']);
+        Route::get('/platform/vendors', [PlatformAdminController::class, 'vendors']);
+        Route::post('/platform/vendors/{id}/verify', [PlatformAdminController::class, 'verifyVendor'])->whereNumber('id');
+        Route::get('/platform/feature-flags', [PlatformAdminController::class, 'featureFlags']);
+        Route::post('/platform/feature-flags', [PlatformAdminController::class, 'storeFeatureFlag']);
+        Route::patch('/platform/feature-flags/{id}', [PlatformAdminController::class, 'updateFeatureFlag'])->whereNumber('id');
+        Route::put('/platform/tenants/{tenant}/features', [PlatformAdminController::class, 'updateTenantFeatures'])->whereNumber('tenant');
+        Route::get('/platform/commission-rules', [PlatformAdminController::class, 'commissionRules']);
+        Route::post('/platform/commission-rules', [PlatformAdminController::class, 'storeCommissionRule']);
+        Route::patch('/platform/commission-rules/{id}', [PlatformAdminController::class, 'updateCommissionRule'])->whereNumber('id');
+        Route::delete('/platform/commission-rules/{id}', [PlatformAdminController::class, 'destroyCommissionRule'])->whereNumber('id');
+        Route::get('/platform/support-tickets', [PlatformAdminController::class, 'supportTickets']);
+        Route::post('/platform/support-tickets', [PlatformAdminController::class, 'storeSupportTicket']);
+        Route::patch('/platform/support-tickets/{id}', [PlatformAdminController::class, 'updateSupportTicket'])->whereNumber('id');
+        Route::get('/platform/audit-logs', [PlatformAdminController::class, 'auditLogs']);
+        Route::get('/platform/subscription-plans', [SubscriptionPlanController::class, 'index']);
         Route::post('/platform/subscription-plans', [SubscriptionPlanController::class, 'store']);
+        Route::get('/platform/subscription-plans/{plan}', [SubscriptionPlanController::class, 'show']);
+        Route::patch('/platform/subscription-plans/{plan}', [SubscriptionPlanController::class, 'update']);
+        Route::delete('/platform/subscription-plans/{plan}', [SubscriptionPlanController::class, 'destroy']);
         Route::post('/platform/subscription-coupons', [SubscriptionPlanController::class, 'createCoupon']);
         Route::post('/platform/subscription-invoices/{invoice}/payments', [SubscriptionPlanController::class, 'createPayment'])->whereNumber('invoice');
         Route::post('/platform/subscription-payments/{payment}/reconcile', [SubscriptionPlanController::class, 'reconcilePayment'])->whereNumber('payment');
@@ -97,8 +124,9 @@ Route::prefix('api/v1')->group(function (): void {
         Route::get('/branches', [ApiSchoolManagementController::class, 'branches'])->middleware('permission:branches.view');
         Route::post('/branches', [ApiSchoolManagementController::class, 'storeBranch'])->middleware(['permission:branches.create', 'subscription.limit:limit.branches']);
         Route::patch('/branches/{id}', [ApiSchoolManagementController::class, 'updateBranch'])->whereNumber('id')->middleware('permission:branches.update');
+        Route::delete('/branches/{id}', [ApiSchoolManagementController::class, 'destroyBranch'])->whereNumber('id')->middleware('permission:branches.update');
     });
-    Route::middleware(['auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+    Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
         Route::get('/tenant/settings', [TenantSettingsController::class, 'index']);
         Route::patch('/tenant/settings', [TenantSettingsController::class, 'update']);
     });
@@ -140,23 +168,38 @@ Route::post('/platform/schools', [ApiSchoolManagementController::class, 'registe
 Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
     Route::get('/academic-years', [AcademicManagementController::class, 'years'])->middleware('permission:academics.view');
     Route::post('/academic-years', [AcademicManagementController::class, 'storeYear'])->middleware('permission:academics.create');
+    Route::patch('/academic-years/{id}', [AcademicManagementController::class, 'updateYear'])->whereNumber('id')->middleware('permission:academics.update');
     Route::post('/academic-years/{id}/activate', [AcademicManagementController::class, 'activateYear'])->whereNumber('id')->middleware('permission:academics.update');
     Route::post('/academic-years/{id}/close', [AcademicManagementController::class, 'closeYear'])->whereNumber('id')->middleware('permission:academics.update');
     Route::get('/academic-terms', [AcademicManagementController::class, 'terms'])->middleware('permission:academics.view');
     Route::post('/academic-terms', [AcademicManagementController::class, 'storeTerm'])->middleware('permission:academics.create');
+    Route::patch('/academic-terms/{id}', [AcademicManagementController::class, 'updateTerm'])->whereNumber('id')->middleware('permission:academics.update');
     Route::get('/classes', [AcademicManagementController::class, 'classes'])->middleware('permission:academics.view');
     Route::post('/classes', [AcademicManagementController::class, 'storeClass'])->middleware('permission:academics.create');
+    Route::patch('/classes/{id}', [AcademicManagementController::class, 'updateClass'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::delete('/classes/{id}', [AcademicManagementController::class, 'destroyClass'])->whereNumber('id')->middleware('permission:academics.update');
     Route::get('/classes/{id}/sections', [AcademicManagementController::class, 'sections'])->whereNumber('id')->middleware('permission:academics.view');
     Route::post('/classes/{id}/sections', [AcademicManagementController::class, 'storeSection'])->whereNumber('id')->middleware('permission:academics.create');
+    Route::patch('/sections/{id}', [AcademicManagementController::class, 'updateSection'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::delete('/sections/{id}', [AcademicManagementController::class, 'destroySection'])->whereNumber('id')->middleware('permission:academics.update');
     Route::get('/subjects', [AcademicManagementController::class, 'subjects'])->middleware('permission:academics.view');
     Route::post('/subjects', [AcademicManagementController::class, 'storeSubject'])->middleware('permission:academics.create');
+    Route::patch('/subjects/{id}', [AcademicManagementController::class, 'updateSubject'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::delete('/subjects/{id}', [AcademicManagementController::class, 'destroySubject'])->whereNumber('id')->middleware('permission:academics.update');
     Route::put('/classes/{id}/subjects', [AcademicManagementController::class, 'mapSubjects'])->whereNumber('id')->middleware('permission:academics.update');
     Route::get('/teacher-allocations', [AcademicManagementController::class, 'allocations'])->middleware('permission:academics.view');
     Route::post('/teacher-allocations', [AcademicManagementController::class, 'allocateTeacher'])->middleware('permission:academics.create');
+    Route::patch('/teacher-allocations/{id}', [AcademicManagementController::class, 'updateAllocation'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::delete('/teacher-allocations/{id}', [AcademicManagementController::class, 'destroyAllocation'])->whereNumber('id')->middleware('permission:academics.update');
     Route::get('/curriculums', [AcademicManagementController::class, 'curriculums'])->middleware('permission:academics.view');
     Route::post('/curriculums', [AcademicManagementController::class, 'storeCurriculum'])->middleware('permission:academics.create');
+    Route::post('/curriculums/{id}/topics', [AcademicManagementController::class, 'storeSyllabusTopic'])->whereNumber('id')->middleware('permission:academics.create');
+    Route::patch('/curriculum-topics/{id}', [AcademicManagementController::class, 'updateSyllabusTopic'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::delete('/curriculum-topics/{id}', [AcademicManagementController::class, 'destroySyllabusTopic'])->whereNumber('id')->middleware('permission:academics.update');
     Route::get('/holidays', [AcademicManagementController::class, 'holidays'])->middleware('permission:academics.view');
     Route::post('/holidays', [AcademicManagementController::class, 'storeHoliday'])->middleware('permission:academics.create');
+    Route::patch('/holidays/{id}', [AcademicManagementController::class, 'updateHoliday'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::delete('/holidays/{id}', [AcademicManagementController::class, 'destroyHoliday'])->whereNumber('id')->middleware('permission:academics.update');
     Route::get('/academic-calendar', [AcademicManagementController::class, 'calendar'])->middleware('permission:academics.view');
 });
 
@@ -179,6 +222,7 @@ Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->gr
     Route::get('/students/{id}/id-card', [StudentManagementController::class, 'idCard'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
     Route::post('/students/{id}/transfer', [StudentManagementController::class, 'transfer'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
     Route::post('/students/{id}/transfers/{transfer}/approve', [StudentManagementController::class, 'approveTransfer'])->whereNumber(['id', 'transfer'])->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::post('/students/{id}/transfers/{transfer}/certificate', [StudentManagementController::class, 'transferCertificate'])->whereNumber(['id', 'transfer'])->middleware(['permission:certificates.generate', 'subscription.feature:students']);
     Route::post('/students/{id}/withdraw', [StudentManagementController::class, 'withdraw'])->whereNumber('id')->middleware(['permission:students.archive', 'subscription.feature:students']);
     Route::get('/students/{id}/medical-records', [StudentManagementController::class, 'medical'])->whereNumber('id')->middleware(['permission:students.medical.view', 'subscription.feature:students']);
     Route::post('/students/{id}/medical-records', [StudentManagementController::class, 'updateMedical'])->whereNumber('id')->middleware(['permission:students.medical.manage', 'subscription.feature:students']);
@@ -221,6 +265,8 @@ Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'te
     Route::post('/attendance/sessions/{id}/approve', [AttendanceManagementController::class, 'approveSession'])->whereNumber('id')->middleware(['permission:attendance.approve', 'subscription.feature:attendance']);
     Route::post('/attendance/sessions/{id}/lock', [AttendanceManagementController::class, 'lockSession'])->whereNumber('id')->middleware(['permission:attendance.approve', 'subscription.feature:attendance']);
     Route::get('/attendance/reports/monthly', [AttendanceManagementController::class, 'monthlyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::get('/attendance/reports/daily', [AttendanceManagementController::class, 'dailyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::get('/attendance/reports/yearly', [AttendanceManagementController::class, 'yearlyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
     Route::get('/attendance/policy', [AttendanceManagementController::class, 'policy'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
     Route::put('/attendance/policy', [AttendanceManagementController::class, 'updatePolicy'])->middleware(['permission:settings.update', 'subscription.feature:attendance']);
     Route::get('/attendance/leaves', [AttendanceManagementController::class, 'leaves'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
@@ -246,6 +292,7 @@ Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'te
     Route::get('/students/{id}/id-card', [StudentManagementController::class, 'idCard'])->whereNumber('id')->middleware(['permission:students.view', 'subscription.feature:students']);
     Route::post('/students/{id}/transfer', [StudentManagementController::class, 'transfer'])->whereNumber('id')->middleware(['permission:students.update', 'subscription.feature:students']);
     Route::post('/students/{id}/transfers/{transfer}/approve', [StudentManagementController::class, 'approveTransfer'])->whereNumber(['id', 'transfer'])->middleware(['permission:students.update', 'subscription.feature:students']);
+    Route::post('/students/{id}/transfers/{transfer}/certificate', [StudentManagementController::class, 'transferCertificate'])->whereNumber(['id', 'transfer'])->middleware(['permission:certificates.generate', 'subscription.feature:students']);
     Route::post('/students/{id}/withdraw', [StudentManagementController::class, 'withdraw'])->whereNumber('id')->middleware(['permission:students.archive', 'subscription.feature:students']);
     Route::get('/students/{id}/medical-records', [StudentManagementController::class, 'medical'])->whereNumber('id')->middleware(['permission:students.medical.view', 'subscription.feature:students']);
     Route::post('/students/{id}/medical-records', [StudentManagementController::class, 'updateMedical'])->whereNumber('id')->middleware(['permission:students.medical.manage', 'subscription.feature:students']);

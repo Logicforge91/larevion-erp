@@ -49,6 +49,7 @@ class ExaminationService
     public function createExam(School $school, User $actor, array $payload): Exam
     {
         return DB::transaction(function () use ($school, $actor, $payload): Exam {
+            $gradingSystemId = $payload['grading_system_id'] ?? $school->gradingSystems()->where('is_default', true)->value('id');
             $exam = Exam::query()->create([
                 'tenant_id' => $school->tenant_id,
                 'school_id' => $school->getKey(),
@@ -56,7 +57,7 @@ class ExaminationService
                 'academic_year_id' => $payload['academic_year_id'],
                 'academic_term_id' => $payload['academic_term_id'] ?? null,
                 'exam_type_id' => $payload['exam_type_id'] ?? null,
-                'grading_system_id' => $payload['grading_system_id'] ?? null,
+                'grading_system_id' => $gradingSystemId,
                 'name' => $payload['name'],
                 'code' => $payload['code'],
                 'starts_on' => $payload['starts_on'],
@@ -268,8 +269,8 @@ class ExaminationService
                 $assessment = $examSubject->assessments->firstWhere('id', (int) $markPayload['exam_assessment_id']);
                 abort_unless($assessment, 404, "marks.{$index}.exam_assessment_id is not part of this examination subject.");
                 $student = $school->students()->whereKey($markPayload['student_id'])->firstOrFail();
-                $status = $markPayload['status'] ?? ($markPayload['marks'] === null ? 'missing' : 'entered');
                 $marks = $markPayload['marks'] ?? null;
+                $status = $markPayload['status'] ?? ($marks === null ? 'missing' : 'entered');
 
                 if ($status === 'entered' && $marks === null) {
                     $this->invalidMark($index, 'Entered marks are required; use missing, absent, or exempted when marks are unavailable.');
@@ -285,6 +286,7 @@ class ExaminationService
                 }
 
                 $existingResult = StudentResult::query()->where('school_id', $school->getKey())->where('exam_id', $exam->getKey())->where('student_id', $student->getKey())->first();
+                $isPublishedResultCorrection = $existingResult?->status === 'published' || ($existingResult && isset($correctedResults[$existingResult->getKey()]));
                 if ($existingResult?->status === 'published') {
                     abort_if(blank($correctionReason), 422, 'correction_reason is required when changing published results.');
                     if (! isset($correctedResults[$existingResult->getKey()])) {
@@ -310,6 +312,12 @@ class ExaminationService
                     }
                 }
 
+                $existingMark = StudentMark::query()
+                    ->where('school_id', $school->getKey())
+                    ->where('exam_assessment_id', $assessment->getKey())
+                    ->where('student_id', $student->getKey())
+                    ->first();
+
                 $mark = StudentMark::query()->updateOrCreate(
                     ['exam_assessment_id' => $assessment->getKey(), 'student_id' => $student->getKey()],
                     [
@@ -326,6 +334,13 @@ class ExaminationService
                         'verified_at' => null,
                     ],
                 );
+                if ($isPublishedResultCorrection && $existingMark?->only(['marks', 'status', 'remarks']) !== $mark->only(['marks', 'status', 'remarks'])) {
+                    $this->auditService->record($school, 'examination.mark_corrected', StudentMark::class, $mark->getKey(), [
+                        'reason' => $correctionReason,
+                        'before' => $existingMark?->only(['marks', 'status', 'remarks']),
+                        'after' => $mark->only(['marks', 'status', 'remarks']),
+                    ]);
+                }
                 $markIds[] = $mark->getKey();
             }
 
@@ -348,6 +363,7 @@ class ExaminationService
     {
         return DB::transaction(function () use ($school, $actor, $examId, $payload): EloquentCollection {
             $exam = $this->examQuery($school)->findOrFail($examId);
+            abort_if(in_array($exam->status, ['approved', 'published'], true), 422, 'Published results require a correction workflow before marks can be verified.');
             $query = StudentMark::query()->where('school_id', $school->getKey())->where('exam_id', $exam->getKey());
             if (! empty($payload['exam_subject_id'])) {
                 $query->where('exam_subject_id', $payload['exam_subject_id']);

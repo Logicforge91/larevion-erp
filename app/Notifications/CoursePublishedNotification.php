@@ -31,7 +31,7 @@ class CoursePublishedNotification extends Notification
         return (new MailMessage)
             ->subject('New course available: '.$this->course->title)
             ->line('A new course is now available in your school learning portal.')
-            ->action('Open learning portal', url('/student-portal/courses'));
+            ->action('Open learning portal', route('student.screen', ['screen' => 'courses']));
     }
 
     /**

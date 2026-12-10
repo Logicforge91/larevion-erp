@@ -18,11 +18,16 @@ class EnsureActiveAccount
     {
         $user = $request->user();
         if ($user && ! $user->is_active) {
+            $loginRoute = data_get(
+                collect(config('portals.modules', []))->first(fn (array $module): bool => ($module['role'] ?? null) === $user->role),
+                'login_route',
+                'login',
+            );
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->to(route('login', [], false))->withErrors(['email' => 'This account has been disabled. Contact your administrator.']);
+            return redirect()->to(route($loginRoute, [], false))->withErrors(['email' => 'This account has been disabled. Contact your administrator.']);
         }
 
         return $next($request);

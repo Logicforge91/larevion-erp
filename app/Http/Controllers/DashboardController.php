@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\School;
 use App\Models\SchoolApproval;
+use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\Vendor;
 use App\Support\Money;
@@ -30,11 +31,16 @@ class DashboardController extends Controller
         $hasRevenueData = false;
 
         try {
-            $schoolCount = School::query()->count();
-            $activeSchools = School::query()->whereIn('status', ['active', 'approved'])->count();
-            $studentCount = Student::query()->whereNotNull('school_id')->count();
-            $recentSchools = School::query()->withCount('students')->latest('id')->limit(5)->get();
-            $pendingApprovals = SchoolApproval::query()->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
+            $schoolQuery = School::withoutGlobalScope(TenantScope::class);
+            $schoolCount = (clone $schoolQuery)->count();
+            $activeSchools = (clone $schoolQuery)->whereIn('status', ['active', 'approved'])->count();
+            $studentCount = Student::withoutGlobalScope(TenantScope::class)->whereNotNull('school_id')->count();
+            $recentSchools = (clone $schoolQuery)
+                ->withCount(['students' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
+                ->latest('id')
+                ->limit(5)
+                ->get();
+            $pendingApprovals = SchoolApproval::withoutGlobalScope(TenantScope::class)->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
             $activeVendors = Vendor::query()->where('status', 'active')->count();
 
             $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
@@ -46,7 +52,7 @@ class DashboardController extends Controller
                 $revenueBindings[] = $month->copy()->addMonth()->toDateTimeString();
             }
             $revenue = DB::table('subscription_payments')
-                ->where('status', 'paid')
+                ->where('status', 'succeeded')
                 ->where('created_at', '>=', $months->first())
                 ->where('created_at', '<', $months->last()->copy()->addMonth())
                 ->selectRaw(implode(', ', $revenueExpressions), $revenueBindings)

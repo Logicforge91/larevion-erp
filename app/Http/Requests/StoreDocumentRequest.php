@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Services\PermissionService;
+use App\Support\TenantContext;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -25,6 +26,12 @@ class StoreDocumentRequest extends FormRequest
     public function rules(): array
     {
         $schoolId = $this->user()?->school_id;
+        if (! $schoolId) {
+            $tenant = app(TenantContext::class)->get();
+            if ($tenant && $tenant->schools()->count() === 1) {
+                $schoolId = $tenant->schools()->value('id');
+            }
+        }
         $maxSize = (int) config('documents.max_size_kb', 10240);
 
         return [

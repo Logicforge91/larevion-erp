@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\School;
 use App\Models\Branch;
+use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use Illuminate\View\View;
 use Throwable;
 
@@ -15,9 +16,9 @@ class SchoolManagementController extends Controller
         $branchOptions = [];
 
         try {
-            $schools = School::query()
-                ->with('branches:id,school_id,name')
-                ->withCount('students')
+            $schools = School::withoutGlobalScope(TenantScope::class)
+                ->with(['branches' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)->select(['id', 'school_id', 'name'])])
+                ->withCount(['students' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
                 ->latest('id')
                 ->get()
                 ->map(fn (School $school): array => [
@@ -31,13 +32,27 @@ class SchoolManagementController extends Controller
                 ])
                 ->values()
                 ->all();
-            $branchOptions = Branch::query()->orderBy('name')->pluck('name')->all();
+            $branchOptions = Branch::withoutGlobalScope(TenantScope::class)->orderBy('name')->pluck('name')->all();
         } catch (Throwable) {
             // The directory renders an empty state until the database is available.
         }
 
         $statusLabels = ['active' => 'Active', 'pending' => 'Pending', 'inactive' => 'Inactive', 'approved' => 'Approved'];
+        $schoolCount = count($schools);
+        $branchCount = count($branchOptions);
+        $recordLabel = $schoolCount === 1 ? 'record' : 'records';
+        $schoolLabel = $schoolCount === 1 ? 'school' : 'schools';
+        $branchLabel = $branchCount === 1 ? 'branch' : 'branches';
 
-        return view('schools.index', compact('schools', 'statusLabels', 'branchOptions'));
+        return view('schools.index', compact(
+            'schools',
+            'statusLabels',
+            'branchOptions',
+            'schoolCount',
+            'branchCount',
+            'recordLabel',
+            'schoolLabel',
+            'branchLabel',
+        ));
     }
 }

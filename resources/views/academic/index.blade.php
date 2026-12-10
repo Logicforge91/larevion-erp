@@ -5,7 +5,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0F172A">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <title>Academics — {{ $school->name }} · Larevion ERP</title>
+        <meta name="api-token" content="{{ session('api_token') }}">
+        <title>Academics — {{ $school->name }} · {{ config('app.name', 'Larevion') }}</title>
         <script>
             (() => { try { const saved = localStorage.getItem('larevion-theme'); document.documentElement.dataset.theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (error) { document.documentElement.dataset.theme = 'light'; } })();
         </script>
@@ -27,6 +28,16 @@
             </div>
         </div>
         @include('school-admin.partials.scripts')
+        <script>
+            window.schoolAdminAcademicData = {{ Js::from([
+                'screen' => $screen,
+                'classes' => $classes,
+                'sections' => $sections,
+                'subjects' => $subjects,
+                'allocations' => $allocations,
+                'calendarEvents' => $calendarEvents,
+            ]) }};
+        </script>
         @include('academic.partials.scripts')
     </body>
 </html>

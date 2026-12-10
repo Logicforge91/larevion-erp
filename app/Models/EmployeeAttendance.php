@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[ScopedBy([TenantScope::class])]
 class EmployeeAttendance extends Model
 {
+    protected $table = 'employee_attendance';
+
     protected $fillable = ['tenant_id', 'school_id', 'employee_id', 'attendance_session_id', 'status', 'is_early_departure', 'arrival_time', 'departure_time', 'remarks', 'marked_by'];
 
     protected function casts(): array

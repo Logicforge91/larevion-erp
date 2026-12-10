@@ -19,6 +19,6 @@ class UserInvitationNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)->subject('You are invited to Larevion ERP')->line('An administrator invited you to create an account.')->line('Invitation token: '.$this->token)->line('This invitation expires in seven days.');
+        return (new MailMessage)->subject('You are invited to '.config('app.name', 'Larevion'))->line('An administrator invited you to create an account.')->line('Invitation token: '.$this->token)->line('This invitation expires in seven days.');
     }
 }

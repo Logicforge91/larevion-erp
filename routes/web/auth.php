@@ -14,22 +14,8 @@ Route::post('/reset-password', [AccountController::class, 'resetPassword'])->mid
 Route::get('/login/challenge', [AccountController::class, 'challenge'])->name('auth.challenge');
 Route::post('/login/challenge/otp', [AccountController::class, 'verifyOtp'])->middleware('throttle:5,1')->name('auth.challenge.otp');
 Route::post('/login/challenge/recovery', [AccountController::class, 'verifyRecoveryCode'])->middleware('throttle:5,1')->name('auth.challenge.recovery');
-$webAuthModules = array_keys(config('portals.modules', []));
-Route::get('/login/{module}', [AccountController::class, 'loginForm'])
-    ->whereIn('module', $webAuthModules)
-    ->name('module.login');
-Route::post('/login/{module}', [AccountController::class, 'authenticate'])
-    ->whereIn('module', $webAuthModules)
-    ->middleware('throttle:login')
-    ->name('module.login.store');
-Route::get('/register/{module}', [AccountController::class, 'registerForm'])
-    ->whereIn('module', config('portals.invitation_roles', []))
-    ->name('module.register');
-Route::post('/register/{module}', [AccountController::class, 'register'])
-    ->whereIn('module', config('portals.invitation_roles', []))
-    ->middleware('throttle:5,1')
-    ->name('module.register.store');
 Route::post('/logout', [AccountController::class, 'logout'])->middleware('auth')->name('account.logout');
+Route::patch('/account/profile', [AccountController::class, 'updateProfile'])->middleware('auth')->name('account.profile.update');
 
 require __DIR__.'/auth/vendor.php';
 require __DIR__.'/auth/super-admin.php';

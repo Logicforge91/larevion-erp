@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Models\TenantDomain;
+use App\Support\TenantContext;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,7 @@ class TenantService
             $tenant->fill(Arr::only($attributes, ['name', 'limits']))->save();
 
             foreach ($attributes['features'] ?? [] as $feature) {
-                $tenant->features()->updateOrCreate(
+                $tenant->features()->withoutGlobalScope(TenantScope::class)->updateOrCreate(
                     ['feature' => $feature['feature']],
                     ['enabled' => (bool) $feature['enabled']],
                 );
@@ -28,10 +30,10 @@ class TenantService
 
             foreach ($attributes['domains'] ?? [] as $domain) {
                 $domain = strtolower(rtrim(trim($domain), '.'));
-                abort_if(TenantDomain::query()->where('domain', $domain)->where('tenant_id', '!=', $tenant->id)->exists(), 422, 'This domain is already assigned to another tenant.');
-                $domainRecord = $tenant->domains()->firstOrCreate(
+                abort_if(TenantDomain::withoutGlobalScope(TenantScope::class)->where('domain', $domain)->where('tenant_id', '!=', $tenant->id)->exists(), 422, 'This domain is already assigned to another tenant.');
+                $domainRecord = $tenant->domains()->withoutGlobalScope(TenantScope::class)->firstOrCreate(
                     ['domain' => $domain],
-                    ['is_primary' => ! $tenant->domains()->exists(), 'verified_at' => null],
+                    ['is_primary' => ! $tenant->domains()->withoutGlobalScope(TenantScope::class)->exists(), 'verified_at' => null],
                 );
                 if ($domainRecord->wasRecentlyCreated) {
                     $domainRecord->forceFill(['verification_token' => Str::random(48)])->save();
@@ -52,7 +54,7 @@ class TenantService
 
     public function verifyDomain(Tenant $tenant, int $domainId): TenantDomain
     {
-        $domain = $tenant->domains()->findOrFail($domainId);
+        $domain = $tenant->domains()->withoutGlobalScope(TenantScope::class)->findOrFail($domainId);
         if ($domain->verified_at) {
             return $domain;
         }
@@ -85,7 +87,7 @@ class TenantService
     {
         $schoolIds = DB::table('schools')->where('tenant_id', $tenant->id)->select('id');
         $schoolTables = [
-            'users', 'school_contacts', 'school_documents', 'school_approvals', 'school_branding', 'branches', 'academic_years', 'academic_terms', 'academic_classes', 'academic_sections', 'subjects', 'subject_allocations',
+            'users', 'departments', 'school_contacts', 'school_documents', 'school_approvals', 'school_branding', 'branches', 'academic_years', 'academic_terms', 'academic_classes', 'academic_sections', 'subjects', 'subject_allocations',
             'students', 'admission_applications', 'admission_enquiries', 'attendance_records', 'attendance_sessions', 'student_attendance',
             'employee_attendance', 'attendance_corrections', 'attendance_policies', 'leave_applications', 'attendance_notification_logs',
             'fee_categories', 'fee_types', 'fee_structures', 'fee_structure_items', 'fee_installments', 'student_fee_assignments',
@@ -156,6 +158,8 @@ class TenantService
     public function storagePathForSchool(School $school, string $path = ''): string
     {
         abort_unless($school->tenant_id, 409, 'The school is not assigned to a tenant workspace.');
+        $contextTenantId = app(TenantContext::class)->id();
+        abort_unless(! $contextTenantId || (int) $contextTenantId === (int) $school->tenant_id, 403, 'The school is outside the active tenant workspace.');
 
         return 'tenants/'.$school->tenant_id.'/schools/'.$school->getKey().'/'.ltrim($path, '/');
     }

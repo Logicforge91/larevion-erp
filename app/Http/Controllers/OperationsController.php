@@ -4,13 +4,25 @@ namespace App\Http\Controllers;
 
 use App\Models\AdmissionEnquiry;
 use App\Models\AttendanceRecord;
+use App\Models\Branch;
+use App\Models\Department;
 use App\Models\FeeInvoice;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\Scopes\TenantScope;
 use App\Models\Student;
+use App\Models\Tenant;
+use App\Models\TenantMembership;
 use App\Models\User;
+use App\Services\PermissionService;
+use App\Services\RoleService;
+use App\Services\SchoolAdmin\AuditService;
+use App\Services\SchoolAdmin\SettingsService;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -37,31 +49,206 @@ class OperationsController extends Controller
 
     public function storeUser(Request $request): RedirectResponse
     {
-        $this->authorizeUserManagement($request);
+        $this->authorizeUserManagement($request, 'users.invite');
         $school = $this->workspace->current();
         abort_unless($school->exists, 403, 'Select an active school workspace before creating users.');
+        $tenant = Tenant::query()->findOrFail($school->tenant_id);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in(['teacher', 'principal', 'accountant', 'hr'])],
+            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $school->getKey())],
             'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
+            'return_to' => ['nullable', Rule::in(['settings', 'hr'])],
         ]);
 
-        $school->users()->create([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'role' => $data['role'],
-            'password' => $data['password'],
-            'is_active' => true,
-        ]);
+        DB::transaction(function () use ($data, $school, $tenant, $request): void {
+            $user = $school->users()->create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'role' => $data['role'],
+                'department_id' => $data['department_id'] ?? null,
+                'password' => $data['password'],
+                'is_active' => true,
+            ]);
+            TenantMembership::query()->create(['tenant_id' => $tenant->id, 'user_id' => $user->id, 'role' => $data['role'], 'status' => 'active']);
+            $role = Role::query()->withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->where('slug', $data['role'])->firstOrFail();
+            app(RoleService::class)->assign($tenant, $user, [$role->id], $request->user());
+        });
 
-        return redirect()->route('school-admin.operations.screen', ['module' => 'settings', 'screen' => 'users'])->with('status', 'User account created. Share the login details securely.');
+        $destination = ($data['return_to'] ?? 'settings') === 'hr'
+            ? ['module' => 'hr', 'screen' => 'employee-list']
+            : ['module' => 'settings', 'screen' => 'users'];
+
+        return redirect()->route('school-admin.operations.screen', $destination)->with('status', 'User account created. Share the login details securely.');
+    }
+
+    public function storeBranch(Request $request, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeUserManagement($request, 'settings.update');
+        $school = $this->workspace->current();
+        abort_unless($school->exists, 403, 'Select an active school workspace before creating a branch.');
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'code' => ['required', 'string', 'max:30', 'alpha_dash', Rule::unique('branches', 'code')->where('school_id', $school->getKey())],
+            'address' => ['nullable', 'string', 'max:2000'],
+            'phone' => ['nullable', 'string', 'max:40'],
+        ]);
+        $branch = $school->branches()->create([...$data, 'code' => strtoupper($data['code'])]);
+        $audit->record($school, 'branch.created', Branch::class, $branch->getKey());
+
+        return back()->with('status', 'Branch created successfully.');
+    }
+
+    public function updateBranch(Request $request, int $branch, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeUserManagement($request, 'settings.update');
+        $school = $this->workspace->current();
+        $record = $school->branches()->findOrFail($branch);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'code' => ['required', 'string', 'max:30', 'alpha_dash', Rule::unique('branches', 'code')->where('school_id', $school->getKey())->ignore($record->getKey())],
+            'address' => ['nullable', 'string', 'max:2000'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+        $record->update([...$data, 'code' => strtoupper($data['code'])]);
+        $audit->record($school, 'branch.updated', Branch::class, $record->getKey());
+
+        return back()->with('status', 'Branch updated successfully.');
+    }
+
+    public function destroyBranch(Request $request, int $branch, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeUserManagement($request, 'settings.update');
+        $school = $this->workspace->current();
+        $record = $school->branches()->findOrFail($branch);
+        abort_if($record->students()->exists(), 422, 'Move the branch students before deleting this branch.');
+        $record->delete();
+        $audit->record($school, 'branch.deleted', Branch::class, $branch);
+
+        return back()->with('status', 'Branch deleted successfully.');
+    }
+
+    public function storeDepartment(Request $request, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeUserManagement($request, 'settings.update');
+        $school = $this->workspace->current();
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'code' => ['required', 'string', 'max:30', 'alpha_dash', Rule::unique('departments', 'code')->where('school_id', $school->getKey())],
+            'description' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $department = $school->departments()->create([...$data, 'code' => strtoupper($data['code'])]);
+        $audit->record($school, 'department.created', Department::class, $department->getKey());
+
+        return back()->with('status', 'Department created successfully.');
+    }
+
+    public function updateDepartment(Request $request, int $department, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeUserManagement($request, 'settings.update');
+        $school = $this->workspace->current();
+        $record = $school->departments()->findOrFail($department);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'code' => ['required', 'string', 'max:30', 'alpha_dash', Rule::unique('departments', 'code')->where('school_id', $school->getKey())->ignore($record->getKey())],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+        $record->update([...$data, 'code' => strtoupper($data['code'])]);
+        $audit->record($school, 'department.updated', Department::class, $record->getKey());
+
+        return back()->with('status', 'Department updated successfully.');
+    }
+
+    public function destroyDepartment(Request $request, int $department, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeUserManagement($request, 'settings.update');
+        $school = $this->workspace->current();
+        $record = $school->departments()->findOrFail($department);
+        abort_if($record->users()->exists(), 422, 'Move employees out of this department before deleting it.');
+        $record->delete();
+        $audit->record($school, 'department.deleted', Department::class, $department);
+
+        return back()->with('status', 'Department deleted successfully.');
+    }
+
+    public function updateSchoolProfile(Request $request, SettingsService $settings, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeUserManagement($request, 'settings.update');
+        $school = $this->workspace->current();
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:180'],
+            'address' => ['nullable', 'string', 'max:2000'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'timezone' => ['required', 'timezone'],
+            'currency' => ['required', 'string', 'size:3'],
+        ]);
+        $data['currency'] = strtoupper($data['currency']);
+        $school->update($data);
+        $settings->update($school, [
+            ['key' => 'profile.name', 'value' => $data['name']],
+            ['key' => 'profile.address', 'value' => $data['address']],
+            ['key' => 'profile.phone', 'value' => $data['phone']],
+            ['key' => 'profile.email', 'value' => $data['email']],
+            ['key' => 'general.timezone', 'value' => $data['timezone']],
+            ['key' => 'general.currency', 'value' => strtoupper($data['currency'])],
+        ]);
+        $audit->record($school, 'school.profile.updated', $school::class, $school->getKey());
+
+        return back()->with('status', 'School profile updated successfully.');
+    }
+
+    public function updateBranding(Request $request, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeUserManagement($request, 'settings.update');
+        $school = $this->workspace->current();
+        $data = $request->validate([
+            'primary_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'secondary_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+        $brandingData = collect($data)->except('logo')->all();
+        if ($request->hasFile('logo')) {
+            $path = $request->file('logo')->store('school-branding/'.$school->getKey(), 'public');
+            $brandingData['logo_path'] = $path;
+            $school->update(['logo_path' => $path]);
+        }
+        $school->branding()->updateOrCreate([], $brandingData);
+        $settings = app(SettingsService::class);
+        $settings->update($school, [
+            ['key' => 'branding.primary_color', 'value' => $data['primary_color']],
+            ['key' => 'branding.secondary_color', 'value' => $data['secondary_color']],
+        ]);
+        $audit->record($school, 'school.branding.updated', $school::class, $school->getKey());
+
+        return back()->with('status', 'School branding updated successfully.');
+    }
+
+    public function updateSchoolSettings(Request $request, string $screen, SettingsService $settings, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeUserManagement($request, 'settings.update');
+        $school = $this->workspace->current();
+        $rules = match ($screen) {
+            'general' => ['timezone' => ['required', 'timezone'], 'language' => ['required', Rule::in(['en', 'si', 'ta'])], 'currency' => ['required', 'string', 'size:3']],
+            'notifications' => ['email' => ['sometimes', 'boolean'], 'sms' => ['sometimes', 'boolean'], 'push' => ['sometimes', 'boolean'], 'whatsapp' => ['sometimes', 'boolean']],
+            'security' => ['mfa_required' => ['sometimes', 'boolean'], 'session_timeout' => ['required', 'integer', 'min:15', 'max:1440']],
+            'academic' => ['grading' => ['required', 'string', 'max:50'], 'promotion' => ['required', 'string', 'max:50']],
+            default => abort(404),
+        };
+        $data = $request->validate($rules);
+        $settings->update($school, collect($data)->map(fn ($value, $key): array => ['key' => $screen.'.'.$key, 'value' => $value])->values()->all());
+        $audit->record($school, 'settings.updated', $school::class, $school->getKey(), ['screen' => $screen, 'keys' => array_keys($data)]);
+
+        return back()->with('status', ucfirst($screen).' settings updated successfully.');
     }
 
     public function updateUserStatus(Request $request, User $user): RedirectResponse
     {
-        $this->authorizeUserManagement($request);
+        $this->authorizeUserManagement($request, 'settings.update');
         $school = $this->workspace->current();
         abort_unless((int) $user->school_id === (int) $school->getKey(), 404);
         abort_if($request->user()->is($user), 422, 'You cannot disable your own account.');
@@ -76,6 +263,40 @@ class OperationsController extends Controller
         $user->update(['is_active' => $data['is_active']]);
 
         return back()->with('status', $data['is_active'] ? 'User account enabled.' : 'User account disabled.');
+    }
+
+    public function createRole(Request $request, RoleService $roles): RedirectResponse
+    {
+        abort_unless(app(PermissionService::class)->allows($request->user(), 'roles.manage'), 403, 'Permission denied.');
+        $school = $this->workspace->current();
+        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:1000']]);
+        $roles->create(Tenant::query()->findOrFail($school->tenant_id), $data, $request->user());
+
+        return back()->with('status', 'Role created successfully.');
+    }
+
+    public function updateRolePermissions(Request $request, Role $role, RoleService $roles): RedirectResponse
+    {
+        abort_unless(app(PermissionService::class)->allows($request->user(), 'roles.manage'), 403, 'Permission denied.');
+        $school = $this->workspace->current();
+        $tenant = Tenant::query()->findOrFail($school->tenant_id);
+        $role = Role::query()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->findOrFail($role->getKey());
+        $data = $request->validate(['permissions' => ['present', 'array'], 'permissions.*' => ['required', 'string', 'distinct']]);
+        $roles->syncPermissions($tenant, $role, $data['permissions'], $request->user());
+
+        return back()->with('status', 'Role permissions updated.');
+    }
+
+    public function assignUserRoles(Request $request, User $user, RoleService $roles): RedirectResponse
+    {
+        abort_unless(app(PermissionService::class)->allows($request->user(), 'users.assign_roles'), 403, 'Permission denied.');
+        $school = $this->workspace->current();
+        abort_unless((int) $user->school_id === (int) $school->getKey(), 404);
+        $tenant = Tenant::query()->findOrFail($school->tenant_id);
+        $data = $request->validate(['roles' => ['required', 'array'], 'roles.*' => ['required', 'integer', 'distinct']]);
+        $roles->assign($tenant, $user, $data['roles'], $request->user());
+
+        return back()->with('status', 'User roles updated.');
     }
 
     private function render(string $module, string $screen): View
@@ -93,7 +314,42 @@ class OperationsController extends Controller
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
 
-        return view('operations.index', ['school' => $school, 'module' => $module, 'screen' => $screen, 'moduleConfig' => $config, 'screenConfig' => $config['screens'][$screen], 'stats' => $this->stats($module, $rows), 'columns' => $columns, 'rows' => $rows, 'fields' => $this->fields($module, $screen), 'detailBlocks' => $this->detailBlocks($module, $screen), 'reportCategories' => [], 'reportFilters' => [], 'settingsSections' => [], 'permissionMatrix' => [], 'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()), 'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module]);
+        $roleData = $module === 'settings' && in_array($screen, ['roles', 'permissions', 'roles-permissions', 'users'], true) ? $this->roleData($school) : ['roles' => [], 'permissions' => []];
+        $departments = $school->exists ? $school->departments()->orderBy('name')->get() : collect();
+        $branding = $school->exists ? $school->branding : null;
+        $schoolSettings = $school->exists
+            ? $school->settings()->get()->mapWithKeys(fn ($setting): array => [$setting->key => $setting->value])->all()
+            : [];
+
+        $user = auth()->user();
+        $canManageRoles = $user instanceof User && app(PermissionService::class)->allows($user, 'roles.manage');
+        $canAssignRoles = $user instanceof User && app(PermissionService::class)->allows($user, 'users.assign_roles');
+
+        return view('operations.index', [
+            'school' => $school,
+            'module' => $module,
+            'screen' => $screen,
+            'moduleConfig' => $config,
+            'screenConfig' => $config['screens'][$screen],
+            'stats' => $this->stats($module, $rows),
+            'columns' => $columns,
+            'rows' => $rows,
+            'fields' => $this->fields($module, $screen),
+            'detailBlocks' => $this->detailBlocks($module, $screen),
+            'reportCategories' => [],
+            'reportFilters' => [],
+            'settingsSections' => $this->settingsSections(),
+            'permissionMatrix' => [],
+            'roles' => $roleData['roles'],
+            'permissions' => $roleData['permissions'],
+            'departments' => $departments,
+            'branding' => $branding,
+            'schoolSettings' => $schoolSettings,
+            'canManageRoles' => $canManageRoles,
+            'canAssignRoles' => $canAssignRoles,
+            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+            'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
+        ]);
     }
 
     private function moduleConfig(string $module): array
@@ -156,12 +412,21 @@ class OperationsController extends Controller
                     'updated' => optional($enquiry->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst(str_replace('_', ' ', $enquiry->status)),
                 ])->all(),
-                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->latest()->limit(100)->get()->map(fn (User $user): array => [
+                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->with('department:id,name')->latest()->limit(100)->get()->map(fn (User $user): array => [
                     'name' => $user->name,
                     'detail' => $user->email,
-                    'owner' => ucfirst(str_replace('_', ' ', $user->role)),
+                    'owner' => ucfirst(str_replace('_', ' ', $user->role)).($user->department ? ' · '.$user->department->name : ''),
                     'updated' => optional($user->updated_at)->format('d M Y') ?: '—',
-                    'status' => 'Active',
+                    'status' => $user->is_active ? 'Active' : 'Disabled',
+                ])->all(),
+                $module === 'hr' && $screen === 'departments' => $school->departments()->withCount(['users' => fn ($query) => $query->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])])->orderBy('name')->limit(100)->get()->map(fn (Department $department): array => [
+                    'id' => $department->id,
+                    'name' => $department->name,
+                    'detail' => $department->code,
+                    'owner' => $department->users_count.' employees',
+                    'updated' => optional($department->updated_at)->format('d M Y') ?: '—',
+                    'status' => $department->is_active ? 'Active' : 'Inactive',
+                    'description' => $department->description,
                 ])->all(),
                 $module === 'settings' && $screen === 'users' => $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->orderBy('name')->limit(200)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
@@ -171,13 +436,17 @@ class OperationsController extends Controller
                     'updated' => $user->last_login_at?->format('d M Y H:i') ?: 'Never',
                     'status' => $user->is_active ? 'Active' : 'Disabled',
                     'can_disable' => ! auth()->user()->is($user) && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
+                    'role_ids' => DB::table('user_roles')->where('tenant_id', $school->tenant_id)->where('user_id', $user->id)->pluck('role_id')->map(fn ($id): int => (int) $id)->all(),
+                    'role_slug' => $user->role,
                 ])->all(),
                 $module === 'settings' && $screen === 'branches' => $school->branches()->latest('name')->limit(100)->get()->map(fn ($branch): array => [
+                    'id' => $branch->id,
                     'name' => $branch->name,
                     'detail' => $branch->code,
                     'owner' => $branch->address ?: 'No address recorded',
                     'updated' => optional($branch->updated_at)->format('d M Y') ?: '—',
                     'status' => $branch->is_active ? 'Active' : 'Inactive',
+                    'phone' => $branch->phone,
                 ])->all(),
                 $module === 'settings' && $screen === 'audit-logs' => $school->auditLogs()->latest()->limit(100)->get()->map(fn ($log): array => [
                     'name' => $log->action,
@@ -229,9 +498,38 @@ class OperationsController extends Controller
         return [['label' => 'Record', 'value' => ucfirst(str_replace('-', ' ', $screen))], ['label' => 'Owner', 'value' => 'School operations team'], ['label' => 'Last updated', 'value' => '—'], ['label' => 'Audit trail', 'value' => 'Available to permitted users']];
     }
 
-    private function authorizeUserManagement(Request $request): void
+    private function settingsSections(): array
+    {
+        return [
+            ['key' => 'profile', 'title' => 'School profile', 'description' => 'Contact details, address and operating timezone.', 'status' => 'Configured', 'icon' => 'school'],
+            ['key' => 'branding', 'title' => 'Branding', 'description' => 'Logo and workspace colours used across portals.', 'status' => 'Configured', 'icon' => 'settings'],
+            ['key' => 'branches', 'title' => 'Branches', 'description' => 'Create and maintain school branches.', 'status' => 'Live', 'icon' => 'branch'],
+            ['key' => 'academic', 'title' => 'Academic settings', 'description' => 'Grading and promotion rules for the school.', 'status' => 'Live', 'icon' => 'book'],
+            ['key' => 'general', 'title' => 'General settings', 'description' => 'Language, timezone and currency defaults.', 'status' => 'Live', 'icon' => 'settings'],
+            ['key' => 'notifications', 'title' => 'Notification settings', 'description' => 'Choose the channels used for school notices.', 'status' => 'Live', 'icon' => 'bell'],
+            ['key' => 'security', 'title' => 'Security', 'description' => 'MFA and session protection defaults.', 'status' => 'Live', 'icon' => 'shield'],
+            ['key' => 'roles-permissions', 'title' => 'Roles & permissions', 'description' => 'Manage workspace access and module permissions.', 'status' => 'Protected', 'icon' => 'users'],
+            ['key' => 'users', 'title' => 'User management', 'description' => 'Invite and manage staff workspace accounts.', 'status' => 'Live', 'icon' => 'users'],
+            ['key' => 'audit-logs', 'title' => 'Audit logs', 'description' => 'Review configuration and access changes.', 'status' => 'Recorded', 'icon' => 'report'],
+        ];
+    }
+
+    private function roleData($school): array
+    {
+        if (! $school->exists || ! $school->tenant_id) {
+            return ['roles' => [], 'permissions' => []];
+        }
+
+        return [
+            'roles' => Role::query()->withoutGlobalScope(TenantScope::class)->where(fn ($query) => $query->where('tenant_id', $school->tenant_id)->orWhereNull('tenant_id'))->with('permissions')->orderBy('name')->get(),
+            'permissions' => Permission::query()->orderBy('module')->orderBy('action')->get(),
+        ];
+    }
+
+    private function authorizeUserManagement(Request $request, string $permission): void
     {
         abort_unless($request->user(), 401);
         abort_unless(in_array($request->user()->role, ['school_admin', 'super_admin'], true), 403);
+        abort_unless(app(PermissionService::class)->allows($request->user(), $permission), 403, 'Permission denied.');
     }
 }

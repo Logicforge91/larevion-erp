@@ -1,4 +1,4 @@
-/* Larevion ERP 2026 portal layer. Kept scoped so legacy module screens remain compatible. */
+/* Larevion 2026 portal layer. Kept scoped so legacy module screens remain compatible. */
 .erp-2026 {
     --erp-radius: 18px;
     --erp-radius-sm: 12px;
@@ -511,37 +511,7 @@
     border-radius: 10px;
 }
 
-.erp-auth-2026.account-auth {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(460px, 560px);
-    min-height: 100vh;
-    align-items: stretch;
-    padding: 0;
-    background: #f1f5f9;
-}
-
-.erp-auth-2026.account-auth::before {
-    display: flex;
-    align-items: flex-end;
-    padding: clamp(34px, 7vw, 96px);
-    color: #fff;
-    background:
-        linear-gradient(135deg, rgba(15, 23, 42, .88), rgba(49, 46, 129, .78)),
-        radial-gradient(circle at 20% 20%, rgba(14, 165, 233, .45), transparent 28rem),
-        #111827;
-    content: 'Larevion ERP\A\AOne operating system for every school, branch and marketplace partner.\A\A secure by design  ·  built for scale';
-    font-size: clamp(18px, 2.1vw, 30px);
-    font-weight: 800;
-    line-height: 1.25;
-    white-space: pre-wrap;
-}
-
 .erp-auth-2026 .account-auth-card {
-    display: flex;
-    width: 100%;
-    min-height: 100vh;
-    flex-direction: column;
-    justify-content: center;
     padding: clamp(28px, 6vw, 72px);
     border: 0;
     border-left: 1px solid #e2e8f0;
@@ -582,8 +552,6 @@
 @media (max-width: 900px) {
     .erp-2026 .vendor-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .erp-2026 .vendor-dashboard-grid { grid-template-columns: 1fr; }
-    .erp-auth-2026.account-auth { grid-template-columns: 1fr; }
-    .erp-auth-2026.account-auth::before { display: none; }
     .erp-auth-2026 .account-auth-card { min-height: 100vh; border-left: 0; }
 }
 
