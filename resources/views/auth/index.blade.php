@@ -24,7 +24,7 @@
             : null;
         $intended = request()->query('intended');
         $dedicatedLoginRoute = $selectedModule['login_route'] ?? null;
-        $loginAction = $module
+        $loginAction = $isLogin && $selectedModuleKey && $dedicatedLoginRoute
             ? route($dedicatedLoginRoute.'.store', $intended ? ['intended' => $intended] : [], false)
             : route('login.store', $intended ? ['intended' => $intended] : [], false);
         $dedicatedRegisterRoute = $selectedModule['register_route'] ?? null;
@@ -85,7 +85,7 @@
 
             <form id="auth-form" class="account-auth-form" method="POST" action="{{ $isLogin ? $loginAction : $registerAction }}" data-auth-form data-vendor-registration="{{ $isVendorModule ? 'true' : 'false' }}" data-registration-role="{{ $selectedRole ?? '' }}">
                 @csrf
-                <input type="hidden" name="module" value="{{ $module ?? ($isLogin ? 'auto' : '') }}">
+                <input type="hidden" name="module" value="{{ $selectedModuleKey ?? ($isLogin ? 'auto' : '') }}">
                 @if ($isLogin)
                     @if ($demoCredentials)
                         <div class="account-auth-demo" role="note"><strong>Demo credentials</strong><span>Email: <code>{{ $demoCredentials['email'] }}</code></span><span>Password: <code>{{ $demoCredentials['password'] }}</code></span></div>

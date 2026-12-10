@@ -54,7 +54,7 @@ class AuthController extends Controller
 
     public function verifyEmail(Request $request, string $id, string $hash): JsonResponse
     {
-        $user = User::query()->findOrFail($id);
+        $user = User::withoutGlobalScope(TenantScope::class)->findOrFail($id);
         abort_unless(hash_equals(sha1($user->getEmailForVerification()), $hash), 403);
         if (! $user->hasVerifiedEmail()) {
             $user->markEmailAsVerified();
@@ -197,7 +197,8 @@ class AuthController extends Controller
     private function issueToken(Request $request, User $user): JsonResponse
     {
         $token = Str::random(64);
-        DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $user->school?->tenant_id, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(30), 'created_at' => now(), 'updated_at' => now()]);
+        $tenantId = $user->school()->withoutGlobalScope(TenantScope::class)->value('tenant_id');
+        DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $tenantId, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(30), 'created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(['data' => ['user' => $user, 'token' => $token, 'token_type' => 'Bearer']]);
     }

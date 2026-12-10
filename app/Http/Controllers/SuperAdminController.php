@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\SubscriptionPlan;
 use App\Models\VendorSchoolAssignment;
 use App\Repositories\TenantRepository;
@@ -48,7 +49,10 @@ class SuperAdminController extends Controller
         abort_unless(isset($pages[$module]), 404);
 
         $vendorAssignments = $module === 'vendor-approvals'
-            ? VendorSchoolAssignment::query()->with(['vendor:id,business_name,email', 'school:id,name'])->where('status', 'pending')->latest()->get()
+            ? VendorSchoolAssignment::query()->with([
+                'vendor:id,business_name,email',
+                'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)->select(['id', 'name']),
+            ])->where('status', 'pending')->latest()->get()
             : collect();
         $tenantRows = collect();
         $tenantFilters = [];

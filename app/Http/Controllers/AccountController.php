@@ -13,6 +13,7 @@ use App\Services\PasswordResetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -267,6 +268,13 @@ class AccountController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         $loginRoute = $request->user()?->role === 'super_admin' ? 'super-admin.login' : 'login';
+        $apiTokenId = $request->session()->pull('api_token_id');
+        if ($apiTokenId && $request->user()) {
+            DB::table('personal_access_tokens')
+                ->whereKey($apiTokenId)
+                ->where('user_id', $request->user()->getKey())
+                ->delete();
+        }
         Auth::guard()->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

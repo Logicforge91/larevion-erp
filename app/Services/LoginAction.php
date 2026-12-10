@@ -38,7 +38,8 @@ class LoginAction
         $user->forceFill(['last_login_at' => now()])->save();
         app(SessionService::class)->recordDevice($request, $user);
         $plainToken = Str::random(64);
-        DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $user->school?->tenant_id, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $plainToken), 'expires_at' => now()->addDays(30), 'created_at' => now(), 'updated_at' => now()]);
+        $tenantId = $user->school()->withoutGlobalScope(TenantScope::class)->value('tenant_id');
+        DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $tenantId, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $plainToken), 'expires_at' => now()->addDays(30), 'created_at' => now(), 'updated_at' => now()]);
 
         return ['user' => $user, 'token' => $plainToken];
     }

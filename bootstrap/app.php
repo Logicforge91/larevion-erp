@@ -4,6 +4,7 @@ use App\Http\Middleware\AuthenticateAccessToken;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\EnsureSchoolAccess;
 use App\Http\Middleware\EnsureSubscriptionFeature;
 use App\Http\Middleware\EnsureTenantMembershipMiddleware;
 use App\Http\Middleware\EnsureVendorAccess;

@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class AuthService
 {
@@ -29,10 +31,34 @@ class AuthService
         if ($request->hasSession()) {
             Auth::login($user, $remember);
             $request->session()->regenerate();
+            $this->issueBrowserToken($request, $user);
         } else {
             Auth::setUser($user);
         }
         $user->forceFill(['last_login_at' => now()])->save();
         app(SessionService::class)->recordDevice($request, $user);
+    }
+
+    private function issueBrowserToken(Request $request, User $user): void
+    {
+        $plainToken = Str::random(64);
+        $tenantId = $user->school()
+            ->withoutGlobalScope(TenantScope::class)
+            ->value('tenant_id');
+
+        $tokenId = DB::table('personal_access_tokens')->insertGetId([
+            'user_id' => $user->getKey(),
+            'tenant_id' => $tenantId,
+            'name' => $request->userAgent() ?: 'Browser session',
+            'token_hash' => hash('sha256', $plainToken),
+            'expires_at' => now()->addDays(30),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $request->session()->put([
+            'api_token' => $plainToken,
+            'api_token_id' => $tokenId,
+        ]);
     }
 }
