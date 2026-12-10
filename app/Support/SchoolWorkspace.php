@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
+use Closure;
 use Illuminate\Support\Facades\Auth;
 use Throwable;
 
@@ -28,19 +30,23 @@ final class SchoolWorkspace
             }
 
             if ($school) {
-                return $this->cache($school->loadCount(['branches', 'students']));
+                return $this->cache($school->loadCount($this->countsWithoutTenantScope()));
             }
         }
 
         if ($school) {
-            return $this->cache($school->loadCount(['branches', 'students']));
+            return $this->cache($school->loadCount($this->countsWithoutTenantScope()));
         }
 
         try {
-            $school = School::query()->first();
+            $schoolQuery = School::query();
+            if ($user?->role === 'super_admin') {
+                $schoolQuery->withoutGlobalScope(TenantScope::class);
+            }
+            $school = $schoolQuery->first();
 
             if ($school) {
-                return $this->cache($school->loadCount(['branches', 'students']));
+                return $this->cache($school->loadCount($this->countsWithoutTenantScope()));
             }
         } catch (Throwable) {
             // Public/demo routes remain renderable while the database is offline.
@@ -60,5 +66,14 @@ final class SchoolWorkspace
         $this->cachedSchool = $school;
 
         return $school;
+    }
+
+    /** @return array<string, Closure> */
+    private function countsWithoutTenantScope(): array
+    {
+        return [
+            'branches' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+            'students' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+        ];
     }
 }

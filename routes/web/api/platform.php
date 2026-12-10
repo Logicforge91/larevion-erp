@@ -59,7 +59,7 @@ Route::prefix('api/v1')->group(function (): void {
         Route::get('/users/{id}/permissions', [RoleController::class, 'userPermissions'])->whereNumber('id')->middleware('permission:roles.view');
         Route::get('/permissions', [PermissionController::class, 'index'])->middleware('permission:roles.view');
     });
-    Route::prefix('platform/tenants')->middleware(['auth', 'role:super_admin'])->group(function (): void {
+    Route::prefix('platform/tenants')->middleware(['auth.token', 'auth', 'role:super_admin'])->group(function (): void {
         Route::get('/', [TenantController::class, 'index']);
         Route::post('/', [TenantController::class, 'store']);
         Route::get('/{tenant}', [TenantController::class, 'show']);
@@ -98,7 +98,7 @@ Route::prefix('api/v1')->group(function (): void {
         Route::post('/branches', [ApiSchoolManagementController::class, 'storeBranch'])->middleware(['permission:branches.create', 'subscription.limit:limit.branches']);
         Route::patch('/branches/{id}', [ApiSchoolManagementController::class, 'updateBranch'])->whereNumber('id')->middleware('permission:branches.update');
     });
-    Route::middleware(['auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+    Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
         Route::get('/tenant/settings', [TenantSettingsController::class, 'index']);
         Route::patch('/tenant/settings', [TenantSettingsController::class, 'update']);
     });

@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
@@ -11,7 +12,10 @@ class TenantRepository
     {
         return Tenant::query()
             ->with(['domains', 'features', 'currentSubscription.plan'])
-            ->withCount(['schools', 'memberships'])
+            ->withCount([
+                'schools' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+                'memberships',
+            ])
             ->when($status, fn ($query) => $query->where('status', $status))
             ->when($plan, fn ($query) => $query->whereHas('currentSubscription.plan', fn ($planQuery) => $planQuery->where('code', $plan)))
             ->when($search, fn ($query) => $query->where(fn ($tenantQuery) => $tenantQuery

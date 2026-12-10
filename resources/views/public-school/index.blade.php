@@ -39,14 +39,14 @@
                 <details class="public-school-portals">
                     <summary class="public-school-button public-school-button--quiet">Portal sign in <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></summary>
                     <div class="public-school-portals__menu" aria-label="Choose a school portal">
-                        <a href="{{ route('parent.login') }}">Parent portal</a>
-                        <a href="{{ route('student.login') }}">Student portal</a>
-                        <a href="{{ route('school-admin.login') }}">School Admin</a>
-                        <a href="{{ route('principal.login') }}">Principal</a>
-                        <a href="{{ route('teacher.login') }}">Teacher</a>
-                        <a href="{{ route('hr.login') }}">HR</a>
-                        <a href="{{ route('accountant.login') }}">Accountant</a>
-                        <a href="{{ route('vendor.login') }}">Vendor</a>
+                        <a href="{{ route('parent.login', [], false) }}">Parent portal</a>
+                        <a href="{{ route('student.login', [], false) }}">Student portal</a>
+                        <a href="{{ route('school-admin.login', [], false) }}">School Admin</a>
+                        <a href="{{ route('principal.login', [], false) }}">Principal</a>
+                        <a href="{{ route('teacher.login', [], false) }}">Teacher</a>
+                        <a href="{{ route('hr.login', [], false) }}">HR</a>
+                        <a href="{{ route('accountant.login', [], false) }}">Accountant</a>
+                        <a href="{{ route('vendor.login', [], false) }}">Vendor</a>
                     </div>
                 </details>
                 <a class="public-school-button public-school-button--primary" href="{{ route('school-admin.admissions.create') }}">Enquire now</a>

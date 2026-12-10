@@ -12,13 +12,16 @@ use App\Notifications\StudentAbsenceNotification;
 use App\Policies\StudentPolicy;
 use App\Policies\TenantPolicy;
 use App\Support\TenantContext;
+use App\Support\TenantUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -37,6 +40,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Auth::provider('tenant_eloquent', function (Application $app, array $config): TenantUserProvider {
+            return new TenantUserProvider($app['hash'], $config['model'], $app->make(TenantContext::class));
+        });
+
         RateLimiter::for('login', function (Request $request): Limit {
             $login = $request->input('login', $request->input('email', ''));
             $module = $request->route('module', $request->input('module', 'auto'));

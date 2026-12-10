@@ -17,6 +17,7 @@
         let attendanceSessionId = null;
 
         const attendanceRequest = async (path, method = 'POST', payload = null) => {
+            const apiToken = document.querySelector('meta[name="api-token"]')?.content;
             const response = await fetch(path, {
                 method,
                 credentials: 'same-origin',
@@ -24,6 +25,7 @@
                     'Accept': 'application/json',
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                    ...(apiToken ? { 'Authorization': `Bearer ${apiToken}` } : {}),
                 },
                 body: payload ? JSON.stringify(payload) : undefined,
             });
