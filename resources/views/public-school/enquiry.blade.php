@@ -28,7 +28,7 @@
                 @else
                     <span>{{ $initials }}</span>
                 @endif
-                <span class="public-school-brand__copy"><strong>{{ $schoolName }}</strong><small>Powered by Larevion</small></span>
+                <span class="public-school-brand__copy"><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'Larevion') }}</small></span>
             </a>
             <a class="public-school-button public-school-button--quiet" href="{{ $homeUrl }}"><svg class="icon icon-sm"><use href="#icon-arrow" /></svg> Back to school website</a>
         </header>
@@ -80,6 +80,6 @@
             </section>
         </main>
 
-        <footer class="public-school-footer public-school-footer--2026"><a href="{{ $homeUrl }}"><span class="public-school-footer__mark">{{ $initials }}</span><span><strong>{{ $schoolName }}</strong><small>Powered by Larevion</small></span></a><span>Your details are handled by {{ $schoolName }}.</span></footer>
+        <footer class="public-school-footer public-school-footer--2026"><a href="{{ $homeUrl }}"><span class="public-school-footer__mark">{{ $initials }}</span><span><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'Larevion') }}</small></span></a><span>Your details are handled by {{ $schoolName }}.</span></footer>
     </body>
 </html>

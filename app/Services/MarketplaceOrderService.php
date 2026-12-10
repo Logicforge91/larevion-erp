@@ -12,6 +12,8 @@ use App\Models\OrderItem;
 use App\Models\OrderReturn;
 use App\Models\ProductVariant;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
+use App\Models\SettlementItem;
 use App\Models\Shipment;
 use App\Models\StockReservation;
 use App\Models\User;
@@ -19,14 +21,11 @@ use App\Models\Vendor;
 use App\Models\VendorOrder;
 use App\Models\VendorProduct;
 use App\Models\VendorSettlement;
-use App\Models\SettlementItem;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class MarketplaceOrderService
 {
@@ -84,94 +83,121 @@ class MarketplaceOrderService
 
     public function checkout(User $buyer, School $school, string $deliveryAddress, string $paymentMethod, ?string $idempotencyKey = null): Order
     {
-        return DB::transaction(function () use ($buyer, $school, $deliveryAddress, $paymentMethod, $idempotencyKey): Order {
-            $cart = $this->cart($buyer, $school)->load(['items.product.vendor', 'items.variant']);
-            $cart = Cart::query()->whereKey($cart->getKey())->lockForUpdate()->firstOrFail();
-            $items = CartItem::query()->where('cart_id', $cart->getKey())->with(['product.vendor', 'variant'])->lockForUpdate()->get();
-            abort_if($items->isEmpty(), 422, 'Your cart is empty.');
-
-            $grouped = [];
-            $subtotalMinor = 0;
-            foreach ($items as $item) {
-                $product = VendorProduct::query()->with('vendor')->lockForUpdate()->find($item->vendor_product_id);
-                abort_unless($product && $product->status === 'active' && $product->approval_status !== 'rejected' && $product->vendor?->status === 'active', 422, 'A product in your cart is no longer available.');
-                $available = $this->availableStock($product, $item->product_variant_id);
-                abort_if($item->quantity > $available, 422, "Only {$available} units remain for {$product->name}.");
-                $lineTotalMinor = $item->unit_price_minor * $item->quantity;
-                $subtotalMinor += $lineTotalMinor;
-                $grouped[$product->vendor_id][] = compact('item', 'product', 'lineTotalMinor');
+        $idempotencyKey = filled($idempotencyKey) ? trim($idempotencyKey) : null;
+        if ($idempotencyKey) {
+            $existing = $this->existingIdempotentOrder($buyer, $school, $idempotencyKey);
+            if ($existing) {
+                return $this->loadOrder($existing);
             }
+        }
 
-            $order = Order::query()->create([
-                'tenant_id' => $school->tenant_id,
-                'school_id' => $school->getKey(),
-                'buyer_user_id' => $buyer->getKey(),
-                'cart_id' => $cart->getKey(),
-                'order_number' => $this->uniqueNumber('ORD'),
-                'status' => 'new',
-                'payment_status' => $paymentMethod === 'invoice' ? 'pending' : 'pending',
-                'currency' => $cart->currency,
-                'subtotal_minor' => $subtotalMinor,
-                'discount_minor' => 0,
-                'shipping_minor' => 0,
-                'total_minor' => $subtotalMinor,
-                'delivery_address' => $deliveryAddress,
-                'payment_method' => $paymentMethod,
-                'payment_reference' => $idempotencyKey,
-            ]);
-
-            foreach ($grouped as $vendorId => $vendorLines) {
-                $vendorSubtotal = array_sum(array_column($vendorLines, 'lineTotalMinor'));
-                $vendorOrder = $order->vendorOrders()->create([
-                    'vendor_id' => $vendorId,
-                    'sub_order_number' => $this->uniqueNumber('VORD'),
-                    'status' => 'new',
-                    'subtotal_minor' => $vendorSubtotal,
-                    'commission_minor' => 0,
-                    'vendor_total_minor' => $vendorSubtotal,
-                ]);
-                $vendorCommission = 0;
-
-                foreach ($vendorLines as $line) {
-                    $item = $line['item'];
-                    $product = $line['product'];
-                    $orderItem = $vendorOrder->items()->create([
-                        'vendor_id' => $vendorId,
-                        'vendor_product_id' => $product->getKey(),
-                        'product_variant_id' => $item->product_variant_id,
-                        'quantity' => $item->quantity,
-                        'unit_price_minor' => $item->unit_price_minor,
-                        'total_minor' => $line['lineTotalMinor'],
-                        'status' => 'new',
-                    ]);
-                    $rate = $this->commissionRate($product);
-                    $commissionMinor = Money::percentage($line['lineTotalMinor'], $rate);
-                    $vendorCommission += $commissionMinor;
-                    MarketplaceCommission::query()->create([
-                        'order_id' => $order->getKey(),
-                        'vendor_order_id' => $vendorOrder->getKey(),
-                        'order_item_id' => $orderItem->getKey(),
-                        'vendor_id' => $vendorId,
-                        'rate' => $rate,
-                        'gross_minor' => $line['lineTotalMinor'],
-                        'commission_minor' => $commissionMinor,
-                        'vendor_net_minor' => $line['lineTotalMinor'] - $commissionMinor,
-                        'status' => 'pending',
-                    ]);
-                    $this->reserveStock($order, $cart, $product, $item->product_variant_id, $item->quantity);
+        try {
+            return DB::transaction(function () use ($buyer, $school, $deliveryAddress, $paymentMethod, $idempotencyKey): Order {
+                if ($idempotencyKey) {
+                    $existing = $this->existingIdempotentOrder($buyer, $school, $idempotencyKey);
+                    if ($existing) {
+                        return $this->loadOrder($existing);
+                    }
                 }
 
-                $vendorOrder->update([
-                    'commission_minor' => $vendorCommission,
-                    'vendor_total_minor' => $vendorSubtotal - $vendorCommission,
+                $cart = $this->cart($buyer, $school)->load(['items.product.vendor', 'items.variant']);
+                $cart = Cart::query()->whereKey($cart->getKey())->lockForUpdate()->firstOrFail();
+                $items = CartItem::query()->where('cart_id', $cart->getKey())->with(['product.vendor', 'variant'])->lockForUpdate()->get();
+                abort_if($items->isEmpty(), 422, 'Your cart is empty.');
+
+                $grouped = [];
+                $subtotalMinor = 0;
+                foreach ($items as $item) {
+                    $product = VendorProduct::query()->with('vendor')->lockForUpdate()->find($item->vendor_product_id);
+                    abort_unless($product && $product->status === 'active' && $product->approval_status !== 'rejected' && $product->vendor?->status === 'active', 422, 'A product in your cart is no longer available.');
+                    $available = $this->availableStock($product, $item->product_variant_id);
+                    abort_if($item->quantity > $available, 422, "Only {$available} units remain for {$product->name}.");
+                    $lineTotalMinor = $item->unit_price_minor * $item->quantity;
+                    $subtotalMinor += $lineTotalMinor;
+                    $grouped[$product->vendor_id][] = compact('item', 'product', 'lineTotalMinor');
+                }
+
+                $order = Order::query()->create([
+                    'tenant_id' => $school->tenant_id,
+                    'school_id' => $school->getKey(),
+                    'buyer_user_id' => $buyer->getKey(),
+                    'cart_id' => $cart->getKey(),
+                    'order_number' => $this->uniqueNumber('ORD'),
+                    'status' => 'new',
+                    'payment_status' => 'pending',
+                    'currency' => $cart->currency,
+                    'subtotal_minor' => $subtotalMinor,
+                    'discount_minor' => 0,
+                    'shipping_minor' => 0,
+                    'total_minor' => $subtotalMinor,
+                    'delivery_address' => $deliveryAddress,
+                    'payment_method' => $paymentMethod,
+                    'payment_reference' => null,
+                    'idempotency_key' => $idempotencyKey,
                 ]);
+
+                foreach ($grouped as $vendorId => $vendorLines) {
+                    $vendorSubtotal = array_sum(array_column($vendorLines, 'lineTotalMinor'));
+                    $vendorOrder = $order->vendorOrders()->create([
+                        'vendor_id' => $vendorId,
+                        'sub_order_number' => $this->uniqueNumber('VORD'),
+                        'status' => 'new',
+                        'subtotal_minor' => $vendorSubtotal,
+                        'commission_minor' => 0,
+                        'vendor_total_minor' => $vendorSubtotal,
+                    ]);
+                    $vendorCommission = 0;
+
+                    foreach ($vendorLines as $line) {
+                        $item = $line['item'];
+                        $product = $line['product'];
+                        $orderItem = $vendorOrder->items()->create([
+                            'vendor_id' => $vendorId,
+                            'vendor_product_id' => $product->getKey(),
+                            'product_variant_id' => $item->product_variant_id,
+                            'quantity' => $item->quantity,
+                            'unit_price_minor' => $item->unit_price_minor,
+                            'total_minor' => $line['lineTotalMinor'],
+                            'status' => 'new',
+                        ]);
+                        $rate = $this->commissionRate($product);
+                        $commissionMinor = Money::percentage($line['lineTotalMinor'], $rate);
+                        $vendorCommission += $commissionMinor;
+                        MarketplaceCommission::query()->create([
+                            'order_id' => $order->getKey(),
+                            'vendor_order_id' => $vendorOrder->getKey(),
+                            'order_item_id' => $orderItem->getKey(),
+                            'vendor_id' => $vendorId,
+                            'rate' => $rate,
+                            'gross_minor' => $line['lineTotalMinor'],
+                            'commission_minor' => $commissionMinor,
+                            'vendor_net_minor' => $line['lineTotalMinor'] - $commissionMinor,
+                            'status' => 'pending',
+                        ]);
+                        $this->reserveStock($order, $cart, $vendorOrder, $orderItem, $product, $item->product_variant_id, $item->quantity);
+                    }
+
+                    $vendorOrder->update([
+                        'commission_minor' => $vendorCommission,
+                        'vendor_total_minor' => $vendorSubtotal - $vendorCommission,
+                    ]);
+                }
+
+                $cart->update(['status' => 'converted']);
+                $cart->items()->delete();
+
+                return $this->loadOrder($order);
+            });
+        } catch (QueryException $exception) {
+            if ($idempotencyKey && $exception->getCode() === '23000') {
+                $existing = $this->existingIdempotentOrder($buyer, $school, $idempotencyKey);
+                if ($existing) {
+                    return $this->loadOrder($existing);
+                }
             }
 
-            $cart->update(['status' => 'converted']);
-            $cart->items()->delete();
-
-            return $order->load(['vendorOrders.vendor', 'vendorOrders.items.product', 'vendorOrders.shipments']);
-        });
+            throw $exception;
+        }
     }
 
     public function updateVendorOrder(Vendor $vendor, VendorOrder $vendorOrder, string $status, ?string $carrier = null, ?string $trackingNumber = null): VendorOrder
@@ -189,7 +215,7 @@ class MarketplaceOrderService
         return DB::transaction(function () use ($vendorOrder, $status, $carrier, $trackingNumber): VendorOrder {
             $vendorOrder = VendorOrder::query()->whereKey($vendorOrder->getKey())->with('items')->lockForUpdate()->firstOrFail();
             if ($status === 'cancelled') {
-                $this->releaseOrderReservations($vendorOrder->order_id, $vendorOrder->items);
+                $this->releaseOrderReservations($vendorOrder);
             }
             $vendorOrder->update(['status' => $status, 'fulfilled_at' => $status === 'delivered' ? now() : $vendorOrder->fulfilled_at]);
             $vendorOrder->items()->update(['status' => $status]);
@@ -242,7 +268,7 @@ class MarketplaceOrderService
 
     public function settleVendor(Vendor $vendor, CarbonImmutable $from, CarbonImmutable $to, User $actor): VendorSettlement
     {
-        return DB::transaction(function () use ($vendor, $from, $to, $actor): VendorSettlement {
+        return DB::transaction(function () use ($vendor, $from, $to): VendorSettlement {
             $commissions = MarketplaceCommission::query()->where('vendor_id', $vendor->getKey())->where('status', 'pending')->whereHas('vendorOrder', fn ($query) => $query->where('status', 'delivered'))->whereBetween('created_at', [$from->startOfDay(), $to->endOfDay()])->lockForUpdate()->get();
             abort_if($commissions->isEmpty(), 422, 'There are no delivered commissions to settle for this period.');
             $gross = (int) $commissions->sum('gross_minor');
@@ -283,7 +309,7 @@ class MarketplaceOrderService
         });
     }
 
-    private function reserveStock(Order $order, Cart $cart, VendorProduct $product, ?int $variantId, int $quantity): void
+    private function reserveStock(Order $order, Cart $cart, VendorOrder $vendorOrder, OrderItem $orderItem, VendorProduct $product, ?int $variantId, int $quantity): void
     {
         $inventory = Inventory::query()->firstOrCreate([
             'vendor_product_id' => $product->getKey(),
@@ -303,6 +329,8 @@ class MarketplaceOrderService
             'inventory_id' => $inventory->getKey(),
             'cart_id' => $cart->getKey(),
             'order_id' => $order->getKey(),
+            'vendor_order_id' => $vendorOrder->getKey(),
+            'order_item_id' => $orderItem->getKey(),
             'reservation_key' => 'order:'.$order->getKey(),
             'quantity' => $quantity,
             'status' => 'active',
@@ -310,9 +338,12 @@ class MarketplaceOrderService
         ]);
     }
 
-    private function releaseOrderReservations(int $orderId, Collection $items): void
+    private function releaseOrderReservations(VendorOrder $vendorOrder): void
     {
-        $reservations = StockReservation::query()->where('order_id', $orderId)->where('status', 'active')->lockForUpdate()->get();
+        $reservations = StockReservation::query()->where('vendor_order_id', $vendorOrder->getKey())->where('status', 'active')->lockForUpdate()->get();
+        if ($reservations->isEmpty() && VendorOrder::query()->where('order_id', $vendorOrder->order_id)->count() === 1) {
+            $reservations = StockReservation::query()->where('order_id', $vendorOrder->order_id)->where('status', 'active')->lockForUpdate()->get();
+        }
         foreach ($reservations as $reservation) {
             $inventory = Inventory::query()->lockForUpdate()->find($reservation->inventory_id);
             if ($inventory) {
@@ -359,11 +390,26 @@ class MarketplaceOrderService
         $status = $statuses->every(fn (string $value): bool => $value === 'cancelled')
             ? 'cancelled'
             : ($statuses->every(fn (string $value): bool => in_array($value, ['delivered', 'cancelled'], true)) ? 'delivered' : ($statuses->contains('shipped') ? 'shipped' : ($statuses->contains('processing') ? 'processing' : 'new')));
-        Order::query()->whereKey($orderId)->update(['status' => $status]);
+        Order::withoutGlobalScope(TenantScope::class)->whereKey($orderId)->update(['status' => $status]);
     }
 
     private function uniqueNumber(string $prefix): string
     {
         return $prefix.'-'.now()->format('YmdHis').'-'.Str::upper(Str::random(8));
+    }
+
+    private function existingIdempotentOrder(User $buyer, School $school, string $idempotencyKey): ?Order
+    {
+        return Order::query()
+            ->where('tenant_id', $school->tenant_id)
+            ->where('school_id', $school->getKey())
+            ->where('buyer_user_id', $buyer->getKey())
+            ->where('idempotency_key', $idempotencyKey)
+            ->first();
+    }
+
+    private function loadOrder(Order $order): Order
+    {
+        return $order->load(['vendorOrders.vendor', 'vendorOrders.items.product', 'vendorOrders.shipments']);
     }
 }

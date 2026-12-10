@@ -2,9 +2,9 @@
     <button class="mobile-menu" id="superAdminOpen" type="button" aria-controls="superAdminSidebar" aria-expanded="false" aria-label="Open navigation">
         <svg class="ui-icon" aria-hidden="true"><use href="#icon-menu"/></svg>
     </button>
-    <a class="management-brand" href="{{ route('dashboard') }}" aria-label="Back to Larevion ERP dashboard">
+    <a class="management-brand" href="{{ route('dashboard') }}" aria-label="Back to {{ config('app.name', 'Larevion') }} dashboard">
         <span class="management-brand__mark"><svg class="ui-icon" aria-hidden="true"><use href="#icon-school"/></svg></span>
-        <span><strong>Larevion</strong><small>ERP workspace</small></span>
+        <span><strong>{{ config('app.name', 'Larevion') }}</strong><small>School OS workspace</small></span>
     </a>
     <div class="management-topbar__actions">
         <span class="management-context">Super Admin portal</span>

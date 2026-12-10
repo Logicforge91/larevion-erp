@@ -1,11 +1,40 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+    @php
+        $seoDescription = data_get($brandingSettings, 'hero_description') ?: 'A connected learning community where every learner is known, supported and ready for what comes next.';
+        $schoolSchema = [
+            '@context' => 'https://schema.org',
+            '@type' => 'School',
+            'name' => $schoolName,
+            'url' => request()->url(),
+            'description' => $seoDescription,
+            'logo' => $logoPath ? asset($logoPath) : null,
+            'email' => $contactEmail,
+            'telephone' => $contactPhone,
+            'address' => $contactAddress ? [
+                '@type' => 'PostalAddress',
+                'streetAddress' => $contactAddress,
+            ] : null,
+        ];
+    @endphp
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="{{ $secondaryColor }}">
-        <meta name="description" content="{{ $schoolName }} — a connected school community for curious minds and confident futures.">
-        <title>{{ $schoolName }} · Larevion</title>
+        <meta name="description" content="{{ $seoDescription }}">
+        <link rel="canonical" href="{{ request()->url() }}">
+        <meta property="og:type" content="website">
+        <meta property="og:title" content="{{ $schoolName }} · {{ config('app.name', 'Larevion') }}">
+        <meta property="og:description" content="{{ $seoDescription }}">
+        <meta property="og:url" content="{{ request()->url() }}">
+        <meta name="twitter:card" content="summary_large_image">
+        @if ($logoPath)
+            <meta property="og:image" content="{{ asset($logoPath) }}">
+        @endif
+        <title>{{ $schoolName }} · {{ config('app.name', 'Larevion') }}</title>
+        <script type="application/ld+json">
+            {!! json_encode($schoolSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}
+        </script>
         <script>
             (() => {
                 try {
@@ -39,7 +68,7 @@
         @endphp
 
         @if ($admissionsOpen)
-            <div class="public-school-announcement">
+            <div class="public-school-announcement" role="status" aria-label="Admissions announcement">
                 <span><i></i> Admissions are open</span>
                 <span>{{ $academicYear?->name ?: $admissionsNote }}</span>
                 <a href="{{ $enquiryUrl }}">Start an enquiry <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a>
@@ -53,7 +82,7 @@
                 @else
                     <span>{{ $initials }}</span>
                 @endif
-                <span class="public-school-brand__copy"><strong>{{ $schoolName }}</strong><small>Powered by Larevion</small></span>
+                <span class="public-school-brand__copy"><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'Larevion') }}</small></span>
             </a>
             <nav class="public-school-nav public-school-nav--2026" aria-label="Public website navigation">
                 <a href="{{ $homeUrl }}#about">Our story</a>
@@ -76,10 +105,10 @@
         </header>
 
         <main>
-            <section class="public-school-hero public-school-hero--2026" id="home">
+            <section class="public-school-hero public-school-hero--2026" id="home" aria-labelledby="school-hero-title">
                 <div class="public-school-hero__copy">
                     <span class="public-school-eyebrow public-school-eyebrow--2026"><i></i>{{ $tagline }}</span>
-                    <h1>{{ $heroTitle }}</h1>
+                    <h1 id="school-hero-title">{{ $heroTitle }}</h1>
                     <p>{{ $heroDescription }}</p>
                     <div class="public-school-hero__actions">
                         <a class="public-school-button public-school-button--primary" href="{{ $enquiryUrl }}">Begin your journey <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a>
@@ -160,6 +189,6 @@
             </section>
         </main>
 
-        <footer class="public-school-footer public-school-footer--2026"><a href="{{ $homeUrl }}"><span class="public-school-footer__mark">{{ $initials }}</span><span><strong>{{ $schoolName }}</strong><small>Powered by Larevion</small></span></a><span>© {{ now()->year }} {{ $schoolName }}</span><a href="{{ route('home', [], false) }}">Larevion School OS <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a></footer>
+        <footer class="public-school-footer public-school-footer--2026"><a href="{{ $homeUrl }}"><span class="public-school-footer__mark">{{ $initials }}</span><span><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'Larevion') }}</small></span></a><span>© {{ now()->year }} {{ $schoolName }}</span><a href="{{ route('home', [], false) }}">{{ config('app.name', 'Larevion') }} School OS <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a></footer>
     </body>
 </html>

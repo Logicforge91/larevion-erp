@@ -4,8 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0B1630">
-    <meta name="description" content="Larevion connects school operations, learning, families and finance in one modern platform.">
-    <title>Larevion · The operating system for modern schools</title>
+    <meta name="description" content="{{ config('app.name', 'Larevion') }} connects school operations, learning, families and finance in one modern platform.">
+    <link rel="canonical" href="{{ route('home') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ config('app.name', 'Larevion') }} · The operating system for modern schools">
+    <meta property="og:description" content="One connected platform for school operations, learning, families and finance.">
+    <meta property="og:url" content="{{ route('home') }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <title>{{ config('app.name', 'Larevion') }} · The operating system for modern schools</title>
     @php
         $viteManifestPath = public_path('build/manifest.json');
         $sourceStylesheets = [resource_path('css/app.css'), resource_path('css/erp-identity.css')];
@@ -30,9 +36,9 @@
     @include('school-admin.partials.icons')
 
     <header class="larevion-home-header">
-        <a class="larevion-home-brand" href="{{ route('home', [], false) }}" aria-label="Larevion home">
+        <a class="larevion-home-brand" href="{{ route('home', [], false) }}" aria-label="{{ config('app.name', 'Larevion') }} home">
             <span class="larevion-home-brand__mark"><svg class="icon"><use href="#icon-school"/></svg></span>
-            <span class="larevion-home-brand__copy">Larevion <small>School OS</small></span>
+            <span class="larevion-home-brand__copy">{{ config('app.name', 'Larevion') }} <small>School OS</small></span>
         </a>
         <nav class="larevion-home-nav" aria-label="Main navigation">
             <a href="#platform">Platform</a>
@@ -173,11 +179,11 @@
             <div class="larevion-home-admin__intro">
                 <span class="larevion-home-kicker">PLATFORM ADMINISTRATION</span>
                 <h2 id="super-admin-title">The view behind every school workspace.</h2>
-                <p>For authorized Larevion platform owners who manage schools, subscriptions, vendors and network-wide health.</p>
+                <p>For authorized {{ config('app.name', 'Larevion') }} platform owners who manage schools, subscriptions, vendors and network-wide health.</p>
             </div>
             <div class="larevion-home-admin__card">
                 <span class="larevion-home-admin__icon"><svg class="icon"><use href="#icon-shield"/></svg></span>
-                <div><strong>Platform Owner / Super Admin</strong><small>Govern the Larevion school network from one secure control center.</small></div>
+                <div><strong>Platform Owner / Super Admin</strong><small>Govern the {{ config('app.name', 'Larevion') }} school network from one secure control center.</small></div>
                 <a class="larevion-home-button larevion-home-button--light" href="{{ route('platform.owner.home', [], false) }}">Open platform gateway</a>
             </div>
         </section>
@@ -196,8 +202,8 @@
     </main>
 
     <footer class="larevion-home-footer">
-        <a class="larevion-home-footer__brand" href="{{ route('home', [], false) }}"><span class="larevion-home-brand__mark"><svg class="icon icon-sm"><use href="#icon-school"/></svg></span><span>Larevion <small>School OS</small></span></a>
-        <span>© {{ $currentYear }} Larevion ERP</span>
+        <a class="larevion-home-footer__brand" href="{{ route('home', [], false) }}"><span class="larevion-home-brand__mark"><svg class="icon icon-sm"><use href="#icon-school"/></svg></span><span>{{ config('app.name', 'Larevion') }} <small>School OS</small></span></a>
+        <span>© {{ $currentYear }} {{ config('app.name', 'Larevion') }}</span>
         <nav aria-label="Footer navigation"><a href="{{ route('school.public', [], false) }}">School website</a><a href="{{ route('platform.owner.home', [], false) }}">Platform owner</a></nav>
     </footer>
 </body>

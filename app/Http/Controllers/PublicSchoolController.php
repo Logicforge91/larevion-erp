@@ -26,7 +26,7 @@ class PublicSchoolController extends Controller
         $data = $this->pageData($school, $slug);
         $section = $request->string('section')->toString();
 
-        $data['activeSection'] = in_array($section, ['about', 'academics', 'branches', 'contact'], true)
+        $data['activeSection'] = in_array($section, ['about', 'learning', 'branches', 'contact'], true)
             ? $section
             : 'home';
 
@@ -138,7 +138,9 @@ class PublicSchoolController extends Controller
 
         $settings = is_array($branding?->settings) ? $branding->settings : [];
         $schoolName = trim((string) $school->name);
-        $schoolName = $schoolName && $schoolName !== 'School workspace' ? $schoolName : 'Larevion Academy';
+        $schoolName = $schoolName && $schoolName !== 'School workspace'
+            ? $schoolName
+            : config('app.name', 'Larevion').' Academy';
         $schoolSlug = $slug ?: $school->slug;
 
         return [
