@@ -1,6 +1,6 @@
 <?php
 
-namespace DatabaseFactories;
+namespace Database\Factories;
 
 use App\Models\FeeStructureItem;
 use Illuminate\Database\Eloquent\Factories\Factory;

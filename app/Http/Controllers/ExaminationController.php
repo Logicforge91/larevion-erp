@@ -2,8 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Exam;
+use App\Models\ExamSchedule;
+use App\Models\GradingSystem;
+use App\Models\ReportCard;
+use App\Models\ResultItem;
+use App\Models\StudentMark;
+use App\Models\StudentResult;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class ExaminationController extends Controller
@@ -11,19 +19,32 @@ class ExaminationController extends Controller
     public function __construct(
         private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
-    ) {
+    ) {}
+
+    public function index(): View
+    {
+        return $this->render('dashboard');
     }
 
-    public function index(): View { return $this->render('dashboard'); }
-
-    public function show(string $screen): View { return $this->render($screen); }
+    public function show(string $screen): View
+    {
+        return $this->render($screen);
+    }
 
     private function render(string $screen): View
     {
         $school = $this->workspace->current();
         $academicYear = $school->exists ? ($school->academicYears()->where('is_current', true)->value('name') ?: 'No academic year configured') : 'No academic year configured';
-        $students = $school->exists ? $school->students()->select(['id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section'])->orderBy('last_name')->get() : collect();
+        $students = $school->exists ? $school->students()->select(['id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section', 'roll_number'])->orderBy('last_name')->get() : collect();
         $subjects = $school->exists ? $school->subjects()->where('is_active', true)->orderBy('name')->pluck('name')->all() : [];
+        $exams = $school->exists ? Exam::query()->with(['subjects.subject', 'subjects.academicClass', 'subjects.academicSection'])->where('school_id', $school->getKey())->latest('starts_on')->latest('id')->get() : collect();
+        $markRecords = $school->exists ? StudentMark::query()->with(['exam', 'examSubject.subject', 'examSubject.academicClass', 'examSubject.academicSection', 'student'])->where('school_id', $school->getKey())->latest('updated_at')->get() : collect();
+        $publishedResultRecords = $school->exists ? StudentResult::query()->with(['exam', 'student'])->where('school_id', $school->getKey())->where('status', 'published')->latest('published_at')->get() : collect();
+        $schedules = $school->exists ? ExamSchedule::query()->with(['exam', 'examSubject.subject', 'examSubject.academicClass', 'examSubject.academicSection'])->where('school_id', $school->getKey())->orderBy('exam_date')->orderBy('starts_at')->get() : collect();
+        $gradingSystem = $school->exists ? GradingSystem::query()->with('gradeRanges')->where('school_id', $school->getKey())->orderByDesc('is_default')->latest('id')->first() : null;
+        $performanceResults = $school->exists ? StudentResult::query()->with(['student', 'items.subject'])->where('school_id', $school->getKey())->where('status', 'published')->get() : collect();
+        $reportCard = $school->exists ? ReportCard::query()->with(['exam.academicYear', 'exam.academicTerm', 'student', 'studentResult.items.subject'])->where('school_id', $school->getKey())->where('status', 'published')->latest('published_at')->first() : null;
+        $marksByStudentAndSubject = $markRecords->filter(fn (StudentMark $mark): bool => $mark->student !== null && $mark->examSubject?->subject !== null)->groupBy(fn (StudentMark $mark): string => $mark->student_id.'|'.$mark->examSubject->subject->name);
 
         return view('examination.index', [
             'school' => $school, 'screen' => $screen, 'activeSidebarKey' => 'examinations',
@@ -32,21 +53,193 @@ class ExaminationController extends Controller
             'academicYearOptions' => $school->exists ? $school->academicYears()->orderByDesc('starts_on')->pluck('name')->all() : [],
             'classOptions' => $school->exists ? $school->academicClasses()->orderBy('name')->pluck('name')->all() : [],
             'subjectOptions' => $subjects,
-            'upcomingExams' => [], 'pendingMarks' => [], 'publishedResults' => [], 'exams' => [], 'timetableRows' => [],
-            'subjects' => $subjects, 'students' => $students->map(fn ($student): array => $this->studentRow($student, $subjects))->all(),
-            'grades' => [], 'verificationRows' => [], 'publishBatches' => [], 'performanceSubjects' => [], 'performanceStudents' => [],
-            'reportCard' => $this->emptyReportCard(),
-            'examSummary' => ['upcoming' => 0, 'pending' => 0, 'published' => 0, 'students' => $students->count()],
+            'upcomingExams' => $this->upcomingExams($exams),
+            'pendingMarks' => $this->pendingMarks($markRecords),
+            'publishedResults' => $this->publishedResults($publishedResultRecords),
+            'exams' => $exams->map(fn (Exam $exam): array => ['id' => $exam->getKey(), 'name' => $exam->name, 'status' => $exam->status])->all(),
+            'timetableRows' => $this->timetableRows($schedules),
+            'subjects' => $subjects,
+            'students' => $students->map(fn ($student): array => $this->studentRow($student, $subjects, $marksByStudentAndSubject))->all(),
+            'grades' => $gradingSystem?->gradeRanges->map(fn ($grade): array => [
+                'grade' => $grade->grade,
+                'range' => (float) $grade->minimum_percentage.' – '.(float) $grade->maximum_percentage.'%',
+                'min' => (float) $grade->minimum_percentage,
+                'max' => (float) $grade->maximum_percentage,
+                'points' => $grade->grade_point ?? '—',
+                'remark' => ucfirst((string) ($grade->result_status ?: 'pass')),
+            ])->all() ?? [],
+            'verificationRows' => $this->verificationRows($markRecords),
+            'publishBatches' => $exams->filter(fn (Exam $exam): bool => in_array($exam->status, ['marks_verified', 'calculated', 'approved', 'published'], true))->map(fn (Exam $exam): array => [
+                'exam' => $exam->name,
+                'status' => ucfirst(str_replace('_', ' ', $exam->status)),
+                'tone' => $this->statusTone($exam->status),
+            ])->values()->all(),
+            'performanceSubjects' => $this->performanceSubjects($performanceResults),
+            'performanceStudents' => $this->performanceStudents($performanceResults),
+            'reportCard' => $this->reportCard($reportCard),
+            'examSummary' => [
+                'upcoming' => $exams->filter(fn (Exam $exam): bool => $exam->starts_on?->isFuture() || $exam->starts_on?->isToday())->count(),
+                'pending' => $markRecords->where('verification_status', 'pending')->count(),
+                'published' => $exams->where('status', 'published')->count(),
+                'students' => $students->count(),
+            ],
         ]);
     }
 
-    private function studentRow($student, array $subjects): array
+    private function studentRow($student, array $subjects, Collection $marksByStudentAndSubject): array
     {
         return [
-            'initials' => $this->initials($student->full_name), 'name' => $student->full_name, 'admission' => $student->admission_number ?: '—', 'roll' => '—',
+            'initials' => $this->initials($student->full_name), 'name' => $student->full_name, 'admission' => $student->admission_number ?: '—', 'roll' => $student->roll_number ?: '—',
             'class' => trim(($student->class_name ?? '').($student->section ? '-'.$student->section : '')) ?: '—',
-            'marks' => collect($subjects)->mapWithKeys(fn (string $subject): array => [$subject => ''])->all(),
+            'marks' => collect($subjects)->mapWithKeys(function (string $subject) use ($student, $marksByStudentAndSubject): array {
+                $mark = $marksByStudentAndSubject->get($student->getKey().'|'.$subject)?->first();
+
+                return [$subject => $mark?->marks ?? ''];
+            })->all(),
         ];
+    }
+
+    private function upcomingExams(Collection $exams): array
+    {
+        return $exams->filter(fn (Exam $exam): bool => $exam->starts_on?->isFuture() || $exam->starts_on?->isToday())->take(6)->map(fn (Exam $exam): array => [
+            'date' => $exam->starts_on?->toDateString() ?: today()->toDateString(),
+            'name' => $exam->name,
+            'class' => $exam->subjects->pluck('academicClass.name')->filter()->unique()->implode(', ') ?: 'All classes',
+            'duration' => $exam->starts_on && $exam->ends_on ? $exam->starts_on->diffInDays($exam->ends_on) + 1 .' days' : 'Date to be confirmed',
+            'status' => ucfirst(str_replace('_', ' ', $exam->status)),
+            'tone' => $this->statusTone($exam->status),
+        ])->values()->all();
+    }
+
+    private function pendingMarks(Collection $marks): array
+    {
+        return $marks->where('verification_status', 'pending')->groupBy('exam_subject_id')->map(function (Collection $subjectMarks): array {
+            $mark = $subjectMarks->first();
+            $examSubject = $mark->examSubject;
+
+            return [
+                'subject' => $examSubject?->subject?->name ?: 'Subject',
+                'exam' => $mark->exam?->name ?: 'Examination',
+                'classes' => $this->classLabel($examSubject?->academicClass?->name, $examSubject?->academicSection?->name),
+                'pending' => $subjectMarks->count(),
+                'due' => $mark->exam?->ends_on?->format('d M Y') ?: 'No due date',
+                'tone' => 'pending',
+            ];
+        })->values()->take(6)->all();
+    }
+
+    private function publishedResults(Collection $results): array
+    {
+        return $results->groupBy('exam_id')->map(function (Collection $examResults): array {
+            $exam = $examResults->first()->exam;
+
+            return [
+                'name' => $exam?->name ?: 'Examination',
+                'classes' => 'Published result batch',
+                'students' => $examResults->pluck('student_id')->unique()->count(),
+                'published' => $examResults->max('published_at')?->format('d M Y') ?: '—',
+                'status' => 'Published',
+                'tone' => 'approved',
+            ];
+        })->values()->take(6)->all();
+    }
+
+    private function timetableRows(Collection $schedules): array
+    {
+        return $schedules->map(fn (ExamSchedule $schedule): array => [
+            'date' => $schedule->exam_date?->format('d M Y') ?: '—',
+            'time' => trim(($schedule->starts_at ?: '').' – '.($schedule->ends_at ?: '')) ?: '—',
+            'subject' => $schedule->examSubject?->subject?->name ?: '—',
+            'class' => $this->classLabel($schedule->examSubject?->academicClass?->name, $schedule->examSubject?->academicSection?->name),
+            'duration' => $schedule->duration_minutes ? $schedule->duration_minutes.' min' : '—',
+            'room' => $schedule->room ?: '—',
+            'status' => ucfirst(str_replace('_', ' ', $schedule->exam?->status ?: 'scheduled')),
+        ])->all();
+    }
+
+    private function verificationRows(Collection $marks): array
+    {
+        return $marks->map(fn (StudentMark $mark): array => [
+            'tone' => match ($mark->verification_status) {
+                'verified' => 'approved',
+                'rejected' => 'inactive',
+                default => 'pending',
+            },
+            'student' => $mark->student?->full_name ?: '—',
+            'exam' => $mark->exam?->name ?: '—',
+            'subject' => $mark->examSubject?->subject?->name ?: '—',
+            'marks' => $mark->marks === null ? ucfirst((string) $mark->status) : $mark->marks,
+            'submitted' => $mark->updated_at?->format('d M Y') ?: '—',
+            'status' => ucfirst((string) ($mark->verification_status ?: 'pending')),
+        ])->all();
+    }
+
+    private function performanceSubjects(Collection $results): array
+    {
+        return $results->flatMap->items->groupBy('subject_id')->map(function (Collection $items): array {
+            $graded = $items->whereNotNull('percentage');
+
+            return [
+                'subject' => $items->first()->subject?->name ?: 'Subject',
+                'average' => $graded->isEmpty() ? '—' : number_format((float) $graded->avg('percentage'), 1).'% ',
+                'passRate' => $items->isEmpty() ? '—' : number_format($items->where('result_status', 'pass')->count() * 100 / $items->count(), 1).'% ',
+            ];
+        })->values()->all();
+    }
+
+    private function performanceStudents(Collection $results): array
+    {
+        return $results->map(fn (StudentResult $result): array => [
+            'name' => $result->student?->full_name ?: '—',
+            'average' => $result->percentage === null ? '—' : number_format((float) $result->percentage, 1).'% ',
+            'attendance' => '—',
+            'rank' => '—',
+            'trend' => ucfirst((string) ($result->grade ?: 'Published')),
+        ])->all();
+    }
+
+    private function reportCard(?ReportCard $reportCard): array
+    {
+        if (! $reportCard) {
+            return $this->emptyReportCard();
+        }
+
+        $student = $reportCard->student;
+        $result = $reportCard->studentResult;
+
+        return [
+            'student' => $student?->full_name ?: '—',
+            'admission' => $student?->admission_number ?: '—',
+            'class' => $this->classLabel($student?->class_name, $student?->section),
+            'term' => $reportCard->exam?->academicTerm?->name ?: ($reportCard->exam?->academicYear?->name ?: '—'),
+            'overall' => $result?->percentage === null ? '—' : number_format((float) $result->percentage, 1).'% ',
+            'grade' => $result?->grade ?: '—',
+            'rank' => '—',
+            'attendance' => '—',
+            'marks' => $result?->items->map(fn (ResultItem $item): array => [
+                'subject' => $item->subject?->name ?: '—',
+                'score' => $item->marks ?? '—',
+                'max' => $item->maximum_marks ?? '—',
+                'grade' => $item->grade ?: '—',
+                'remark' => ucfirst((string) ($item->result_status ?: '—')),
+            ])->all() ?: [],
+            'principalRemark' => 'Published result from the examination workflow.',
+        ];
+    }
+
+    private function classLabel(?string $class, ?string $section): string
+    {
+        return trim(($class ?: '').($section ? ' · '.$section : '')) ?: 'All classes';
+    }
+
+    private function statusTone(string $status): string
+    {
+        return match ($status) {
+            'published', 'approved', 'marks_verified' => 'approved',
+            'draft', 'marks_entry', 'calculated' => 'pending',
+            'revised', 'rejected' => 'inactive',
+            default => 'information',
+        };
     }
 
     private function emptyReportCard(): array

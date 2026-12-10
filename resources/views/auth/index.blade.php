@@ -24,26 +24,22 @@
             : null;
         $intended = request()->query('intended');
         $dedicatedLoginRoute = $selectedModule['login_route'] ?? null;
-        $loginAction = $module
-            ? (request()->routeIs('module.login')
-                ? route('module.login.store', ['module' => $module] + ($intended ? ['intended' => $intended] : []), false)
-                : route($dedicatedLoginRoute.'.store', $intended ? ['intended' => $intended] : [], false))
+        $loginAction = $isLogin && $selectedModuleKey && $dedicatedLoginRoute
+            ? route($dedicatedLoginRoute.'.store', $intended ? ['intended' => $intended] : [], false)
             : route('login.store', $intended ? ['intended' => $intended] : [], false);
         $dedicatedRegisterRoute = $selectedModule['register_route'] ?? null;
         $registerAction = $isVendorModule
             ? route('vendor.register.store', [], false)
             : ($module
-                ? (request()->routeIs('module.register')
-                    ? route('module.register.store', ['module' => $module], false)
-                    : route($dedicatedRegisterRoute.'.store', [], false))
+                ? route($dedicatedRegisterRoute.'.store', [], false)
                 : route('register.store', [], false));
         $registerUrl = $selectedModuleKey === 'vendor'
             ? route('vendor.register', [], false)
             : (($selectedModuleKey && isset($registrationModules[$selectedModuleKey]))
-                ? route('module.register', ['module' => $selectedModuleKey], false)
+                ? route($selectedModule['register_route'], [], false)
                 : route('register', [], false));
         $loginUrl = $selectedModuleKey && isset($modules[$selectedModuleKey])
-            ? route('module.login', ['module' => $selectedModuleKey], false)
+            ? route($modules[$selectedModuleKey]['login_route'], [], false)
             : route('login', [], false);
     @endphp
 
@@ -89,7 +85,7 @@
 
             <form id="auth-form" class="account-auth-form" method="POST" action="{{ $isLogin ? $loginAction : $registerAction }}" data-auth-form data-vendor-registration="{{ $isVendorModule ? 'true' : 'false' }}" data-registration-role="{{ $selectedRole ?? '' }}">
                 @csrf
-                <input type="hidden" name="module" value="{{ $module ?? ($isLogin ? 'auto' : '') }}">
+                <input type="hidden" name="module" value="{{ $selectedModuleKey ?? ($isLogin ? 'auto' : '') }}">
                 @if ($isLogin)
                     @if ($demoCredentials)
                         <div class="account-auth-demo" role="note"><strong>Demo credentials</strong><span>Email: <code>{{ $demoCredentials['email'] }}</code></span><span>Password: <code>{{ $demoCredentials['password'] }}</code></span></div>

@@ -13,6 +13,7 @@ use App\Services\PasswordResetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -92,7 +93,7 @@ class AccountController extends Controller
             ]);
             $user->sendEmailVerificationNotification();
 
-            return redirect()->route('module.login', ['module' => $data['module']])->with('status', 'Your account was created. Verify your email before signing in.');
+            return redirect()->route($selectedModule['login_route'])->with('status', 'Your account was created. Verify your email before signing in.');
         }
 
         $invitationRole = $invitations->roleForToken($data['invitation_token']);
@@ -106,7 +107,7 @@ class AccountController extends Controller
 
         $invitations->accept($data['invitation_token'], $data['name'], $data['password']);
 
-        return redirect()->route('module.login', ['module' => $data['module']])->with('status', 'Your account was created. Verify your email before signing in.');
+        return redirect()->route($selectedModule['login_route'])->with('status', 'Your account was created. Verify your email before signing in.');
     }
 
     public function authenticate(Request $request, LoginAction $loginAction, AuthService $auth, OtpService $otp, ?string $module = null): RedirectResponse
@@ -267,6 +268,13 @@ class AccountController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         $loginRoute = $request->user()?->role === 'super_admin' ? 'super-admin.login' : 'login';
+        $apiTokenId = $request->session()->pull('api_token_id');
+        if ($apiTokenId && $request->user()) {
+            DB::table('personal_access_tokens')
+                ->whereKey($apiTokenId)
+                ->where('user_id', $request->user()->getKey())
+                ->delete();
+        }
         Auth::guard()->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
