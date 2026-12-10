@@ -181,6 +181,8 @@ class PortalController extends Controller
             'teacher' => $this->teacherScreenMeta()[$screen] ?? null,
             default => $this->parentScreensMeta()[$screen] ?? null,
         };
+
+        return $portal;
     }
 
     private function studentScreenMeta(): array
