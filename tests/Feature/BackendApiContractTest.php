@@ -24,6 +24,10 @@ class BackendApiContractTest extends TestCase
             $this->assertNotNull($route, $name.' is not registered');
             $this->assertStringNotContainsString('#', $route->uri());
         }
+
+        foreach (['api/v1/academic-years', 'api/v1/classes', 'api/v1/teacher-allocations'] as $path) {
+            $this->assertTrue(collect(Route::getRoutes()->getRoutes())->contains(fn ($route): bool => $route->uri() === $path), $path.' is not registered under the API version prefix');
+        }
     }
 
     public function test_report_categories_are_explicitly_supported_by_the_backend(): void

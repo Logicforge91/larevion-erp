@@ -22,9 +22,9 @@ class AuthService
         }
     }
 
-    public function establish(Request $request, User $user): void
+    public function establish(Request $request, User $user, bool $remember = false): void
     {
-        Auth::login($user);
+        Auth::login($user, $remember);
         $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
         app(SessionService::class)->recordDevice($request, $user);

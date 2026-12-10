@@ -9,12 +9,12 @@ use App\Models\DocumentType;
 use App\Models\School;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
-use App\Models\TenantDomain;
 use App\Models\User;
 use App\Services\CertificateService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -89,7 +89,7 @@ class DocumentManagementTest extends TestCase
         $this->assertSame(2, (int) CertificateSequence::query()->where('school_id', $school->id)->where('certificate_type', 'completion')->value('next_number'));
         Queue::assertPushed(PdfGenerationJob::class, 1);
 
-        \Illuminate\Support\Facades\DB::table('certificates')->where('id', $first->id)->update(['status' => 'issued']);
+        DB::table('certificates')->where('id', $first->id)->update(['status' => 'issued']);
         $response = $this->getJson('/api/v1/certificates/'.$verificationCode.'/verify')->assertOk();
         $response->assertJsonPath('data.valid', true)->assertJsonPath('data.certificate_number', $first->certificate_number);
         $response->assertJsonMissingPath('data.admission_number')->assertJsonMissingPath('data.guardian')->assertJsonMissingPath('data.payload');
@@ -99,11 +99,10 @@ class DocumentManagementTest extends TestCase
     {
         $tenant = Tenant::query()->create(['name' => 'Documents workspace', 'slug' => 'documents-'.fake()->unique()->slug(), 'status' => 'active']);
         $school = School::query()->create(['tenant_id' => $tenant->id, 'name' => 'Documents School', 'slug' => 'documents-school-'.fake()->unique()->slug(), 'status' => 'active']);
-        TenantDomain::query()->create(['tenant_id' => $tenant->id, 'domain' => 'documents.test', 'is_primary' => true, 'verified_at' => now()]);
         $admin = User::factory()->create(['school_id' => $school->id, 'role' => 'school_admin']);
         TenantMembership::query()->create(['tenant_id' => $tenant->id, 'user_id' => $admin->id, 'role' => 'school_admin', 'status' => 'active']);
 
-        $this->withServerVariables(['HTTP_HOST' => 'documents.test', 'SERVER_NAME' => 'documents.test']);
+        $this->withSession(['tenant_id' => $tenant->id]);
 
         return [$tenant, $school, $admin];
     }

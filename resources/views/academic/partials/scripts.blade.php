@@ -29,6 +29,48 @@
         };
 
         document.querySelectorAll('[data-academic-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.academicToast)));
+        document.querySelectorAll('[data-academic-toggle]').forEach((button) => button.addEventListener('click', () => {
+            const panel = document.getElementById(button.dataset.academicToggle);
+            if (!panel) return;
+            panel.hidden = !panel.hidden;
+            if (!panel.hidden) {
+                panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                panel.querySelector('input, select')?.focus();
+            }
+        }));
+
+        document.querySelectorAll('[data-academic-create]').forEach((form) => form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const formElement = event.currentTarget;
+            const submit = formElement.querySelector('[type="submit"]');
+            const payload = Object.fromEntries(new FormData(formElement));
+            const type = formElement.dataset.academicCreate;
+            const classId = payload.academic_class_id;
+            const paths = {
+                class: '/api/v1/classes',
+                section: `/api/v1/classes/${classId}/sections`,
+                subject: '/api/v1/subjects',
+                allocation: '/api/v1/teacher-allocations',
+            };
+            delete payload.academic_class_id;
+            if (type === 'section' || type === 'allocation') payload.academic_class_id = Number(classId);
+            for (const key of ['academic_year_id', 'class_teacher_id', 'teacher_id', 'capacity', 'maximum_marks', 'periods_per_week']) {
+                if (payload[key] === '') {
+                    delete payload[key];
+                } else if (payload[key] !== undefined) {
+                    payload[key] = Number(payload[key]);
+                }
+            }
+            submit.disabled = true;
+            try {
+                await request(paths[type], 'POST', payload);
+                toast(`${type[0].toUpperCase()}${type.slice(1)} saved.`);
+                window.location.reload();
+            } catch (error) {
+                toast(error.message);
+                submit.disabled = false;
+            }
+        }));
         document.querySelector('[data-open-academic-year-form]')?.addEventListener('click', () => {
             document.querySelector('[data-academic-year-form]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             document.querySelector('[data-academic-year-create] [name="name"]')?.focus();

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\TenantProvisioned;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -15,7 +16,7 @@ class TenantProvisioningService
     public function provisionApprovedSchool(School $school): Tenant
     {
         return DB::transaction(function () use ($school): Tenant {
-            $school = School::query()->lockForUpdate()->findOrFail($school->id);
+            $school = School::withoutGlobalScope(TenantScope::class)->lockForUpdate()->findOrFail($school->id);
             if ($school->tenant_id) {
                 return Tenant::query()->findOrFail($school->tenant_id);
             }

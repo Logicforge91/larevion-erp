@@ -10,6 +10,7 @@ use App\Models\School;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\SubjectAllocation;
+use App\Models\User;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -45,6 +46,10 @@ class AcademicController extends Controller
             : collect();
         $subjects = $school->exists && $screen === 'subjects'
             ? $school->subjects()->where('is_active', true)->orderBy('name')->get()
+            : collect();
+        $academicYearsForSetup = $years->where('status', 'open');
+        $teachers = $school->exists && in_array($screen, ['classes', 'sections', 'allocation'], true)
+            ? User::query()->where('school_id', $school->getKey())->where('role', 'teacher')->where('is_active', true)->orderBy('name')->get(['id', 'name'])
             : collect();
         $enrollmentCounts = $school->exists && in_array($screen, ['classes', 'sections'], true)
             ? $school->students()
@@ -90,6 +95,14 @@ class AcademicController extends Controller
             'classes' => $this->classes($classes, $activeStudentsByClass),
             'sections' => $this->sections($sections, $activeStudentsByClassAndSection),
             'subjects' => $screen === 'subjects' ? $this->subjects($subjects, $school) : [],
+            'academicYearsForSetup' => $academicYearsForSetup->map(fn (AcademicYear $year): array => ['id' => $year->id, 'name' => $year->name])->values()->all(),
+            'academicClassesForSetup' => $school->exists && in_array($screen, ['sections', 'allocation'], true)
+                ? $school->academicClasses()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'academic_year_id'])
+                : collect(),
+            'subjectsForSetup' => $school->exists && $screen === 'allocation'
+                ? $school->subjects()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code'])
+                : collect(),
+            'teachers' => $teachers,
             'allocations' => $screen === 'allocation' ? $this->allocations($school) : [],
             'curriculum' => [],
             'curriculumSummary' => ['completion' => 0, 'completed' => 0, 'units' => 0],
@@ -204,11 +217,11 @@ class AcademicController extends Controller
             return [];
         }
 
-        return SubjectAllocation::query()->where('school_id', $school->getKey())->with(['academicClass:id,name', 'subject:id,name,code'])->orderBy('academic_class_id')->get()->map(fn (SubjectAllocation $allocation): array => [
+        return SubjectAllocation::query()->where('school_id', $school->getKey())->with(['academicClass:id,name', 'subject:id,name,code', 'teacher:id,name'])->orderBy('academic_class_id')->get()->map(fn (SubjectAllocation $allocation): array => [
             'class' => $allocation->academicClass?->name ?? '—',
             'subject' => $allocation->subject?->name ?? '—',
             'code' => $allocation->subject?->code ?? '—',
-            'teacher' => $allocation->teacher_id ? 'Assigned teacher' : 'Not assigned',
+            'teacher' => $allocation->teacher?->name ?? 'Not assigned',
             'periods' => $allocation->periods_per_week.' / week',
             'status' => $allocation->teacher_id ? 'Allocated' : 'Needs review',
             'tone' => $allocation->teacher_id ? 'approved' : 'pending',

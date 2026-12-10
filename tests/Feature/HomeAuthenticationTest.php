@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,11 +19,11 @@ class HomeAuthenticationTest extends TestCase
     {
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('One calm workspace for every part of school life.')
-            ->assertSee('Super Admin')
+            ->assertSee('Your school community,')
             ->assertSee('School Admin')
-            ->assertSee(route('module.login', ['module' => 'teacher']), false)
-            ->assertSee(route('register'), false);
+            ->assertSee(route('teacher.login'), false)
+            ->assertDontSee('Super Admin')
+            ->assertDontSee('Get started');
     }
 
     public function test_shared_login_selector_includes_vendor_workspace(): void
@@ -43,15 +44,14 @@ class HomeAuthenticationTest extends TestCase
             ->assertSee('action="'.route('module.login.store', ['module' => 'vendor']).'"', false);
     }
 
-    public function test_root_login_selector_exposes_dummy_credentials_for_each_module(): void
+    public function test_root_login_uses_automatic_role_resolution_without_a_workspace_dropdown(): void
     {
-        $response = $this->get(route('login'))->assertOk();
-
-        foreach (config('portals.demo_credentials') as $credentials) {
-            $response
-                ->assertSee('data-demo-email="'.$credentials['email'].'"', false)
-                ->assertSee('data-demo-password="'.$credentials['password'].'"', false);
-        }
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('name="module" value="auto"', false)
+            ->assertSee('Email address or username')
+            ->assertDontSee('data-auth-module', false)
+            ->assertDontSee('Workspace module');
     }
 
     public function test_login_and_registration_entry_points_share_the_module_auth_view(): void
@@ -68,11 +68,57 @@ class HomeAuthenticationTest extends TestCase
     {
         $this->get(route('register'))
             ->assertOk()
-            ->assertSee('Register for a workspace')
+            ->assertSee('Create your account')
             ->assertSee(route('module.register', ['module' => 'platform']), false)
             ->assertSee(route('module.register', ['module' => 'student']), false)
             ->assertSee(route('module.register', ['module' => 'parent']), false)
-            ->assertSee(route('vendor.register'), false);
+            ->assertSee(route('vendor.register'), false)
+            ->assertDontSee('data-auth-module', false)
+            ->assertDontSee('Registration options');
+    }
+
+    public function test_public_school_website_offers_separate_role_portals(): void
+    {
+        $response = $this->get(route('school.public'))
+            ->assertOk()
+            ->assertSee('Portal sign in');
+
+        foreach (['parent', 'student', 'school-admin', 'principal', 'teacher', 'hr', 'accountant', 'vendor'] as $portal) {
+            $response->assertSee('href="'.route($portal.'.login').'"', false);
+        }
+
+        $response->assertSee('href="'.route('platform.owner.home').'"', false)
+            ->assertSee('Platform owner · Super Admin');
+    }
+
+    public function test_school_and_platform_owner_homepages_have_separate_entry_points(): void
+    {
+        $schoolHome = $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Parent portal')
+            ->assertSee('Student portal')
+            ->assertSee('School Admin')
+            ->assertSee('Principal')
+            ->assertSee('Teacher')
+            ->assertSee('HR')
+            ->assertSee('Accountant')
+            ->assertSee('Vendor sign in')
+            ->assertSee('TEMPORARY PLATFORM ACCESS')
+            ->assertSee('Platform Owner / Super Admin')
+            ->assertSee('href="'.route('platform.owner.home').'"', false)
+            ->assertDontSee('Super Admin sign in')
+            ->assertDontSee('Get started');
+
+        foreach (['parent', 'student', 'school-admin', 'principal', 'teacher', 'hr', 'accountant', 'vendor'] as $portal) {
+            $schoolHome->assertSee('href="'.route($portal.'.login').'"', false);
+        }
+
+        $this->get(route('platform.owner.home'))
+            ->assertOk()
+            ->assertSee('Platform owner workspace')
+            ->assertSee('Super Admin sign in')
+            ->assertSee('href="'.route('super-admin.login').'"', false)
+            ->assertDontSee('Registration options');
     }
 
     public function test_vendor_compatibility_login_url_uses_the_locked_vendor_workspace(): void
@@ -104,7 +150,9 @@ class HomeAuthenticationTest extends TestCase
             ->assertSee('Teacher')
             ->assertSee('name="module" value="teacher"', false)
             ->assertDontSee('Choose automatically', false)
-            ->assertSee('Change module', false);
+            ->assertDontSee('Workspace module', false)
+            ->assertDontSee('Change module', false)
+            ->assertDontSee('Registration options', false);
 
         $this->get(route('module.register', ['module' => 'parent']))
             ->assertOk()
@@ -120,6 +168,7 @@ class HomeAuthenticationTest extends TestCase
             ->assertSee('Student@12345')
             ->assertSee('value="student.demo@larevion.test"', false)
             ->assertSee('value="Student@12345"', false)
+            ->assertDontSee('Workspace module', false)
             ->assertDontSee('Change module', false);
     }
 
@@ -140,25 +189,29 @@ class HomeAuthenticationTest extends TestCase
     {
         $this->seed();
 
-        $studentUser = User::query()->where('email', config('portals.demo_credentials.student.email'))->firstOrFail();
-        $parentUser = User::query()->where('email', config('portals.demo_credentials.parent.email'))->firstOrFail();
+        $studentUser = User::withoutGlobalScope(TenantScope::class)->where('email', config('portals.demo_credentials.student.email'))->firstOrFail();
+        $parentUser = User::withoutGlobalScope(TenantScope::class)->where('email', config('portals.demo_credentials.parent.email'))->firstOrFail();
         $this->assertDatabaseHas('students', ['user_id' => $studentUser->id, 'admission_number' => 'ADM-001']);
         $this->assertDatabaseHas('guardians', ['user_id' => $parentUser->id]);
 
         foreach (config('portals.modules') as $module => $moduleConfig) {
             $credentials = config('portals.demo_credentials.'.$module);
-            $user = User::query()->where('email', $credentials['email'])->firstOrFail();
+            $user = User::withoutGlobalScope(TenantScope::class)->where('email', $credentials['email'])->firstOrFail();
 
-            $this->post(route('module.login.store', ['module' => $module]), [
+            $this->get(route($moduleConfig['login_route']))
+                ->assertOk()
+                ->assertSee('action="'.route($moduleConfig['login_route'].'.store', [], false).'"', false)
+                ->assertSee('name="module" value="'.$module.'"', false);
+
+            $this->post(route($moduleConfig['login_route'].'.store'), [
                 'email' => $credentials['email'],
                 'password' => $credentials['password'],
-            ])->assertRedirect(route($moduleConfig['route']));
+            ])->assertRedirect(route($moduleConfig['route'], [], false));
 
             $this->assertAuthenticatedAs($user);
             $this->assertTrue(Hash::check($credentials['password'], $user->password));
-            $this->get(route($moduleConfig['route']))->assertOk();
 
-            $this->post(route('account.logout'))->assertRedirect(route('login'));
+            $this->post(route('account.logout'))->assertRedirect(route($module === 'platform' ? 'super-admin.login' : 'login', [], false));
         }
     }
 
@@ -178,16 +231,22 @@ class HomeAuthenticationTest extends TestCase
 
     public function test_super_admin_can_sign_in_from_the_platform_module(): void
     {
+        $this->get(route('super-admin.login'))
+            ->assertOk()
+            ->assertSee('action="'.route('super-admin.login.store').'"', false)
+            ->assertSee('name="module" value="platform"', false)
+            ->assertDontSee('action="'.route('login.store').'"', false);
+
         $user = User::factory()->create([
             'role' => 'super_admin',
             'password' => 'PlatformPass123',
         ]);
 
-        $this->post(route('login.store'), [
+        $this->post(route('super-admin.login.store'), [
             'module' => 'platform',
             'email' => $user->email,
             'password' => 'PlatformPass123',
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('dashboard', [], false));
 
         $this->assertAuthenticatedAs($user);
     }

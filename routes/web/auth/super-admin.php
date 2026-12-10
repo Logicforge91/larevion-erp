@@ -8,7 +8,7 @@ Route::get('/super-admin/login', [AccountController::class, 'loginForm'])
     ->name('super-admin.login');
 Route::post('/super-admin/login', [AccountController::class, 'authenticate'])
     ->defaults('module', 'platform')
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:login')
     ->name('super-admin.login.store');
 Route::get('/super-admin/register', [AccountController::class, 'registerForm'])
     ->defaults('module', 'platform')
