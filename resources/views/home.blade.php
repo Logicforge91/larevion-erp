@@ -15,7 +15,7 @@
 <body class="platform-home school-portal-home">
     @include('school-admin.partials.icons')
     <header class="platform-home-header">
-        <a class="platform-home-brand" href="{{ route('home') }}" aria-label="Larevion school portal home">
+        <a class="platform-home-brand" href="{{ route('home', [], false) }}" aria-label="Larevion school portal home">
             <span class="platform-home-brand__mark"><svg class="icon"><use href="#icon-school"/></svg></span>
             <span class="platform-home-brand__name">Larevion <small>School portals</small></span>
         </a>
@@ -24,7 +24,7 @@
             <a href="#school-team">School team</a>
             <a href="#vendors">Vendors</a>
         </nav>
-        <a class="school-portal-public-link" href="{{ route('school.public') }}">Visit school website <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
+        <a class="school-portal-public-link" href="{{ route('school.public', [], false) }}">Visit school website <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
     </header>
 
     <main>
@@ -82,10 +82,10 @@
 
         <aside class="school-portal-platform-note" aria-label="Platform owner access">
             <div><span class="school-portal-platform-note__label">TEMPORARY PLATFORM ACCESS</span><strong>Application owner?</strong><p>Open the separate platform administration area.</p></div>
-            <a href="{{ route('platform.owner.home') }}">Platform Owner / Super Admin <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
+            <a href="{{ route('platform.owner.home', [], false) }}">Platform Owner / Super Admin <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
         </aside>
     </main>
 
-    <footer class="platform-home-footer"><a class="platform-home-footer__brand" href="{{ route('home') }}">Larevion <span>School portals</span></a><span>© {{ $currentYear }} Larevion ERP</span><nav aria-label="Footer links"><a href="{{ route('school.public') }}">School website</a><a href="{{ route('platform.owner.home') }}">Platform owner</a></nav></footer>
+    <footer class="platform-home-footer"><a class="platform-home-footer__brand" href="{{ route('home', [], false) }}">Larevion <span>School portals</span></a><span>© {{ $currentYear }} Larevion ERP</span><nav aria-label="Footer links"><a href="{{ route('school.public', [], false) }}">School website</a><a href="{{ route('platform.owner.home', [], false) }}">Platform owner</a></nav></footer>
 </body>
 </html>

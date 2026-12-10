@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class SidebarTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_the_super_admin_sidebar_groups_modules_and_hides_unavailable_features(): void
     {
         $response = $this->actingAs(User::factory()->make(['role' => 'super_admin']))->get(route('dashboard'));

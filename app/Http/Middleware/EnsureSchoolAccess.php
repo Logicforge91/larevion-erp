@@ -3,21 +3,35 @@
 namespace App\Http\Middleware;
 
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
+use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureSchoolAccess
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, TenantContext $context): Response
     {
         $school = $request->route('school');
         $user = $request->user();
 
         abort_unless($user, 401, 'Authentication is required.');
-        $school = $school instanceof School ? $school : School::findOrFail($school);
+        $school = $school instanceof School
+            ? $school
+            : School::withoutGlobalScope(TenantScope::class)->with('tenant')->findOrFail($school);
         abort_unless($school && ($user->role === 'super_admin' || (int) $user->school_id === (int) $school->getKey()), 403, 'You are not authorized for this school.');
+        $tenant = $school->tenant;
+        abort_unless($tenant, 404, 'The school tenant could not be resolved.');
 
-        return $next($request);
+        $context->push();
+        $context->set($tenant);
+        $request->route()->setParameter('school', $school);
+
+        try {
+            return $next($request);
+        } finally {
+            $context->restore();
+        }
     }
 }

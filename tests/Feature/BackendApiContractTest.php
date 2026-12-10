@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\EnsureSchoolAccess;
 use App\Services\SchoolAdmin\ReportService;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -28,6 +29,23 @@ class BackendApiContractTest extends TestCase
         foreach (['api/v1/academic-years', 'api/v1/classes', 'api/v1/teacher-allocations'] as $path) {
             $this->assertTrue(collect(Route::getRoutes()->getRoutes())->contains(fn ($route): bool => $route->uri() === $path), $path.' is not registered under the API version prefix');
         }
+    }
+
+    public function test_versioned_api_routes_use_api_middleware_without_browser_csrf_middleware(): void
+    {
+        foreach (['api/v1/auth/login', 'api/v1/students', 'api/v1/schools/{school}/students'] as $uri) {
+            $route = collect(Route::getRoutes()->getRoutes())->first(fn ($route): bool => $route->uri() === $uri);
+
+            $this->assertNotNull($route, $uri.' is not registered');
+            $this->assertContains('api', $route->gatherMiddleware());
+            $this->assertNotContains('web', $route->gatherMiddleware());
+        }
+
+        $schoolStudentsRoute = Route::getRoutes()->getByName('api.students.index');
+        $middleware = $schoolStudentsRoute->gatherMiddleware();
+
+        $this->assertLessThan(array_search('auth', $middleware, true), array_search('auth.token', $middleware, true));
+        $this->assertContains(EnsureSchoolAccess::class, $middleware);
     }
 
     public function test_report_categories_are_explicitly_supported_by_the_backend(): void

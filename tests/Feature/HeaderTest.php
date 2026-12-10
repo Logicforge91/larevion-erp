@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class HeaderTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_the_global_header_exposes_workspace_context_and_user_actions(): void
     {
         $response = $this->actingAs(User::factory()->make(['role' => 'super_admin']))->get(route('dashboard'));

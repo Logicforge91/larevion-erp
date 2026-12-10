@@ -15,7 +15,7 @@ use App\Http\Middleware\EnsureSchoolAccess;
 use App\Services\SchoolAdmin\ReportService;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['auth', EnsureSchoolAccess::class])->group(function (): void {
+Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['auth.token', 'auth', EnsureSchoolAccess::class])->group(function (): void {
     Route::apiResource('students', ApiStudentController::class)->names('api.students')
         ->middleware('subscription.feature:students')
         ->middlewareFor(['index', 'show'], 'permission:students.view')

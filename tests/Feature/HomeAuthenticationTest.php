@@ -21,7 +21,7 @@ class HomeAuthenticationTest extends TestCase
             ->assertOk()
             ->assertSee('Your school community,')
             ->assertSee('School Admin')
-            ->assertSee(route('teacher.login'), false)
+            ->assertSee(route('teacher.login', [], false), false)
             ->assertDontSee('Super Admin')
             ->assertDontSee('Get started');
     }
@@ -69,10 +69,10 @@ class HomeAuthenticationTest extends TestCase
         $this->get(route('register'))
             ->assertOk()
             ->assertSee('Create your account')
-            ->assertSee(route('module.register', ['module' => 'platform']), false)
-            ->assertSee(route('module.register', ['module' => 'student']), false)
-            ->assertSee(route('module.register', ['module' => 'parent']), false)
-            ->assertSee(route('vendor.register'), false)
+            ->assertSee(route('module.register', ['module' => 'platform'], false), false)
+            ->assertSee(route('module.register', ['module' => 'student'], false), false)
+            ->assertSee(route('module.register', ['module' => 'parent'], false), false)
+            ->assertSee(route('vendor.register', [], false), false)
             ->assertDontSee('data-auth-module', false)
             ->assertDontSee('Registration options');
     }
@@ -84,7 +84,7 @@ class HomeAuthenticationTest extends TestCase
             ->assertSee('Portal sign in');
 
         foreach (['parent', 'student', 'school-admin', 'principal', 'teacher', 'hr', 'accountant', 'vendor'] as $portal) {
-            $response->assertSee('href="'.route($portal.'.login').'"', false);
+            $response->assertSee('href="'.route($portal.'.login', [], false).'"', false);
         }
 
         $response->assertSee('href="'.route('platform.owner.home').'"', false)
@@ -105,19 +105,19 @@ class HomeAuthenticationTest extends TestCase
             ->assertSee('Vendor sign in')
             ->assertSee('TEMPORARY PLATFORM ACCESS')
             ->assertSee('Platform Owner / Super Admin')
-            ->assertSee('href="'.route('platform.owner.home').'"', false)
+            ->assertSee('href="'.route('platform.owner.home', [], false).'"', false)
             ->assertDontSee('Super Admin sign in')
             ->assertDontSee('Get started');
 
         foreach (['parent', 'student', 'school-admin', 'principal', 'teacher', 'hr', 'accountant', 'vendor'] as $portal) {
-            $schoolHome->assertSee('href="'.route($portal.'.login').'"', false);
+            $schoolHome->assertSee('href="'.route($portal.'.login', [], false).'"', false);
         }
 
         $this->get(route('platform.owner.home'))
             ->assertOk()
             ->assertSee('Platform owner workspace')
             ->assertSee('Super Admin sign in')
-            ->assertSee('href="'.route('super-admin.login').'"', false)
+            ->assertSee('href="'.route('super-admin.login', [], false).'"', false)
             ->assertDontSee('Registration options');
     }
 

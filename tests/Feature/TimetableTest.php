@@ -26,10 +26,12 @@ class TimetableTest extends TestCase
         $response = $this->get(route('school-admin.timetable.class'));
 
         $response->assertSuccessful();
-        foreach (['Teacher availability', 'Classrooms', 'Conflict warnings', 'Manage substitution', 'Preview', 'Print', 'PDF download', 'Publish timetable', 'Save draft', 'Drag and drop is available when timetable records exist.'] as $content) {
+        foreach (['Teacher availability', 'Classrooms', 'Conflict validation', 'Print schedule', 'No timetable records found', 'Configure periods and class subjects, then generate a draft.'] as $content) {
             $response->assertSee($content, false);
         }
 
+        $response->assertSee('data-timetable-filter', false)
+            ->assertSee('data-print-timetable', false);
         $response->assertDontSee('Class 10 – Section A', false);
         $response->assertDontSee('Math', false);
     }
