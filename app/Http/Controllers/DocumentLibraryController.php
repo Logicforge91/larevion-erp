@@ -1,0 +1,241 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Certificate;
+use App\Models\Document;
+use App\Models\DocumentTemplate;
+use App\Models\FileAccessLog;
+use App\Models\PaymentReceipt;
+use App\Services\CertificateService;
+use App\Services\FileStorageService;
+use App\Services\IdCardService;
+use App\Services\PermissionService;
+use App\Services\TenantService;
+use App\Support\SchoolAdminNavigation;
+use App\Support\SchoolWorkspace;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class DocumentLibraryController extends Controller
+{
+    public function __construct(private readonly SchoolWorkspace $workspace, private readonly SchoolAdminNavigation $navigation) {}
+
+    public function index(Request $request, PermissionService $permissions): View
+    {
+        $school = $this->workspace->current();
+        abort_unless($school->exists, 409, 'Select an active school workspace first.');
+        abort_unless($permissions->allows($request->user(), 'documents.view') || $permissions->allows($request->user(), 'certificates.view'), 403);
+        $query = Document::query()->where('school_id', $school->id)->with(['student:id,first_name,last_name,admission_number'])->latest();
+        if (! $permissions->allows($request->user(), 'documents.view')) {
+            $query->whereRaw('1 = 0');
+        } elseif ($request->user()->role !== 'super_admin') {
+            $branchIds = $permissions->scopeIds($request->user(), 'documents.view', 'branch');
+            if ($branchIds !== null) {
+                $query->whereIn('branch_id', $branchIds);
+            }
+            $resourceIds = $permissions->scopeIds($request->user(), 'documents.view', 'resource');
+            if ($resourceIds !== null) {
+                $query->whereIn('id', $resourceIds);
+            }
+            $classIds = $permissions->scopeIds($request->user(), 'documents.view', 'class');
+            if ($classIds !== null) {
+                $classNames = DB::table('academic_classes')->where('school_id', $school->id)->whereIn('id', $classIds)->pluck('name');
+                $query->whereHas('student', fn ($studentQuery) => $studentQuery->whereIn('class_name', $classNames));
+            }
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status')->toString());
+        }
+        $students = $school->students()->orderBy('last_name')->orderBy('first_name')->get(['id', 'first_name', 'last_name', 'admission_number']);
+        $templates = $permissions->allows($request->user(), 'certificates.view') || $permissions->allows($request->user(), 'documents.manage_templates')
+            ? DocumentTemplate::query()->where('school_id', $school->id)->orderBy('name')->get()
+            : collect();
+        $historyDocument = $request->filled('document') ? (clone $query)->whereKey($request->integer('document'))->with('versions')->firstOrFail() : null;
+        $certificates = $permissions->allows($request->user(), 'certificates.view')
+            ? Certificate::query()->where('school_id', $school->id)->with('student:id,first_name,last_name,admission_number')->latest()->limit(50)->get()
+            : collect();
+        $receipts = $permissions->allows($request->user(), 'fees.view')
+            ? PaymentReceipt::query()->where('school_id', $school->id)->with(['payment.student', 'invoice'])->latest('issued_at')->limit(50)->get()
+            : collect();
+
+        return view('documents.index', [
+            'school' => $school,
+            'documents' => $query->paginate(20)->withQueryString(),
+            'historyDocument' => $historyDocument,
+            'students' => $students,
+            'templates' => $templates,
+            'certificateTemplates' => $templates->where('type', 'certificate')->where('status', 'active'),
+            'certificates' => $certificates,
+            'receipts' => $receipts,
+            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+            'activeSidebarKey' => 'certificates',
+        ]);
+    }
+
+    public function store(Request $request, FileStorageService $files): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        abort_unless($school->exists, 409);
+        abort_unless(app(PermissionService::class)->allows($request->user(), 'documents.upload'), 403);
+        $data = $request->validate([
+            'student_id' => ['nullable', 'integer'],
+            'type' => ['required', 'string', 'max:80', 'alpha_dash'],
+            'title' => ['nullable', 'string', 'max:180'],
+            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'extensions:pdf,jpg,jpeg,png', 'max:'.config('documents.max_size_kb', 10240)],
+            'expires_on' => ['nullable', 'date'],
+        ]);
+        if (isset($data['student_id'])) {
+            $student = $school->students()->findOrFail($data['student_id']);
+            abort_unless(app(PermissionService::class)->allowsResource($request->user(), 'documents.upload', $student, 'branch'), 403);
+            if ($data['type'] === 'medical') {
+                abort_unless(app(PermissionService::class)->allowsResource($request->user(), 'students.medical.manage', $student, 'branch'), 403);
+            }
+            $data['student_id'] = $student->id;
+        }
+        if ($data['type'] === 'staff-record') {
+            abort_unless($request->user()->role === 'hr' || app(PermissionService::class)->allows($request->user(), 'hr.view'), 403);
+        }
+        if ($data['type'] === 'medical' && ! isset($data['student_id'])) {
+            abort(422, 'Medical documents must be linked to an authorized student record.');
+        }
+        $files->store($school, $request->file('file'), $data, $request->user());
+
+        return back()->with('status', 'Document uploaded for verification.');
+    }
+
+    public function review(Request $request, string $id): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        $document = Document::query()->where('school_id', $school->id)->findOrFail($id);
+        abort_unless(app(PermissionService::class)->allowsResource($request->user(), 'documents.verify', $document, 'branch'), 403);
+        $data = $request->validate(['status' => ['required', 'in:verified,rejected'], 'review_note' => ['nullable', 'string', 'max:2000']]);
+        $document->forceFill(['status' => $data['status'], 'verified_by' => $request->user()->id, 'verified_at' => now(), 'review_note' => $data['review_note'] ?? null])->save();
+
+        return back()->with('status', 'Document review saved.');
+    }
+
+    public function download(Request $request, string $id): StreamedResponse
+    {
+        $school = $this->workspace->current();
+        $document = Document::query()->where('school_id', $school->id)->findOrFail($id);
+        abort_unless(app(PermissionService::class)->allowsResource($request->user(), 'documents.view', $document, 'branch'), 403);
+        if ($document->type === 'medical') {
+            abort_unless(app(PermissionService::class)->allowsResource($request->user(), 'students.medical.view', $document, 'branch'), 403);
+        }
+        abort_unless(Storage::disk($document->disk)->exists($document->path), 404);
+        FileAccessLog::query()->create(['tenant_id' => $school->tenant_id, 'school_id' => $school->id, 'document_id' => $document->id, 'actor_id' => $request->user()->id, 'action' => 'download', 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500), 'created_at' => now()]);
+
+        return Storage::disk($document->disk)->download($document->path, $document->original_name);
+    }
+
+    public function downloadCertificate(Request $request, string $id): StreamedResponse
+    {
+        $school = $this->workspace->current();
+        $certificate = Certificate::query()->where('school_id', $school->id)->findOrFail($id);
+        abort_unless(app(PermissionService::class)->allows($request->user(), 'certificates.view'), 403);
+        abort_unless($certificate->path && Storage::disk($certificate->disk)->exists($certificate->path), 404);
+        FileAccessLog::query()->create(['tenant_id' => $school->tenant_id, 'school_id' => $school->id, 'certificate_id' => $certificate->id, 'actor_id' => $request->user()->id, 'action' => 'certificate_download', 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500), 'created_at' => now()]);
+
+        return Storage::disk($certificate->disk)->download($certificate->path, $certificate->certificate_number.'.pdf');
+    }
+
+    public function downloadReceipt(Request $request, string $id): StreamedResponse
+    {
+        $school = $this->workspace->current();
+        abort_unless(app(PermissionService::class)->allows($request->user(), 'fees.view'), 403);
+        $receipt = PaymentReceipt::query()->where('school_id', $school->id)->with(['payment.student', 'invoice'])->findOrFail($id);
+        $student = $receipt->payment?->student;
+        if ($student) {
+            abort_unless(app(PermissionService::class)->allowsResource($request->user(), 'fees.view', $student, 'branch'), 403);
+        }
+        $html = view('documents.receipt', ['school' => $school, 'receipt' => $receipt])->render();
+        FileAccessLog::query()->create(['tenant_id' => $school->tenant_id, 'school_id' => $school->id, 'actor_id' => $request->user()->id, 'action' => 'receipt_print', 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500), 'created_at' => now()]);
+
+        return response()->streamDownload(static function () use ($html): void {
+            echo $html;
+        }, $receipt->receipt_number.'.html', ['Content-Type' => 'text/html; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function downloadVersion(Request $request, string $documentId, string $versionId): StreamedResponse
+    {
+        $school = $this->workspace->current();
+        $document = Document::query()->where('school_id', $school->id)->findOrFail($documentId);
+        abort_unless(app(PermissionService::class)->allowsResource($request->user(), 'documents.view', $document, 'branch'), 403);
+        $version = $document->versions()->findOrFail($versionId);
+        abort_unless(Storage::disk($version->disk)->exists($version->path), 404);
+        FileAccessLog::query()->create(['tenant_id' => $school->tenant_id, 'school_id' => $school->id, 'document_id' => $document->id, 'actor_id' => $request->user()->id, 'action' => 'version_download', 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500), 'created_at' => now()]);
+
+        return Storage::disk($version->disk)->download($version->path, $version->original_name);
+    }
+
+    public function storeTemplate(Request $request): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        abort_unless(app(PermissionService::class)->allows($request->user(), 'documents.manage_templates'), 403);
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:80', 'alpha_dash', 'unique:document_templates,code,NULL,id,school_id,'.$school->id],
+            'name' => ['required', 'string', 'max:150'],
+            'type' => ['required', 'in:certificate,id-card,receipt,payslip'],
+            'content.title' => ['required', 'string', 'max:180'],
+            'content.body' => ['nullable', 'string', 'max:10000'],
+            'content.footer' => ['nullable', 'string', 'max:500'],
+        ]);
+        DocumentTemplate::query()->create([
+            'tenant_id' => $school->tenant_id,
+            'school_id' => $school->id,
+            'created_by' => $request->user()->id,
+            'updated_by' => $request->user()->id,
+            'code' => $data['code'],
+            'name' => $data['name'],
+            'type' => $data['type'],
+            'status' => 'active',
+            'content' => $data['content'],
+            'version' => 1,
+        ]);
+
+        return back()->with('status', 'Template created.');
+    }
+
+    public function generateCertificate(Request $request, CertificateService $certificates): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        abort_unless(app(PermissionService::class)->allows($request->user(), 'certificates.generate'), 403);
+        $data = $request->validate(['student_id' => ['required', 'integer', 'exists:students,id'], 'template_id' => ['nullable', 'integer', 'exists:document_templates,id'], 'certificate_type' => ['required', 'string', 'max:50', 'alpha_dash'], 'idempotency_key' => ['nullable', 'string', 'max:100', 'alpha_dash']]);
+        $student = $school->students()->findOrFail($data['student_id']);
+        $data['idempotency_key'] = $data['idempotency_key'] ?? 'cert-'.Str::uuid();
+        $certificates->generate($school, $student, $request->user(), $data);
+
+        return back()->with('status', 'Certificate generation queued. It will appear when the PDF is ready.');
+    }
+
+    public function generateIdCards(Request $request, IdCardService $idCards): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        abort_unless(app(PermissionService::class)->allows($request->user(), 'certificates.generate'), 403);
+        $data = $request->validate(['student_ids' => ['required', 'array', 'min:1', 'max:200'], 'student_ids.*' => ['required', 'integer', 'distinct']]);
+        $students = $school->students()->whereIn('id', $data['student_ids'])->get();
+        abort_unless($students->count() === count($data['student_ids']), 422, 'One or more students do not belong to this school.');
+
+        $path = $idCards->generate($school, $students, $request->user());
+
+        return redirect()->route('school-admin.id-cards.preview.show', ['file' => basename($path)]);
+    }
+
+    public function showIdCards(Request $request, string $file): StreamedResponse
+    {
+        $school = $this->workspace->current();
+        $path = app(TenantService::class)->storagePathForSchool($school, 'id-cards/'.$request->user()->id.'/'.$file);
+        abort_unless(preg_match('/^[a-f0-9-]{36}\.html$/', $file) === 1 && Storage::disk('local')->exists($path), 404);
+        abort_unless(app(PermissionService::class)->allows($request->user(), 'certificates.generate'), 403);
+
+        return response()->stream(static function () use ($path): void {
+            echo Storage::disk('local')->get($path);
+        }, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; base-uri 'none'; frame-ancestors 'self'", 'X-Content-Type-Options' => 'nosniff']);
+    }
+}

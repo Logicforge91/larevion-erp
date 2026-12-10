@@ -14,8 +14,7 @@ class AttendanceController extends Controller
     public function __construct(
         private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
-    ) {
-    }
+    ) {}
 
     public function index(): View
     {
@@ -93,9 +92,12 @@ class AttendanceController extends Controller
             $record = $recordByStudent->get($student->id);
 
             return [
+                'id' => $student->id,
                 'name' => $student->full_name,
                 'initials' => $this->initials($student->full_name),
                 'roll' => (string) ($student->roll_number ?? '—'),
+                'class_name' => $student->class_name ?? '',
+                'section' => $student->section ?? '',
                 'status' => $record ? ucfirst($record->status) : 'Not marked',
                 'tone' => $record ? $this->tone($record->status) : 'information',
                 'remarks' => $record?->remarks ?: '',

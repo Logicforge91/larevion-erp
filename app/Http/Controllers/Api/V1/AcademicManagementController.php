@@ -132,7 +132,7 @@ class AcademicManagementController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:30', Rule::unique('academic_sections')->where('academic_class_id', $class->id)],
             'room' => ['nullable', 'string', 'max:50'], 'capacity' => ['sometimes', 'integer', 'min:0'],
-            'class_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)],
+            'class_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)->where('role', 'teacher')->where('is_active', true)],
         ]);
         $section = $class->sections()->create($data + ['school_id' => $school->id, 'capacity' => 0]);
         $audit->record($school, 'academic_section.created', $class::class, $class->id, ['section_id' => $section->id]);
@@ -162,7 +162,7 @@ class AcademicManagementController extends Controller
         $school = $this->school($request, $context);
         $class = $school->academicClasses()->findOrFail($id);
         $service->assertYearOpen($school, $class->academic_year_id);
-        $data = $request->validate(['subjects' => ['required', 'array', 'max:100'], 'subjects.*.subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where('school_id', $school->id)], 'subjects.*.teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)], 'subjects.*.periods_per_week' => ['required', 'integer', 'min:1', 'max:20']]);
+        $data = $request->validate(['subjects' => ['required', 'array', 'max:100'], 'subjects.*.subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where('school_id', $school->id)], 'subjects.*.teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)->where('role', 'teacher')->where('is_active', true)], 'subjects.*.periods_per_week' => ['required', 'integer', 'min:1', 'max:20']]);
         abort_if(collect($data['subjects'])->pluck('subject_id')->duplicates()->isNotEmpty(), 422, 'A subject may only be mapped once per class.');
         $allocations = DB::transaction(function () use ($school, $class, $data) {
             foreach ($data['subjects'] as $item) {
@@ -186,7 +186,7 @@ class AcademicManagementController extends Controller
     public function allocateTeacher(Request $request, TenantContext $context, AcademicManagementService $service, AuditService $audit): JsonResponse
     {
         $school = $this->school($request, $context);
-        $data = $request->validate(['academic_class_id' => ['required', 'integer', Rule::exists('academic_classes', 'id')->where('school_id', $school->id)], 'subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where('school_id', $school->id)], 'teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)], 'periods_per_week' => ['required', 'integer', 'min:1', 'max:20']]);
+        $data = $request->validate(['academic_class_id' => ['required', 'integer', Rule::exists('academic_classes', 'id')->where('school_id', $school->id)], 'subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where('school_id', $school->id)], 'teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)->where('role', 'teacher')->where('is_active', true)], 'periods_per_week' => ['required', 'integer', 'min:1', 'max:20']]);
         $class = $school->academicClasses()->findOrFail($data['academic_class_id']);
         $service->assertYearOpen($school, $class->academic_year_id);
         $allocation = SubjectAllocation::updateOrCreate(['school_id' => $school->id, 'academic_class_id' => $class->id, 'subject_id' => $data['subject_id']], $data);

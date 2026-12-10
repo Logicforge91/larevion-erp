@@ -9,6 +9,7 @@ use App\Models\SubjectAllocation;
 use App\Models\User;
 use App\Services\SchoolAdmin\AuditService;
 use App\Services\StudentService;
+use App\Services\TenantService;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +35,7 @@ class StudentController extends Controller
         return $this->render('create');
     }
 
-    public function store(Request $request, StudentService $students, AuditService $audit): RedirectResponse
+    public function store(Request $request, StudentService $students, AuditService $audit, TenantService $tenantFiles): RedirectResponse
     {
         $school = $this->workspace->current();
         $actor = $request->user();
@@ -64,7 +65,7 @@ class StudentController extends Controller
 
         try {
             if ($request->hasFile('photo')) {
-                $photoPath = $request->file('photo')->store('students/photos', 'public');
+                $photoPath = $request->file('photo')->store($tenantFiles->storagePathForSchool($school, 'students/photos'), 'public');
                 $data['photo_path'] = $photoPath;
             }
 

@@ -22,7 +22,7 @@ class EnsureActiveAccount
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')->withErrors(['email' => 'This account has been disabled. Contact your administrator.']);
+            return redirect()->to(route('login', [], false))->withErrors(['email' => 'This account has been disabled. Contact your administrator.']);
         }
 
         return $next($request);

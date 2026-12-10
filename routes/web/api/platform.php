@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AcademicManagementController;
 use App\Http\Controllers\Api\V1\AdmissionManagementController;
 use App\Http\Controllers\Api\V1\AttendanceManagementController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DocumentManagementController;
 use App\Http\Controllers\Api\V1\PermissionController;
 use App\Http\Controllers\Api\V1\Platform\SchoolManagementController as ApiSchoolManagementController;
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPlanController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\StudentManagementController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\V1\TenantSettingsController;
+use App\Http\Controllers\CertificateVerificationController;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +25,7 @@ Route::post('/api/v1/payments/webhooks/{provider}', [ApiPaymentController::class
 
 Route::prefix('api/v1')->group(function (): void {
     Route::get('/subscription-plans', [SubscriptionController::class, 'plans']);
+    Route::get('/certificates/{code}/verify', CertificateVerificationController::class)->where('code', '[A-Za-z0-9]{32,128}')->middleware('throttle:30,1')->name('api.certificates.verify');
     Route::post('/platform/schools', [ApiSchoolManagementController::class, 'register'])->middleware('throttle:5,1');
     Route::prefix('auth')->group(function (): void {
         Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
@@ -42,7 +45,7 @@ Route::prefix('api/v1')->group(function (): void {
             Route::post('/mfa/enable', [AuthController::class, 'enableMfa']);
             Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:3,1');
             Route::post('/invitations', [AuthController::class, 'invite']);
-            Route::post('/switch-tenant', [AuthController::class, 'switchTenant']);
+            Route::post('/switch-tenant', [AuthController::class, 'switchTenant'])->name('api.auth.switch-tenant');
         });
     });
     Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
@@ -63,6 +66,7 @@ Route::prefix('api/v1')->group(function (): void {
         Route::patch('/{tenant}', [TenantController::class, 'update']);
         Route::post('/{tenant}/activate', [TenantController::class, 'activate']);
         Route::post('/{tenant}/suspend', [TenantController::class, 'suspend']);
+        Route::post('/{tenant}/domains/{domain}/verify', [TenantController::class, 'verifyDomain'])->whereNumber(['tenant', 'domain']);
         Route::post('/{tenant}/terminate', [TenantController::class, 'terminate']);
         Route::get('/{tenant}/export', [TenantController::class, 'export']);
     });
@@ -108,6 +112,20 @@ Route::middleware(['auth.token', 'auth', 'role:super_admin'])->group(function ()
     Route::post('/platform/subscription-payments/{payment}/reconcile', [SubscriptionPlanController::class, 'reconcilePayment'])->whereNumber('payment');
 });
 Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+    Route::get('/api/v1/documents', [DocumentManagementController::class, 'index'])->middleware('permission:documents.view');
+    Route::post('/api/v1/documents', [DocumentManagementController::class, 'store'])->middleware('permission:documents.upload');
+    Route::get('/api/v1/documents/{id}/download', [DocumentManagementController::class, 'download'])->whereNumber('id')->middleware('permission:documents.view');
+    Route::post('/api/v1/documents/{id}/review', [DocumentManagementController::class, 'review'])->whereNumber('id')->middleware('permission:documents.verify');
+    Route::post('/api/v1/documents/{id}/versions', [DocumentManagementController::class, 'addVersion'])->whereNumber('id')->middleware('permission:documents.upload');
+    Route::get('/api/v1/documents/{id}/versions', [DocumentManagementController::class, 'versions'])->whereNumber('id')->middleware('permission:documents.view');
+    Route::get('/api/v1/certificate-templates', [DocumentManagementController::class, 'templates'])->middleware('permission:certificates.view');
+    Route::post('/api/v1/certificate-templates', [DocumentManagementController::class, 'storeTemplate'])->middleware('permission:documents.manage_templates');
+    Route::patch('/api/v1/certificate-templates/{id}', [DocumentManagementController::class, 'updateTemplate'])->whereNumber('id')->middleware('permission:documents.manage_templates');
+    Route::post('/api/v1/certificates/generate', [DocumentManagementController::class, 'generate'])->middleware('permission:certificates.generate');
+    Route::get('/api/v1/certificates/{id}/download', [DocumentManagementController::class, 'downloadCertificate'])->whereNumber('id')->middleware('permission:certificates.view');
+});
+
+Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
     Route::get('/subscription/current', [SubscriptionController::class, 'current']);
     Route::post('/subscriptions', [SubscriptionController::class, 'store']);
     Route::post('/subscriptions/{id}/upgrade', [SubscriptionController::class, 'upgrade'])->whereNumber('id');
@@ -119,7 +137,7 @@ Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->gr
 
 Route::post('/platform/schools', [ApiSchoolManagementController::class, 'register'])->middleware('throttle:5,1');
 
-Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
     Route::get('/academic-years', [AcademicManagementController::class, 'years'])->middleware('permission:academics.view');
     Route::post('/academic-years', [AcademicManagementController::class, 'storeYear'])->middleware('permission:academics.create');
     Route::post('/academic-years/{id}/activate', [AcademicManagementController::class, 'activateYear'])->whereNumber('id')->middleware('permission:academics.update');

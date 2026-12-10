@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SubscriptionPlan;
 use App\Models\VendorSchoolAssignment;
+use App\Repositories\TenantRepository;
 use App\Support\SchoolWorkspace;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class SuperAdminController extends Controller
 {
     public function __construct(private readonly SchoolWorkspace $workspace) {}
 
-    public function show(string $module): View
+    public function show(Request $request, string $module, TenantRepository $tenants): View
     {
         $school = $this->workspace->current();
         $pages = [
@@ -18,6 +22,7 @@ class SuperAdminController extends Controller
             'school-details' => ['eyebrow' => 'School Management', 'title' => $school->name ?: 'School details', 'description' => 'Review the school profile, branches, users, subscription and recent activity.', 'action' => 'Edit school'],
             'branches' => ['eyebrow' => 'School Management', 'title' => 'Branches', 'description' => 'Review school branches, contacts, status and tenant assignments.', 'action' => 'Add branch'],
             'school-approvals' => ['eyebrow' => 'School Management', 'title' => 'School approvals', 'description' => 'Review registration requests and validate submitted documents before approval.', 'action' => null],
+            'tenants' => ['eyebrow' => 'Platform Management', 'title' => 'Tenant workspaces', 'description' => 'Provision, configure and monitor isolated school workspaces.', 'action' => 'Create workspace'],
             'plans' => ['eyebrow' => 'Subscription', 'title' => 'Subscription plans', 'description' => 'Configure pricing, features and usage limits available to schools.', 'action' => 'Create plan'],
             'subscriptions' => ['eyebrow' => 'Subscription', 'title' => 'Subscriptions', 'description' => 'Track school plans, renewal dates and payment health across the platform.', 'action' => 'Export subscriptions'],
             'invoices' => ['eyebrow' => 'Subscription', 'title' => 'Invoices', 'description' => 'Review subscription invoices, due dates, payment status and downloadable documents.', 'action' => 'Export invoices'],
@@ -45,12 +50,55 @@ class SuperAdminController extends Controller
         $vendorAssignments = $module === 'vendor-approvals'
             ? VendorSchoolAssignment::query()->with(['vendor:id,business_name,email', 'school:id,name'])->where('status', 'pending')->latest()->get()
             : collect();
+        $tenantRows = collect();
+        $tenantFilters = [];
+        $plans = collect();
+        $tenantFeatures = ['admissions', 'students', 'attendance', 'finance', 'marketplace'];
+        if ($module === 'tenants') {
+            $tenantFilters = $request->validate([
+                'status' => ['nullable', Rule::in(['active', 'pending_activation', 'suspended', 'terminated'])],
+                'plan' => ['nullable', 'string', 'max:60'],
+                'search' => ['nullable', 'string', 'max:100'],
+            ]);
+            $tenantRows = $tenants->paginate(25, $tenantFilters['status'] ?? null, $tenantFilters['plan'] ?? null, $tenantFilters['search'] ?? null);
+            $plans = SubscriptionPlan::query()->orderBy('name')->get(['code', 'name']);
+        }
 
         return view('super-admin.module', [
             'module' => $module,
             'page' => $pages[$module],
             'school' => $school,
             'vendorAssignments' => $vendorAssignments,
+            'tenantRows' => $tenantRows,
+            'tenantFilters' => $tenantFilters,
+            'plans' => $plans,
+            'tenantFeatures' => $tenantFeatures,
+            'listingColumns' => $this->listingColumns($module),
         ]);
+    }
+
+    /** @return array<int, string> */
+    private function listingColumns(string $module): array
+    {
+        return match ($module) {
+            'branches' => ['Branch', 'School', 'Contact', 'Status'],
+            'plans' => ['Plan', 'Price', 'Schools', 'Status'],
+            'subscriptions' => ['School', 'Plan', 'Renewal', 'Payment status'],
+            'invoices' => ['Invoice', 'School', 'Amount', 'Status'],
+            'transactions' => ['Transaction ID', 'Amount', 'Gateway', 'Status'],
+            'vendors' => ['Vendor', 'Products', 'Sales', 'Status'],
+            'categories' => ['Category', 'Products', 'Commission', 'Status'],
+            'commissions' => ['Rule', 'Category', 'Vendor', 'Rate'],
+            'settlements' => ['Vendor', 'Gross amount', 'Deductions', 'Net amount'],
+            'products' => ['Product', 'Vendor', 'Category', 'Status'],
+            'orders' => ['Order', 'School', 'Vendor', 'Status'],
+            'returns', 'refunds' => ['Request', 'Order', 'Amount', 'Status'],
+            'users' => ['User', 'Role', 'Tenant', 'Status'],
+            'roles-permissions' => ['Role', 'Modules', 'Scope', 'Status'],
+            'support-tickets' => ['Ticket', 'Requester', 'Priority', 'Status'],
+            'audit-logs' => ['User', 'Action', 'Tenant', 'Timestamp'],
+            'notifications' => ['Notification', 'Audience', 'Channel', 'Status'],
+            default => ['Record', 'Details', 'Owner', 'Status'],
+        };
     }
 }

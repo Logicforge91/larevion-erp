@@ -8,6 +8,7 @@ use App\Events\SchoolSuspended;
 use App\Events\TenantProvisioned;
 use App\Models\School;
 use App\Models\SchoolDocument;
+use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -18,7 +19,7 @@ class SchoolApprovalService
     public function approve(int $schoolId, User $approver, ?string $notes = null): School
     {
         [$tenant, $school, $owner] = DB::transaction(function () use ($schoolId, $approver, $notes): array {
-            $school = School::query()->lockForUpdate()->findOrFail($schoolId);
+            $school = School::withoutGlobalScope(TenantScope::class)->lockForUpdate()->findOrFail($schoolId);
             $tenant = $this->provisioning->provisionApprovedSchool($school);
             $owner = $school->contacts()->where('contact_type', 'owner')->where('is_primary', true)->firstOrFail();
             $school->approvals()->create(['reviewed_by' => $approver->id, 'status' => 'approved', 'notes' => $notes, 'reviewed_at' => now()]);
@@ -36,7 +37,7 @@ class SchoolApprovalService
     public function reject(int $schoolId, User $reviewer, string $notes): School
     {
         return DB::transaction(function () use ($schoolId, $reviewer, $notes): School {
-            $school = School::query()->lockForUpdate()->findOrFail($schoolId);
+            $school = School::withoutGlobalScope(TenantScope::class)->lockForUpdate()->findOrFail($schoolId);
             abort_unless($school->status === 'pending', 409, 'Only pending applications can be rejected.');
             $school->update(['status' => 'rejected']);
             $school->approvals()->create(['reviewed_by' => $reviewer->id, 'status' => 'rejected', 'notes' => $notes, 'reviewed_at' => now()]);
