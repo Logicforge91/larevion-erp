@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\SchoolAdmin\AdmissionApplicationRequest;
 use App\Http\Resources\AdmissionApplicationResource;
 use App\Http\Resources\AdmissionEnquiryResource;
+use App\Models\FileAccessLog;
 use App\Models\School;
 use App\Services\AdmissionManagementService;
 use App\Services\SchoolAdmin\AuditService;
@@ -156,6 +157,15 @@ class AdmissionManagementController extends Controller
         $application = $this->school($request, $context)->admissionApplications()->with('applicationDocuments')->findOrFail($id);
         $record = $application->applicationDocuments()->findOrFail($document);
         abort_unless(Storage::disk($record->disk)->exists($record->path), 404);
+        FileAccessLog::query()->create([
+            'tenant_id' => $application->school->tenant_id,
+            'school_id' => $application->school_id,
+            'actor_id' => $request->user()->id,
+            'action' => 'admission_document_download',
+            'ip_address' => $request->ip(),
+            'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
+            'created_at' => now(),
+        ]);
 
         return Storage::disk($record->disk)->download($record->path, $record->original_name);
     }

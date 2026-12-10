@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Role;
+use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Services\PermissionAuditService;
 use App\Services\PermissionService;
@@ -67,7 +68,7 @@ class RoleController extends Controller
     public function userPermissions(string $id, TenantContext $context, PermissionService $permissions): JsonResponse
     {
         $user = User::query()->findOrFail($id);
-        abort_unless($user->tenantMemberships()->where('tenant_id', $context->id())->where('status', 'active')->exists(), 404);
+        abort_unless($user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $context->id())->where('status', 'active')->exists(), 404);
 
         return response()->json(['data' => $permissions->forUser($user, $context->id())]);
     }

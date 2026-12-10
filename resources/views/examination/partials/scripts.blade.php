@@ -1,16 +1,88 @@
 <script>
     (() => {
+        const workspace = document.querySelector('[data-examination-workspace]');
+        if (!workspace) return;
+
         const toast = (message) => {
             const node = document.createElement('div');
             node.className = 'exam-toast is-visible';
+            node.setAttribute('role', 'status');
             node.textContent = message;
             document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2800);
+            window.setTimeout(() => node.remove(), 3200);
         };
 
-        document.querySelectorAll('[data-exam-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.examToast)));
-        document.querySelectorAll('[data-exam-print]').forEach((button) => button.addEventListener('click', () => window.print()));
-        document.querySelectorAll('[data-download-report-card]').forEach((button) => button.addEventListener('click', () => { toast('Report card PDF prepared for download'); window.setTimeout(() => window.print(), 250); }));
+        const request = async (path, method = 'GET', payload = null) => {
+            const apiToken = document.querySelector('meta[name="api-token"]')?.content;
+            const response = await fetch(path, {
+                method,
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                    ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}),
+                },
+                body: payload ? JSON.stringify(payload) : undefined,
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const errors = Object.values(result.errors ?? {}).flat().join(' ');
+                throw new Error(errors || result.message || 'The examination request failed.');
+            }
+            return result.data;
+        };
+
+        const setBusy = (button, busy) => {
+            if (!button) return;
+            button.disabled = busy;
+            button.dataset.originalLabel ??= button.textContent.trim();
+            if (busy) button.textContent = 'Saving…';
+            else button.textContent = button.dataset.originalLabel;
+        };
+
+        const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+        const examinationForm = document.querySelector('[data-examination-form]');
+        examinationForm?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const submit = event.submitter || form.querySelector('[data-exam-submit-form]');
+            const classOptions = [...form.querySelectorAll('[name="academic_class_ids[]"] option:checked')];
+            const subjectOptions = [...form.querySelectorAll('[name="subject_ids[]"] option:checked')];
+            if (!classOptions.length || !subjectOptions.length) {
+                toast('Select at least one class and one subject.');
+                return;
+            }
+
+            const name = form.elements.name.value.trim();
+            const startsOn = form.elements.starts_on.value;
+            const codeBase = slugify(name).slice(0, 38) || 'examination';
+            const subjects = classOptions.flatMap((classOption) => subjectOptions.map((subjectOption, subjectIndex) => ({
+                subject_id: Number(subjectOption.value),
+                academic_class_id: Number(classOption.value),
+                maximum_marks: Number(subjectOption.dataset.maximumMarks || 100),
+                minimum_marks: 0,
+                sort_order: subjectIndex,
+            })));
+            const payload = {
+                name,
+                code: `${codeBase}-${Date.now().toString().slice(-10)}`.slice(0, 50),
+                academic_year_id: Number(form.elements.academic_year_id.value),
+                starts_on: startsOn,
+                ends_on: form.elements.ends_on.value,
+                subjects,
+            };
+            setBusy(submit, true);
+            try {
+                await request('/api/v1/exams', 'POST', payload);
+                toast('Examination saved.');
+                window.setTimeout(() => { window.location.href = workspace.dataset.afterCreateUrl || '/workspace/modules/examinations'; }, 350);
+            } catch (error) {
+                toast(error.message);
+                setBusy(submit, false);
+            }
+        });
 
         const gradeFor = (score) => {
             if (score >= 90) return 'A+';
@@ -21,20 +93,26 @@
             return 'F';
         };
 
+        const markRows = [...document.querySelectorAll('[data-mark-row]')];
+        const markInputs = [...document.querySelectorAll('[data-mark-input]')];
         const updateMarkRow = (row) => {
             const inputs = [...row.querySelectorAll('[data-mark-input]')];
             let total = 0;
-            let complete = true;
+            let complete = inputs.length > 0;
             inputs.forEach((input) => {
                 const value = input.value.trim();
+                const maximum = Number(input.dataset.markMaximum || input.max || 0);
                 const error = input.closest('.mark-input-wrap')?.querySelector('[data-mark-error]');
                 input.classList.remove('is-invalid');
                 if (error) error.textContent = '';
-                if (value === '') { complete = false; return; }
+                if (value === '') {
+                    complete = false;
+                    return;
+                }
                 const score = Number(value);
-                if (!Number.isFinite(score) || score < 0 || score > 100) {
+                if (!Number.isFinite(score) || score < 0 || score > maximum) {
                     input.classList.add('is-invalid');
-                    if (error) error.textContent = '0–100';
+                    if (error) error.textContent = `0–${maximum}`;
                     complete = false;
                     return;
                 }
@@ -42,34 +120,170 @@
             });
             const totalNode = row.querySelector('[data-mark-total]');
             const gradeNode = row.querySelector('[data-mark-grade]');
-            if (totalNode) totalNode.textContent = complete ? String(total) : '—';
-            if (gradeNode) gradeNode.textContent = complete ? gradeFor(total / inputs.length) : '—';
-            return complete;
+            const maximum = inputs.reduce((sum, input) => sum + Number(input.dataset.markMaximum || input.max || 0), 0);
+            if (totalNode) totalNode.textContent = complete ? String(Number(total.toFixed(2))) : '—';
+            if (gradeNode) gradeNode.textContent = complete && maximum > 0 ? gradeFor((total / maximum) * 100) : '—';
+            return { complete, invalid: inputs.some((input) => input.classList.contains('is-invalid')) };
         };
 
-        const markRows = [...document.querySelectorAll('[data-mark-row]')];
-        markRows.forEach((row) => row.querySelectorAll('[data-mark-input]').forEach((input) => input.addEventListener('input', () => updateMarkRow(row))));
-        markRows.forEach(updateMarkRow);
+        const updateValidation = () => {
+            const validation = document.querySelector('[data-marks-validation]');
+            if (!validation || !markInputs.length) return;
+            const missing = markInputs.filter((input) => input.value.trim() === '').length;
+            const invalid = markInputs.filter((input) => input.classList.contains('is-invalid')).length;
+            const title = validation.querySelector('[data-validation-title]');
+            const message = validation.querySelector('[data-validation-message]');
+            if (invalid) {
+                if (title) title.textContent = `${invalid} mark${invalid === 1 ? '' : 's'} need correction`;
+                if (message) message.textContent = 'Correct highlighted values before saving this register.';
+            } else if (missing) {
+                if (title) title.textContent = `${missing} mark${missing === 1 ? '' : 's'} still missing`;
+                if (message) message.textContent = 'Save draft to keep missing values, or complete every mark before submitting.';
+            } else {
+                if (title) title.textContent = 'All marks are complete';
+                if (message) message.textContent = 'The register is ready for verification.';
+            }
+        };
+
+        markRows.forEach((row) => {
+            row.querySelectorAll('[data-mark-input]').forEach((input) => input.addEventListener('input', () => {
+                updateMarkRow(row);
+                updateValidation();
+            }));
+            updateMarkRow(row);
+        });
+        updateValidation();
+
         document.querySelectorAll('[data-focus-invalid]').forEach((button) => button.addEventListener('click', () => {
-            const invalid = document.querySelector('[data-mark-input].is-invalid') || [...document.querySelectorAll('[data-mark-input]')].find((input) => input.value.trim() === '');
+            const invalid = markInputs.find((input) => input.classList.contains('is-invalid')) || markInputs.find((input) => input.value.trim() === '');
             invalid?.focus();
         }));
-        document.querySelectorAll('[data-save-marks]').forEach((button) => button.addEventListener('click', () => { markRows.forEach(updateMarkRow); toast('Marks draft saved'); }));
-        document.querySelectorAll('[data-submit-marks]').forEach((button) => button.addEventListener('click', () => {
-            const complete = markRows.every(updateMarkRow);
-            toast(complete ? 'Marks submitted for verification' : 'Complete all marks before submitting');
+
+        const saveMarks = async (submitForVerification = false) => {
+            const examId = workspace.dataset.markExamId;
+            if (!examId || !markInputs.length) {
+                throw new Error('There are no marks available to save.');
+            }
+            const states = markRows.map(updateMarkRow);
+            updateValidation();
+            if (states.some((state) => state.invalid)) {
+                throw new Error('Correct the highlighted marks before saving.');
+            }
+            if (submitForVerification && states.some((state) => !state.complete)) {
+                throw new Error('Complete every mark before submitting for verification.');
+            }
+            const marks = markInputs.map((input) => ({
+                exam_subject_id: Number(input.dataset.examSubjectId),
+                exam_assessment_id: Number(input.dataset.examAssessmentId),
+                student_id: Number(input.dataset.studentId),
+                marks: input.value.trim() === '' ? null : Number(input.value),
+                status: input.value.trim() === '' ? 'missing' : 'entered',
+            }));
+            await request(`/api/v1/exams/${examId}/marks/bulk`, 'POST', { marks });
+        };
+
+        document.querySelectorAll('[data-save-marks]').forEach((button) => button.addEventListener('click', async () => {
+            setBusy(button, true);
+            try {
+                await saveMarks();
+                toast('Marks draft saved.');
+                window.setTimeout(() => window.location.reload(), 350);
+            } catch (error) {
+                toast(error.message);
+                setBusy(button, false);
+            }
+        }));
+        document.querySelectorAll('[data-submit-marks]').forEach((button) => button.addEventListener('click', async () => {
+            setBusy(button, true);
+            try {
+                await saveMarks(true);
+                toast('Marks submitted for verification.');
+                window.setTimeout(() => window.location.reload(), 350);
+            } catch (error) {
+                toast(error.message);
+                setBusy(button, false);
+            }
         }));
 
-        const filter = document.querySelector('[data-verification-filter]');
-        filter?.addEventListener('change', () => document.querySelectorAll('[data-verification-row]').forEach((row) => { row.hidden = Boolean(filter.value && row.dataset.status !== filter.value); }));
-        document.querySelectorAll('[data-verify-selected]').forEach((button) => button.addEventListener('click', () => toast('Selected marks moved to verified')));
+        const applyVerificationFilter = () => {
+            const filter = document.querySelector('[data-verification-filter]')?.value || '';
+            document.querySelectorAll('[data-verification-row]').forEach((row) => { row.hidden = Boolean(filter && row.dataset.status !== filter); });
+        };
+        document.querySelector('[data-verification-filter]')?.addEventListener('change', applyVerificationFilter);
+        document.querySelector('[data-verification-select-all]')?.addEventListener('change', (event) => {
+            document.querySelectorAll('[data-verification-checkbox]:not(:disabled)').forEach((checkbox) => { checkbox.checked = event.currentTarget.checked; });
+        });
 
-        document.querySelectorAll('[data-publish-action]').forEach((button) => button.addEventListener('click', () => {
+        const verifySelection = async (status, checkboxes) => {
+            const groups = new Map();
+            checkboxes.forEach((checkbox) => {
+                const key = `${checkbox.dataset.examId}:${checkbox.dataset.examSubjectId}`;
+                groups.set(key, { examId: checkbox.dataset.examId, examSubjectId: checkbox.dataset.examSubjectId });
+            });
+            if (!groups.size) throw new Error('Select at least one pending mark.');
+            for (const group of groups.values()) {
+                await request(`/api/v1/exams/${group.examId}/marks/verify`, 'POST', { exam_subject_id: Number(group.examSubjectId), status });
+            }
+        };
+
+        document.querySelectorAll('[data-verify-selected]').forEach((button) => button.addEventListener('click', async () => {
+            const checkboxes = [...document.querySelectorAll('[data-verification-checkbox]:checked')];
+            setBusy(button, true);
+            try {
+                await verifySelection('verified', checkboxes);
+                toast('Selected mark batches verified.');
+                window.setTimeout(() => window.location.reload(), 350);
+            } catch (error) {
+                toast(error.message);
+                setBusy(button, false);
+            }
+        }));
+        document.querySelectorAll('[data-reject-selected]').forEach((button) => button.addEventListener('click', async () => {
+            const checkboxes = [...document.querySelectorAll('[data-verification-checkbox]:checked')];
+            setBusy(button, true);
+            try {
+                await verifySelection('rejected', checkboxes);
+                toast('Selected mark batches rejected.');
+                window.setTimeout(() => window.location.reload(), 350);
+            } catch (error) {
+                toast(error.message);
+                setBusy(button, false);
+            }
+        }));
+        document.querySelectorAll('[data-verify-mark]').forEach((button) => button.addEventListener('click', async () => {
+            setBusy(button, true);
+            try {
+                await request(`/api/v1/exams/${button.dataset.examId}/marks/verify`, 'POST', { exam_subject_id: Number(button.dataset.examSubjectId), status: 'verified' });
+                toast('Mark batch verified.');
+                window.setTimeout(() => window.location.reload(), 350);
+            } catch (error) {
+                toast(error.message);
+                setBusy(button, false);
+            }
+        }));
+
+        document.querySelectorAll('[data-exam-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.examToast)));
+        document.querySelectorAll('[data-exam-print]').forEach((button) => button.addEventListener('click', () => window.print()));
+        document.querySelectorAll('[data-download-report-card]').forEach((button) => button.addEventListener('click', () => { toast('Report card PDF prepared for download'); window.setTimeout(() => window.print(), 250); }));
+
+        document.querySelectorAll('[data-publish-action]').forEach((button) => button.addEventListener('click', async () => {
+            const examId = button.dataset.examId;
             const action = button.dataset.publishAction;
-            const messages = { preview: 'Result preview opened', approval: 'Approval request sent to the principal', publish: 'Results published and notifications queued' };
-            if (action === 'approval') document.querySelector('[data-publish-step="approval"]')?.classList.add('is-complete');
-            if (action === 'publish') document.querySelector('[data-publish-step="publish"]')?.classList.add('is-complete');
-            toast(messages[action] || 'Publishing workflow updated');
+            if (!examId) return;
+            const paths = {
+                preview: `/api/v1/exams/${examId}/results/preview`,
+                approval: `/api/v1/exams/${examId}/results/approve`,
+                publish: `/api/v1/exams/${examId}/results/publish`,
+            };
+            setBusy(button, true);
+            try {
+                await request(paths[action], action === 'preview' ? 'GET' : 'POST');
+                toast(action === 'preview' ? 'Result preview loaded.' : action === 'approval' ? 'Approval completed.' : 'Results published.');
+                if (action !== 'preview') window.setTimeout(() => window.location.reload(), 350);
+            } catch (error) {
+                toast(error.message);
+                setBusy(button, false);
+            }
         }));
     })();
 </script>

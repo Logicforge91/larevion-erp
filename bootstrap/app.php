@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AuthenticateAccessToken;
 use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\EnsureModulePermission;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSchoolAccess;
@@ -35,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.member' => EnsureTenantMembershipMiddleware::class,
             'auth.token' => AuthenticateAccessToken::class,
             'permission' => EnsurePermission::class,
+            'module.permission' => EnsureModulePermission::class,
             'subscription.feature' => EnsureSubscriptionFeature::class,
             'subscription.limit' => EnsureSubscriptionFeature::class,
         ]);

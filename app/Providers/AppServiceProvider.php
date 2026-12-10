@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\TenantFeature;
@@ -54,6 +55,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($key);
         });
 
+        RateLimiter::for('public-enquiries', function (Request $request): Limit {
+            $slug = $request->route('slug', 'default');
+
+            return Limit::perMinute(5)->by(hash('sha256', $request->ip().'|'.$slug));
+        });
+
         Queue::createPayloadUsing(fn (string $connection, ?string $queue, array $payload): array => [
             'tenant_id' => app(TenantContext::class)->id(),
         ]);
@@ -97,7 +104,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer(['school-admin.partials.header', 'portal.partials.header'], function ($view): void {
             $user = auth()->user();
             $memberships = $user
-                ? $user->tenantMemberships()->where('status', 'active')->whereHas('tenant', fn ($query) => $query->where('status', 'active'))->with('tenant:id,name,slug,status')->get()
+                ? $user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->whereHas('tenant', fn ($query) => $query->where('status', 'active'))->with('tenant:id,name,slug,status')->get()
                 : collect();
             $view->with('tenantMemberships', $memberships);
             $view->with('selectedTenantId', session('tenant_id') ?? app(TenantContext::class)->id() ?? $user?->school?->tenant_id);

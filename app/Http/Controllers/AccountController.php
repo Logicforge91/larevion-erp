@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
+use App\Services\AuthenticationAuditService;
 use App\Services\AuthService;
 use App\Services\InvitationService;
 use App\Services\LoginAction;
@@ -231,6 +232,20 @@ class AccountController extends Controller
         return redirect()->route('login')->with('status', 'Your password has been reset. You can now sign in.');
     }
 
+    public function updateProfile(Request $request, AuthenticationAuditService $audit): RedirectResponse
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
+            'current_password' => ['required', 'current_password'],
+        ]);
+        $user->fill(['name' => $data['name'], 'email' => $data['email']])->save();
+        $audit->record('profile.updated', $user, $request, ['fields' => ['name', 'email']]);
+
+        return back()->with('status', 'Profile updated successfully.');
+    }
+
     private function pendingUser(Request $request): User
     {
         $userId = $request->session()->get('auth.pending_user_id');
@@ -241,6 +256,11 @@ class AccountController extends Controller
 
     private function completeChallenge(Request $request, User $user, AuthService $auth): RedirectResponse
     {
+        $pendingModule = $request->session()->get('auth.pending_module');
+        if (is_string($pendingModule) && $pendingModule !== 'auto') {
+            $pendingRole = data_get(config('portals.modules.'.$pendingModule), 'role');
+            abort_unless($pendingRole && $user->role === $pendingRole, 403, 'This account does not have access to the selected workspace.');
+        }
         $request->session()->forget('auth.pending_module');
         $remember = (bool) $request->session()->pull('auth.pending_remember', false);
         $request->session()->forget('auth.pending_user_id');
@@ -267,11 +287,12 @@ class AccountController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
-        $loginRoute = $request->user()?->role === 'super_admin' ? 'super-admin.login' : 'login';
+        $loginRoute = $this->loginRouteForRole($request->user()?->role);
         $apiTokenId = $request->session()->pull('api_token_id');
         if ($apiTokenId && $request->user()) {
+            app(AuthenticationAuditService::class)->record('auth.logout', $request->user(), $request);
             DB::table('personal_access_tokens')
-                ->whereKey($apiTokenId)
+                ->where('id', $apiTokenId)
                 ->where('user_id', $request->user()->getKey())
                 ->delete();
         }
@@ -288,17 +309,15 @@ class AccountController extends Controller
             return true;
         }
 
-        $allowedPrefixes = match ($role) {
-            'vendor' => ['/vendor'],
-            'school_admin' => ['/school-admin', '/marketplace'],
-            'principal' => ['/principal-portal', '/marketplace'],
-            'teacher' => ['/teacher-portal', '/marketplace'],
-            'student' => ['/student-portal', '/marketplace'],
-            'parent' => ['/parent-portal', '/marketplace'],
-            'accountant' => ['/accountant-portal', '/marketplace'],
-            'hr' => ['/hr-portal', '/marketplace'],
-            default => [],
-        };
+        $allowedPrefixes = [];
+        foreach (config('portals.modules', []) as $module) {
+            if (($module['role'] ?? null) === $role && filled($module['path'] ?? null)) {
+                $allowedPrefixes[] = '/'.trim($module['path'], '/');
+            }
+        }
+        if ($role !== 'student') {
+            $allowedPrefixes[] = '/marketplace';
+        }
 
         if (str_starts_with($path, '/marketplace') && ! $hasSchool) {
             return false;
@@ -321,7 +340,18 @@ class AccountController extends Controller
             }
         }
 
-        return route('dashboard', [], false);
+        return route('platform.home', [], false);
+    }
+
+    private function loginRouteForRole(?string $role): string
+    {
+        foreach (config('portals.modules', []) as $module) {
+            if (($module['role'] ?? null) === $role && filled($module['login_route'] ?? null)) {
+                return (string) $module['login_route'];
+            }
+        }
+
+        return 'login';
     }
 
     /**

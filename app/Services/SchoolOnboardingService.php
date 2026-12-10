@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\SchoolRegistered;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -16,7 +17,7 @@ class SchoolOnboardingService
         $school = DB::transaction(function () use ($data): School {
             $slugBase = Str::slug($data['slug'] ?? $data['name']);
             $slug = $slugBase;
-            for ($suffix = 2; School::query()->where('slug', $slug)->exists(); $suffix++) {
+            for ($suffix = 2; School::withoutGlobalScope(TenantScope::class)->where('slug', $slug)->exists(); $suffix++) {
                 $slug = $slugBase.'-'.$suffix;
             }
 
@@ -53,7 +54,10 @@ class SchoolOnboardingService
             }
             $school->approvals()->create(['status' => 'submitted']);
 
-            return $school->load(['contacts', 'documents']);
+            return $school->load([
+                'contacts' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+                'documents' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+            ]);
         });
 
         event(new SchoolRegistered($school));

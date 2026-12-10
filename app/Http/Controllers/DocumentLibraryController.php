@@ -10,6 +10,7 @@ use App\Models\PaymentReceipt;
 use App\Services\CertificateService;
 use App\Services\FileStorageService;
 use App\Services\IdCardService;
+use App\Services\PaymentReceiptPdfService;
 use App\Services\PermissionService;
 use App\Services\TenantService;
 use App\Support\SchoolAdminNavigation;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentLibraryController extends Controller
@@ -138,14 +140,15 @@ class DocumentLibraryController extends Controller
     {
         $school = $this->workspace->current();
         $certificate = Certificate::query()->where('school_id', $school->id)->findOrFail($id);
-        abort_unless(app(PermissionService::class)->allows($request->user(), 'certificates.view'), 403);
+        $permissions = app(PermissionService::class);
+        abort_unless($permissions->allowsResource($request->user(), 'certificates.view', $certificate, 'branch'), 403);
         abort_unless($certificate->path && Storage::disk($certificate->disk)->exists($certificate->path), 404);
         FileAccessLog::query()->create(['tenant_id' => $school->tenant_id, 'school_id' => $school->id, 'certificate_id' => $certificate->id, 'actor_id' => $request->user()->id, 'action' => 'certificate_download', 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500), 'created_at' => now()]);
 
         return Storage::disk($certificate->disk)->download($certificate->path, $certificate->certificate_number.'.pdf');
     }
 
-    public function downloadReceipt(Request $request, string $id): StreamedResponse
+    public function downloadReceipt(Request $request, string $id, PaymentReceiptPdfService $pdf): Response
     {
         $school = $this->workspace->current();
         abort_unless(app(PermissionService::class)->allows($request->user(), 'fees.view'), 403);
@@ -154,12 +157,13 @@ class DocumentLibraryController extends Controller
         if ($student) {
             abort_unless(app(PermissionService::class)->allowsResource($request->user(), 'fees.view', $student, 'branch'), 403);
         }
-        $html = view('documents.receipt', ['school' => $school, 'receipt' => $receipt])->render();
-        FileAccessLog::query()->create(['tenant_id' => $school->tenant_id, 'school_id' => $school->id, 'actor_id' => $request->user()->id, 'action' => 'receipt_print', 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500), 'created_at' => now()]);
+        FileAccessLog::query()->create(['tenant_id' => $school->tenant_id, 'school_id' => $school->id, 'actor_id' => $request->user()->id, 'action' => 'receipt_download', 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500), 'created_at' => now()]);
 
-        return response()->streamDownload(static function () use ($html): void {
-            echo $html;
-        }, $receipt->receipt_number.'.html', ['Content-Type' => 'text/html; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff']);
+        return response($pdf->render($receipt, $school), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$receipt->receipt_number.'.pdf"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function downloadVersion(Request $request, string $documentId, string $versionId): StreamedResponse
@@ -205,9 +209,11 @@ class DocumentLibraryController extends Controller
     public function generateCertificate(Request $request, CertificateService $certificates): RedirectResponse
     {
         $school = $this->workspace->current();
-        abort_unless(app(PermissionService::class)->allows($request->user(), 'certificates.generate'), 403);
+        $permissions = app(PermissionService::class);
+        abort_unless($permissions->allows($request->user(), 'certificates.generate'), 403);
         $data = $request->validate(['student_id' => ['required', 'integer', 'exists:students,id'], 'template_id' => ['nullable', 'integer', 'exists:document_templates,id'], 'certificate_type' => ['required', 'string', 'max:50', 'alpha_dash'], 'idempotency_key' => ['nullable', 'string', 'max:100', 'alpha_dash']]);
         $student = $school->students()->findOrFail($data['student_id']);
+        abort_unless($permissions->allowsResource($request->user(), 'certificates.generate', $student, 'branch'), 403);
         $data['idempotency_key'] = $data['idempotency_key'] ?? 'cert-'.Str::uuid();
         $certificates->generate($school, $student, $request->user(), $data);
 
@@ -221,6 +227,10 @@ class DocumentLibraryController extends Controller
         $data = $request->validate(['student_ids' => ['required', 'array', 'min:1', 'max:200'], 'student_ids.*' => ['required', 'integer', 'distinct']]);
         $students = $school->students()->whereIn('id', $data['student_ids'])->get();
         abort_unless($students->count() === count($data['student_ids']), 422, 'One or more students do not belong to this school.');
+        $permissions = app(PermissionService::class);
+        foreach ($students as $student) {
+            abort_unless($permissions->allowsResource($request->user(), 'certificates.generate', $student, 'branch'), 403);
+        }
 
         $path = $idCards->generate($school, $students, $request->user());
 
@@ -231,11 +241,28 @@ class DocumentLibraryController extends Controller
     {
         $school = $this->workspace->current();
         $path = app(TenantService::class)->storagePathForSchool($school, 'id-cards/'.$request->user()->id.'/'.$file);
-        abort_unless(preg_match('/^[a-f0-9-]{36}\.html$/', $file) === 1 && Storage::disk('local')->exists($path), 404);
+        abort_unless(preg_match('/^[a-f0-9-]{36}\.pdf$/', $file) === 1 && Storage::disk('local')->exists($path), 404);
         abort_unless(app(PermissionService::class)->allows($request->user(), 'certificates.generate'), 403);
+        FileAccessLog::query()->create([
+            'tenant_id' => $school->tenant_id,
+            'school_id' => $school->id,
+            'actor_id' => $request->user()->id,
+            'action' => 'id_card_preview',
+            'ip_address' => $request->ip(),
+            'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
+            'created_at' => now(),
+        ]);
 
         return response()->stream(static function () use ($path): void {
-            echo Storage::disk('local')->get($path);
-        }, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; base-uri 'none'; frame-ancestors 'self'", 'X-Content-Type-Options' => 'nosniff']);
+            $stream = Storage::disk('local')->readStream($path);
+            if (is_resource($stream)) {
+                fpassthru($stream);
+                fclose($stream);
+            }
+        }, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="student-id-cards.pdf"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

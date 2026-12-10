@@ -21,7 +21,7 @@ class SchoolApprovalService
         [$tenant, $school, $owner] = DB::transaction(function () use ($schoolId, $approver, $notes): array {
             $school = School::withoutGlobalScope(TenantScope::class)->lockForUpdate()->findOrFail($schoolId);
             $tenant = $this->provisioning->provisionApprovedSchool($school);
-            $owner = $school->contacts()->where('contact_type', 'owner')->where('is_primary', true)->firstOrFail();
+            $owner = $school->contacts()->withoutGlobalScope(TenantScope::class)->where('contact_type', 'owner')->where('is_primary', true)->firstOrFail();
             $school->approvals()->create(['reviewed_by' => $approver->id, 'status' => 'approved', 'notes' => $notes, 'reviewed_at' => now()]);
 
             return [$tenant, $school->refresh(), $owner];
@@ -31,7 +31,12 @@ class SchoolApprovalService
         event(new SchoolApproved($school));
         $this->invitations->invite($owner->email, 'school_admin', $tenant->id, $approver->id);
 
-        return $school->load(['tenant', 'contacts', 'documents', 'branding']);
+        return $school->load([
+            'tenant',
+            'contacts' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+            'documents' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+            'branding' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+        ]);
     }
 
     public function reject(int $schoolId, User $reviewer, string $notes): School

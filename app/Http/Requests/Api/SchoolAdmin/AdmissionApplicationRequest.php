@@ -23,8 +23,13 @@ class AdmissionApplicationRequest extends FormRequest
         } else {
             $tenant = app(TenantContext::class)->get();
             abort_unless($tenant, 404, 'Tenant context is required.');
-            abort_unless($this->user()?->school_id, 409, 'This user must have a school assigned to create admissions.');
-            $school = $tenant->schools()->whereKey($this->user()->school_id)->firstOrFail();
+            $schoolQuery = $tenant->schools();
+            if ($this->user()?->school_id) {
+                $schoolQuery->whereKey($this->user()->school_id);
+            } else {
+                abort_unless($tenant->schools()->count() === 1, 409, 'Select a school workspace before creating admissions.');
+            }
+            $school = $schoolQuery->firstOrFail();
         }
         $schoolId = $school->id;
 

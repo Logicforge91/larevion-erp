@@ -26,6 +26,7 @@ class TimetableManagementController extends Controller
     public function periods(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $branchId = $this->requestedBranchId($request, $school);
 
         return response()->json(['data' => $this->branchScope(Period::query()->where('school_id', $school->id), $branchId)->orderBy('period_number')->get()]);
@@ -56,6 +57,7 @@ class TimetableManagementController extends Controller
     public function classrooms(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $branchId = $this->requestedBranchId($request, $school);
 
         return response()->json(['data' => $this->branchScope(Classroom::query()->where('school_id', $school->id), $branchId)->orderBy('name')->get()]);
@@ -82,6 +84,7 @@ class TimetableManagementController extends Controller
     public function availability(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $branchId = $this->requestedBranchId($request, $school);
         $query = $this->branchScope(TeacherAvailability::query()->where('school_id', $school->id), $branchId)->with(['teacher:id,name', 'period:id,name,period_number']);
         if ($request->filled('teacher_id')) {
@@ -121,6 +124,7 @@ class TimetableManagementController extends Controller
     public function timetables(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $branchId = $this->requestedBranchId($request, $school);
 
         return response()->json(['data' => $this->branchScope(Timetable::query()->where('school_id', $school->id), $branchId)->with(['academicYear:id,name', 'template:id,name'])->withCount('entries')->orderByDesc('created_at')->get()]);
@@ -129,6 +133,7 @@ class TimetableManagementController extends Controller
     public function templates(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $branchId = $this->requestedBranchId($request, $school);
 
         return response()->json(['data' => $this->branchScope(TimetableTemplate::query()->where('school_id', $school->id), $branchId)->with('academicYear:id,name')->orderBy('name')->get()]);
@@ -178,6 +183,7 @@ class TimetableManagementController extends Controller
         $school = $this->school($request, $context);
         $branchId = $this->requestedBranchId($request, $school);
         $class = $school->academicClasses()->findOrFail($id);
+        $this->ensureClassTimetableAccess($request->user(), $school, (int) $class->id);
         $entries = $this->branchScope(TimetableEntry::query()->where('school_id', $school->id)->where('academic_class_id', $class->id)->whereHas('timetable', fn ($query) => $query->where('status', 'published')), $branchId)->with(['timetable:id,name,version,status', 'section', 'subject', 'teacher:id,name', 'classroom', 'period'])->orderBy('day_of_week')->orderBy('period_id')->get();
 
         return response()->json(['data' => ['class' => $class, 'entries' => $entries]]);
@@ -188,6 +194,11 @@ class TimetableManagementController extends Controller
         $school = $this->school($request, $context);
         $branchId = $this->requestedBranchId($request, $school);
         $teacher = User::query()->where('school_id', $school->id)->where('role', 'teacher')->findOrFail($id);
+        if ($request->user()->role === 'teacher') {
+            abort_unless((int) $request->user()->id === (int) $teacher->id, 403, 'Teachers can only view their own timetable.');
+        } else {
+            $this->ensureTimetableManager($request->user());
+        }
         $entries = $this->branchScope(TimetableEntry::query()->where('school_id', $school->id)->where('teacher_id', $teacher->id)->whereHas('timetable', fn ($query) => $query->where('status', 'published')), $branchId)->with(['timetable:id,name,version,status', 'academicClass', 'section', 'subject', 'classroom', 'period'])->orderBy('day_of_week')->orderBy('period_id')->get();
 
         return response()->json(['data' => ['teacher' => $teacher->only(['id', 'name']), 'entries' => $entries]]);
@@ -267,7 +278,7 @@ class TimetableManagementController extends Controller
         $school = $this->school($request, $context);
         $data = $request->validate([
             'timetable_entry_id' => ['required', 'integer', Rule::exists('timetable_entries', 'id')->where('school_id', $school->id)],
-            'substitute_teacher_id' => ['required', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)->where('role', 'teacher')],
+            'substitute_teacher_id' => ['required', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)->where('role', 'teacher')->where('is_active', true)],
             'substitution_date' => ['required', 'date'],
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -275,8 +286,13 @@ class TimetableManagementController extends Controller
         abort_unless($entry->timetable->status === 'published', 409, 'Substitutions require a published timetable.');
         abort_unless(Carbon::parse($data['substitution_date'])->dayOfWeekIso === (int) $entry->day_of_week, 422, 'Substitution date must match the timetable day.');
         abort_unless((int) $entry->teacher_id !== (int) $data['substitute_teacher_id'], 422, 'Substitute must differ from the scheduled teacher.');
+        $existing = TeacherSubstitution::query()
+            ->where('school_id', $school->id)
+            ->where('timetable_entry_id', $entry->id)
+            ->whereDate('substitution_date', $data['substitution_date'])
+            ->first();
         $collision = $this->branchScope(TimetableEntry::query()->where('school_id', $school->id)->where('teacher_id', $data['substitute_teacher_id'])->where('day_of_week', $entry->day_of_week)->where('period_id', $entry->period_id)->whereHas('timetable', fn ($query) => $query->where('academic_year_id', $entry->timetable->academic_year_id)->where('status', 'published')), $entry->branch_id)->exists();
-        $collision = $collision || $this->branchScope(TeacherSubstitution::query()->where('school_id', $school->id)->where('substitute_teacher_id', $data['substitute_teacher_id'])->whereDate('substitution_date', $data['substitution_date'])->whereHas('entry', fn ($query) => $query->where('period_id', $entry->period_id)), $entry->branch_id)->exists();
+        $collision = $collision || $this->branchScope(TeacherSubstitution::query()->where('school_id', $school->id)->where('substitute_teacher_id', $data['substitute_teacher_id'])->whereDate('substitution_date', $data['substitution_date'])->when($existing, fn ($query) => $query->whereKeyNot($existing->id))->whereHas('entry', fn ($query) => $query->where('period_id', $entry->period_id)), $entry->branch_id)->exists();
         abort_if($collision, 409, 'Substitute teacher already has a class at this time.');
         $substitution = TeacherSubstitution::updateOrCreate([
             'school_id' => $school->id,
@@ -347,5 +363,26 @@ class TimetableManagementController extends Controller
 
             $branchQuery->whereNull('branch_id')->orWhere('branch_id', $branchId);
         });
+    }
+
+    private function ensureTimetableManager(User $user): void
+    {
+        abort_unless(in_array($user->role, ['super_admin', 'school_admin', 'principal'], true), 403, 'Only authorised school managers can manage timetables.');
+    }
+
+    private function ensureClassTimetableAccess(User $user, School $school, int $classId): void
+    {
+        if (in_array($user->role, ['super_admin', 'school_admin', 'principal'], true)) {
+            return;
+        }
+
+        abort_unless(
+            $user->role === 'teacher'
+            && ($school->academicClasses()->whereKey($classId)->whereHas('subjectAllocations', fn ($query) => $query->where('teacher_id', $user->id))->exists()
+                || $school->academicClasses()->whereKey($classId)->whereHas('sections', fn ($query) => $query->where('class_teacher_id', $user->id))->exists()
+                || TimetableEntry::query()->where('school_id', $school->id)->where('academic_class_id', $classId)->where('teacher_id', $user->id)->exists()),
+            403,
+            'Teachers can only view timetables for assigned classes.',
+        );
     }
 }

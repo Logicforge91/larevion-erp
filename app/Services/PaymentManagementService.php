@@ -136,6 +136,7 @@ class PaymentManagementService
                 'provider_payment_id' => null,
                 'provider_transaction_id' => 'offline_'.Str::lower(Str::random(24)),
                 'transaction_reference' => $data['transaction_reference'] ?? null,
+                'receipt_number' => $data['receipt_number'] ?? null,
                 'payload' => $data['metadata'] ?? null,
                 'amount_minor' => $payment->amount_minor,
                 'currency' => $payment->currency,
@@ -189,21 +190,39 @@ class PaymentManagementService
 
         try {
             DB::transaction(function () use ($event, $account, $payload): void {
-                PaymentWebhookEvent::withoutGlobalScopes()->whereKey($event->getKey())->lockForUpdate()->increment('attempts');
+                $event = PaymentWebhookEvent::withoutGlobalScopes()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
+                if ($event->status === 'processed') {
+                    return;
+                }
+                $event->increment('attempts');
                 $event->refresh();
                 $eventType = (string) (data_get($payload, 'type') ?? data_get($payload, 'event_type') ?? '');
                 $paymentData = (array) (data_get($payload, 'data') ?? data_get($payload, 'payment') ?? []);
                 $providerOrderId = (string) (data_get($paymentData, 'provider_order_id') ?? data_get($paymentData, 'order_id') ?? '');
                 $providerPaymentId = (string) (data_get($paymentData, 'provider_payment_id') ?? data_get($paymentData, 'payment_id') ?? '');
                 abort_if($providerOrderId === '' && $providerPaymentId === '', 422, 'Webhook payment reference is required.');
-                $payment = Payment::withoutGlobalScopes()->where('school_id', $account->school_id)->where(function ($query) use ($providerOrderId, $providerPaymentId): void {
-                    $query->when($providerOrderId !== '', fn ($orderQuery) => $orderQuery->where('provider_order_id', $providerOrderId))
-                        ->when($providerPaymentId !== '', fn ($paymentQuery) => $paymentQuery->orWhere('provider_payment_id', $providerPaymentId));
-                })->lockForUpdate()->firstOrFail();
+                $paymentQuery = Payment::withoutGlobalScopes()->where('school_id', $account->school_id);
+                if ($providerOrderId !== '') {
+                    $paymentQuery->where('provider_order_id', $providerOrderId);
+                } else {
+                    $paymentQuery->where('provider_payment_id', $providerPaymentId);
+                }
+                $payment = $paymentQuery->lockForUpdate()->firstOrFail();
+                if ($providerPaymentId !== '') {
+                    $duplicatePayment = Payment::withoutGlobalScopes()
+                        ->where('school_id', $account->school_id)
+                        ->where('provider_payment_id', $providerPaymentId)
+                        ->whereKeyNot($payment->getKey())
+                        ->exists();
+                    abort_if($duplicatePayment, 409, 'The provider payment is already assigned to another payment.');
+                    abort_if($payment->provider_payment_id && $payment->provider_payment_id !== $providerPaymentId, 409, 'Webhook payment identity does not match the payment order.');
+                }
 
                 if (in_array($eventType, ['payment.failed', 'payment.failure'], true)) {
-                    $payment->update(['status' => 'failed', 'failure_code' => data_get($paymentData, 'failure_code'), 'failure_message' => data_get($paymentData, 'failure_message'), 'failed_at' => now()]);
-                    $payment->attempts()->latest('attempt_number')->first()?->update(['status' => 'failed', 'failure_code' => data_get($paymentData, 'failure_code'), 'failure_message' => data_get($paymentData, 'failure_message'), 'completed_at' => now(), 'response_payload' => $payload]);
+                    if (! in_array($payment->status, ['succeeded', 'partially_refunded', 'refunded'], true)) {
+                        $payment->update(['status' => 'failed', 'failure_code' => data_get($paymentData, 'failure_code'), 'failure_message' => data_get($paymentData, 'failure_message'), 'failed_at' => now()]);
+                        $payment->attempts()->latest('attempt_number')->first()?->update(['status' => 'failed', 'failure_code' => data_get($paymentData, 'failure_code'), 'failure_message' => data_get($paymentData, 'failure_message'), 'completed_at' => now(), 'response_payload' => $payload]);
+                    }
                     $event->update(['status' => 'processed', 'event_type' => $eventType, 'processed_at' => now(), 'error_message' => null]);
 
                     return;
@@ -300,7 +319,7 @@ class PaymentManagementService
             $refund = $school->refunds()->lockForUpdate()->findOrFail($refundId);
             abort_unless($refund->status === 'pending', 409, 'Only pending refunds can be processed.');
             $payment = $school->payments()->lockForUpdate()->findOrFail($refund->payment_id);
-            $this->assertRefundable($payment, (int) $refund->amount_minor, $refund->currency, null, $refund->getKey());
+            $this->assertRefundable($payment, (int) $refund->amount_minor, $refund->currency, $refund->refund_request_id, $refund->getKey());
             $refund->update(['status' => 'succeeded', 'processed_by' => $actorId, 'processed_at' => now()]);
             $this->completeRefund($refund, $payment, $actorId);
 
@@ -479,7 +498,7 @@ class PaymentManagementService
             'allocated_by' => $data['confirmed_by'] ?? null,
             'allocated_at' => now(),
         ]);
-        $receiptNumber = $this->nextNumber($payment->school, 'RCT');
+        $receiptNumber = $data['receipt_number'] ?? $this->nextNumber($payment->school, 'RCT');
         $payment->receipt()->create([
             'school_id' => $payment->school_id,
             'fee_invoice_id' => $payment->fee_invoice_id,

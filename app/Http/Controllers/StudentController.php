@@ -65,14 +65,14 @@ class StudentController extends Controller
 
         try {
             if ($request->hasFile('photo')) {
-                $photoPath = $request->file('photo')->store($tenantFiles->storagePathForSchool($school, 'students/photos'), 'public');
+                $photoPath = $request->file('photo')->store($tenantFiles->storagePathForSchool($school, 'students/photos'), 'local');
                 $data['photo_path'] = $photoPath;
             }
 
             $student = $students->create($school, $data, $actor);
         } catch (\Throwable $exception) {
             if ($photoPath) {
-                Storage::disk('public')->delete($photoPath);
+                Storage::disk('local')->delete($photoPath);
             }
 
             throw $exception;

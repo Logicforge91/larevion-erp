@@ -8,6 +8,7 @@ use App\Models\CertificateSequence;
 use App\Models\DocumentTemplate;
 use App\Models\FileAccessLog;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -20,10 +21,12 @@ class CertificateService
         $verificationCode = Str::random(64);
         $issuedOn = $attributes['issued_on'] ?? now()->toDateString();
         $year = (int) substr($issuedOn, 0, 4);
+        $idempotencyKey = $attributes['idempotency_key'] ?? 'certificate-'.Str::uuid();
+        $student = $school->students()->findOrFail($student->id);
 
-        $certificate = DB::transaction(function () use ($school, $student, $actor, $attributes, $verificationCode, $issuedOn, $year): Certificate {
+        $certificate = DB::transaction(function () use ($school, $student, $actor, $attributes, $verificationCode, $issuedOn, $year, $idempotencyKey): Certificate {
             School::query()->whereKey($school->id)->lockForUpdate()->firstOrFail();
-            $existing = Certificate::query()->where('school_id', $school->id)->where('idempotency_key', $attributes['idempotency_key'])->first();
+            $existing = Certificate::query()->where('school_id', $school->id)->where('idempotency_key', $idempotencyKey)->first();
             if ($existing) {
                 return $existing;
             }
@@ -55,9 +58,9 @@ class CertificateService
                 'generated_by' => $actor->id,
                 'certificate_type' => $attributes['certificate_type'],
                 'certificate_number' => strtoupper($attributes['certificate_type']).'-'.$year.'-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT),
-                'idempotency_key' => $attributes['idempotency_key'],
+                'idempotency_key' => $idempotencyKey,
                 'verification_hash' => hash('sha256', $verificationCode),
-                'payload' => $payload,
+                'payload' => $payload + ['metadata' => $attributes['metadata'] ?? []],
                 'status' => 'pending',
                 'issued_on' => $issuedOn,
             ]);
@@ -77,10 +80,10 @@ class CertificateService
             return null;
         }
 
-        $certificate = Certificate::query()->with('school')->where('verification_hash', hash('sha256', $code))->where('status', 'issued')->first();
+        $certificate = Certificate::query()->withoutGlobalScope(TenantScope::class)->where('verification_hash', hash('sha256', $code))->where('status', 'issued')->first();
         if ($certificate) {
             FileAccessLog::query()->create(['tenant_id' => $certificate->tenant_id, 'school_id' => $certificate->school_id, 'certificate_id' => $certificate->id, 'action' => 'public_verify', 'created_at' => now()]);
-            $certificate->setAttribute('verification_school_name', $certificate->school?->name);
+            $certificate->setAttribute('verification_school_name', School::query()->withoutGlobalScope(TenantScope::class)->whereKey($certificate->school_id)->value('name'));
         }
 
         return $certificate;

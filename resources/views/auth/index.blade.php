@@ -69,7 +69,7 @@
             <section class="auth-workspace-choice" aria-label="Choose an account workspace">
                 <div class="auth-workspace-choice__grid">
                     @foreach ($registrationModules as $key => $moduleOption)
-                        <a class="auth-workspace-choice__card" href="{{ $key === 'vendor' ? route('vendor.register', [], false) : route('module.register', ['module' => $key], false) }}">
+                        <a class="auth-workspace-choice__card" href="{{ route($moduleOption['register_route'], [], false) }}">
                             <span class="auth-workspace-choice__icon auth-workspace-choice__icon--{{ $moduleOption['tone'] }}"><svg class="icon"><use href="#icon-{{ $moduleOption['icon'] }}"/></svg></span>
                             <span><strong>{{ $moduleOption['label'] }}</strong><small>{{ $moduleOption['description'] }}</small></span>
                             <svg class="icon icon-sm auth-workspace-choice__arrow"><use href="#icon-arrow"/></svg>

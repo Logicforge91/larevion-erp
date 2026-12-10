@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\TenantScope;
 use Database\Factories\VendorProductSchoolMappingFactory;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+#[ScopedBy([TenantScope::class])]
 class VendorProductSchoolMapping extends Model
 {
     /** @use HasFactory<VendorProductSchoolMappingFactory> */

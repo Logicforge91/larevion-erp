@@ -15,6 +15,7 @@ class StudentEnrollmentService
     {
         return DB::transaction(function () use ($school, $student, $actor, $startsOn): StudentEnrollment {
             $class = $this->lockClass($school, $student->academic_year_id, $student->class_name);
+            $this->assertSectionAvailable($class, $student->section);
             $this->assertCapacity($school, $class, $student);
             $rollNumber = $this->nextRollNumber($school, $class, $student->section);
             $student->forceFill(['roll_number' => $rollNumber])->save();
@@ -44,7 +45,8 @@ class StudentEnrollmentService
             $branchId = array_key_exists('branch_id', $placement) ? $placement['branch_id'] : $student->branch_id;
             abort_unless($className, 422, 'An active enrollment must have a class.');
             $class = $this->lockClass($school, $yearId, $className);
-            $this->assertCapacity($school, $class, $student);
+            $this->assertSectionAvailable($class, $section);
+            $this->assertCapacity($school, $class, $student, $section);
             $student->enrollments()->where('status', 'active')->lockForUpdate()->get()->each(fn (StudentEnrollment $enrollment) => $enrollment->update(['status' => 'completed', 'ends_on' => today()]));
             $rollNumber = $this->nextRollNumber($school, $class, $section);
             $student->forceFill(['branch_id' => $branchId, 'academic_year_id' => $yearId, 'class_name' => $className, 'section' => $section, 'roll_number' => $rollNumber])->save();
@@ -78,13 +80,42 @@ class StudentEnrollmentService
         return $class;
     }
 
-    private function assertCapacity(School $school, AcademicClass $class, ?Student $except = null): void
+    private function assertCapacity(School $school, AcademicClass $class, ?Student $except = null, ?string $section = null): void
     {
-        if ($class->capacity === 0) {
+        abort_unless(! $this->isFull($school, $class, $section ?? $except?->section, $except), 409, 'The selected class or section has reached capacity.');
+    }
+
+    public function isFull(School $school, AcademicClass $class, ?string $section = null, ?Student $except = null): bool
+    {
+        $students = $school->students()
+            ->where('academic_year_id', $class->academic_year_id)
+            ->where('class_name', $class->name)
+            ->where('status', 'active')
+            ->when($except, fn ($query) => $query->where('id', '!=', $except->id));
+        $classFull = $class->capacity > 0 && $students->count() >= $class->capacity;
+        if ($classFull) {
+            return true;
+        }
+
+        if ($section === null) {
+            return false;
+        }
+
+        $sectionRecord = $class->sections()->where('name', $section)->first();
+        if (! $sectionRecord || $sectionRecord->capacity === 0) {
+            return false;
+        }
+
+        return $students->where('section', $section)->count() >= $sectionRecord->capacity;
+    }
+
+    public function assertSectionAvailable(AcademicClass $class, ?string $section): void
+    {
+        if (! $class->sections()->exists()) {
             return;
         }
-        $count = $school->students()->where('academic_year_id', $class->academic_year_id)->where('class_name', $class->name)->where('status', 'active')->when($except, fn ($query) => $query->where('id', '!=', $except->id))->count();
-        abort_unless($count < $class->capacity, 409, 'The selected class has reached capacity.');
+
+        abort_unless($section !== null && $class->sections()->where('name', $section)->exists(), 422, 'The selected section is not available for this class.');
     }
 
     private function nextRollNumber(School $school, AcademicClass $class, ?string $section): int
