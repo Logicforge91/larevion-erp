@@ -3,7 +3,7 @@
 use App\Http\Controllers\AdmissionController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:school_admin,super_admin,principal'])->group(function (): void {
+Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin,super_admin,principal'])->group(function (): void {
     Route::get('/school-admin/admissions', [AdmissionController::class, 'index'])->name('school-admin.admissions.index');
     Route::get('/school-admin/admissions/create', [AdmissionController::class, 'create'])->name('school-admin.admissions.create');
     Route::post('/school-admin/admissions/applications', [AdmissionController::class, 'storeApplication'])->name('school-admin.admissions.applications.store');

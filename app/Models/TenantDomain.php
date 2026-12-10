@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TenantDomain extends Model
 {
+    protected $hidden = ['verification_token'];
+
     protected $fillable = ['tenant_id', 'domain', 'is_primary', 'verified_at'];
 
     protected function casts(): array

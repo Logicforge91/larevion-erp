@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Scopes\TenantScope;
+use App\Models\User;
+use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -56,5 +59,24 @@ class AcademicTest extends TestCase
         foreach (['Overall completion', '0%', 'No curriculum units configured'] as $content) {
             $response->assertSee($content, false);
         }
+    }
+
+    public function test_class_and_teacher_allocation_screens_have_api_connected_forms(): void
+    {
+        $this->seed();
+        $user = User::withoutGlobalScope(TenantScope::class)->where('email', 'test@example.com')->firstOrFail();
+        $this->actingAs($user);
+        app(TenantContext::class)->set($user->school()->withoutGlobalScope(TenantScope::class)->firstOrFail()->tenant);
+
+        $this->get(route('school-admin.academics.screen', ['screen' => 'classes']))
+            ->assertSuccessful()
+            ->assertSee('data-academic-create="class"', false)
+            ->assertSee('class-create-panel', false);
+
+        app(TenantContext::class)->set($user->school()->withoutGlobalScope(TenantScope::class)->firstOrFail()->tenant);
+        $this->get(route('school-admin.academics.screen', ['screen' => 'allocation']))
+            ->assertSuccessful()
+            ->assertSee('data-academic-create="allocation"', false)
+            ->assertSee('/api/v1/teacher-allocations', false);
     }
 }

@@ -15,7 +15,7 @@ return new class extends Migration
             $table->string('name', 50);
             $table->date('starts_on');
             $table->date('ends_on');
-            $table->string('status', 20)->default('draft')->index();
+            $table->string('status', 20)->default('active')->index();
             $table->timestamps();
             $table->unique(['academic_year_id', 'name']);
         });

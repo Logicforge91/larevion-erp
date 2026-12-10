@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,13 +14,7 @@ class LoginAction
 {
     public function attempt(Request $request, string $login, string $password): array
     {
-        $recentFailures = DB::table('login_attempts')->where('login', $login)->where('ip_address', $request->ip())->where('successful', false)->where('created_at', '>=', now()->subMinutes(15))->count();
-        abort_if($recentFailures >= 10, 429, 'Too many unsuccessful login attempts. Try again later.');
-        $user = User::query()->where(fn ($query) => $query->where('email', $login)->orWhere('username', $login))->first();
-        $valid = $user && $user->is_active && Hash::check($password, $user->password);
-        DB::table('login_attempts')->insert(['login' => $login, 'ip_address' => $request->ip(), 'successful' => (bool) $valid, 'created_at' => now()]);
-        abort_unless($valid, 422, 'The supplied credentials are invalid.');
-        abort_if(config('auth.require_email_verification') && ! $user->hasVerifiedEmail(), 403, 'Verify your email address before signing in.');
+        $user = $this->verifyCredentials($request, $login, $password);
 
         if ($user->mfa_enabled) {
             app(OtpService::class)->send($user);
@@ -36,5 +31,34 @@ class LoginAction
         DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $user->school?->tenant_id, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $plainToken), 'expires_at' => now()->addDays(30), 'created_at' => now(), 'updated_at' => now()]);
 
         return ['user' => $user, 'token' => $plainToken];
+    }
+
+    public function verifyCredentials(Request $request, string $login, string $password): User
+    {
+        $normalizedLogin = mb_strtolower(trim($login));
+        $recentFailures = DB::table('login_attempts')
+            ->whereRaw('LOWER(login) = ?', [$normalizedLogin])
+            ->where('ip_address', $request->ip())
+            ->where('successful', false)
+            ->where('created_at', '>=', now()->subMinutes(15))
+            ->count();
+        abort_if($recentFailures >= 10, 429, 'Too many unsuccessful login attempts. Try again later.');
+
+        $user = User::withoutGlobalScope(TenantScope::class)
+            ->where(fn ($query) => $query->whereRaw('LOWER(email) = ?', [$normalizedLogin])->orWhereRaw('LOWER(username) = ?', [$normalizedLogin]))
+            ->first();
+        $valid = $user && $user->is_active && Hash::check($password, $user->password);
+
+        DB::table('login_attempts')->insert([
+            'login' => $normalizedLogin,
+            'ip_address' => $request->ip(),
+            'successful' => (bool) $valid,
+            'created_at' => now(),
+        ]);
+
+        abort_unless($valid, 422, 'The supplied credentials are invalid.');
+        abort_if(config('auth.require_email_verification') && ! $user->hasVerifiedEmail(), 403, 'Verify your email address before signing in.');
+
+        return $user;
     }
 }

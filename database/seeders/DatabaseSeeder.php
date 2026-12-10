@@ -6,8 +6,11 @@ use App\Models\AcademicYear;
 use App\Models\Branch;
 use App\Models\Guardian;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\StudentGuardian;
+use App\Models\Tenant;
+use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -22,12 +25,18 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $user = User::firstOrCreate(['email' => 'test@example.com'], [
+        $user = User::withoutGlobalScope(TenantScope::class)->firstOrCreate(['email' => 'test@example.com'], [
             'name' => 'Test User',
             'password' => 'password',
         ]);
 
-        $school = School::updateOrCreate(['slug' => 'northbridge-academy'], [
+        $tenant = Tenant::updateOrCreate(['slug' => 'northbridge-academy'], [
+            'name' => 'Northbridge Academy',
+            'status' => 'active',
+        ]);
+
+        $school = School::withoutGlobalScope(TenantScope::class)->updateOrCreate(['slug' => 'northbridge-academy'], [
+            'tenant_id' => $tenant->id,
             'name' => 'Northbridge Academy',
             'address' => '18 Lake View Road, Colombo',
             'phone' => '+94 11 245 6800',
@@ -36,13 +45,13 @@ class DatabaseSeeder extends Seeder
             'currency' => 'INR',
             'status' => 'active',
         ]);
-        $branch = Branch::updateOrCreate(['school_id' => $school->id, 'code' => 'MAIN'], [
+        $branch = Branch::withoutGlobalScope(TenantScope::class)->updateOrCreate(['school_id' => $school->id, 'code' => 'MAIN'], [
             'name' => 'Main branch',
             'address' => $school->address,
             'phone' => $school->phone,
             'is_active' => true,
         ]);
-        $academicYear = AcademicYear::updateOrCreate(['school_id' => $school->id, 'name' => '2026 / 27'], [
+        $academicYear = AcademicYear::withoutGlobalScope(TenantScope::class)->updateOrCreate(['school_id' => $school->id, 'name' => '2026 / 27'], [
             'starts_on' => '2026-01-01',
             'ends_on' => '2026-12-31',
             'is_current' => true,
@@ -53,7 +62,7 @@ class DatabaseSeeder extends Seeder
             $module = config('portals.modules.'.$moduleKey, []);
             $role = is_array($module) ? ($module['role'] ?? $moduleKey) : $moduleKey;
             $label = is_array($module) ? ($module['label'] ?? ucfirst($moduleKey)) : ucfirst($moduleKey);
-            $demoUser = User::query()->firstOrNew(['email' => $credentials['email']]);
+            $demoUser = User::withoutGlobalScope(TenantScope::class)->firstOrNew(['email' => $credentials['email']]);
             $demoUser->forceFill([
                 'name' => $label.' Demo',
                 'email_verified_at' => now(),
@@ -62,6 +71,13 @@ class DatabaseSeeder extends Seeder
                 'role' => $role,
                 'is_active' => true,
             ])->save();
+
+            if (! in_array($role, ['super_admin', 'vendor'], true)) {
+                TenantMembership::updateOrCreate(
+                    ['tenant_id' => $tenant->id, 'user_id' => $demoUser->id],
+                    ['role' => $role, 'status' => 'active'],
+                );
+            }
 
             if ($role === 'vendor') {
                 Vendor::updateOrCreate(['user_id' => $demoUser->id], [
@@ -81,27 +97,27 @@ class DatabaseSeeder extends Seeder
             ['admission_number' => 'ADM-005', 'first_name' => 'Student', 'last_name' => 'E', 'class_name' => '9', 'section' => 'B', 'roll_number' => 5],
             ['admission_number' => 'ADM-006', 'first_name' => 'Student', 'last_name' => 'F', 'class_name' => '10', 'section' => 'A', 'roll_number' => 6],
         ] as $student) {
-            Student::updateOrCreate(
+            Student::withoutGlobalScope(TenantScope::class)->updateOrCreate(
                 ['school_id' => $school->id, 'admission_number' => $student['admission_number']],
                 $student + ['branch_id' => $branch->id, 'academic_year_id' => $academicYear->id, 'status' => 'active'],
             );
         }
 
-        $demoStudentUser = User::query()->where('email', config('portals.demo_credentials.student.email'))->first();
-        $demoParentUser = User::query()->where('email', config('portals.demo_credentials.parent.email'))->first();
-        $demoStudent = Student::query()->where('school_id', $school->id)->where('admission_number', 'ADM-001')->first();
+        $demoStudentUser = User::withoutGlobalScope(TenantScope::class)->where('email', config('portals.demo_credentials.student.email'))->first();
+        $demoParentUser = User::withoutGlobalScope(TenantScope::class)->where('email', config('portals.demo_credentials.parent.email'))->first();
+        $demoStudent = Student::withoutGlobalScope(TenantScope::class)->where('school_id', $school->id)->where('admission_number', 'ADM-001')->first();
 
         if ($demoStudent && $demoStudentUser) {
             $demoStudent->update(['user_id' => $demoStudentUser->id]);
         }
 
         if ($demoStudent && $demoParentUser) {
-            $guardian = Guardian::updateOrCreate(
+            $guardian = Guardian::withoutGlobalScope(TenantScope::class)->updateOrCreate(
                 ['school_id' => $school->id, 'user_id' => $demoParentUser->id],
                 ['name' => $demoParentUser->name, 'email' => $demoParentUser->email, 'phone' => '+94 77 000 0000'],
             );
 
-            StudentGuardian::updateOrCreate(
+            StudentGuardian::withoutGlobalScope(TenantScope::class)->updateOrCreate(
                 ['school_id' => $school->id, 'student_id' => $demoStudent->id, 'guardian_id' => $guardian->id],
                 ['relationship' => 'Parent', 'is_primary' => true, 'authorized_for_portal' => true, 'receives_academic_notices' => true, 'receives_financial_notices' => true],
             );

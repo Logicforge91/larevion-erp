@@ -1,49 +1,91 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#4F46E5">
-    <meta name="description" content="Larevion ERP connects school operations, learning, families and marketplace partners.">
-    <title>Larevion ERP · Connected school operations</title>
-    <script>(() => { try { document.documentElement.dataset.theme = localStorage.getItem('larevion-theme') || 'light'; } catch (error) { document.documentElement.dataset.theme = 'light'; } })();</script>
+    <meta name="theme-color" content="#F8FAFC">
+    <meta name="description" content="Choose a secure Larevion school portal for parents, students, teachers and school teams.">
+    <title>Larevion School Portal · Choose your sign-in</title>
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/js/app.js'])
     @else
-        <style>{!! file_get_contents(resource_path('css/app.css')) !!}</style>
+        <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}</style>
     @endif
 </head>
-<body class="platform-home">
+<body class="platform-home school-portal-home">
     @include('school-admin.partials.icons')
     <header class="platform-home-header">
-        <a class="platform-home-brand" href="{{ route('home') }}" aria-label="Larevion ERP home"><span class="platform-home-brand__mark"><svg class="icon"><use href="#icon-school"/></svg></span><span><strong>Larevion</strong><small>ERP</small></span></a>
-        <nav class="platform-home-nav" aria-label="Primary navigation"><a href="#modules">Portals</a><a href="#capabilities">Capabilities</a><a href="{{ route('school.public') }}">School website</a></nav>
-        <div class="platform-home-actions"><button class="ui-button ui-button--icon" type="button" data-theme-toggle aria-label="Toggle dark mode"><span data-theme-icon>☾</span></button><a class="ui-button ui-button--quiet" href="{{ route('login') }}">Sign in</a><a class="ui-button ui-button--primary" href="{{ route('register') }}">Create account</a></div>
+        <a class="platform-home-brand" href="{{ route('home') }}" aria-label="Larevion school portal home">
+            <span class="platform-home-brand__mark"><svg class="icon"><use href="#icon-school"/></svg></span>
+            <span class="platform-home-brand__name">Larevion <small>School portals</small></span>
+        </a>
+        <nav class="platform-home-nav" aria-label="School portal navigation">
+            <a href="#families">Families & learners</a>
+            <a href="#school-team">School team</a>
+            <a href="#vendors">Vendors</a>
+        </nav>
+        <a class="school-portal-public-link" href="{{ route('school.public') }}">Visit school website <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
     </header>
 
     <main>
-        <section class="platform-home-hero">
-            <div class="platform-home-hero__copy"><span class="platform-home-eyebrow"><i></i> Connected school operations</span><h1>One calm workspace for every part of school life.</h1><p>Bring administration, teaching, learning, families and approved vendors together in a secure school ERP built for the way your community works.</p><div class="platform-home-hero__actions"><a class="ui-button ui-button--primary" href="#modules">Choose your workspace <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a><a class="ui-button ui-button--outline" href="{{ route('login') }}">Sign in to Larevion</a></div><div class="platform-home-trust"><span><svg class="icon icon-sm"><use href="#icon-check"/></svg> Role-based access</span><span><svg class="icon icon-sm"><use href="#icon-check"/></svg> School-scoped data</span><span><svg class="icon icon-sm"><use href="#icon-check"/></svg> Web and mobile ready</span></div></div>
-            <div class="platform-home-hero__visual" aria-label="Larevion workspace preview"><div class="platform-home-orbit platform-home-orbit--one"></div><div class="platform-home-orbit platform-home-orbit--two"></div><div class="platform-home-preview"><div class="platform-home-preview__top"><span class="platform-home-preview__dots"><i></i><i></i><i></i></span><span>School workspace</span><span class="platform-home-preview__status"><i></i> Live</span></div><div class="platform-home-preview__body"><aside><span class="platform-home-preview__logo"><svg class="icon icon-sm"><use href="#icon-school"/></svg></span><i></i><i></i><i></i><i></i></aside><div><span class="platform-home-preview__label">Today at a glance</span><strong>Everything in one view.</strong><div class="platform-home-preview__cards"><span><i></i><b></b><small></small></span><span><i></i><b></b><small></small></span><span><i></i><b></b><small></small></span></div><div class="platform-home-preview__chart"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div></div></div>
+        <section class="school-portal-hero">
+            <div class="school-portal-hero__copy">
+                <span class="platform-home-eyebrow"><i></i> The right door for every role</span>
+                <h1>Your school community,<br><em>connected in one place.</em></h1>
+                <p>Choose your own secure portal. Parents and students can access learning and school updates, while each school team has a focused workspace for daily work.</p>
+                <div class="school-portal-hero__links">
+                    <a href="#families">Parent and student portals <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
+                    <a href="#school-team">School staff portals <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
+                </div>
+            </div>
+            <div class="school-portal-hero__art" aria-hidden="true">
+                <div class="school-portal-orbit school-portal-orbit--one"></div><div class="school-portal-orbit school-portal-orbit--two"></div>
+                <div class="school-portal-hero-card"><div class="school-portal-hero-card__top"><span><i></i><i></i><i></i></span><b>School workspace</b><small>CONNECTED</small></div><div class="school-portal-hero-card__body"><div class="school-portal-mini-rail"><b><svg class="icon icon-sm"><use href="#icon-school"/></svg></b><i></i><i></i><i></i></div><div class="school-portal-mini-main"><span>YOUR COMMUNITY</span><strong>One school.<br>Every role.</strong><div><i><svg class="icon icon-sm"><use href="#icon-users"/></svg></i><i><svg class="icon icon-sm"><use href="#icon-book"/></svg></i><i><svg class="icon icon-sm"><use href="#icon-chart"/></svg></i></div></div></div></div>
+                <span class="school-portal-float school-portal-float--family"><i><svg class="icon icon-sm"><use href="#icon-heart"/></svg></i> Families</span>
+                <span class="school-portal-float school-portal-float--team"><i><svg class="icon icon-sm"><use href="#icon-shield"/></svg></i> School teams</span>
+            </div>
         </section>
 
-        <section class="platform-home-section" id="modules"><div class="platform-home-section-heading"><div><span class="platform-home-eyebrow">ROLE-BASED PORTALS</span><h2>Start where your work happens.</h2><p>Choose a module to open its dedicated sign-in flow. Your permissions and school scope are enforced by the backend.</p></div><a class="platform-home-text-link" href="{{ route('login') }}">Open sign in <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div><div class="platform-home-module-grid">
-            @foreach ($modules as $key => $module)
-                @php
-                    $loginRoute = $module['login_route'] ?? 'module.login';
-                    $loginParameters = isset($module['login_route']) ? [] : ['module' => $key];
-                    $registerRoute = $module['register_route'] ?? 'module.register';
-                    $registerParameters = isset($module['register_route']) ? [] : ['module' => $key];
-                @endphp
-                <a class="platform-home-module-card" href="{{ route($loginRoute, $loginParameters) }}" data-module-login="{{ route('module.login', ['module' => $key]) }}" data-module-register="{{ route($registerRoute, $registerParameters) }}"><span class="platform-home-module-icon platform-home-module-icon--{{ $module['tone'] }}"><svg class="icon"><use href="#icon-{{ $module['icon'] }}"/></svg></span><span><strong>{{ $module['label'] }}</strong><small>{{ $module['description'] }}</small></span><svg class="icon icon-sm platform-home-module-arrow"><use href="#icon-arrow"/></svg></a>
-            @endforeach
-        </div></section>
+        <section class="school-portal-section" id="families">
+            <div class="school-portal-section-heading"><div><span class="platform-home-eyebrow">FOR LEARNERS AND FAMILIES</span><h2>Stay close to school life.</h2><p>Sign in to see the information and learning tools connected to your account.</p></div></div>
+            <div class="school-portal-card-grid school-portal-card-grid--two">
+                @foreach ($learnerPortals as $portal)
+                    <article class="school-portal-card">
+                        <span class="school-portal-card__icon platform-home-module-icon platform-home-module-icon--{{ $portal['tone'] }}"><svg class="icon"><use href="#icon-{{ $portal['icon'] }}"/></svg></span>
+                        <div class="school-portal-card__copy"><h3>{{ $portal['label'] }} portal</h3><p>{{ $portal['description'] }}</p></div>
+                        <a class="school-portal-card__action" href="{{ $portal['login_url'] }}">{{ $portal['label'] }} sign in <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
+                        @if ($portal['register_url'])<a class="school-portal-card__secondary" href="{{ $portal['register_url'] }}">Create {{ strtolower($portal['label']) }} account</a>@endif
+                    </article>
+                @endforeach
+            </div>
+        </section>
 
-        <section class="platform-home-section platform-home-section--capabilities" id="capabilities"><div class="platform-home-section-heading"><div><span class="platform-home-eyebrow">BUILT FOR YOUR SCHOOL</span><h2>Clear systems. Better decisions.</h2><p>Connect the operational details that keep schools moving while giving every role a focused experience.</p></div></div><div class="platform-home-capability-grid"><article><span class="platform-home-capability-icon platform-home-module-icon--purple"><svg class="icon"><use href="#icon-shield"/></svg></span><h3>Secure by role and school</h3><p>Permissions, tenant isolation and sensitive record controls keep every workspace focused.</p></article><article><span class="platform-home-capability-icon platform-home-module-icon--blue"><svg class="icon"><use href="#icon-chart"/></svg></span><h3>Live operational visibility</h3><p>Use attendance, academic, finance and activity records to understand what needs attention.</p></article><article><span class="platform-home-capability-icon platform-home-module-icon--green"><svg class="icon"><use href="#icon-users"/></svg></span><h3>One connected community</h3><p>Keep staff, learners, families and marketplace partners aligned from one platform.</p></article></div></section>
+        <section class="school-portal-section school-portal-section--team" id="school-team">
+            <div class="school-portal-section-heading"><div><span class="platform-home-eyebrow">FOR SCHOOL MANAGEMENT AND STAFF</span><h2>Each team has its own sign-in.</h2><p>School Admin, Principal, Teacher, HR and Accountant portals open separately and use your assigned school access.</p></div></div>
+            <div class="school-portal-card-grid">
+                @foreach ($managementPortals as $portal)
+                    <a class="school-portal-role-card" href="{{ $portal['login_url'] }}">
+                        <span class="platform-home-module-icon platform-home-module-icon--{{ $portal['tone'] }}"><svg class="icon"><use href="#icon-{{ $portal['icon'] }}"/></svg></span>
+                        <span class="school-portal-role-card__copy"><strong>{{ $portal['label'] }}</strong><small>{{ $portal['description'] }}</small></span>
+                        <svg class="icon icon-sm school-portal-role-card__arrow"><use href="#icon-arrow"/></svg>
+                    </a>
+                @endforeach
+            </div>
+            <p class="school-portal-invitation-note"><svg class="icon icon-sm"><use href="#icon-shield"/></svg> Staff accounts are provided by your school administrator.</p>
+        </section>
 
-        <section class="platform-home-cta"><div><span class="platform-home-eyebrow">READY WHEN YOU ARE</span><h2>Open the right workspace in seconds.</h2><p>Use your invitation to create an account, or sign in with an existing school or vendor account.</p></div><div class="platform-home-cta__actions"><a class="ui-button ui-button--primary" href="{{ route('login') }}">Sign in</a><a class="ui-button ui-button--outline" href="{{ route('register') }}">Use an invitation</a></div></section>
+        <section class="school-portal-vendor-section" id="vendors">
+            <span class="platform-home-module-icon platform-home-module-icon--{{ $vendorPortal['tone'] }}"><svg class="icon"><use href="#icon-{{ $vendorPortal['icon'] }}"/></svg></span>
+            <div><span class="platform-home-eyebrow">MARKETPLACE PARTNERS</span><h2>Are you a school supplier?</h2><p>Manage products, school orders, settlements and support from your vendor workspace.</p></div>
+            <div class="school-portal-vendor-section__actions"><a class="ui-button ui-button--primary" href="{{ $vendorPortal['login_url'] }}">Vendor sign in</a><a href="{{ $vendorPortal['register_url'] }}">Apply as a vendor <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div>
+        </section>
+
+        <aside class="school-portal-platform-note" aria-label="Platform owner access">
+            <div><span class="school-portal-platform-note__label">TEMPORARY PLATFORM ACCESS</span><strong>Application owner?</strong><p>Open the separate platform administration area.</p></div>
+            <a href="{{ route('platform.owner.home') }}">Platform Owner / Super Admin <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
+        </aside>
     </main>
-    <footer class="platform-home-footer"><span>© {{ now()->year }} Larevion ERP</span><span>Secure school operations, learning and community connections.</span><a href="{{ route('vendor.register') }}">Become a marketplace vendor</a></footer>
-    <script>document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => { const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; localStorage.setItem('larevion-theme', next); });</script>
+
+    <footer class="platform-home-footer"><a class="platform-home-footer__brand" href="{{ route('home') }}">Larevion <span>School portals</span></a><span>© {{ $currentYear }} Larevion ERP</span><nav aria-label="Footer links"><a href="{{ route('school.public') }}">School website</a><a href="{{ route('platform.owner.home') }}">Platform owner</a></nav></footer>
 </body>
 </html>

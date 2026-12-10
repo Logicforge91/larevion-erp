@@ -8,7 +8,7 @@ Route::get('/teacher/login', [AccountController::class, 'loginForm'])
     ->name('teacher.login');
 Route::post('/teacher/login', [AccountController::class, 'authenticate'])
     ->defaults('module', 'teacher')
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:login')
     ->name('teacher.login.store');
 Route::get('/teacher/register', [AccountController::class, 'registerForm'])
     ->defaults('module', 'teacher')

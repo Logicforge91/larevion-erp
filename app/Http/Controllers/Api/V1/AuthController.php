@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AuthService;
@@ -125,7 +126,7 @@ class AuthController extends Controller
     public function verifyOtp(Request $request, OtpService $otp, AuthService $auth): JsonResponse
     {
         $data = $request->validate(['code' => ['required', 'digits:6']]);
-        $user = User::query()->findOrFail($request->session()->get('auth.pending_user_id'));
+        $user = User::withoutGlobalScope(TenantScope::class)->findOrFail($request->session()->get('auth.pending_user_id'));
         abort_unless($otp->verify($user, $data['code']), 422, 'The verification code is invalid or expired.');
         $request->session()->forget('auth.pending_user_id');
         $auth->establish($request, $user);
@@ -136,7 +137,7 @@ class AuthController extends Controller
     public function verifyMfa(Request $request, MfaService $mfa, AuthService $auth): JsonResponse
     {
         $data = $request->validate(['recovery_code' => ['required', 'string', 'max:64']]);
-        $user = User::query()->findOrFail($request->session()->get('auth.pending_user_id'));
+        $user = User::withoutGlobalScope(TenantScope::class)->findOrFail($request->session()->get('auth.pending_user_id'));
         abort_unless($mfa->verifyRecoveryCode($user, $data['recovery_code']), 422, 'The recovery code is invalid or already used.');
         $request->session()->forget('auth.pending_user_id');
         $auth->establish($request, $user);

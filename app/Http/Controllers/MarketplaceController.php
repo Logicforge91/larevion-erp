@@ -11,6 +11,7 @@ use App\Support\MarketplaceNavigation;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -192,7 +193,9 @@ class MarketplaceController extends Controller
             return $query;
         }
 
-        $query->with(['schoolMappings' => fn (Builder $query): Builder => $query->where('school_id', $school->getKey())->where('status', 'active')]);
+        $query->with(['schoolMappings' => function (HasMany $query) use ($school): void {
+            $query->where('school_id', $school->getKey())->where('status', 'active');
+        }]);
 
         return $query->where(function (Builder $query) use ($school): void {
             $query->whereDoesntHave('schoolMappings')

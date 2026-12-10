@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#F8FAFC">
+    <title>Verify sign-in · Larevion ERP</title>
+    @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+        @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/css/auth.css'])
+    @else
+        <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}{!! file_get_contents(resource_path('css/auth.css')) !!}</style>
+    @endif
+</head>
+<body class="account-auth">
+    @include('school-admin.partials.icons')
+    <main class="auth-standalone-card">
+        <a class="auth-back-link" href="{{ route('login') }}">← Back to sign in</a>
+        <span class="auth-kicker">Additional verification</span>
+        <h1>Verify it’s you</h1>
+        <p>Enter the six-digit code sent to your registered email. You can use a recovery code if you cannot access your email.</p>
+        @if ($errors->any())
+            <div class="auth-alert" role="alert">{{ $errors->first() }}</div>
+        @endif
+        <form class="auth-form" method="POST" action="{{ route('auth.challenge.otp') }}">
+            @csrf
+            <label for="code">Email verification code</label>
+            <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
+            <button class="ui-button ui-button--primary" type="submit">Verify and sign in</button>
+        </form>
+        <details class="auth-recovery">
+            <summary>Use a recovery code</summary>
+            <form class="auth-form" method="POST" action="{{ route('auth.challenge.recovery') }}">
+                @csrf
+                <label for="recovery-code">Unused recovery code</label>
+                <input id="recovery-code" name="recovery_code" autocomplete="one-time-code" required>
+                <button class="ui-button ui-button--outline" type="submit">Verify recovery code</button>
+            </form>
+        </details>
+        <p class="auth-footnote">Codes expire after five minutes. Sign-in challenges expire when your session ends.</p>
+    </main>
+</body>
+</html>
