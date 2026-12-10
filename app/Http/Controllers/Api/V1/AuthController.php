@@ -18,6 +18,7 @@ use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -77,7 +78,10 @@ class AuthController extends Controller
         $data = $request->validate(['login' => ['required', 'string', 'max:255'], 'password' => ['required', 'string']]);
         $result = $login->attempt($request, $data['login'], $data['password']);
         if ($result['mfa_required'] ?? false) {
-            return response()->json(['mfa_required' => true], 202);
+            return response()->json(array_filter([
+                'mfa_required' => true,
+                'challenge_token' => $result['challenge_token'] ?? null,
+            ], static fn (mixed $value): bool => $value !== null), 202);
         }
 
         return response()->json(['data' => ['user' => $result['user'], 'token' => $result['token'], 'token_type' => 'Bearer']]);
@@ -89,20 +93,24 @@ class AuthController extends Controller
         if ($token) {
             DB::table('personal_access_tokens')->where('id', $token)->delete();
         }
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        if ($request->hasSession()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return response()->json(['message' => 'Signed out.']);
     }
 
     public function logoutAll(Request $request, SessionService $sessions): JsonResponse
     {
-        $sessions->revokeOthers($request->user(), $request->session()->getId());
+        $sessions->revokeOthers($request->user(), $request->hasSession() ? $request->session()->getId() : null);
         DB::table('personal_access_tokens')->where('user_id', $request->user()->id)->delete();
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        if ($request->hasSession()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return response()->json(['message' => 'All sessions have been revoked.']);
     }
@@ -125,10 +133,10 @@ class AuthController extends Controller
 
     public function verifyOtp(Request $request, OtpService $otp, AuthService $auth): JsonResponse
     {
-        $data = $request->validate(['code' => ['required', 'digits:6']]);
-        $user = User::withoutGlobalScope(TenantScope::class)->findOrFail($request->session()->get('auth.pending_user_id'));
+        $data = $request->validate(['code' => ['required', 'digits:6'], 'challenge_token' => ['nullable', 'string', 'size:64']]);
+        $user = $this->pendingMfaUser($request, $data['challenge_token'] ?? null);
         abort_unless($otp->verify($user, $data['code']), 422, 'The verification code is invalid or expired.');
-        $request->session()->forget('auth.pending_user_id');
+        $this->forgetPendingMfa($request, $data['challenge_token'] ?? null);
         $auth->establish($request, $user);
 
         return $this->issueToken($request, $user);
@@ -136,10 +144,10 @@ class AuthController extends Controller
 
     public function verifyMfa(Request $request, MfaService $mfa, AuthService $auth): JsonResponse
     {
-        $data = $request->validate(['recovery_code' => ['required', 'string', 'max:64']]);
-        $user = User::withoutGlobalScope(TenantScope::class)->findOrFail($request->session()->get('auth.pending_user_id'));
+        $data = $request->validate(['recovery_code' => ['required', 'string', 'max:64'], 'challenge_token' => ['nullable', 'string', 'size:64']]);
+        $user = $this->pendingMfaUser($request, $data['challenge_token'] ?? null);
         abort_unless($mfa->verifyRecoveryCode($user, $data['recovery_code']), 422, 'The recovery code is invalid or already used.');
-        $request->session()->forget('auth.pending_user_id');
+        $this->forgetPendingMfa($request, $data['challenge_token'] ?? null);
         $auth->establish($request, $user);
 
         return $this->issueToken($request, $user);
@@ -183,7 +191,7 @@ class AuthController extends Controller
         $data = $request->validate(['tenant_id' => ['required', 'integer', 'exists:tenants,id']]);
         $auth->switchTenant($request, Tenant::query()->findOrFail($data['tenant_id']));
 
-        return response()->json(['data' => ['tenant' => $request->session()->get('tenant_id')]]);
+        return response()->json(['data' => ['tenant' => $request->hasSession() ? $request->session()->get('tenant_id') : $data['tenant_id']]]);
     }
 
     private function issueToken(Request $request, User $user): JsonResponse
@@ -192,5 +200,27 @@ class AuthController extends Controller
         DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $user->school?->tenant_id, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(30), 'created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(['data' => ['user' => $user, 'token' => $token, 'token_type' => 'Bearer']]);
+    }
+
+    private function pendingMfaUser(Request $request, ?string $challengeToken): User
+    {
+        $userId = $request->hasSession() ? $request->session()->get('auth.pending_user_id') : null;
+        if (! $userId && $challengeToken) {
+            $userId = Cache::get('auth:api-mfa:'.hash('sha256', $challengeToken));
+        }
+
+        abort_unless($userId, 403, 'Your sign-in request has expired.');
+
+        return User::withoutGlobalScope(TenantScope::class)->whereKey($userId)->where('is_active', true)->firstOrFail();
+    }
+
+    private function forgetPendingMfa(Request $request, ?string $challengeToken): void
+    {
+        if ($request->hasSession()) {
+            $request->session()->forget('auth.pending_user_id');
+        }
+        if ($challengeToken) {
+            Cache::forget('auth:api-mfa:'.hash('sha256', $challengeToken));
+        }
     }
 }

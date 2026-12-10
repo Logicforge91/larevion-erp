@@ -92,7 +92,7 @@ class AccountController extends Controller
             ]);
             $user->sendEmailVerificationNotification();
 
-            return redirect()->route('module.login', ['module' => $data['module']])->with('status', 'Your account was created. Verify your email before signing in.');
+            return redirect()->route($selectedModule['login_route'])->with('status', 'Your account was created. Verify your email before signing in.');
         }
 
         $invitationRole = $invitations->roleForToken($data['invitation_token']);
@@ -106,7 +106,7 @@ class AccountController extends Controller
 
         $invitations->accept($data['invitation_token'], $data['name'], $data['password']);
 
-        return redirect()->route('module.login', ['module' => $data['module']])->with('status', 'Your account was created. Verify your email before signing in.');
+        return redirect()->route($selectedModule['login_route'])->with('status', 'Your account was created. Verify your email before signing in.');
     }
 
     public function authenticate(Request $request, LoginAction $loginAction, AuthService $auth, OtpService $otp, ?string $module = null): RedirectResponse

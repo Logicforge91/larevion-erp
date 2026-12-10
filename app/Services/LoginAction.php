@@ -6,6 +6,7 @@ use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -18,13 +19,22 @@ class LoginAction
 
         if ($user->mfa_enabled) {
             app(OtpService::class)->send($user);
-            $request->session()->put('auth.pending_user_id', $user->id);
+            $result = ['mfa_required' => true];
+            if ($request->hasSession()) {
+                $request->session()->put('auth.pending_user_id', $user->id);
+            } else {
+                $challengeToken = Str::random(64);
+                Cache::put('auth:api-mfa:'.hash('sha256', $challengeToken), $user->id, now()->addMinutes(5));
+                $result['challenge_token'] = $challengeToken;
+            }
 
-            return ['mfa_required' => true];
+            return $result;
         }
 
-        Auth::login($user);
-        $request->session()->regenerate();
+        if ($request->hasSession()) {
+            Auth::login($user);
+            $request->session()->regenerate();
+        }
         $user->forceFill(['last_login_at' => now()])->save();
         app(SessionService::class)->recordDevice($request, $user);
         $plainToken = Str::random(64);

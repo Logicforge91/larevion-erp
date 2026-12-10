@@ -25,25 +25,21 @@
         $intended = request()->query('intended');
         $dedicatedLoginRoute = $selectedModule['login_route'] ?? null;
         $loginAction = $module
-            ? (request()->routeIs('module.login')
-                ? route('module.login.store', ['module' => $module] + ($intended ? ['intended' => $intended] : []), false)
-                : route($dedicatedLoginRoute.'.store', $intended ? ['intended' => $intended] : [], false))
+            ? route($dedicatedLoginRoute.'.store', $intended ? ['intended' => $intended] : [], false)
             : route('login.store', $intended ? ['intended' => $intended] : [], false);
         $dedicatedRegisterRoute = $selectedModule['register_route'] ?? null;
         $registerAction = $isVendorModule
             ? route('vendor.register.store', [], false)
             : ($module
-                ? (request()->routeIs('module.register')
-                    ? route('module.register.store', ['module' => $module], false)
-                    : route($dedicatedRegisterRoute.'.store', [], false))
+                ? route($dedicatedRegisterRoute.'.store', [], false)
                 : route('register.store', [], false));
         $registerUrl = $selectedModuleKey === 'vendor'
             ? route('vendor.register', [], false)
             : (($selectedModuleKey && isset($registrationModules[$selectedModuleKey]))
-                ? route('module.register', ['module' => $selectedModuleKey], false)
+                ? route($selectedModule['register_route'], [], false)
                 : route('register', [], false));
         $loginUrl = $selectedModuleKey && isset($modules[$selectedModuleKey])
-            ? route('module.login', ['module' => $selectedModuleKey], false)
+            ? route($modules[$selectedModuleKey]['login_route'], [], false)
             : route('login', [], false);
     @endphp
 

@@ -906,7 +906,7 @@ body.sidebar-collapsed .side-user {
 .header-profile-summary strong { color: var(--ink); font-size: 13px; }
 .header-profile-summary small { margin-top: 3px; color: var(--muted); font-size: 11px; }
 .header-logout { color: var(--danger) !important; justify-content: space-between; }
-}
+
 
 .search-box {
     display: flex;
