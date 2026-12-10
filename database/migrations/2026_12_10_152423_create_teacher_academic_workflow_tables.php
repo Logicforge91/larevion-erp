@@ -24,8 +24,8 @@ return new class extends Migration
             $table->json('metadata')->nullable();
             $table->timestamps();
             $table->unique('teacher_id');
-            $table->unique(['school_id', 'employee_number']);
-            $table->index(['tenant_id', 'school_id', 'status']);
+            $table->unique(['school_id', 'employee_number'], 'teacher_school_employee_unique');
+            $table->index(['tenant_id', 'school_id', 'status'], 'teacher_profiles_scope_status_index');
         });
 
         Schema::create('teacher_qualifications', function (Blueprint $table): void {
@@ -42,7 +42,7 @@ return new class extends Migration
             $table->string('document_name')->nullable();
             $table->json('metadata')->nullable();
             $table->timestamps();
-            $table->index(['tenant_id', 'school_id', 'teacher_id']);
+            $table->index(['tenant_id', 'school_id', 'teacher_id'], 'teacher_qualifications_scope_index');
         });
 
         Schema::create('teacher_employment_records', function (Blueprint $table): void {
@@ -58,7 +58,7 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->json('metadata')->nullable();
             $table->timestamps();
-            $table->index(['tenant_id', 'school_id', 'teacher_id', 'status']);
+            $table->index(['tenant_id', 'school_id', 'teacher_id', 'status'], 'teacher_employment_scope_status_index');
         });
 
         Schema::create('lesson_plans', function (Blueprint $table): void {
@@ -81,8 +81,8 @@ return new class extends Migration
             $table->string('status', 30)->default('draft')->index();
             $table->json('metadata')->nullable();
             $table->timestamps();
-            $table->index(['tenant_id', 'school_id', 'teacher_id', 'plan_date']);
-            $table->index(['school_id', 'academic_class_id', 'academic_section_id', 'plan_date']);
+            $table->index(['tenant_id', 'school_id', 'teacher_id', 'plan_date'], 'lesson_plans_teacher_date_index');
+            $table->index(['school_id', 'academic_class_id', 'academic_section_id', 'plan_date'], 'lesson_plans_class_date_index');
         });
 
         Schema::create('study_materials', function (Blueprint $table): void {
@@ -105,8 +105,8 @@ return new class extends Migration
             $table->string('status', 30)->default('draft')->index();
             $table->json('metadata')->nullable();
             $table->timestamps();
-            $table->index(['tenant_id', 'school_id', 'teacher_id', 'status']);
-            $table->index(['school_id', 'academic_class_id', 'academic_section_id']);
+            $table->index(['tenant_id', 'school_id', 'teacher_id', 'status'], 'study_materials_teacher_status_index');
+            $table->index(['school_id', 'academic_class_id', 'academic_section_id'], 'study_materials_class_index');
         });
 
         Schema::create('parent_meetings', function (Blueprint $table): void {
@@ -123,8 +123,8 @@ return new class extends Migration
             $table->string('purpose', 200)->nullable();
             $table->text('notes')->nullable();
             $table->timestamps();
-            $table->index(['tenant_id', 'school_id', 'teacher_id', 'scheduled_at']);
-            $table->index(['school_id', 'parent_id', 'status']);
+            $table->index(['tenant_id', 'school_id', 'teacher_id', 'scheduled_at'], 'parent_meetings_teacher_schedule_index');
+            $table->index(['school_id', 'parent_id', 'status'], 'parent_meetings_parent_status_index');
         });
     }
 

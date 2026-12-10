@@ -1,4 +1,4 @@
-/* Larevion ERP 2026 portal layer. Kept scoped so legacy module screens remain compatible. */
+/* Larevion 2026 portal layer. Kept scoped so legacy module screens remain compatible. */
 .erp-2026 {
     --erp-radius: 18px;
     --erp-radius-sm: 12px;
