@@ -8,6 +8,7 @@ use App\Http\Resources\StudentResource;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentDocument;
+use App\Services\FileStorageService;
 use App\Services\GuardianService;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
@@ -155,7 +156,7 @@ class StudentManagementController extends Controller
         return response()->json(['data' => $student->documents()->get(['id', 'type', 'original_name', 'mime_type', 'size', 'expires_on', 'created_at'])]);
     }
 
-    public function uploadDocuments(Request $request, string $id, TenantContext $context, PermissionService $permissions): JsonResponse
+    public function uploadDocuments(Request $request, string $id, TenantContext $context, PermissionService $permissions, FileStorageService $files): JsonResponse
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($id);
@@ -166,32 +167,9 @@ class StudentManagementController extends Controller
             'documents.*.file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'documents.*.expires_on' => ['nullable', 'date'],
         ]);
-        $storedPaths = [];
-        try {
-            $records = DB::transaction(function () use ($data, $school, $student, $request, &$storedPaths): array {
-                $records = [];
-                foreach ($data['documents'] as $item) {
-                    $file = $item['file'];
-                    $path = $file->store("schools/{$school->id}/students/{$student->id}", 'local');
-                    $storedPaths[] = $path;
-                    $records[] = $student->documents()->create([
-                        'school_id' => $school->id,
-                        'uploaded_by' => $request->user()->id,
-                        'type' => $item['type'],
-                        'disk' => 'local',
-                        'path' => $path,
-                        'original_name' => $file->getClientOriginalName(),
-                        'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
-                        'size' => $file->getSize(),
-                        'expires_on' => $item['expires_on'] ?? null,
-                    ]);
-                }
-
-                return $records;
-            });
-        } catch (Throwable $exception) {
-            Storage::disk('local')->delete($storedPaths);
-            throw $exception;
+        $records = [];
+        foreach ($data['documents'] as $item) {
+            $records[] = $files->storeLegacyStudentDocument($school, $student, $item['file'], $item, $request->user());
         }
 
         return response()->json(['data' => collect($records)->map(fn (StudentDocument $document) => $document->only(['id', 'type', 'original_name', 'mime_type', 'size', 'expires_on']))], 201);
@@ -203,6 +181,16 @@ class StudentManagementController extends Controller
         $student = $this->authorizedStudent($request, $school, $id);
         $record = $student->documents()->findOrFail($document);
         abort_unless(Storage::disk($record->disk)->exists($record->path), 404);
+        DB::table('file_access_logs')->insert([
+            'tenant_id' => $school->tenant_id,
+            'school_id' => $school->id,
+            'document_id' => DB::table('documents')->where('legacy_student_document_id', $record->id)->value('id'),
+            'actor_id' => $request->user()->id,
+            'action' => 'download',
+            'ip_address' => $request->ip(),
+            'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
+            'created_at' => now(),
+        ]);
 
         return Storage::disk($record->disk)->download($record->path, $record->original_name);
     }

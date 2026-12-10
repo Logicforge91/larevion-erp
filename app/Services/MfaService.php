@@ -23,12 +23,11 @@ class MfaService
     public function verifyRecoveryCode(User $user, string $code): bool
     {
         $hash = hash('sha256', strtoupper(trim($code)));
-        $record = DB::table('mfa_recovery_codes')->where('user_id', $user->id)->where('code_hash', $hash)->whereNull('used_at')->first();
-        if (! $record) {
-            return false;
-        }
-        DB::table('mfa_recovery_codes')->where('id', $record->id)->update(['used_at' => now(), 'updated_at' => now()]);
 
-        return true;
+        return DB::table('mfa_recovery_codes')
+            ->where('user_id', $user->id)
+            ->where('code_hash', $hash)
+            ->whereNull('used_at')
+            ->update(['used_at' => now(), 'updated_at' => now()]) === 1;
     }
 }

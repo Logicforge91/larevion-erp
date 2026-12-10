@@ -2,19 +2,28 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\User;
+use App\Services\AuthService;
 use App\Services\InvitationService;
+use App\Services\LoginAction;
+use App\Services\MfaService;
+use App\Services\OtpService;
+use App\Services\PasswordResetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AccountController extends Controller
 {
-    public function loginForm(?string $module = null): View
+    public function loginForm(Request $request, ?string $module = null): View
     {
+        $module ??= $request->route('module');
         $modules = config('portals.modules', []);
         $selectedModule = $module ? ($modules[$module] ?? null) : null;
         abort_unless($module === null || is_array($selectedModule), 404);
@@ -28,8 +37,9 @@ class AccountController extends Controller
         ]);
     }
 
-    public function registerForm(?string $module = null): View
+    public function registerForm(Request $request, ?string $module = null): View
     {
+        $module ??= $request->route('module');
         $modules = config('portals.modules', []);
         $selectedModule = $module ? ($modules[$module] ?? null) : null;
         abort_unless($module === null || is_array($selectedModule), 404);
@@ -45,6 +55,7 @@ class AccountController extends Controller
 
     public function register(Request $request, InvitationService $invitations, ?string $module = null): RedirectResponse
     {
+        $module ??= $request->route('module');
         $hasInvitationToken = filled($request->input('invitation_token'));
         $registrationModules = collect(config('portals.modules', []))
             ->only(config('portals.invitation_roles', []))
@@ -98,38 +109,44 @@ class AccountController extends Controller
         return redirect()->route('module.login', ['module' => $data['module']])->with('status', 'Your account was created. Verify your email before signing in.');
     }
 
-    public function authenticate(Request $request, ?string $module = null): RedirectResponse
+    public function authenticate(Request $request, LoginAction $loginAction, AuthService $auth, OtpService $otp, ?string $module = null): RedirectResponse
     {
+        $module ??= $request->route('module');
         $loginModules = config('portals.modules', []);
         $allowedModules = $module ? [$module] : array_merge(['auto'], array_keys($loginModules));
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'login' => ['required_without:email', 'string', 'max:255'],
+            'email' => ['required_without:login', 'nullable', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'module' => [$module ? 'nullable' : 'required', Rule::in($allowedModules)],
         ]);
-
-        if (! Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'is_active' => true], $request->boolean('remember'))) {
-            return back()->withErrors(['email' => 'These credentials do not match our records.'])->onlyInput('email');
-        }
-
         $selectedModuleKey = $module ?? $credentials['module'];
         $selectedModule = config('portals.modules.'.$selectedModuleKey);
-        if ($selectedModuleKey !== 'auto' && (! is_array($selectedModule) || $request->user()->role !== $selectedModule['role'])) {
-            Auth::logout();
-
-            return back()->withErrors(['module' => 'This account does not have access to the selected workspace.'])->withInput();
+        $login = $credentials['login'] ?? $credentials['email'];
+        try {
+            $user = $loginAction->verifyCredentials($request, $login, $credentials['password']);
+        } catch (HttpException $exception) {
+            throw ValidationException::withMessages(['login' => $exception->getMessage()]);
         }
 
-        if ($request->user()->role === 'vendor' && ! $request->user()->vendor()->exists()) {
-            Auth::logout();
-
-            return back()->withErrors(['email' => 'This account does not have a vendor workspace.'])->onlyInput('email');
+        if ($selectedModuleKey !== 'auto' && (! is_array($selectedModule) || $user->role !== $selectedModule['role'])) {
+            throw ValidationException::withMessages(['module' => 'This account does not have access to the selected workspace.']);
         }
 
-        $request->session()->regenerate();
-        $request->user()->forceFill(['last_login_at' => now()])->save();
+        if ($user->role === 'vendor' && ! $user->vendor()->exists()) {
+            throw ValidationException::withMessages(['login' => 'This account does not have a vendor workspace.']);
+        }
 
-        $destination = $this->destinationForRole($request->user()->role);
+        if ($user->mfa_enabled) {
+            $otp->send($user);
+            $request->session()->put('auth.pending_user_id', $user->id);
+            $request->session()->put('auth.pending_module', $selectedModuleKey);
+            $request->session()->put('auth.pending_remember', $request->boolean('remember'));
+
+            return redirect()->to(route('auth.challenge', [], false));
+        }
+
+        $auth->establish($request, $user, $request->boolean('remember'));
 
         $intended = $request->query('intended', $request->session()->pull('url.intended'));
         $intendedPath = is_string($intended) ? parse_url($intended, PHP_URL_PATH) : null;
@@ -140,14 +157,111 @@ class AccountController extends Controller
             && ! str_starts_with($intendedPath, '//')
             && ! str_contains($intendedPath, '\\')
             && (! $intendedHost || $intendedHost === $request->getHost())
-            && $this->userCanAccessPath($request->user()->role, $intendedPath, $request->user()->school_id !== null)
+            && $this->userCanAccessPath($user->role, $intendedPath, $user->school_id !== null)
         ) {
             $query = parse_url($intended, PHP_URL_QUERY);
 
             return redirect($intendedPath.($query ? '?'.$query : ''));
         }
 
-        return redirect($destination);
+        return redirect($this->destinationForRole($user->role));
+    }
+
+    public function challenge(): View
+    {
+        abort_unless(session()->has('auth.pending_user_id'), 403, 'Your sign-in request has expired.');
+
+        return view('auth.challenge');
+    }
+
+    public function verifyOtp(Request $request, OtpService $otp, AuthService $auth): RedirectResponse
+    {
+        $data = $request->validate(['code' => ['required', 'digits:6']]);
+        $user = $this->pendingUser($request);
+        if (! $otp->verify($user, $data['code'])) {
+            throw ValidationException::withMessages(['code' => 'That verification code is invalid or has expired.']);
+        }
+
+        return $this->completeChallenge($request, $user, $auth);
+    }
+
+    public function verifyRecoveryCode(Request $request, MfaService $mfa, AuthService $auth): RedirectResponse
+    {
+        $data = $request->validate(['recovery_code' => ['required', 'string', 'max:64']]);
+        $user = $this->pendingUser($request);
+        if (! $mfa->verifyRecoveryCode($user, $data['recovery_code'])) {
+            throw ValidationException::withMessages(['recovery_code' => 'That recovery code is invalid or has already been used.']);
+        }
+
+        return $this->completeChallenge($request, $user, $auth);
+    }
+
+    public function forgotPasswordForm(): View
+    {
+        return view('auth.password', ['mode' => 'forgot']);
+    }
+
+    public function sendPasswordResetLink(Request $request, PasswordResetService $passwords): RedirectResponse
+    {
+        $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
+        $passwords->send($data['email']);
+
+        return back()->with('status', 'If an account matches that email, a password reset link will be sent.');
+    }
+
+    public function resetPasswordForm(string $token): View
+    {
+        return view('auth.password', ['mode' => 'reset', 'token' => $token, 'email' => request()->query('email')]);
+    }
+
+    public function resetPassword(Request $request, PasswordResetService $passwords): RedirectResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string', 'min:12', 'confirmed'],
+        ]);
+        $status = $passwords->reset($data);
+
+        if ($status !== Password::PasswordReset) {
+            throw ValidationException::withMessages(['email' => __($status)]);
+        }
+
+        return redirect()->route('login')->with('status', 'Your password has been reset. You can now sign in.');
+    }
+
+    private function pendingUser(Request $request): User
+    {
+        $userId = $request->session()->get('auth.pending_user_id');
+        abort_unless($userId, 403, 'Your sign-in request has expired.');
+
+        return User::withoutGlobalScope(TenantScope::class)->whereKey($userId)->where('is_active', true)->firstOrFail();
+    }
+
+    private function completeChallenge(Request $request, User $user, AuthService $auth): RedirectResponse
+    {
+        $request->session()->forget('auth.pending_module');
+        $remember = (bool) $request->session()->pull('auth.pending_remember', false);
+        $request->session()->forget('auth.pending_user_id');
+        $auth->establish($request, $user, $remember);
+
+        $intended = $request->session()->pull('url.intended');
+        $intendedPath = is_string($intended) ? parse_url($intended, PHP_URL_PATH) : null;
+        $intendedHost = is_string($intended) ? parse_url($intended, PHP_URL_HOST) : null;
+        if (
+            is_string($intendedPath)
+            && str_starts_with($intendedPath, '/')
+            && ! str_starts_with($intendedPath, '//')
+            && ! str_contains($intendedPath, '\\')
+            && (! $intendedHost || $intendedHost === $request->getHost())
+            && $this->userCanAccessPath($user->role, $intendedPath, $user->school_id !== null)
+        ) {
+            $query = parse_url($intended, PHP_URL_QUERY);
+
+            return redirect($intendedPath.($query ? '?'.$query : ''));
+        }
+
+        return redirect($this->destinationForRole($user->role));
     }
 
     public function logout(Request $request): RedirectResponse
@@ -157,7 +271,7 @@ class AccountController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route($loginRoute)->with('status', 'You have been signed out.');
+        return redirect()->to(route($loginRoute, [], false))->with('status', 'You have been signed out.');
     }
 
     private function userCanAccessPath(string $role, string $path, bool $hasSchool): bool
@@ -195,11 +309,11 @@ class AccountController extends Controller
     {
         foreach (config('portals.modules', []) as $module) {
             if (($module['role'] ?? null) === $role) {
-                return route($module['route']);
+                return route($module['route'], [], false);
             }
         }
 
-        return route('dashboard');
+        return route('dashboard', [], false);
     }
 
     /**

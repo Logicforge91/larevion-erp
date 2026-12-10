@@ -8,6 +8,9 @@ final class TenantContext
 {
     private ?Tenant $tenant = null;
 
+    /** @var array<int, Tenant|null> */
+    private array $previousTenants = [];
+
     public function set(Tenant $tenant): void
     {
         $this->tenant = $tenant;
@@ -26,5 +29,15 @@ final class TenantContext
     public function clear(): void
     {
         $this->tenant = null;
+    }
+
+    public function push(): void
+    {
+        $this->previousTenants[] = $this->tenant;
+    }
+
+    public function restore(): void
+    {
+        $this->tenant = array_pop($this->previousTenants);
     }
 }

@@ -11,6 +11,7 @@ class SchoolAdminNavigation
         'attendance.view', 'timetable.view', 'examinations.view', 'finance.view', 'hr.view',
         'library.view', 'transport.view', 'hostel.view', 'inventory.view', 'lms.view',
         'communication.view', 'health.view', 'events.view', 'certificates.view', 'id-cards.view',
+        'documents.view', 'documents.upload', 'documents.verify', 'documents.manage_templates', 'documents.export', 'certificates.generate',
         'payroll.view', 'marketplace.view', 'reports.view', 'help-desk.view', 'settings.view',
     ];
 
@@ -108,8 +109,7 @@ class SchoolAdminNavigation
             $group('Students', 'students', 'student', 'students.view', 'students', [
                 $studentItem('Student List', 'school-admin.students.index', [], 'students.view'),
                 $academicItem('Promotion', 'promotion'),
-                $operationsItem('ID Cards', 'id-cards', 'bulk-generation', 'id-cards.view'),
-                $operationsItem('Certificates', 'certificates', 'generation', 'certificates.view'),
+                ['label' => 'ID Cards & Certificates', 'href' => route('school-admin.documents.index'), 'permission' => 'documents.view', 'module' => 'certificates'],
             ], route('school-admin.students.index')),
             $group('Academics', 'academics', 'book', 'academics.view', 'academics', [
                 $academicItem('Academic Year', 'academic-year'),
@@ -204,12 +204,11 @@ class SchoolAdminNavigation
                 $operationsItem('Participants', 'events', 'participants'), $operationsItem('Attendance', 'events', 'attendance'),
             ], route('school-admin.operations.index', ['module' => 'events'])),
             $group('Certificates', 'certificates', 'graduation', 'certificates.view', 'certificates', [
-                $operationsItem('Template builder', 'certificates', 'templates'), $operationsItem('Student selection', 'certificates', 'student-selection'),
-                $operationsItem('Preview', 'certificates', 'preview'), $operationsItem('Generation', 'certificates', 'generation'),
+                ['label' => 'Document library', 'href' => route('school-admin.documents.index'), 'permission' => 'documents.view', 'module' => 'certificates'],
+                ['label' => 'Templates & generation', 'href' => route('school-admin.documents.index'), 'permission' => 'certificates.view', 'module' => 'certificates'],
             ], route('school-admin.operations.index', ['module' => 'certificates'])),
             $group('ID cards', 'id-cards', 'student', 'id-cards.view', 'id-cards', [
-                $operationsItem('Template builder', 'id-cards', 'templates'), $operationsItem('Bulk generation', 'id-cards', 'bulk-generation'),
-                $operationsItem('Printing', 'id-cards', 'printing'),
+                ['label' => 'Preview & bulk generation', 'href' => route('school-admin.documents.index', ['mode' => 'id-cards']), 'permission' => 'certificates.view', 'module' => 'id-cards'],
             ], route('school-admin.operations.index', ['module' => 'id-cards'])),
             $group('Marketplace', 'marketplace', 'marketplace', 'marketplace.view', 'marketplace', [$item('Vendors', 'marketplace-vendors', 'marketplace.view', 'marketplace'), $item('Products', 'products', 'marketplace.view', 'marketplace'), $item('Orders', 'orders', 'marketplace.view', 'marketplace')]),
             $group('Reports', 'reports', 'chart', 'reports.view', 'reports', [
@@ -249,12 +248,13 @@ class SchoolAdminNavigation
         return array_values(array_filter(array_map(function (array $group) use ($visible): ?array {
             $items = [];
             foreach ($group['items'] as $item) {
-                if (!$visible($item)) {
+                if (! $visible($item)) {
                     continue;
                 }
                 $item['children'] = array_values(array_filter($item['children'] ?? [], $visible));
                 $items[] = $item;
             }
+
             return $items ? ['label' => $group['label'], 'items' => $items] : null;
         }, $groups)));
     }
@@ -268,8 +268,8 @@ class SchoolAdminNavigation
         return match ($role) {
             'principal' => array_values(array_filter($this->permissions, fn (string $permission): bool => ! in_array($permission, ['hr.view', 'payroll.view', 'settings.view', 'marketplace.view'], true))),
             'teacher' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'students.view', 'academics.view', 'attendance.view', 'timetable.view', 'examinations.view', 'lms.view', 'communication.view', 'library.view', 'events.view', 'reports.view'], true))),
-            'accountant' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'finance.view', 'reports.view', 'communication.view', 'settings.view'], true))),
-            'hr' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'hr.view', 'payroll.view', 'reports.view', 'communication.view', 'settings.view'], true))),
+            'accountant' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'finance.view', 'reports.view', 'communication.view', 'settings.view', 'documents.view', 'documents.upload', 'documents.export', 'certificates.view', 'certificates.generate'], true))),
+            'hr' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'hr.view', 'payroll.view', 'reports.view', 'communication.view', 'settings.view', 'documents.view', 'documents.upload', 'documents.verify', 'documents.export', 'certificates.view', 'certificates.generate'], true))),
             default => ['dashboard.view'],
         };
     }

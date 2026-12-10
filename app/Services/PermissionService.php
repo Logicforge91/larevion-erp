@@ -18,7 +18,8 @@ class PermissionService
         if (! $tenantId) {
             return false;
         }
-        if ($resource->getAttribute('school_id') && ! DB::table('schools')->where('id', $resource->getAttribute('school_id'))->where('tenant_id', $tenantId)->exists()) {
+        $resourceSchoolId = $resource->getAttribute('school_id');
+        if ($resourceSchoolId && ! DB::table('schools')->where('id', $resourceSchoolId)->where('tenant_id', $tenantId)->exists()) {
             return false;
         }
         if ($resource->getAttribute('tenant_id') && (int) $resource->getAttribute('tenant_id') !== $tenantId) {
@@ -26,6 +27,9 @@ class PermissionService
         }
         if ($user->role === 'super_admin') {
             return true;
+        }
+        if ($resource->getAttribute('school_id') && (int) $resource->getAttribute('school_id') !== (int) $user->school_id) {
+            return false;
         }
         $schoolId = $resource->getAttribute('school_id');
         $branchId = $resource->getAttribute('branch_id');
@@ -52,6 +56,12 @@ class PermissionService
         }
         if ($user->role === 'super_admin') {
             return true;
+        }
+        if ($resource->getAttribute('student_id') && in_array($permission, ['students.medical.view', 'students.medical.manage'], true)) {
+            $student = DB::table('students')->where('id', $resource->getAttribute('student_id'))->first(['school_id']);
+            if (! $student || (int) $student->school_id !== (int) $user->school_id) {
+                return false;
+            }
         }
         $classId = $resource->getAttribute('academic_class_id') ?? $resource->getAttribute('class_id');
         if (! $classId && $className && $schoolId) {

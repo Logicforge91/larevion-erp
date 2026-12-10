@@ -9,7 +9,7 @@ Route::get('/vendor/login', [AccountController::class, 'loginForm'])
     ->name('vendor.login');
 Route::post('/vendor/login', [AccountController::class, 'authenticate'])
     ->defaults('module', 'vendor')
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:login')
     ->name('vendor.login.store');
 Route::get('/vendor/register', [VendorAuthController::class, 'registerForm'])->name('vendor.register');
 Route::post('/vendor/register', [VendorAuthController::class, 'register'])->middleware('throttle:10,1')->name('vendor.register.store');

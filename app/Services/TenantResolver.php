@@ -28,6 +28,9 @@ class TenantResolver
             return null;
         }
 
-        return null;
+        return Tenant::query()
+            ->where('slug', $slug)
+            ->whereHas('domains', fn ($query) => $query->where('domain', $host)->whereNotNull('verified_at'))
+            ->first();
     }
 }

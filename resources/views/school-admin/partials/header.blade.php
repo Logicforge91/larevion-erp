@@ -17,6 +17,7 @@
 <header class="topbar" data-header-shell>
     <button class="mobile-menu" id="schoolAdminOpen" type="button" aria-controls="schoolAdminSidebar" aria-expanded="false" aria-label="Open navigation"><svg class="icon"><use href="#icon-menu"/></svg></button>
     <div class="topbar-context">
+        <x-tenant-switcher :tenant-memberships="$tenantMemberships" :selected-tenant-id="$selectedTenantId" />
         <div class="header-school-logo" id="headerSchoolLogo" style="--school-brand: #bfdbfe; --school-brand-ink: #1e3a8a;">@if($schoolLogo)<img src="{{ $schoolLogo }}" alt="{{ $school->name }} logo">@else{{ $schoolInitials }}@endif</div>
         <div class="header-menu">
             <button class="header-switcher header-switcher--school" type="button" data-header-menu-toggle aria-expanded="false" aria-controls="header-schools-menu"><span class="header-switcher-copy"><small>School</small><strong>{{ $school->name }}</strong></span><svg class="icon icon-sm"><use href="#icon-chevron"/></svg></button>

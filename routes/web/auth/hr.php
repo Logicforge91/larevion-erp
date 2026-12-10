@@ -8,7 +8,7 @@ Route::get('/hr/login', [AccountController::class, 'loginForm'])
     ->name('hr.login');
 Route::post('/hr/login', [AccountController::class, 'authenticate'])
     ->defaults('module', 'hr')
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:login')
     ->name('hr.login.store');
 Route::get('/hr/register', [AccountController::class, 'registerForm'])
     ->defaults('module', 'hr')
