@@ -11,6 +11,7 @@ use App\Models\Assignment;
 use App\Models\AssignmentAttachment;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\SubjectAllocation;
 use App\Models\User;
 use App\Services\SchoolAdmin\AuditService;
 use Carbon\CarbonImmutable;
@@ -19,7 +20,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AssignmentService
 {
@@ -96,13 +99,18 @@ class AssignmentService
     public function create(School $school, User $actor, array $payload): Assignment
     {
         $this->validateScope($school, $payload);
+        $teacherId = $payload['teacher_id'] ?? ($actor->role === 'teacher' ? $actor->getKey() : null);
+        if ($actor->role === 'teacher') {
+            abort_unless((int) $teacherId === (int) $actor->getKey(), 403, 'Teachers can only create assignments for themselves.');
+            $this->assertTeacherCanManageContext($school, $actor, $payload);
+        }
         $dueAt = CarbonImmutable::parse($payload['due_at']);
         $lateUntil = isset($payload['late_submission_until']) ? CarbonImmutable::parse($payload['late_submission_until']) : null;
         if ($lateUntil && $lateUntil->lessThanOrEqualTo($dueAt)) {
             throw ValidationException::withMessages(['late_submission_until' => 'The late submission deadline must be after the due date.']);
         }
 
-        return DB::transaction(function () use ($school, $actor, $payload, $dueAt, $lateUntil): Assignment {
+        return DB::transaction(function () use ($school, $actor, $payload, $teacherId, $dueAt, $lateUntil): Assignment {
             $assignment = Assignment::query()->create([
                 'tenant_id' => $school->tenant_id,
                 'school_id' => $school->getKey(),
@@ -111,7 +119,7 @@ class AssignmentService
                 'academic_class_id' => $payload['academic_class_id'],
                 'academic_section_id' => $payload['academic_section_id'] ?? null,
                 'subject_id' => $payload['subject_id'],
-                'teacher_id' => $payload['teacher_id'] ?? ($actor->role === 'teacher' ? $actor->getKey() : null),
+                'teacher_id' => $teacherId,
                 'created_by' => $actor->getKey(),
                 'title' => $payload['title'],
                 'description' => $payload['description'] ?? null,
@@ -127,6 +135,110 @@ class AssignmentService
 
             return $assignment->load(['academicClass', 'academicSection', 'subject']);
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    public function update(School $school, User $actor, int $assignmentId, array $payload): Assignment
+    {
+        $assignment = Assignment::query()->where('school_id', $school->getKey())->findOrFail($assignmentId);
+        $this->authorizeStaffAssignment($school, $actor, $assignment);
+        abort_unless($assignment->status === 'draft', 409, 'Only draft assignments can be edited.');
+
+        $context = array_merge([
+            'branch_id' => $assignment->branch_id,
+            'academic_year_id' => $assignment->academic_year_id,
+            'academic_class_id' => $assignment->academic_class_id,
+            'academic_section_id' => $assignment->academic_section_id,
+            'subject_id' => $assignment->subject_id,
+            'teacher_id' => $assignment->teacher_id,
+            'title' => $assignment->title,
+            'description' => $assignment->description,
+            'instructions' => $assignment->instructions,
+            'assignment_type' => $assignment->assignment_type,
+            'due_at' => $assignment->due_at?->toDateTimeString(),
+            'allow_late_submissions' => $assignment->allow_late_submissions,
+            'late_submission_until' => $assignment->late_submission_until?->toDateTimeString(),
+            'max_marks' => $assignment->max_marks,
+        ], $payload);
+        $this->validateScope($school, $context);
+
+        $teacherId = $context['teacher_id'] ?? null;
+        if ($actor->role === 'teacher') {
+            abort_unless((int) $teacherId === (int) $actor->getKey(), 403, 'Teachers can only edit their own assignments.');
+            $this->assertTeacherCanManageContext($school, $actor, $context);
+        }
+
+        $dueAt = CarbonImmutable::parse($context['due_at']);
+        $lateUntil = isset($context['late_submission_until']) && $context['late_submission_until'] !== null
+            ? CarbonImmutable::parse($context['late_submission_until'])
+            : null;
+        if ($lateUntil && $lateUntil->lessThanOrEqualTo($dueAt)) {
+            throw ValidationException::withMessages(['late_submission_until' => 'The late submission deadline must be after the due date.']);
+        }
+
+        $assignment->update([
+            'branch_id' => $context['branch_id'] ?? null,
+            'academic_year_id' => $context['academic_year_id'],
+            'academic_class_id' => $context['academic_class_id'],
+            'academic_section_id' => $context['academic_section_id'] ?? null,
+            'subject_id' => $context['subject_id'],
+            'teacher_id' => $teacherId,
+            'title' => $context['title'],
+            'description' => $context['description'],
+            'instructions' => $context['instructions'],
+            'assignment_type' => $context['assignment_type'],
+            'due_at' => $dueAt,
+            'allow_late_submissions' => (bool) ($context['allow_late_submissions'] ?? false),
+            'late_submission_until' => $lateUntil,
+            'max_marks' => $context['max_marks'],
+        ]);
+
+        $this->auditService->record($school, 'assignment.updated', Assignment::class, $assignment->getKey());
+
+        return $assignment->refresh()->load(['academicClass', 'academicSection', 'subject', 'teacher', 'attachments']);
+    }
+
+    public function delete(School $school, User $actor, int $assignmentId): void
+    {
+        $assignment = Assignment::query()->where('school_id', $school->getKey())->findOrFail($assignmentId);
+        $this->authorizeStaffAssignment($school, $actor, $assignment);
+        abort_unless($assignment->status === 'draft', 409, 'Only draft assignments can be deleted.');
+        abort_if($assignment->submissions()->exists(), 409, 'An assignment with submissions cannot be deleted.');
+
+        $attachments = $assignment->attachments()->get(['id', 'disk', 'path']);
+        DB::transaction(function () use ($assignment, $school): void {
+            $assignment->delete();
+            $this->auditService->record($school, 'assignment.deleted', Assignment::class, $assignment->getKey());
+        });
+        foreach ($attachments as $attachment) {
+            Storage::disk($attachment->disk)->delete($attachment->path);
+        }
+    }
+
+    public function downloadAttachment(School $school, User $viewer, int $assignmentId, int $attachmentId): StreamedResponse
+    {
+        $assignment = Assignment::query()->where('school_id', $school->getKey())->findOrFail($assignmentId);
+        $attachment = $assignment->attachments()->with('submission.student')->whereKey($attachmentId)->firstOrFail();
+
+        if (in_array($viewer->role, ['student', 'parent'], true)) {
+            abort_unless($assignment->status === 'published', 404);
+            $students = $this->accessibleStudents($school, $viewer, null);
+            if ($attachment->submission_id !== null) {
+                abort_unless($students->contains('id', $attachment->submission?->student_id), 404);
+            } else {
+                $authorizedAssignment = Assignment::query()->whereKey($assignment->getKey());
+                $this->scopeToStudents($authorizedAssignment, $school, $students);
+                abort_unless($authorizedAssignment->exists(), 404);
+            }
+        } else {
+            $this->authorizeStaffAssignment($school, $viewer, $assignment);
+        }
+
+        abort_unless(Storage::disk($attachment->disk)->exists($attachment->path), 404, 'Assignment file not found.');
+
+        return Storage::disk($attachment->disk)->download($attachment->path, $attachment->original_name);
     }
 
     public function publish(School $school, User $actor, int $assignmentId): Assignment
@@ -229,13 +341,19 @@ class AssignmentService
 
         abort_unless($actor->role === 'teacher', 403, 'Only authorized assignment staff can perform this action.');
         abort_unless((int) $assignment->teacher_id === (int) $actor->getKey() || (int) $assignment->created_by === (int) $actor->getKey(), 403, 'You are not assigned to this assignment.');
+        $this->assertTeacherCanManageContext($school, $actor, [
+            'academic_class_id' => $assignment->academic_class_id,
+            'academic_section_id' => $assignment->academic_section_id,
+            'subject_id' => $assignment->subject_id,
+        ]);
     }
 
     /** @param array<string, mixed> $payload */
     private function validateScope(School $school, array $payload): void
     {
-        $school->academicYears()->findOrFail($payload['academic_year_id']);
+        $academicYear = $school->academicYears()->findOrFail($payload['academic_year_id']);
         $academicClass = $school->academicClasses()->findOrFail($payload['academic_class_id']);
+        abort_unless($academicClass->academic_year_id === null || (int) $academicClass->academic_year_id === (int) $academicYear->getKey(), 422, 'The class does not belong to the selected academic year.');
         if (isset($payload['academic_section_id'])) {
             $academicClass->sections()->findOrFail($payload['academic_section_id']);
         }
@@ -246,6 +364,22 @@ class AssignmentService
         if (isset($payload['teacher_id'])) {
             $school->users()->where('role', 'teacher')->findOrFail($payload['teacher_id']);
         }
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function assertTeacherCanManageContext(School $school, User $teacher, array $payload): void
+    {
+        $subjectAllocation = SubjectAllocation::query()
+            ->where('school_id', $school->getKey())
+            ->where('academic_class_id', $payload['academic_class_id'])
+            ->where('subject_id', $payload['subject_id'])
+            ->where('teacher_id', $teacher->getKey())
+            ->exists();
+        $classTeacher = isset($payload['academic_section_id']) && $payload['academic_section_id'] !== null
+            ? AcademicSection::query()->where('school_id', $school->getKey())->whereKey($payload['academic_section_id'])->where('academic_class_id', $payload['academic_class_id'])->where('class_teacher_id', $teacher->getKey())->exists()
+            : AcademicSection::query()->where('school_id', $school->getKey())->where('academic_class_id', $payload['academic_class_id'])->where('class_teacher_id', $teacher->getKey())->exists();
+
+        abort_unless($subjectAllocation || $classTeacher, 403, 'You are not assigned to this class or subject.');
     }
 
     /** @return Collection<int, Student>|null */
@@ -290,7 +424,11 @@ class AssignmentService
             }
             $section = $sections->first(fn (AcademicSection $item): bool => (int) $item->academic_class_id === (int) $academicClass->getKey() && $item->name === $student->section);
 
-            return ['class_id' => $academicClass->getKey(), 'section_id' => $section?->getKey()];
+            return [
+                'class_id' => $academicClass->getKey(),
+                'section_id' => $section?->getKey(),
+                'academic_year_id' => $student->academic_year_id,
+            ];
         })->filter();
         if ($contexts->isEmpty()) {
             $query->whereKey(0);
@@ -303,6 +441,15 @@ class AssignmentService
                 $method = $index === 0 ? 'where' : 'orWhere';
                 $assignmentQuery->{$method}(function (Builder $scope) use ($context): void {
                     $scope->where('academic_class_id', $context['class_id'])
+                        ->where(function (Builder $yearScope) use ($context): void {
+                            if ($context['academic_year_id'] === null) {
+                                $yearScope->whereNull('academic_year_id');
+
+                                return;
+                            }
+
+                            $yearScope->where('academic_year_id', $context['academic_year_id']);
+                        })
                         ->where(function (Builder $sectionScope) use ($context): void {
                             $sectionScope->whereNull('academic_section_id');
                             if ($context['section_id'] !== null) {

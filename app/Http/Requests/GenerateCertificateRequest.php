@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Services\PermissionService;
+use App\Support\TenantContext;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -25,6 +26,12 @@ class GenerateCertificateRequest extends FormRequest
     public function rules(): array
     {
         $schoolId = $this->user()?->school_id;
+        if (! $schoolId) {
+            $tenant = app(TenantContext::class)->get();
+            if ($tenant && $tenant->schools()->count() === 1) {
+                $schoolId = $tenant->schools()->value('id');
+            }
+        }
 
         return [
             'student_id' => ['required', 'integer', Rule::exists('students', 'id')->where('school_id', $schoolId)],

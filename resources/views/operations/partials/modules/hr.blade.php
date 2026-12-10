@@ -1,1 +1,7 @@
-<main id="main-content" class="content operations-content operations-content--hr">@include('operations.partials.screen')</main>
+@if ($screen === 'create-employee')
+    @include('operations.partials.modules.hr-create-employee')
+@elseif ($screen === 'departments')
+    @include('operations.partials.modules.hr-departments')
+@else
+    @include('operations.partials.screen')
+@endif

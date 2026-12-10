@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\AssignmentSubmission;
 use App\Models\School;
 use App\Services\AssignmentService;
 use App\Services\EvaluationService;
@@ -12,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AssignmentManagementController extends Controller
 {
@@ -49,6 +51,27 @@ class AssignmentManagementController extends Controller
         return response()->json(['data' => $assignments->findForViewer($this->school($request), $request->user(), $id, $studentId)]);
     }
 
+    public function update(Request $request, int $id, AssignmentService $assignments): JsonResponse
+    {
+        $school = $this->school($request);
+        $assignment = $assignments->update($school, $request->user(), $id, $this->assignmentUpdatePayload($request, $school));
+        $attachments = $assignments->attachFiles($school, $assignment, $request->user(), $this->files($request));
+
+        return response()->json(['data' => $assignment->load('attachments'), 'attachments' => $attachments]);
+    }
+
+    public function destroy(Request $request, int $id, AssignmentService $assignments): JsonResponse
+    {
+        $assignments->delete($this->school($request), $request->user(), $id);
+
+        return response()->json(['message' => 'Assignment deleted.']);
+    }
+
+    public function downloadAttachment(Request $request, int $assignment, int $attachment, AssignmentService $assignments): StreamedResponse
+    {
+        return $assignments->downloadAttachment($this->school($request), $request->user(), $assignment, $attachment);
+    }
+
     public function publish(Request $request, int $id, AssignmentService $assignments): JsonResponse
     {
         return response()->json(['data' => $assignments->publish($this->school($request), $request->user(), $id)]);
@@ -84,6 +107,21 @@ class AssignmentManagementController extends Controller
         return response()->json(['data' => $evaluations->evaluate($this->school($request), $request->user(), $id, $data)]);
     }
 
+    public function evaluateSubmission(Request $request, int $id, EvaluationService $evaluations): JsonResponse
+    {
+        $school = $this->school($request);
+        $submission = AssignmentSubmission::query()->where('school_id', $school->getKey())->with('assignment')->findOrFail($id);
+        $data = $request->validate([
+            'marks' => ['required', 'numeric', 'min:0'],
+            'feedback' => ['nullable', 'string', 'max:10000'],
+            'publish_feedback' => ['sometimes', 'boolean'],
+            'metadata' => ['nullable', 'array'],
+        ]);
+        $data['submission_id'] = $submission->getKey();
+
+        return response()->json(['data' => $evaluations->evaluate($school, $request->user(), $submission->assignment_id, $data)]);
+    }
+
     public function storeAttachments(Request $request, int $id, AssignmentService $assignments): JsonResponse
     {
         $school = $this->school($request);
@@ -115,6 +153,29 @@ class AssignmentManagementController extends Controller
             'allow_late_submissions' => ['sometimes', 'boolean'],
             'late_submission_until' => ['nullable', 'date', 'after:due_at'],
             'max_marks' => ['nullable', 'numeric', 'gt:0'],
+            'attachments' => ['nullable', 'array', 'max:10'],
+            'attachments.*' => ['file', 'mimes:pdf,doc,docx,jpg,jpeg,png,zip', 'extensions:pdf,doc,docx,jpg,jpeg,png,zip', 'max:10240'],
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function assignmentUpdatePayload(Request $request, School $school): array
+    {
+        return $request->validate([
+            'branch_id' => ['sometimes', 'nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->getKey())],
+            'academic_year_id' => ['sometimes', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $school->getKey())],
+            'academic_class_id' => ['sometimes', 'integer', Rule::exists('academic_classes', 'id')->where('school_id', $school->getKey())],
+            'academic_section_id' => ['sometimes', 'nullable', 'integer', Rule::exists('academic_sections', 'id')->where('school_id', $school->getKey())],
+            'subject_id' => ['sometimes', 'integer', Rule::exists('subjects', 'id')->where('school_id', $school->getKey())],
+            'teacher_id' => ['sometimes', 'nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $school->getKey())->where('role', 'teacher')],
+            'title' => ['sometimes', 'string', 'max:200'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            'instructions' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            'assignment_type' => ['sometimes', 'string', 'max:30'],
+            'due_at' => ['sometimes', 'date'],
+            'allow_late_submissions' => ['sometimes', 'boolean'],
+            'late_submission_until' => ['sometimes', 'nullable', 'date'],
+            'max_marks' => ['sometimes', 'nullable', 'numeric', 'gt:0'],
             'attachments' => ['nullable', 'array', 'max:10'],
             'attachments.*' => ['file', 'mimes:pdf,doc,docx,jpg,jpeg,png,zip', 'extensions:pdf,doc,docx,jpg,jpeg,png,zip', 'max:10240'],
         ]);

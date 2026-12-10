@@ -28,6 +28,16 @@
             </div>
         </div>
         @include('school-admin.partials.scripts')
+        <script>
+            window.schoolAdminAcademicData = {{ Js::from([
+                'screen' => $screen,
+                'classes' => $classes,
+                'sections' => $sections,
+                'subjects' => $subjects,
+                'allocations' => $allocations,
+                'calendarEvents' => $calendarEvents,
+            ]) }};
+        </script>
         @include('academic.partials.scripts')
     </body>
 </html>

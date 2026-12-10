@@ -38,7 +38,21 @@ class SchoolManagementController extends Controller
         }
 
         $statusLabels = ['active' => 'Active', 'pending' => 'Pending', 'inactive' => 'Inactive', 'approved' => 'Approved'];
+        $schoolCount = count($schools);
+        $branchCount = count($branchOptions);
+        $recordLabel = $schoolCount === 1 ? 'record' : 'records';
+        $schoolLabel = $schoolCount === 1 ? 'school' : 'schools';
+        $branchLabel = $branchCount === 1 ? 'branch' : 'branches';
 
-        return view('schools.index', compact('schools', 'statusLabels', 'branchOptions'));
+        return view('schools.index', compact(
+            'schools',
+            'statusLabels',
+            'branchOptions',
+            'schoolCount',
+            'branchCount',
+            'recordLabel',
+            'schoolLabel',
+            'branchLabel',
+        ));
     }
 }

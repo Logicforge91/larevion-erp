@@ -77,7 +77,7 @@
             try {
                 await request('/api/v1/exams', 'POST', payload);
                 toast('Examination saved.');
-                window.setTimeout(() => { window.location.href = workspace.dataset.afterCreateUrl || '/school-admin/examinations'; }, 350);
+                window.setTimeout(() => { window.location.href = workspace.dataset.afterCreateUrl || '/workspace/modules/examinations'; }, 350);
             } catch (error) {
                 toast(error.message);
                 setBusy(submit, false);

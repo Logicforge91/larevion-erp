@@ -35,7 +35,7 @@ class SchoolAdminController extends Controller
         $underReview = $school->exists ? $school->admissionApplications()->whereIn('status', ['submitted', 'under_review'])->count() : 0;
         $approved = $school->exists ? $school->admissionApplications()->where('status', 'approved')->count() : 0;
         $academicYear = $school->exists ? $school->academicYears()->where('is_current', true)->value('name') : null;
-        $branches = (int) ($school->branches_count ?? 0);
+        $branches = $school->exists ? $school->branches()->where('is_active', true)->count() : 0;
         $attendanceRate = $attendanceTotal > 0 ? round(($present / $attendanceTotal) * 100, 1) : 0;
         $staffTotal = $school->exists ? $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->count() : 0;
         $staffPresent = $school->exists

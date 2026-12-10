@@ -2,10 +2,10 @@
 
 namespace App\Services\SchoolAdmin;
 
-use App\Models\AttendanceRecord;
 use App\Models\FeeInvoice;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\StudentAttendance;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -17,16 +17,14 @@ class ReportService
         'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports',
     ];
 
-    public function __construct(private readonly Request $request)
-    {
-    }
+    public function __construct(private readonly Request $request) {}
 
     public function summary(School $school, string $category): array
     {
         abort_unless(in_array($category, self::CATEGORIES, true), 404);
         [$from, $to] = $this->dateRange();
         $filters = $this->filters($school);
-        $cacheKey = 'school-report:'.$school->getKey().':'.$category.':'.md5(json_encode([$from->toDateString(), $to->toDateString(), $filters]));
+        $cacheKey = 'tenant:'.$school->tenant_id.':school-report:'.$school->getKey().':'.$category.':'.md5(json_encode([$from->toDateString(), $to->toDateString(), $filters]));
 
         return Cache::remember($cacheKey, now()->addMinutes(5), function () use ($school, $category, $from, $to, $filters): array {
             return match ($category) {
@@ -64,12 +62,14 @@ class ReportService
 
     private function attendanceSummary(School $school, CarbonImmutable $from, CarbonImmutable $to, array $filters): array
     {
-        $query = AttendanceRecord::query()
+        $query = StudentAttendance::query()
             ->where('school_id', $school->getKey())
-            ->whereBetween('attendance_date', [$from->toDateString(), $to->toDateString()]);
+            ->whereHas('session', fn ($sessionQuery) => $sessionQuery
+                ->whereBetween('session_date', [$from->toDateString(), $to->toDateString()])
+                ->where('session_type', 'student'));
 
         $this->applyAttendanceFilters($query, $filters);
-        $totals = $query->selectRaw("COUNT(*) as records, SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) as present, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) as absent, SUM(CASE WHEN status = 'leave' THEN 1 ELSE 0 END) as leave_count")->first();
+        $totals = $query->selectRaw("COUNT(*) as records, SUM(CASE WHEN UPPER(status) IN ('PRESENT', 'LATE') THEN 1 ELSE 0 END) as present, SUM(CASE WHEN UPPER(status) = 'ABSENT' THEN 1 ELSE 0 END) as absent, SUM(CASE WHEN UPPER(status) IN ('ON_LEAVE', 'LEAVE') THEN 1 ELSE 0 END) as leave_count")->first();
         $total = (int) $totals->records;
         $present = (int) $totals->present;
 
@@ -122,14 +122,19 @@ class ReportService
     private function applyStudentFilters($query, array $filters): void
     {
         foreach (['branch_id', 'academic_year_id', 'class_name', 'section'] as $filter) {
-            if ($filters[$filter] !== null) $query->where($filter, $filters[$filter]);
+            if ($filters[$filter] !== null) {
+                $query->where($filter, $filters[$filter]);
+            }
         }
     }
 
     private function applyAttendanceFilters($query, array $filters): void
     {
-        foreach (['branch_id', 'academic_year_id'] as $filter) {
-            if ($filters[$filter] !== null) $query->where($filter, $filters[$filter]);
+        if ($filters['branch_id'] !== null) {
+            $query->where('branch_id', $filters['branch_id']);
+        }
+        if ($filters['academic_year_id'] !== null) {
+            $query->whereHas('student', fn ($studentQuery) => $studentQuery->where('academic_year_id', $filters['academic_year_id']));
         }
         if ($filters['class_name'] !== null || $filters['section'] !== null) {
             $query->whereHas('student', function ($studentQuery) use ($filters): void {
@@ -141,7 +146,9 @@ class ReportService
     private function applyFinanceFilters($query, array $filters): void
     {
         foreach (['branch_id', 'academic_year_id'] as $filter) {
-            if ($filters[$filter] !== null) $query->where($filter, $filters[$filter]);
+            if ($filters[$filter] !== null) {
+                $query->where($filter, $filters[$filter]);
+            }
         }
         if ($filters['class_name'] !== null || $filters['section'] !== null) {
             $query->whereHas('student', function ($studentQuery) use ($filters): void {

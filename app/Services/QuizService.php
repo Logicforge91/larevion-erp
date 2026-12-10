@@ -43,6 +43,36 @@ class QuizService
     public function create(School $school, User $actor, array $payload): Quiz
     {
         $this->authorizeStaff($actor);
+        $bankQuestionIds = collect($payload['question_bank_question_ids'] ?? [])->map(fn (mixed $id): int => (int) $id)->unique()->values();
+        $bankQuestions = Question::query()
+            ->with('options')
+            ->where('school_id', $school->getKey())
+            ->whereIn('id', $bankQuestionIds)
+            ->whereNotNull('question_bank_id')
+            ->whereHas('questionBank', fn (Builder $query): Builder => $query->where('school_id', $school->getKey())->where('status', '!=', 'archived'))
+            ->get();
+
+        if ($bankQuestions->count() !== $bankQuestionIds->count()) {
+            throw ValidationException::withMessages(['question_bank_question_ids' => 'Every selected question must belong to an active question bank in this school.']);
+        }
+        if (empty($payload['questions']) && $bankQuestions->isEmpty()) {
+            throw ValidationException::withMessages(['questions' => 'At least one quiz question is required.']);
+        }
+
+        $questionDefinitions = collect($payload['questions'] ?? []);
+        foreach ($bankQuestions as $bankQuestion) {
+            $questionDefinitions->push([
+                'question_type' => $bankQuestion->question_type,
+                'prompt' => $bankQuestion->prompt,
+                'marks' => $bankQuestion->marks,
+                'evaluation_mode' => $bankQuestion->evaluation_mode,
+                'answer_key' => $bankQuestion->answer_key,
+                'options' => $bankQuestion->options->map(fn ($option): array => [
+                    'option_text' => $option->option_text,
+                    'is_correct' => $option->is_correct,
+                ])->all(),
+            ]);
+        }
         $course = null;
         if (isset($payload['course_id'])) {
             $course = Course::query()->where('school_id', $school->getKey())->findOrFail($payload['course_id']);
@@ -54,7 +84,7 @@ class QuizService
             abort_unless($course && $course->lessons()->whereKey($payload['lesson_id'])->exists(), 422, 'The selected lesson does not belong to the course.');
         }
 
-        $quiz = DB::transaction(function () use ($school, $actor, $payload): Quiz {
+        $quiz = DB::transaction(function () use ($school, $actor, $payload, $questionDefinitions, $bankQuestionIds): Quiz {
             $quiz = Quiz::query()->create([
                 'tenant_id' => $school->tenant_id, 'school_id' => $school->getKey(),
                 'course_id' => $payload['course_id'] ?? null, 'course_module_id' => $payload['course_module_id'] ?? null,
@@ -65,7 +95,7 @@ class QuizService
                 'show_correct_answers' => $payload['show_correct_answers'] ?? false, 'reveal_answers_at' => $payload['reveal_answers_at'] ?? null,
                 'metadata' => $payload['metadata'] ?? null,
             ]);
-            foreach ($payload['questions'] ?? [] as $index => $questionData) {
+            foreach ($questionDefinitions as $index => $questionData) {
                 $question = $quiz->questions()->create([
                     'tenant_id' => $school->tenant_id, 'school_id' => $school->getKey(),
                     'question_type' => $questionData['question_type'] ?? 'single_choice', 'prompt' => $questionData['prompt'],
@@ -79,7 +109,9 @@ class QuizService
                     ]);
                 }
             }
-            $this->auditService->record($school, 'quiz.created', Quiz::class, $quiz->getKey());
+            $this->auditService->record($school, 'quiz.created', Quiz::class, $quiz->getKey(), [
+                'question_bank_question_count' => $bankQuestionIds->count(),
+            ]);
 
             return $quiz;
         });

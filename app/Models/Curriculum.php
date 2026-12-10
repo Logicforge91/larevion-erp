@@ -42,6 +42,6 @@ class Curriculum extends Model
 
     public function topics(): HasMany
     {
-        return $this->hasMany(SyllabusTopic::class);
+        return $this->hasMany(SyllabusTopic::class)->orderBy('sequence')->orderBy('id');
     }
 }
