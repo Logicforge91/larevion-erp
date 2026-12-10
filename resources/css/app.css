@@ -5719,7 +5719,9 @@ body.larevion-home {
     margin: 0 auto;
     padding: 0;
     border-bottom: 1px solid var(--school-line);
-    background: transparent;
+    background: color-mix(in srgb, var(--school-canvas) 96%, transparent);
+    backdrop-filter: blur(16px);
+    isolation: isolate;
 }
 
 .public-school-site--2026 .public-school-brand--2026 { gap: 11px; }
@@ -5731,13 +5733,13 @@ body.larevion-home {
     background: var(--school-secondary);
 }
 
-.public-school-site--2026 .public-school-brand__copy { display: grid; gap: 3px; min-width: 0; }
+.public-school-site--2026 .public-school-brand__copy { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
 .public-school-site--2026 .public-school-brand__copy strong { max-width: 230px; color: var(--school-ink); font-size: 14px; letter-spacing: -.03em; }
-.public-school-site--2026 .public-school-brand__copy small { color: var(--school-muted); font-size: 8px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.public-school-site--2026 .public-school-nav--2026 { gap: 30px; margin-left: auto; }
+.public-school-site--2026 .public-school-brand__copy small { color: var(--school-muted); font-size: 8px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.public-school-site--2026 .public-school-nav--2026 { flex: 0 0 auto; gap: 30px; margin-left: auto; }
 .public-school-site--2026 .public-school-nav--2026 a { color: var(--school-muted); font-size: 10px; transition: color .18s ease; }
 .public-school-site--2026 .public-school-nav--2026 a:hover { color: var(--school-primary); }
-.public-school-site--2026 .public-school-header__actions--2026 { gap: 10px; }
+.public-school-site--2026 .public-school-header__actions--2026 { flex: 0 0 auto; gap: 10px; }
 .public-school-site--2026 .public-school-button { min-height: 43px; padding: 0 16px; border-radius: 10px; font-size: 10px; transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease; }
 .public-school-site--2026 .public-school-button--primary { background: var(--school-primary); box-shadow: 0 9px 20px color-mix(in srgb, var(--school-primary) 20%, transparent); }
 .public-school-site--2026 .public-school-button--primary:hover { background: color-mix(in srgb, var(--school-primary) 84%, #000); box-shadow: 0 13px 25px color-mix(in srgb, var(--school-primary) 28%, transparent); transform: translateY(-2px); }
@@ -5749,18 +5751,18 @@ body.larevion-home {
 .public-school-site--2026 .public-school-hero {
     width: min(100% - 64px, 1280px);
     min-height: 610px;
-    grid-template-columns: minmax(0, .86fr) minmax(480px, 1.14fr);
-    gap: 54px;
+    grid-template-columns: minmax(0, 1fr) minmax(420px, .95fr);
+    gap: 42px;
     margin: 0 auto;
     padding: 60px 0 76px;
     background: transparent;
 }
 
-.public-school-site--2026 .public-school-hero__copy { max-width: 610px; padding: 0; }
+.public-school-site--2026 .public-school-hero__copy { min-width: 0; max-width: 610px; padding: 0; }
 .public-school-site--2026 .public-school-eyebrow--2026 { color: var(--school-primary); font-size: 9px; letter-spacing: .14em; }
 .public-school-site--2026 .public-school-eyebrow--2026 > i { width: 7px; height: 7px; border-radius: 50%; background: #63d8c1; box-shadow: 0 0 0 5px rgba(99,216,193,.13); }
 .public-school-site--2026 .public-school-eyebrow--light { color: #83eed8; }
-.public-school-site--2026 .public-school-hero h1 { max-width: 650px; margin: 21px 0 20px; color: var(--school-ink); font-size: clamp(47px, 5.2vw, 76px); font-weight: 800; letter-spacing: -.082em; line-height: .98; }
+.public-school-site--2026 .public-school-hero h1 { max-width: 650px; margin: 21px 0 20px; color: var(--school-ink); font-size: clamp(45px, 4.7vw, 70px); font-weight: 800; letter-spacing: -.082em; line-height: .98; text-wrap: balance; }
 .public-school-site--2026 .public-school-hero h1 em,
 .public-school-site--2026 h2 em { color: var(--school-primary); font-style: normal; }
 .public-school-site--2026 .public-school-hero p { max-width: 500px; color: var(--school-muted); font-size: 14px; line-height: 1.8; }
@@ -5893,4 +5895,52 @@ body.larevion-home {
     .public-school-site--2026 .public-school-button:hover {
         transform: none;
     }
+}
+
+/* Parent admissions */
+.parent-application-intro { margin-bottom: 15px; }
+.parent-application-intro .portal-panel-heading p { max-width: 700px; margin: 7px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.parent-application-context { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--canvas); }
+.parent-application-context > span:last-child { display: grid; gap: 3px; }
+.parent-application-context small, .parent-application-context em { color: var(--muted); font-size: 8px; font-style: normal; }
+.parent-application-context strong { color: var(--ink); font-size: 10px; }
+.parent-application-form { gap: 0; margin-bottom: 15px; }
+.parent-application-section { min-width: 0; margin: 0; padding: 20px 0; border: 0; border-top: 1px solid var(--line); }
+.parent-application-section:first-of-type { padding-top: 0; border-top: 0; }
+.parent-application-section legend { display: grid; gap: 5px; width: 100%; margin-bottom: 15px; padding: 0; }
+.parent-application-section legend strong { color: var(--ink); font-size: 13px; }
+.parent-application-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.parent-application-field { display: grid; align-content: start; gap: 6px; }
+.parent-application-field--wide { grid-column: 1 / -1; }
+.parent-application-field > span { color: var(--ink-soft); font-size: 9px; font-weight: 700; }
+.parent-application-field > span em { color: var(--muted); font-size: 8px; font-style: normal; font-weight: 500; }
+.parent-application-field > span sup { color: var(--danger); font-size: 10px; }
+.parent-application-field input, .parent-application-field select, .parent-application-field textarea { width: 100%; }
+.parent-application-field input[type='file'] { min-height: 42px; padding-top: 11px; font-size: 9px; }
+.parent-application-field textarea { min-height: 86px; padding-top: 9px; resize: vertical; }
+.parent-application-help, .parent-application-error { font-size: 8px; }
+.parent-application-help { color: var(--muted); }
+.parent-application-error { color: var(--danger); }
+.parent-application-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 17px; border-top: 1px solid var(--line); }
+.parent-application-card { padding: 17px 0; border-top: 1px solid var(--line); }
+.parent-application-card:first-of-type { padding-top: 0; border-top: 0; }
+.parent-application-card__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 13px; }
+.parent-application-card__heading > span { display: grid; gap: 4px; }
+.parent-application-card__heading small { color: var(--brand-primary); font-size: 8px; font-weight: 800; }
+.parent-application-card__heading strong { color: var(--ink); font-size: 12px; }
+.parent-application-card__heading em { color: var(--muted); font-size: 8px; font-style: normal; }
+.parent-application-timeline { display: grid; gap: 0; margin-top: 17px; padding-left: 4px; }
+.parent-application-timeline > div { position: relative; display: grid; grid-template-columns: 25px minmax(0, 1fr); gap: 9px; min-height: 55px; }
+.parent-application-timeline > div:not(:last-child)::before { position: absolute; top: 23px; left: 11px; width: 1px; height: calc(100% - 13px); background: var(--line); content: ''; }
+.parent-application-timeline__marker { position: relative; z-index: 1; display: grid; width: 23px; height: 23px; place-items: center; color: var(--success); border: 1px solid color-mix(in srgb, var(--success) 28%, var(--line)); border-radius: 50%; background: var(--surface); }
+.parent-application-timeline > div > span:last-child { display: grid; align-content: start; gap: 3px; }
+.parent-application-timeline strong { color: var(--ink); font-size: 9px; }
+.parent-application-timeline small { color: var(--muted); font-size: 8px; }
+.parent-application-timeline p { margin: 3px 0 0; color: var(--ink-soft); font-size: 8px; line-height: 1.45; }
+@media (max-width: 640px) {
+    .parent-application-grid { grid-template-columns: 1fr; }
+    .parent-application-field--wide { grid-column: auto; }
+    .parent-application-card__heading { align-items: flex-start; flex-direction: column; }
+    .parent-application-actions { align-items: stretch; flex-direction: column-reverse; }
+    .parent-application-actions > * { justify-content: center; }
 }

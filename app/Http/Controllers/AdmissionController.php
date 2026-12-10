@@ -371,7 +371,7 @@ class AdmissionController extends Controller
 
     private function application(School $school, string $number): array
     {
-        $record = $school->exists ? $school->admissionApplications()->where('application_number', $number)->first() : null;
+        $record = $school->exists ? $school->admissionApplications()->with('statusHistory')->where('application_number', $number)->first() : null;
 
         if (! $record) {
             return [
@@ -387,10 +387,10 @@ class AdmissionController extends Controller
             'number' => $record->application_number,
             'name' => trim($record->first_name.' '.($record->last_name ?? '')),
             'initials' => $this->initials($record->first_name.' '.($record->last_name ?? '')),
-            'class' => $record->class_name ?: '—', 'section' => data_get($record->metadata, 'section', '—'),
+            'class' => $record->class_name ?: '—', 'section' => data_get($record->form_data, 'section', data_get($record->metadata, 'section', '—')),
             'date_of_birth' => $record->date_of_birth?->format('d F Y') ?: '—', 'gender' => $record->gender ?: '—',
-            'admission_date' => data_get($record->metadata, 'admission_date', '—'), 'guardian' => $record->guardian_name ?: '—',
-            'relationship' => data_get($record->metadata, 'guardian_relationship', 'Guardian'), 'phone' => $record->guardian_phone ?: '—',
+            'admission_date' => data_get($record->form_data, 'admission_date', data_get($record->metadata, 'admission_date', '—')), 'guardian' => $record->guardian_name ?: '—',
+            'relationship' => data_get($record->form_data, 'relationship', data_get($record->metadata, 'guardian_relationship', 'Guardian')), 'phone' => $record->guardian_phone ?: '—',
             'email' => $record->guardian_email ?: '—', 'payment' => ucfirst($record->payment_status),
             'payment_method' => data_get($record->metadata, 'payment_method', 'Not recorded'),
             'payment_reference' => data_get($record->metadata, 'payment_reference', 'Not recorded'),
@@ -402,10 +402,46 @@ class AdmissionController extends Controller
                 'label' => $document['label'] ?? $document['name'] ?? 'Document',
                 'status' => $document['status'] ?? 'Received', 'tone' => 'information',
             ])->all(),
-            'timeline' => collect(data_get($record->metadata, 'timeline', []))->map(fn ($item): array => [
-                'date' => $item['date'] ?? '—', 'title' => $item['title'] ?? 'Application update', 'copy' => $item['copy'] ?? '',
-            ])->all(),
+            'timeline' => $this->applicationTimeline($record),
         ];
+    }
+
+    /**
+     * @return array<int, array{date: string, title: string, copy: string}>
+     */
+    private function applicationTimeline(AdmissionApplication $application): array
+    {
+        if ($application->statusHistory->isEmpty()) {
+            return collect(data_get($application->metadata, 'timeline', []))->map(fn (array $event): array => [
+                'date' => $event['date'] ?? '—',
+                'title' => $event['title'] ?? 'Application update',
+                'copy' => $event['copy'] ?? '',
+            ])->all();
+        }
+
+        return $application->statusHistory
+            ->sortBy('created_at')
+            ->map(fn ($event): array => [
+                'date' => $event->created_at?->format('d M Y H:i') ?: '—',
+                'title' => $this->applicationTimelineTitle($event->to_status),
+                'copy' => $event->note ?: 'Status updated to '.ucfirst(str_replace('_', ' ', $event->to_status)).'.',
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function applicationTimelineTitle(?string $status): string
+    {
+        return match ($status) {
+            'draft' => 'Application draft created',
+            'submitted' => 'Application submitted',
+            'under_review' => 'Application under review',
+            'approved' => 'Application approved',
+            'waitlisted' => 'Application waitlisted',
+            'rejected' => 'Application rejected',
+            'cancelled' => 'Application cancelled',
+            default => 'Application status updated',
+        };
     }
 
     private function initials(string $name): string

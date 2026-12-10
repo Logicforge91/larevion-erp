@@ -24,7 +24,7 @@
             <div class="portal-overlay" id="portalOverlay"></div>
             <div class="portal-main-panel">
                 @include('portal.partials.header')
-                @if (in_array($role, ['parent', 'student'], true) && ! $selectedStudentId)
+                @if (in_array($role, ['parent', 'student'], true) && ! $selectedStudentId && ! ($role === 'parent' && $screen === 'applications'))
                     <main class="portal-content" id="portal-main-content" tabindex="-1">
                         <section class="portal-empty-state" role="status">
                             <strong>{{ $role === 'parent' ? 'No linked student is available' : 'Student record is not linked' }}</strong>
