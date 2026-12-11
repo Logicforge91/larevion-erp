@@ -4,24 +4,8 @@
         <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#4F46E5">
         <title>{{ $page['title'] }} — {{ config('app.name', 'Larevion') }}</title>
         <script>(() => { try { document.documentElement.dataset.theme = localStorage.getItem('larevion-theme') || 'light'; } catch (error) { document.documentElement.dataset.theme = 'light'; } })();</script>
-        @php
-            $viteManifestPath = public_path('build/manifest.json');
-            $sourceStylesheets = [resource_path('css/app.css'), resource_path('css/erp-identity.css')];
-            $hasCurrentViteBuild = file_exists($viteManifestPath);
-
-            if ($hasCurrentViteBuild) {
-                foreach ($sourceStylesheets as $sourceStylesheet) {
-                    if (! file_exists($sourceStylesheet) || filemtime($viteManifestPath) < filemtime($sourceStylesheet)) {
-                        $hasCurrentViteBuild = false;
-                        break;
-                    }
-                }
-            }
-        @endphp
-        @if ($hasCurrentViteBuild || file_exists(public_path('hot')))
-            @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/js/app.js'])
-        @else
-            <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}</style>
+        @if ($hasViteAssets)
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
     </head>
     <body class="management-page super-admin-portal super-admin-module-page">

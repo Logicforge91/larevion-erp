@@ -42,6 +42,16 @@ class AuthController extends Controller
             ? null
             : (app(TenantContext::class)->id() ?? $request->user()->school?->tenant_id);
 
+        abort_unless($tenantId, 422, 'Select an active school workspace before inviting this role.');
+        abort_unless(
+            Tenant::withoutGlobalScope(TenantScope::class)
+                ->whereKey($tenantId)
+                ->where('status', 'active')
+                ->exists(),
+            423,
+            'This school workspace is not active.',
+        );
+
         return response()->json(['data' => ['invitation_token' => $invitations->invite($data['email'], $data['role'], $tenantId, $request->user()->id)]], 201);
     }
 

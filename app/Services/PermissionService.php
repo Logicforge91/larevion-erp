@@ -66,7 +66,12 @@ class PermissionService
         if (! $classId && $className && $schoolId) {
             $classId = DB::table('academic_classes')->where('school_id', $schoolId)->where('name', $className)->value('id');
         }
-        $scopeValues = ['branch' => $branchId, 'class' => $classId, 'resource' => $resource->getKey()];
+        $scopeValues = [
+            'school' => $schoolId ?? $user->school_id,
+            'branch' => $branchId,
+            'class' => $classId,
+            'resource' => $resource->getKey(),
+        ];
         $ownerId = $resource->getAttribute('user_id') ?? $resource->getAttribute('created_by') ?? $resource->getAttribute('owner_id');
         foreach ($this->grantingRoleIds($user, $permission, (int) $tenantId) as $roleId) {
             $scopes = DB::table('role_scopes')->where('role_id', $roleId)->get(['scope_type', 'scope_id']);
@@ -137,7 +142,7 @@ class PermissionService
         if ($user->role === 'super_admin' || $this->allows($user, $permission)) {
             return true;
         }
-        foreach (['branch', 'class', 'resource'] as $scopeType) {
+        foreach (['school', 'branch', 'class', 'resource'] as $scopeType) {
             $ids = $this->scopeIds($user, $permission, $scopeType);
             if ($ids === null || $ids !== []) {
                 return true;
@@ -193,6 +198,10 @@ class PermissionService
             if ($scopes->isEmpty()) {
                 return true;
             }
+            if ($scopeType === null && $scopes->contains(fn (object $scope): bool => $scope->scope_type === 'school'
+                && ($scope->scope_id === null || ($user->school_id !== null && (int) $scope->scope_id === (int) $user->school_id)))) {
+                return true;
+            }
             if ($scopeType !== null && $scopes->contains(fn (object $scope): bool => $scope->scope_type === $scopeType && ($scope->scope_id === null || (int) $scope->scope_id === $scopeId))) {
                 return true;
             }
@@ -241,6 +250,10 @@ class PermissionService
                 return null;
             }
             $matchingScopes = $scopes->where('scope_type', $scopeType);
+            if ($scopeType === 'school') {
+                $matchingScopes = $matchingScopes->filter(fn (object $scope): bool => $scope->scope_id === null
+                    || ($user->school_id !== null && (int) $scope->scope_id === (int) $user->school_id));
+            }
             if ($matchingScopes->isEmpty()) {
                 continue;
             }
@@ -250,7 +263,7 @@ class PermissionService
             array_push($allowedIds, ...$matchingScopes->pluck('scope_id')->map(fn ($id): int => (int) $id)->all());
         }
 
-        return $allowedIds === [] ? null : array_values(array_unique($allowedIds));
+        return $allowedIds === [] ? [] : array_values(array_unique($allowedIds));
     }
 
     private function hasPermissionGrant(User $user, string $permission, int $tenantId): bool
