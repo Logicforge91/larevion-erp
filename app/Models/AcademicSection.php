@@ -26,6 +26,11 @@ class AcademicSection extends Model
         return $this->belongsTo(AcademicClass::class);
     }
 
+    public function classTeacher(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'class_teacher_id');
+    }
+
     public function timetableEntries(): HasMany
     {
         return $this->hasMany(TimetableEntry::class, 'section_id');

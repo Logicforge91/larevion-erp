@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Repositories\TenantRepository;
 use App\Services\TenantProvisioningService;
@@ -45,7 +46,10 @@ class TenantController extends Controller
         ]);
         $tenant = $provisioning->register($data, $request->user());
 
-        return response()->json(['data' => $tenant->load(['domains', 'schools'])], 201);
+        return response()->json(['data' => $tenant->load([
+            'domains' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+            'schools',
+        ])], 201);
     }
 
     public function show(Tenant $tenant, TenantRepository $tenants): JsonResponse
@@ -74,8 +78,11 @@ class TenantController extends Controller
         $updatedTenant = $service->update($tenant, $data);
 
         return response()->json([
-            'data' => $updatedTenant->load(['domains', 'features']),
-            'verification_challenges' => $updatedTenant->domains()->whereNull('verified_at')->whereNotNull('verification_token')->get(['id', 'domain', 'verification_token']),
+            'data' => $updatedTenant->load([
+                'domains' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+                'features' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+            ]),
+            'verification_challenges' => $updatedTenant->domains()->withoutGlobalScope(TenantScope::class)->whereNull('verified_at')->whereNotNull('verification_token')->get(['id', 'domain', 'verification_token']),
         ]);
     }
 

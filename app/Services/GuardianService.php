@@ -15,6 +15,7 @@ class GuardianService
     {
         return DB::transaction(function () use ($school, $student, $data): StudentGuardian {
             $student = $school->students()->lockForUpdate()->findOrFail($student->id);
+            abort_unless(! ($data['authorized_for_portal'] ?? false) || ! empty($data['user_id']), 422, 'A guardian must have a verified school user account before portal access is enabled.');
             $guardian = null;
             if (! empty($data['user_id'])) {
                 $user = $school->users()->findOrFail($data['user_id']);

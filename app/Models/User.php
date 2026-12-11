@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'username', 'password', 'school_id', 'role', 'is_active', 'last_login_at'])]
+#[Fillable(['name', 'email', 'username', 'password', 'school_id', 'department_id', 'role', 'is_active', 'last_login_at'])]
 #[ScopedBy([TenantScope::class])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
@@ -44,6 +44,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);
+    }
+
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class);
     }
 
     public function vendor(): HasOne
@@ -79,6 +84,36 @@ class User extends Authenticatable implements MustVerifyEmail
     public function teacherAvailabilities(): HasMany
     {
         return $this->hasMany(TeacherAvailability::class, 'teacher_id');
+    }
+
+    public function teacherProfile(): HasOne
+    {
+        return $this->hasOne(TeacherProfile::class, 'teacher_id');
+    }
+
+    public function teacherQualifications(): HasMany
+    {
+        return $this->hasMany(TeacherQualification::class, 'teacher_id');
+    }
+
+    public function employmentRecords(): HasMany
+    {
+        return $this->hasMany(TeacherEmploymentRecord::class, 'teacher_id');
+    }
+
+    public function subjectAllocations(): HasMany
+    {
+        return $this->hasMany(SubjectAllocation::class, 'teacher_id');
+    }
+
+    public function lessonPlans(): HasMany
+    {
+        return $this->hasMany(LessonPlan::class, 'teacher_id');
+    }
+
+    public function studyMaterials(): HasMany
+    {
+        return $this->hasMany(StudyMaterial::class, 'teacher_id');
     }
 
     public function assignedSubstitutions(): HasMany

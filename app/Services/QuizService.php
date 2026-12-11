@@ -27,8 +27,9 @@ class QuizService
     public function paginateForViewer(School $school, User $viewer, array $filters): LengthAwarePaginator
     {
         $query = Quiz::query()->where('school_id', $school->getKey())->with('course:id,title,code')->withCount('questions');
-        if (in_array($viewer->role, ['student', 'parent'], true)) {
+        if ($this->isLearner($viewer)) {
             $query->where('status', 'published');
+            $this->scopeToAccessibleCourses($query, $school, $viewer);
         } else {
             $query->when($filters['status'] ?? null, fn (Builder $builder, string $status): Builder => $builder->where('status', $status));
         }
@@ -39,10 +40,51 @@ class QuizService
             ->orderByDesc('published_at')->orderByDesc('id')->paginate($filters['per_page'] ?? 25);
     }
 
+    public function findForViewer(School $school, User $viewer, int $quizId): Quiz
+    {
+        $query = Quiz::query()->where('school_id', $school->getKey())->with('course:id,title,code');
+        if ($this->isLearner($viewer)) {
+            $query->where('status', 'published');
+            $this->scopeToAccessibleCourses($query, $school, $viewer);
+        }
+
+        return $query->findOrFail($quizId);
+    }
+
     /** @param array<string, mixed> $payload */
     public function create(School $school, User $actor, array $payload): Quiz
     {
         $this->authorizeStaff($actor);
+        $bankQuestionIds = collect($payload['question_bank_question_ids'] ?? [])->map(fn (mixed $id): int => (int) $id)->unique()->values();
+        $bankQuestions = Question::query()
+            ->with('options')
+            ->where('school_id', $school->getKey())
+            ->whereIn('id', $bankQuestionIds)
+            ->whereNotNull('question_bank_id')
+            ->whereHas('questionBank', fn (Builder $query): Builder => $query->where('school_id', $school->getKey())->where('status', '!=', 'archived'))
+            ->get();
+
+        if ($bankQuestions->count() !== $bankQuestionIds->count()) {
+            throw ValidationException::withMessages(['question_bank_question_ids' => 'Every selected question must belong to an active question bank in this school.']);
+        }
+        if (empty($payload['questions']) && $bankQuestions->isEmpty()) {
+            throw ValidationException::withMessages(['questions' => 'At least one quiz question is required.']);
+        }
+
+        $questionDefinitions = collect($payload['questions'] ?? []);
+        foreach ($bankQuestions as $bankQuestion) {
+            $questionDefinitions->push([
+                'question_type' => $bankQuestion->question_type,
+                'prompt' => $bankQuestion->prompt,
+                'marks' => $bankQuestion->marks,
+                'evaluation_mode' => $bankQuestion->evaluation_mode,
+                'answer_key' => $bankQuestion->answer_key,
+                'options' => $bankQuestion->options->map(fn ($option): array => [
+                    'option_text' => $option->option_text,
+                    'is_correct' => $option->is_correct,
+                ])->all(),
+            ]);
+        }
         $course = null;
         if (isset($payload['course_id'])) {
             $course = Course::query()->where('school_id', $school->getKey())->findOrFail($payload['course_id']);
@@ -54,7 +96,7 @@ class QuizService
             abort_unless($course && $course->lessons()->whereKey($payload['lesson_id'])->exists(), 422, 'The selected lesson does not belong to the course.');
         }
 
-        $quiz = DB::transaction(function () use ($school, $actor, $payload): Quiz {
+        $quiz = DB::transaction(function () use ($school, $actor, $payload, $questionDefinitions, $bankQuestionIds): Quiz {
             $quiz = Quiz::query()->create([
                 'tenant_id' => $school->tenant_id, 'school_id' => $school->getKey(),
                 'course_id' => $payload['course_id'] ?? null, 'course_module_id' => $payload['course_module_id'] ?? null,
@@ -65,7 +107,7 @@ class QuizService
                 'show_correct_answers' => $payload['show_correct_answers'] ?? false, 'reveal_answers_at' => $payload['reveal_answers_at'] ?? null,
                 'metadata' => $payload['metadata'] ?? null,
             ]);
-            foreach ($payload['questions'] ?? [] as $index => $questionData) {
+            foreach ($questionDefinitions as $index => $questionData) {
                 $question = $quiz->questions()->create([
                     'tenant_id' => $school->tenant_id, 'school_id' => $school->getKey(),
                     'question_type' => $questionData['question_type'] ?? 'single_choice', 'prompt' => $questionData['prompt'],
@@ -79,7 +121,9 @@ class QuizService
                     ]);
                 }
             }
-            $this->auditService->record($school, 'quiz.created', Quiz::class, $quiz->getKey());
+            $this->auditService->record($school, 'quiz.created', Quiz::class, $quiz->getKey(), [
+                'question_bank_question_count' => $bankQuestionIds->count(),
+            ]);
 
             return $quiz;
         });
@@ -111,10 +155,9 @@ class QuizService
     public function startAttempt(School $school, User $actor, int $quizId): QuizAttempt
     {
         $student = $this->courseService->studentForActor($school, $actor);
-        $quiz = Quiz::query()->where('school_id', $school->getKey())->findOrFail($quizId);
-        abort_unless($quiz->status === 'published', 409, 'Only published quizzes can be attempted.');
+        $quiz = $this->findForViewer($school, $actor, $quizId);
         if ($quiz->course_id) {
-            $course = Course::query()->findOrFail($quiz->course_id);
+            $course = Course::query()->where('school_id', $school->getKey())->findOrFail($quiz->course_id);
             $this->courseService->ensureEnrolled($school, $course, $student);
         }
         $existing = $quiz->attempts()->where('student_id', $student->getKey())->where('status', 'in_progress')->latest('id')->first();
@@ -220,7 +263,7 @@ class QuizService
     /** @return array<int, array<string, mixed>> */
     public function attemptsForViewer(School $school, User $viewer, int $quizId): array
     {
-        $quiz = Quiz::query()->where('school_id', $school->getKey())->findOrFail($quizId);
+        $quiz = $this->findForViewer($school, $viewer, $quizId);
         $query = QuizAttempt::query()->where('quiz_id', $quiz->getKey())->with(['quiz.questions.options', 'answers.question', 'answers.selectedOption']);
         if ($viewer->role === 'student') {
             $student = $this->courseService->studentForActor($school, $viewer);
@@ -287,8 +330,11 @@ class QuizService
 
     private function canRevealAnswers(Quiz $quiz, User $viewer, ?QuizAttempt $attempt): bool
     {
-        if (in_array($viewer->role, ['super_admin', 'school_admin', 'principal', 'teacher'], true)) {
+        if (in_array($viewer->role, ['super_admin', 'school_admin', 'principal'], true)) {
             return true;
+        }
+        if ($viewer->role === 'teacher') {
+            return (int) $quiz->created_by === (int) $viewer->getKey();
         }
         if ($viewer->role !== 'student' || ! $attempt || ! in_array($attempt->status, ['submitted', 'evaluated'], true) || ! $quiz->show_correct_answers) {
             return false;
@@ -298,6 +344,29 @@ class QuizService
         }
 
         return $quiz->evaluation_policy !== 'manual' || $attempt->status === 'evaluated';
+    }
+
+    private function isLearner(User $viewer): bool
+    {
+        return in_array($viewer->role, ['student', 'parent'], true);
+    }
+
+    private function scopeToAccessibleCourses(Builder $query, School $school, User $viewer): void
+    {
+        $studentIds = $this->courseService->studentIdsForViewer($school, $viewer);
+        if ($studentIds === []) {
+            $query->whereKey(0);
+
+            return;
+        }
+
+        $query->whereNotNull('course_id')->whereHas('course', function (Builder $courseQuery) use ($studentIds): void {
+            $courseQuery
+                ->where('status', 'published')
+                ->whereHas('enrollments', fn (Builder $enrollmentQuery): Builder => $enrollmentQuery
+                    ->whereIn('student_id', $studentIds)
+                    ->whereIn('status', ['active', 'completed']));
+        });
     }
 
     /** @param array<string, mixed> $answerData @return array<int, int> */

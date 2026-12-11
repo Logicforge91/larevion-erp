@@ -16,7 +16,7 @@ class Question extends Model
     /** @use HasFactory<QuestionFactory> */
     use HasFactory;
 
-    protected $fillable = ['tenant_id', 'school_id', 'quiz_id', 'question_type', 'prompt', 'marks', 'sort_order', 'evaluation_mode', 'answer_key'];
+    protected $fillable = ['tenant_id', 'school_id', 'quiz_id', 'question_bank_id', 'question_type', 'prompt', 'marks', 'sort_order', 'evaluation_mode', 'answer_key'];
 
     protected $hidden = ['answer_key'];
 
@@ -28,6 +28,11 @@ class Question extends Model
     public function quiz(): BelongsTo
     {
         return $this->belongsTo(Quiz::class);
+    }
+
+    public function questionBank(): BelongsTo
+    {
+        return $this->belongsTo(QuestionBank::class);
     }
 
     public function options(): HasMany

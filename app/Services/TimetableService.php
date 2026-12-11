@@ -164,6 +164,7 @@ class TimetableService
             $classIds = array_values(array_unique(array_map('intval', $classIds)));
             $classes = $school->academicClasses()
                 ->where('academic_year_id', $year->id)
+                ->where('is_active', true)
                 ->whereIn('id', $classIds)
                 ->with(['sections', 'subjectAllocations'])
                 ->orderBy('id')
@@ -311,10 +312,10 @@ class TimetableService
     private function validateReferences(Timetable $timetable, array $data): void
     {
         $schoolId = $timetable->school_id;
-        abort_unless(AcademicClass::query()->where('school_id', $schoolId)->whereKey($data['academic_class_id'])->where('academic_year_id', $timetable->academic_year_id)->exists(), 422, 'Class is outside the timetable school or academic year.');
+        abort_unless(AcademicClass::query()->where('school_id', $schoolId)->whereKey($data['academic_class_id'])->where('academic_year_id', $timetable->academic_year_id)->where('is_active', true)->exists(), 422, 'Class is outside the timetable school or academic year.');
         abort_unless($this->scopedQuery(Period::query(), $timetable->branch_id)->where('school_id', $schoolId)->whereKey($data['period_id'])->where('is_active', true)->where('is_break', false)->exists(), 422, 'Period is invalid or inactive.');
-        abort_unless(User::query()->where('school_id', $schoolId)->whereKey($data['teacher_id'])->where('role', 'teacher')->exists(), 422, 'Teacher is invalid for this school.');
-        abort_unless(Subject::query()->where('school_id', $schoolId)->whereKey($data['subject_id'])->exists(), 422, 'Subject is invalid for this school.');
+        abort_unless(User::query()->where('school_id', $schoolId)->whereKey($data['teacher_id'])->where('role', 'teacher')->where('is_active', true)->exists(), 422, 'Teacher is invalid for this school.');
+        abort_unless(Subject::query()->where('school_id', $schoolId)->whereKey($data['subject_id'])->where('is_active', true)->exists(), 422, 'Subject is invalid for this school.');
         abort_unless(DB::table('subject_allocations')->where('school_id', $schoolId)->where('academic_class_id', $data['academic_class_id'])->where('subject_id', $data['subject_id'])->where('teacher_id', $data['teacher_id'])->exists(), 422, 'Teacher must be allocated to the selected class subject.');
         if ($data['classroom_id'] ?? null) {
             abort_unless($this->scopedQuery(Classroom::query(), $timetable->branch_id)->where('school_id', $schoolId)->whereKey($data['classroom_id'])->where('is_active', true)->exists(), 422, 'Classroom is invalid for this school.');

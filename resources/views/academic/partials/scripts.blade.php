@@ -10,6 +10,7 @@
         };
 
         const request = async (path, method = 'GET', payload = null) => {
+            const apiToken = document.querySelector('meta[name="api-token"]')?.content;
             const response = await fetch(path, {
                 method,
                 credentials: 'same-origin',
@@ -17,6 +18,7 @@
                     'Accept': 'application/json',
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                    ...(apiToken ? { 'Authorization': `Bearer ${apiToken}` } : {}),
                 },
                 body: payload ? JSON.stringify(payload) : undefined,
             });
@@ -29,6 +31,123 @@
         };
 
         document.querySelectorAll('[data-academic-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.academicToast)));
+
+        const academicData = window.schoolAdminAcademicData || {};
+        const rowIndex = (button) => {
+            const row = button.closest('tr[data-academic-row]');
+            if (!row) return -1;
+            return [...row.parentElement.querySelectorAll('tr[data-academic-row]')].indexOf(row);
+        };
+        const eventIndex = (button) => {
+            const item = button.closest('.academic-event-list > div');
+            if (!item) return -1;
+            return [...item.parentElement.querySelectorAll(':scope > div')].indexOf(item);
+        };
+        const editAcademicRecord = async (button, path, payload, message) => {
+            button.disabled = true;
+            try {
+                await request(path, 'PATCH', payload);
+                toast(message);
+                window.setTimeout(() => window.location.reload(), 450);
+            } catch (error) {
+                toast(error.message);
+                button.disabled = false;
+            }
+        };
+        const addAcademicDelete = (selector, records, path, label) => {
+            document.querySelectorAll(selector).forEach((row, index) => {
+                const record = records?.[index];
+                if (!record?.id || row.querySelector('[data-academic-delete]')) return;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'academic-row-action academic-row-action--danger';
+                button.dataset.academicDelete = 'true';
+                button.textContent = 'Delete';
+                button.addEventListener('click', async () => {
+                    if (!window.confirm(`Delete this ${label}? This cannot be undone.`)) return;
+                    try {
+                        await request(`${path}/${record.id}`, 'DELETE');
+                        window.location.reload();
+                    } catch (error) {
+                        toast(error.message);
+                    }
+                });
+                const actions = row.querySelector('.academic-row-actions');
+                if (actions) actions.append(button);
+                else row.querySelector('td:last-child')?.append(button);
+            });
+        };
+
+        document.querySelectorAll('[data-academic-toast="Class editing enabled"]').forEach((button) => button.addEventListener('click', () => {
+            const record = academicData.classes?.[rowIndex(button)];
+            if (!record) return;
+            const name = window.prompt('Class name', record.name);
+            if (name === null) return;
+            const code = window.prompt('Class code', record.code);
+            if (code === null) return;
+            const capacity = window.prompt('Student capacity', record.capacity);
+            if (capacity === null) return;
+            editAcademicRecord(button, `/api/v1/classes/${record.id}`, { name, code, capacity: Number(capacity) }, 'Class updated.');
+        }));
+        document.querySelectorAll('[data-academic-toast="Subject editing enabled"]').forEach((button) => button.addEventListener('click', () => {
+            const record = academicData.subjects?.[rowIndex(button)];
+            if (!record) return;
+            const name = window.prompt('Subject name', record.name);
+            if (name === null) return;
+            const code = window.prompt('Subject code', record.code);
+            if (code === null) return;
+            const maximumMarks = window.prompt('Maximum marks', record.marks);
+            if (maximumMarks === null) return;
+            editAcademicRecord(button, `/api/v1/subjects/${record.id}`, { name, code, maximum_marks: Number(maximumMarks) }, 'Subject updated.');
+        }));
+        document.querySelectorAll('[data-academic-toast="Section options opened"]').forEach((button) => button.addEventListener('click', () => {
+            const record = academicData.sections?.[rowIndex(button)];
+            if (!record) return;
+            const name = window.prompt('Section name', record.name);
+            if (name === null) return;
+            const room = window.prompt('Room', record.room === 'Not assigned' ? '' : record.room);
+            if (room === null) return;
+            const capacity = window.prompt('Section capacity', record.capacity);
+            if (capacity === null) return;
+            editAcademicRecord(button, `/api/v1/sections/${record.id}`, { name, room, capacity: Number(capacity) }, 'Section updated.');
+        }));
+        document.querySelectorAll('[data-academic-toast="Allocation editing enabled"]').forEach((button) => button.addEventListener('click', () => {
+            const record = academicData.allocations?.[rowIndex(button)];
+            if (!record) return;
+            const periods = window.prompt('Periods per week', record.periods.replace(/[^0-9]/g, ''));
+            if (periods === null) return;
+            editAcademicRecord(button, `/api/v1/teacher-allocations/${record.id}`, { periods_per_week: Number(periods) }, 'Allocation updated.');
+        }));
+        document.querySelectorAll('[data-academic-toast="Event options opened"]').forEach((button) => button.addEventListener('click', () => {
+            const record = academicData.calendarEvents?.[eventIndex(button)];
+            if (!record) return;
+            const name = window.prompt('Event name', record.title);
+            if (name === null) return;
+            editAcademicRecord(button, `/api/v1/holidays/${record.id}`, { name }, 'Calendar event updated.');
+        }));
+        if (academicData.screen === 'classes') addAcademicDelete('table[data-academic-table] tbody tr[data-academic-row]', academicData.classes, '/api/v1/classes', 'class');
+        if (academicData.screen === 'sections') addAcademicDelete('table[data-academic-table] tbody tr[data-academic-row]', academicData.sections, '/api/v1/sections', 'section');
+        if (academicData.screen === 'subjects') addAcademicDelete('table[data-academic-table] tbody tr[data-academic-row]', academicData.subjects, '/api/v1/subjects', 'subject');
+        if (academicData.screen === 'allocation') addAcademicDelete('table[data-academic-table] tbody tr[data-academic-row]', academicData.allocations, '/api/v1/teacher-allocations', 'allocation');
+
+        document.querySelectorAll('.academic-event-list > div:not(.listing-empty)').forEach((item, index) => {
+            const record = academicData.calendarEvents?.[index];
+            if (!record?.id) return;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'academic-row-action academic-row-action--danger';
+            button.textContent = 'Delete';
+            button.addEventListener('click', async () => {
+                if (!window.confirm('Delete this calendar event? This cannot be undone.')) return;
+                try {
+                    await request(`/api/v1/holidays/${record.id}`, 'DELETE');
+                    window.location.reload();
+                } catch (error) {
+                    toast(error.message);
+                }
+            });
+            item.append(button);
+        });
         document.querySelectorAll('[data-academic-toggle]').forEach((button) => button.addEventListener('click', () => {
             const panel = document.getElementById(button.dataset.academicToggle);
             if (!panel) return;
@@ -137,6 +256,58 @@
             try {
                 await request('/api/v1/academic-terms', 'POST', Object.fromEntries(new FormData(form)));
                 toast('Academic term created.');
+                window.location.reload();
+            } catch (error) {
+                toast(error.message);
+                submit.disabled = false;
+            }
+        });
+
+        const holidayPanel = document.querySelector('[data-academic-holiday-panel]');
+        document.querySelector('[data-open-holiday-form]')?.addEventListener('click', () => {
+            if (!holidayPanel) return;
+            holidayPanel.hidden = false;
+            holidayPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            holidayPanel.querySelector('[name="name"]')?.focus();
+        });
+        document.querySelector('[data-academic-close-holiday]')?.addEventListener('click', () => {
+            if (holidayPanel) holidayPanel.hidden = true;
+        });
+        document.querySelector('[data-academic-holiday-create]')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const submit = form.querySelector('[type="submit"]');
+            const payload = Object.fromEntries(new FormData(form));
+            for (const key of ['academic_year_id', 'branch_id']) {
+                if (payload[key] === '') delete payload[key];
+                else if (payload[key] !== undefined) payload[key] = Number(payload[key]);
+            }
+            submit.disabled = true;
+            try {
+                await request('/api/v1/holidays', 'POST', payload);
+                toast('Calendar event created.');
+                window.location.reload();
+            } catch (error) {
+                toast(error.message);
+                submit.disabled = false;
+            }
+        });
+
+        document.querySelector('[data-academic-curriculum-create]')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const submit = form.querySelector('[type="submit"]');
+            const payload = Object.fromEntries(new FormData(form));
+            const topics = String(payload.topics || '').split(/\r?\n/).map((title, index) => ({ title: title.trim(), sequence: index + 1 })).filter((topic) => topic.title);
+            delete payload.topics;
+            if (payload.subject_id === '') delete payload.subject_id;
+            payload.academic_year_id = Number(payload.academic_year_id);
+            payload.academic_class_id = Number(payload.academic_class_id);
+            if (topics.length) payload.topics = topics;
+            submit.disabled = true;
+            try {
+                await request('/api/v1/curriculums', 'POST', payload);
+                toast('Curriculum saved.');
                 window.location.reload();
             } catch (error) {
                 toast(error.message);

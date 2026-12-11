@@ -27,6 +27,17 @@
                 @else
                     <span>Current account</span>
                 @endif
+                @if(($canAssignRoles ?? false) && isset($roles) && $roles->isNotEmpty())
+                    <form method="POST" action="{{ route('school-admin.users.roles', ['user' => $row['id']]) }}" class="operations-row-actions">
+                        @csrf @method('PUT')
+                        <select name="roles[]" aria-label="Role for {{ $row['name'] }}">
+                            @foreach($roles as $role)
+                                <option value="{{ $role->id }}" @selected(in_array((int) $role->id, $row['role_ids'] ?? [], true) || $role->slug === ($row['role_slug'] ?? null))>{{ $role->name }}</option>
+                            @endforeach
+                        </select>
+                        <button class="operations-row-button" type="submit">Save role</button>
+                    </form>
+                @endif
             </td></tr>
         @empty
             <tr><td colspan="6"><div class="operations-empty"><strong>No staff logins yet</strong><span>Create individual accounts above. They can sign in with their own email and password.</span></div></td></tr>

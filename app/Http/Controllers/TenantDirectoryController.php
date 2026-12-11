@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FeatureFlag;
 use App\Models\Tenant;
+use App\Services\PlatformAuditService;
 use App\Services\TenantProvisioningService;
 use App\Services\TenantService;
 use Illuminate\Http\RedirectResponse;
@@ -12,7 +14,7 @@ use Illuminate\Validation\Rule;
 
 class TenantDirectoryController extends Controller
 {
-    public function store(Request $request, TenantProvisioningService $provisioning): RedirectResponse
+    public function store(Request $request, TenantProvisioningService $provisioning, PlatformAuditService $audit): RedirectResponse
     {
         Gate::authorize('create', Tenant::class);
         $data = $request->validate([
@@ -28,11 +30,12 @@ class TenantDirectoryController extends Controller
             'slug' => $data['slug'] ?? null,
             'limits' => array_filter($data['limits'] ?? [], fn ($value): bool => $value !== null),
         ], $request->user());
+        $audit->record($request, 'platform.tenant.created', $tenant);
 
         return redirect()->route('super-admin.module', ['module' => 'tenants'])->with('status', "Workspace {$tenant->name} created.");
     }
 
-    public function update(Request $request, Tenant $tenant, TenantService $service): RedirectResponse
+    public function update(Request $request, Tenant $tenant, TenantService $service, PlatformAuditService $audit): RedirectResponse
     {
         Gate::authorize('update', $tenant);
         $request->merge(['domain' => filled($request->input('domain')) ? strtolower(trim((string) $request->input('domain'))) : null]);
@@ -49,7 +52,7 @@ class TenantDirectoryController extends Controller
             'features' => ['sometimes', 'array'],
             'features.*' => ['string', 'max:100'],
         ]);
-        $featureNames = ['admissions', 'students', 'attendance', 'finance', 'marketplace'];
+        $featureNames = FeatureFlag::query()->where('is_active', true)->orderBy('sort_order')->pluck('key')->all();
         $enabledFeatures = $data['features'] ?? [];
         validator(['features' => $enabledFeatures], ['features.*' => [Rule::in($featureNames)]])->validate();
 
@@ -62,31 +65,35 @@ class TenantDirectoryController extends Controller
                 'enabled' => in_array($feature, $enabledFeatures, true),
             ])->all(),
         ]);
+        $audit->record($request, 'platform.tenant.updated', $tenant, ['features' => $enabledFeatures]);
 
         return back()->with('status', "Workspace {$tenant->name} settings saved.");
     }
 
-    public function activate(Tenant $tenant, TenantService $service): RedirectResponse
+    public function activate(Request $request, Tenant $tenant, TenantService $service, PlatformAuditService $audit): RedirectResponse
     {
         Gate::authorize('update', $tenant);
         $service->changeStatus($tenant, 'active');
+        $audit->record($request, 'platform.tenant.activated', $tenant);
 
         return back()->with('status', "Workspace {$tenant->name} activated.");
     }
 
-    public function verifyDomain(Tenant $tenant, int $domain, TenantService $service): RedirectResponse
+    public function verifyDomain(Request $request, Tenant $tenant, int $domain, TenantService $service, PlatformAuditService $audit): RedirectResponse
     {
         Gate::authorize('update', $tenant);
         $service->verifyDomain($tenant, $domain);
+        $audit->record($request, 'platform.tenant.domain_verified', $tenant, ['domain_id' => $domain]);
 
         return back()->with('status', 'Domain verification completed.');
     }
 
-    public function suspend(Request $request, Tenant $tenant, TenantService $service): RedirectResponse
+    public function suspend(Request $request, Tenant $tenant, TenantService $service, PlatformAuditService $audit): RedirectResponse
     {
         Gate::authorize('update', $tenant);
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
         $service->changeStatus($tenant, 'suspended', $data['reason'] ?? null);
+        $audit->record($request, 'platform.tenant.suspended', $tenant, ['reason' => $data['reason'] ?? null]);
 
         return back()->with('status', "Workspace {$tenant->name} suspended. Its records remain stored.");
     }

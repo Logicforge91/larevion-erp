@@ -14,8 +14,8 @@ class HomeController extends Controller
 
             return [
                 ...$module,
-                'login_url' => route($loginRoute),
-                'register_url' => $registerRoute ? route($registerRoute) : null,
+                'login_url' => route($loginRoute, [], false),
+                'register_url' => $registerRoute ? route($registerRoute, [], false) : null,
             ];
         };
 

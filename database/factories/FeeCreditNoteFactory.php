@@ -1,6 +1,6 @@
 <?php
 
-namespace DatabaseFactories;
+namespace Database\Factories;
 
 use App\Models\FeeCreditNote;
 use Illuminate\Database\Eloquent\Factories\Factory;

@@ -13,4 +13,5 @@ Schedule::command('subscriptions:apply-grace-policy')->hourly()->withoutOverlapp
 Schedule::command('subscriptions:send-renewal-reminders')->daily()->withoutOverlapping();
 Schedule::command('subscriptions:generate-recurring-invoices')->daily()->withoutOverlapping();
 Schedule::command('subscriptions:calculate-usage')->daily()->withoutOverlapping();
+Schedule::command('fees:generate-invoices')->daily()->withoutOverlapping();
 Schedule::command('fees:send-reminders')->daily()->withoutOverlapping();

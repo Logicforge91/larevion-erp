@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[ScopedBy([TenantScope::class])]
 class Curriculum extends Model
 {
+    protected $table = 'curriculums';
+
     protected $fillable = ['school_id', 'academic_year_id', 'academic_class_id', 'subject_id', 'name', 'description', 'is_active'];
 
     protected function casts(): array
@@ -40,6 +42,6 @@ class Curriculum extends Model
 
     public function topics(): HasMany
     {
-        return $this->hasMany(SyllabusTopic::class);
+        return $this->hasMany(SyllabusTopic::class)->orderBy('sequence')->orderBy('id');
     }
 }

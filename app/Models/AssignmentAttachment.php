@@ -15,6 +15,8 @@ class AssignmentAttachment extends Model
     /** @use HasFactory<AssignmentAttachmentFactory> */
     use HasFactory;
 
+    protected $hidden = ['disk', 'path'];
+
     protected $fillable = [
         'tenant_id', 'school_id', 'assignment_id', 'submission_id', 'uploaded_by', 'disk', 'path', 'original_name',
         'mime_type', 'size', 'processing_status', 'metadata',

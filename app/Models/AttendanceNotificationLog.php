@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Scopes\TenantScope;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[ScopedBy([TenantScope::class])]
 class AttendanceNotificationLog extends Model
@@ -14,5 +15,10 @@ class AttendanceNotificationLog extends Model
     protected function casts(): array
     {
         return ['sent_at' => 'datetime'];
+    }
+
+    public function attendance(): BelongsTo
+    {
+        return $this->belongsTo(StudentAttendance::class, 'student_attendance_id');
     }
 }

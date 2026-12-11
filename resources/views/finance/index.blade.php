@@ -4,14 +4,14 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0F172A">
-        <title>Fees &amp; Finance — {{ $school->name }} · Larevion ERP</title>
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="api-token" content="{{ session('api_token') }}">
+        <title>Fees &amp; Finance — {{ $school->name }} · {{ config('app.name', 'Larevion') }}</title>
         <script>
             (() => { try { const saved = localStorage.getItem('larevion-theme'); document.documentElement.dataset.theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (error) { document.documentElement.dataset.theme = 'light'; } })();
         </script>
-        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-            @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/js/app.js'])
-        @else
-            <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}</style>
+        @if ($hasViteAssets)
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
     </head>
     <body class="erp-2026 school-admin-portal finance-module">
