@@ -33,7 +33,7 @@ class StudentAbsenceNotification extends Notification implements ShouldQueue
     {
         return (new MailMessage)
             ->subject('Student absence notification')
-            ->line($this->studentName.' was marked absent on '.$this->attendanceDate.'.')
+            ->line($this->studentName.' has been marked absent on '.$this->attendanceDate.'.')
             ->line('Please contact the school if you believe this is incorrect.');
     }
 }

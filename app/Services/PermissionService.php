@@ -108,8 +108,14 @@ class PermissionService
 
         if ($this->hasRole($user, 'parent', (int) $tenantId)) {
             $query->whereHas('guardians', fn (Builder $guardianQuery) => $guardianQuery
-                ->where('authorized_for_portal', true)
-                ->whereHas('guardian', fn (Builder $userQuery) => $userQuery->where('user_id', $user->getKey())));
+                ->where('student_guardians.school_id', $schoolId)
+                ->where('student_guardians.authorized_for_portal', true)
+                ->whereHas('guardian', fn (Builder $userQuery) => $userQuery
+                    ->where('guardians.school_id', $schoolId)
+                    ->where('guardians.user_id', $user->getKey())
+                    ->whereHas('user', fn (Builder $guardianUserQuery): Builder => $guardianUserQuery
+                        ->where('users.school_id', $schoolId)
+                        ->where('users.role', 'parent'))));
 
             return;
         }
@@ -329,7 +335,9 @@ class PermissionService
             return DB::table('student_guardians')
                 ->join('guardians', 'guardians.id', '=', 'student_guardians.guardian_id')
                 ->where('student_guardians.student_id', $student->id)
+                ->where('student_guardians.school_id', $student->school_id)
                 ->where('student_guardians.authorized_for_portal', true)
+                ->where('guardians.school_id', $student->school_id)
                 ->where('guardians.user_id', $user->getKey())
                 ->exists();
         }

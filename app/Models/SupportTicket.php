@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\TenantScope;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+#[ScopedBy([TenantScope::class])]
 class SupportTicket extends Model
 {
     protected $fillable = ['tenant_id', 'school_id', 'requester_id', 'assignee_id', 'subject', 'description', 'category', 'priority', 'status', 'metadata', 'last_reply_at', 'closed_at'];

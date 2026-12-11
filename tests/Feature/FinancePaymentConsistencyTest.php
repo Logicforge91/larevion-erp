@@ -3,14 +3,22 @@
 namespace Tests\Feature;
 
 use App\Models\FeeInvoice;
+use App\Models\Guardian;
 use App\Models\Payment;
 use App\Models\PaymentGatewayAccount;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\StudentGuardian;
+use App\Models\Subscription;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
+use App\Models\TenantMembership;
+use App\Models\User;
+use App\Notifications\FeePaymentReceivedNotification;
 use App\Services\PaymentManagementService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -78,6 +86,68 @@ class FinancePaymentConsistencyTest extends TestCase
         ]);
     }
 
+    public function test_successful_fee_payment_notifies_verified_guardians(): void
+    {
+        $workspace = $this->createPaymentWorkspace();
+        Notification::fake();
+
+        $this->postWebhook($this->successfulWebhookPayload($workspace['payment'], 'event-payment-notification'), $workspace['account']->webhook_secret);
+
+        Notification::assertSentTo($workspace['parent'], FeePaymentReceivedNotification::class, function (FeePaymentReceivedNotification $notification) use ($workspace): bool {
+            return $notification->payment->is($workspace['payment'])
+                && $notification->payment->fee_invoice_id === $workspace['invoice']->getKey();
+        });
+    }
+
+    public function test_fee_payment_does_not_update_the_subscription_billing_ledger(): void
+    {
+        $workspace = $this->createPaymentWorkspace();
+        $subscription = Subscription::withoutGlobalScopes()->create([
+            'tenant_id' => $workspace['tenant']->getKey(),
+            'school_id' => $workspace['school']->getKey(),
+            'subscription_plan_id' => $workspace['plan']->getKey(),
+            'billing_interval' => 'monthly',
+            'status' => 'active',
+            'starts_at' => now(),
+            'current_period_start' => now(),
+            'current_period_end' => now()->addMonth(),
+        ]);
+        $subscriptionInvoice = $subscription->invoices()->create([
+            'number' => 'SUB-'.Str::upper(Str::random(8)),
+            'status' => 'open',
+            'currency' => 'INR',
+            'subtotal' => 250000,
+            'discount_amount' => 0,
+            'total' => 250000,
+            'period_start' => now(),
+            'period_end' => now()->addMonth(),
+            'due_at' => now()->addDays(7),
+        ]);
+        $subscriptionInvoice->payments()->create([
+            'status' => 'pending',
+            'provider' => 'manual',
+            'currency' => 'INR',
+            'amount' => 250000,
+        ]);
+
+        $this->postWebhook($this->successfulWebhookPayload($workspace['payment'], 'event-ledger-separation'), $workspace['account']->webhook_secret);
+
+        $this->assertDatabaseHas('fee_invoices', [
+            'id' => $workspace['invoice']->getKey(),
+            'amount_paid' => '100.00',
+            'status' => 'paid',
+        ]);
+        $this->assertDatabaseHas('subscription_invoices', [
+            'id' => $subscriptionInvoice->getKey(),
+            'status' => 'open',
+            'paid_at' => null,
+        ]);
+        $this->assertDatabaseHas('subscription_payments', [
+            'subscription_invoice_id' => $subscriptionInvoice->getKey(),
+            'status' => 'pending',
+        ]);
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */
@@ -111,7 +181,7 @@ class FinancePaymentConsistencyTest extends TestCase
     }
 
     /**
-     * @return array{school: School, student: Student, invoice: FeeInvoice, account: PaymentGatewayAccount, payment: Payment}
+     * @return array{tenant: Tenant, school: School, student: Student, invoice: FeeInvoice, account: PaymentGatewayAccount, payment: Payment, parent: User, plan: SubscriptionPlan}
      */
     private function createPaymentWorkspace(): array
     {
@@ -122,12 +192,24 @@ class FinancePaymentConsistencyTest extends TestCase
         ]);
         app(TenantContext::class)->set($tenant);
         $school = School::factory()->create(['tenant_id' => $tenant->getKey()]);
+        $plan = SubscriptionPlan::query()->where('code', 'starter')->firstOrFail();
         $student = Student::query()->create([
             'school_id' => $school->getKey(),
             'admission_number' => 'STU-'.Str::upper(Str::random(8)),
             'first_name' => 'Finance',
             'last_name' => 'Student',
             'status' => 'active',
+        ]);
+        $parent = User::factory()->create(['school_id' => $school->getKey(), 'role' => 'parent']);
+        TenantMembership::query()->create(['tenant_id' => $tenant->getKey(), 'user_id' => $parent->getKey(), 'role' => 'parent', 'status' => 'active']);
+        $guardian = Guardian::query()->create(['school_id' => $school->getKey(), 'user_id' => $parent->getKey(), 'name' => $parent->name, 'email' => $parent->email]);
+        StudentGuardian::query()->create([
+            'school_id' => $school->getKey(),
+            'student_id' => $student->getKey(),
+            'guardian_id' => $guardian->getKey(),
+            'relationship' => 'Parent',
+            'authorized_for_portal' => true,
+            'receives_financial_notices' => true,
         ]);
         $invoice = FeeInvoice::query()->create([
             'school_id' => $school->getKey(),
@@ -158,6 +240,6 @@ class FinancePaymentConsistencyTest extends TestCase
             'idempotency_key' => 'payment-'.Str::lower(Str::random(16)),
         ]);
 
-        return compact('school', 'student', 'invoice', 'account', 'payment');
+        return compact('tenant', 'school', 'student', 'invoice', 'account', 'payment', 'parent', 'plan');
     }
 }

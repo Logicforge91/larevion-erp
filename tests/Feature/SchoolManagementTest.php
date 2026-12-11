@@ -106,6 +106,7 @@ class SchoolManagementTest extends TestCase
         $this->post(route('school-admin.login.store'), [
             'login' => 'directory-admin@example.com',
             'password' => 'DirectoryAdmin@123',
+            'school_slug' => $school->slug,
         ])->assertRedirect();
         $this->assertAuthenticatedAs($schoolAdmin);
 
@@ -138,6 +139,73 @@ class SchoolManagementTest extends TestCase
 
         $this->assertModelExists($school);
         $this->assertModelExists($branch);
+    }
+
+    public function test_super_admin_can_create_a_school_user_with_a_school_connection(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $this->actingAs($admin)
+            ->post(route('super-admin.schools.directory.store'), [
+                'name' => 'Connected Academy',
+                'status' => 'active',
+                'admin_name' => 'Initial Administrator',
+                'admin_email' => 'initial-admin@example.com',
+                'admin_password' => 'InitialAdmin@123',
+                'admin_password_confirmation' => 'InitialAdmin@123',
+            ])
+            ->assertRedirect();
+
+        $school = School::withoutGlobalScopes()->where('name', 'Connected Academy')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post(route('super-admin.users.store'), [
+                'name' => 'Connected Teacher',
+                'email' => 'connected-teacher@example.com',
+                'role' => 'teacher',
+                'school_id' => $school->id,
+                'password' => 'ConnectedTeacher@123',
+                'password_confirmation' => 'ConnectedTeacher@123',
+            ])
+            ->assertRedirect();
+
+        $teacher = User::withoutGlobalScopes()->where('email', 'connected-teacher@example.com')->firstOrFail();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $teacher->id,
+            'school_id' => $school->id,
+            'role' => 'teacher',
+        ]);
+        $this->assertDatabaseHas('tenant_memberships', [
+            'tenant_id' => $school->tenant_id,
+            'user_id' => $teacher->id,
+            'role' => 'teacher',
+            'status' => 'active',
+        ]);
+
+        $this->post(route('teacher.login.store'), [
+            'login' => 'connected-teacher@example.com',
+            'password' => 'ConnectedTeacher@123',
+            'school_slug' => $school->slug,
+        ])->assertRedirect();
+        $this->assertAuthenticatedAs($teacher);
+    }
+
+    public function test_super_admin_must_select_a_school_for_a_school_user(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $this->actingAs($admin)
+            ->from(route('super-admin.module', ['module' => 'users']))
+            ->post(route('super-admin.users.store'), [
+                'name' => 'Unassigned Teacher',
+                'email' => 'unassigned-teacher@example.com',
+                'role' => 'teacher',
+                'password' => 'UnassignedTeacher@123',
+                'password_confirmation' => 'UnassignedTeacher@123',
+            ])
+            ->assertRedirect(route('super-admin.module', ['module' => 'users']))
+            ->assertSessionHasErrors('school_id');
     }
 
     public function test_super_admin_is_redirected_when_deleting_a_school_with_a_provisioned_workspace(): void

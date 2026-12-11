@@ -14,8 +14,10 @@ use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Models\User;
 use App\Notifications\StudentAbsenceNotification;
+use App\Services\GuardianService;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
+use App\Services\TeacherScopeService;
 use App\Support\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,6 +31,9 @@ use Illuminate\Validation\Rule;
 class AttendanceManagementController extends Controller
 {
     private const STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'ON_LEAVE', 'HALF_DAY', 'NOT_MARKED'];
+
+    /** @var array<string, string> */
+    private const STATUS_ALIASES = ['P' => 'PRESENT', 'A' => 'ABSENT', 'L' => 'ON_LEAVE', 'LEAVE' => 'ON_LEAVE'];
 
     public function students(Request $request, TenantContext $context, PermissionService $permissions): JsonResponse
     {
@@ -64,7 +69,7 @@ class AttendanceManagementController extends Controller
         return response()->json($query->latest('id')->paginate($this->perPage($request)));
     }
 
-    public function bulkStudents(Request $request, TenantContext $context, PermissionService $permissions, AuditService $audit): JsonResponse
+    public function bulkStudents(Request $request, TenantContext $context, PermissionService $permissions, AuditService $audit, TeacherScopeService $teacherScopes): JsonResponse
     {
         $school = $this->school($request, $context);
         $data = $request->validate([
@@ -76,7 +81,7 @@ class AttendanceManagementController extends Controller
             'subject_id' => ['nullable', 'integer', Rule::exists('subjects', 'id')->where('school_id', $school->id)],
             'records' => ['required', 'array', 'min:1', 'max:500'],
             'records.*.student_id' => ['required', 'integer', 'distinct', Rule::exists('students', 'id')->where('school_id', $school->id)],
-            'records.*.status' => ['required', Rule::in([...self::STATUSES, ...array_map('strtolower', self::STATUSES)])],
+            'records.*.status' => ['required', Rule::in($this->acceptedStatuses())],
             'records.*.arrival_time' => ['nullable', 'date_format:H:i'],
             'records.*.departure_time' => ['nullable', 'date_format:H:i'],
             'records.*.remarks' => ['nullable', 'string', 'max:1000'],
@@ -89,6 +94,12 @@ class AttendanceManagementController extends Controller
         $tenantId = (int) $context->id();
         $section = $data['section'] ?? '';
         $period = $data['period'] ?? 'full-day';
+        if ($request->user()->role === 'teacher') {
+            $academicClass = $school->academicClasses()->where('name', $data['class_name'])->firstOrFail();
+            $sectionId = $section === '' ? null : $academicClass->sections()->where('name', $section)->value('id');
+            abort_unless($section === '' || $sectionId !== null, 422, 'The selected section does not belong to the selected class.');
+            $teacherScopes->assertCanTeachContext($school, $request->user(), $academicClass->getKey(), $data['subject_id'] ?? null, $sectionId ? (int) $sectionId : null);
+        }
         $session = DB::transaction(function () use ($data, $school, $tenantId, $section, $period, $request, $permissions): AttendanceSession {
             $policy = $this->attendancePolicy($school, $tenantId);
             $sessionDate = CarbonImmutable::parse($data['date']);
@@ -120,6 +131,7 @@ class AttendanceManagementController extends Controller
             if (! $session) {
                 $session = AttendanceSession::create($sessionAttributes + [
                     'branch_id' => $data['branch_id'] ?? $branchIds->first(),
+                    'workflow_status' => 'draft',
                     'created_by' => $request->user()->id,
                 ]);
             }
@@ -140,16 +152,12 @@ class AttendanceManagementController extends Controller
                     'student_id' => $student->id,
                     'attendance_session_id' => $session->id,
                 ]);
-                $wasAbsent = $attendance->exists && $attendance->status === 'ABSENT';
                 $attendance->fill($attendanceData + [
                     'school_id' => $school->id,
                     'branch_id' => $student->branch_id,
                     'marked_by' => $request->user()->id,
                 ]);
                 $attendance->save();
-                if ($attendance->status === 'ABSENT' && ! $wasAbsent) {
-                    $this->notifyParent($school, $student, $attendance);
-                }
             }
 
             return $session;
@@ -209,7 +217,7 @@ class AttendanceManagementController extends Controller
             'date' => ['required', 'date'],
             'records' => ['required', 'array', 'min:1', 'max:500'],
             'records.*.employee_id' => ['required', 'integer', 'distinct', Rule::exists('users', 'id')->where('school_id', $school->id)],
-            'records.*.status' => ['required', Rule::in([...self::STATUSES, ...array_map('strtolower', self::STATUSES)])],
+            'records.*.status' => ['required', Rule::in($this->acceptedStatuses())],
             'records.*.arrival_time' => ['nullable', 'date_format:H:i'],
             'records.*.departure_time' => ['nullable', 'date_format:H:i'],
             'records.*.remarks' => ['nullable', 'string', 'max:1000'],
@@ -240,7 +248,7 @@ class AttendanceManagementController extends Controller
                 'subject_key' => 0,
                 'subject_id' => null,
                 'session_type' => 'employee',
-            ], ['created_by' => $request->user()->id]);
+            ], ['created_by' => $request->user()->id, 'workflow_status' => 'draft', 'is_locked' => false]);
             abort_if($session->is_locked, 422, 'This attendance session is locked.');
             abort_if($session->workflow_status !== 'draft', 422, 'Only draft attendance sessions can be changed.');
             $employeesOnLeave = LeaveApplication::query()->where('school_id', $school->id)->whereIn('employee_id', collect($data['records'])->pluck('employee_id'))->where('status', 'approved')->whereDate('starts_on', '<=', $data['date'])->whereDate('ends_on', '>=', $data['date'])->pluck('employee_id')->map(fn (mixed $employeeId): int => (int) $employeeId)->all();
@@ -285,7 +293,7 @@ class AttendanceManagementController extends Controller
         $school = $this->school($request, $context);
         $data = $request->validate([
             'student_attendance_id' => ['required', 'integer', Rule::exists('student_attendance', 'id')->where('school_id', $school->id)],
-            'requested_status' => ['required', Rule::in([...self::STATUSES, ...array_map('strtolower', self::STATUSES)])],
+            'requested_status' => ['required', Rule::in($this->acceptedStatuses())],
             'reason' => ['required', 'string', 'max:2000'],
         ]);
         $data['requested_status'] = $this->normalizedStatus($data['requested_status']);
@@ -330,19 +338,38 @@ class AttendanceManagementController extends Controller
         return response()->json(['data' => $session->fresh()]);
     }
 
-    public function submitSession(Request $request, string $id, TenantContext $context, AuditService $audit): JsonResponse
+    public function submitSession(Request $request, string $id, TenantContext $context, AuditService $audit, TeacherScopeService $teacherScopes): JsonResponse
     {
         $school = $this->school($request, $context);
-        $session = AttendanceSession::query()->where('school_id', $school->id)->findOrFail($id);
-        abort_if($session->is_locked, 422, 'This attendance session is locked.');
-        abort_if($session->workflow_status !== 'draft', 422, 'Only draft attendance sessions can be submitted.');
-        $hasAttendance = $session->session_type === 'student' ? $session->studentAttendance()->exists() : $session->employeeAttendance()->exists();
-        abort_unless($hasAttendance, 422, 'An empty attendance session cannot be submitted.');
-        $unmarked = $session->session_type === 'student'
-            ? $session->studentAttendance()->where('status', 'NOT_MARKED')->exists()
-            : $session->employeeAttendance()->where('status', 'NOT_MARKED')->exists();
-        abort_unless(! $unmarked, 422, 'Mark every attendance subject before submitting attendance.');
-        $session->update(['workflow_status' => 'submitted', 'submitted_by' => $request->user()->id, 'submitted_at' => now()]);
+        $session = DB::transaction(function () use ($id, $school, $request, $teacherScopes): AttendanceSession {
+            $session = AttendanceSession::query()->where('school_id', $school->id)->lockForUpdate()->findOrFail($id);
+            abort_if($session->is_locked, 422, 'This attendance session is locked.');
+            abort_if($session->workflow_status !== 'draft', 422, 'Only draft attendance sessions can be submitted.');
+            if ($request->user()->role === 'teacher' && $session->session_type === 'student') {
+                $academicClass = $school->academicClasses()->where('name', $session->class_name)->firstOrFail();
+                $sectionId = $session->section === '' ? null : $academicClass->sections()->where('name', $session->section)->value('id');
+                abort_unless($session->section === '' || $sectionId !== null, 422, 'The attendance section is not configured for the selected class.');
+                $teacherScopes->assertCanTeachContext($school, $request->user(), $academicClass->getKey(), $session->subject_id, $sectionId ? (int) $sectionId : null);
+            }
+            $hasAttendance = $session->session_type === 'student' ? $session->studentAttendance()->exists() : $session->employeeAttendance()->exists();
+            abort_unless($hasAttendance, 422, 'An empty attendance session cannot be submitted.');
+            $unmarked = $session->session_type === 'student'
+                ? $session->studentAttendance()->where('status', 'NOT_MARKED')->exists()
+                : $session->employeeAttendance()->where('status', 'NOT_MARKED')->exists();
+            abort_unless(! $unmarked, 422, 'Mark every attendance subject before submitting attendance.');
+            $session->update(['workflow_status' => 'submitted', 'submitted_by' => $request->user()->id, 'submitted_at' => now()]);
+
+            if ($session->session_type === 'student') {
+                $session->load(['studentAttendance.student', 'studentAttendance.session']);
+                foreach ($session->studentAttendance as $attendance) {
+                    if ($attendance->status === 'ABSENT') {
+                        $this->notifyParent($school, $attendance->student, $attendance);
+                    }
+                }
+            }
+
+            return $session;
+        });
         $audit->record($school, 'attendance.session_submitted', AttendanceSession::class, $session->id);
 
         return response()->json(['data' => $session->fresh()]);
@@ -398,8 +425,8 @@ class AttendanceManagementController extends Controller
         $records = StudentAttendance::query()
             ->where('school_id', $school->id)
             ->whereIn('student_id', $this->allowedStudentIds($school, $request->user(), $permissions))
-            ->whereHas('session', fn ($query) => $query->whereDate('session_date', $data['date'])->where('session_type', 'student'))
-            ->with(['student:id,first_name,last_name,class_name,section', 'session:id,class_name,section,period,subject_id'])
+            ->whereHas('session', fn ($query) => $query->whereDate('session_date', $data['date'])->where('session_type', 'student')->whereIn('workflow_status', ['submitted', 'approved']))
+            ->with(['student:id,first_name,last_name,class_name,section', 'session:id,class_name,section,period,subject_id,workflow_status'])
             ->get();
         $present = $records->filter(fn (StudentAttendance $record): bool => in_array($this->normalizedStatus($record->status), ['PRESENT', 'LATE'], true))->count();
         $classes = $records->groupBy(fn (StudentAttendance $record): string => trim(($record->student?->class_name ?? 'Unassigned').' · '.($record->student?->section ?? '—')))->map(function (Collection $classRecords, string $class): array {
@@ -454,11 +481,15 @@ class AttendanceManagementController extends Controller
         return response()->json(['data' => $policy]);
     }
 
-    public function leaves(Request $request, TenantContext $context): JsonResponse
+    public function leaves(Request $request, TenantContext $context, GuardianService $guardians): JsonResponse
     {
-        $this->ensureEmployeeAttendanceManager($request->user());
         $school = $this->school($request, $context);
         $query = LeaveApplication::query()->where('school_id', $school->id)->with(['student:id,first_name,last_name', 'employee:id,name'])->latest();
+        if ($request->user()->role === 'parent') {
+            $query->whereIn('student_id', $guardians->accessibleStudents($school, $request->user())->select('students.id'));
+        } else {
+            $this->ensureEmployeeAttendanceManager($request->user());
+        }
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
@@ -470,11 +501,12 @@ class AttendanceManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $data = $request->validate([
-            'student_id' => ['nullable', 'required_without:employee_id', 'prohibited_with:employee_id', 'integer', Rule::exists('students', 'id')->where('school_id', $school->id)],
-            'employee_id' => ['nullable', 'required_without:student_id', 'prohibited_with:student_id', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)],
+            'student_id' => ['nullable', 'required_without:employee_id', 'integer', Rule::exists('students', 'id')->where('school_id', $school->id)],
+            'employee_id' => ['nullable', 'required_without:student_id', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)],
             'starts_on' => ['required', 'date'], 'ends_on' => ['required', 'date', 'after_or_equal:starts_on'],
             'leave_type' => ['required', 'string', 'max:50'], 'reason' => ['required', 'string', 'max:2000'],
         ]);
+        abort_if(isset($data['student_id']) && isset($data['employee_id']), 422, 'A leave application can target either a student or an employee, not both.');
         if (isset($data['employee_id']) && ! in_array($request->user()->role, ['super_admin', 'school_admin', 'principal', 'hr'], true)) {
             abort_unless((int) $data['employee_id'] === (int) $request->user()->id, 403, 'You can only submit leave for your own employee record.');
         }
@@ -592,6 +624,7 @@ class AttendanceManagementController extends Controller
 
     private function notifyParent(School $school, Student $student, StudentAttendance $attendance): void
     {
+        $attendance->loadMissing(['session']);
         $guardians = DB::table('student_guardians')
             ->join('guardians', 'guardians.id', '=', 'student_guardians.guardian_id')
             ->leftJoin('users', 'users.id', '=', 'guardians.user_id')
@@ -610,6 +643,14 @@ class AttendanceManagementController extends Controller
             }
         }
         foreach ($addresses->unique() as $address) {
+            if (AttendanceNotificationLog::query()
+                ->where('student_attendance_id', $attendance->id)
+                ->where('recipient', $address)
+                ->where('channel', 'mail')
+                ->where('status', '!=', 'failed')
+                ->exists()) {
+                continue;
+            }
             $notificationLog = AttendanceNotificationLog::query()->create([
                 'tenant_id' => $attendance->tenant_id, 'school_id' => $school->id, 'student_attendance_id' => $attendance->id,
                 'recipient_user_id' => $guardians->first(fn ($guardian): bool => $guardian->email === $address || $guardian->user_email === $address)?->user_id, 'recipient' => $address, 'channel' => 'mail', 'status' => 'queued',
@@ -638,6 +679,21 @@ class AttendanceManagementController extends Controller
 
     private function normalizedStatus(?string $status): string
     {
-        return strtoupper($status ?: 'NOT_MARKED');
+        $normalized = strtoupper(trim($status ?: 'NOT_MARKED'));
+
+        return self::STATUS_ALIASES[$normalized] ?? $normalized;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function acceptedStatuses(): array
+    {
+        return array_values(array_unique([
+            ...self::STATUSES,
+            ...array_map('strtolower', self::STATUSES),
+            ...array_keys(self::STATUS_ALIASES),
+            ...array_map('strtolower', array_keys(self::STATUS_ALIASES)),
+        ]));
     }
 }

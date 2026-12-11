@@ -3,17 +3,21 @@
 namespace App\Services;
 
 use App\Models\AcademicClass;
+use App\Models\AcademicHoliday;
 use App\Models\AcademicSection;
 use App\Models\AcademicYear;
+use App\Models\AttendancePolicy;
 use App\Models\Classroom;
 use App\Models\Period;
 use App\Models\School;
 use App\Models\Subject;
 use App\Models\TeacherAvailability;
+use App\Models\TeacherSubstitution;
 use App\Models\Timetable;
 use App\Models\TimetableEntry;
 use App\Models\TimetableVersion;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -48,12 +52,31 @@ class TimetableService
             ->get()
             ->groupBy(fn (TeacherAvailability $record): string => $record->teacher_id.':'.$record->day_of_week);
         $studentCounts = $this->studentCounts($timetable, $entries);
+        $workingDays = $this->workingDays($timetable->school_id);
+        $allocations = DB::table('subject_allocations')
+            ->where('school_id', $timetable->school_id)
+            ->whereIn('academic_class_id', $entries->pluck('academic_class_id')->unique()->values())
+            ->whereIn('subject_id', $entries->pluck('subject_id')->unique()->values())
+            ->whereIn('teacher_id', $entries->pluck('teacher_id')->filter()->unique()->values())
+            ->get(['academic_class_id', 'subject_id', 'teacher_id'])
+            ->mapWithKeys(fn (object $allocation): array => [
+                $allocation->academic_class_id.'|'.$allocation->subject_id.'|'.$allocation->teacher_id => true,
+            ]);
 
         foreach ($entries as $entry) {
             if (! $entry->period || ! $entry->academicClass || ! $entry->teacher || ! $entry->subject) {
                 $this->addConflict($conflicts, $seenConflicts, $entry, 'invalid_reference', 'Entry references a missing period, class, teacher, or subject.');
 
                 continue;
+            }
+
+            if (! in_array((int) $entry->day_of_week, $workingDays, true)) {
+                $this->addConflict($conflicts, $seenConflicts, $entry, 'non_working_day', 'The lesson is scheduled on a configured non-working day.');
+            }
+
+            $allocationKey = $entry->academic_class_id.'|'.$entry->subject_id.'|'.$entry->teacher_id;
+            if (! $allocations->has($allocationKey)) {
+                $this->addConflict($conflicts, $seenConflicts, $entry, 'subject_allocation', 'Teacher is not allocated to the selected class and subject.');
             }
 
             $slotEntries = $entries->filter(function (TimetableEntry $other) use ($entry): bool {
@@ -131,9 +154,10 @@ class TimetableService
             $locked = Timetable::query()->where('school_id', $timetable->school_id)->lockForUpdate()->findOrFail($timetable->id);
             abort_unless($locked->status === 'draft', 409, 'Only draft timetables can be edited.');
             $normalizedEntries = [];
+            $workingDays = $this->workingDays($locked->school_id);
 
             foreach ($entries as $entry) {
-                $this->validateReferences($locked, $entry);
+                $this->validateReferences($locked, $entry, $workingDays);
                 $normalizedEntries[] = $entry + [
                     'school_id' => $locked->school_id,
                     'branch_id' => $locked->branch_id,
@@ -177,11 +201,12 @@ class TimetableService
                 ->orderBy('period_number')
                 ->get();
             abort_if($periods->isEmpty(), 422, 'Configure active teaching periods before generating a timetable.');
+            $workingDays = $this->workingDays($school->id);
             $teacherIds = $classes->flatMap(fn (AcademicClass $class): Collection => $class->subjectAllocations->pluck('teacher_id'))->filter()->unique()->values();
             $availability = $this->scopedQuery(TeacherAvailability::query(), $branchId)
                 ->where('school_id', $school->id)
                 ->whereIn('teacher_id', $teacherIds)
-                ->whereIn('day_of_week', range(1, 5))
+                ->whereIn('day_of_week', $workingDays)
                 ->get()
                 ->groupBy(fn (TeacherAvailability $record): string => $record->teacher_id.':'.$record->day_of_week);
             $classrooms = $this->scopedQuery(Classroom::query(), $branchId)
@@ -201,7 +226,7 @@ class TimetableService
                         abort_unless($allocation->teacher_id, 422, "Subject {$allocation->subject_id} has no allocated teacher.");
                         for ($count = 0; $count < $allocation->periods_per_week; $count++) {
                             $placed = false;
-                            foreach (range(1, 5) as $day) {
+                            foreach ($workingDays as $day) {
                                 foreach ($periods as $period) {
                                     $slot = $day.':'.$period->id;
                                     $classSlot = $class->id.':'.($section?->id ?? 0).':'.$slot;
@@ -307,12 +332,91 @@ class TimetableService
     }
 
     /**
+     * Validate a date-specific substitute assignment against the published timetable and academic calendar.
+     */
+    public function assertSubstituteCanCover(TimetableEntry $entry, User $substituteTeacher, Carbon $substitutionDate): void
+    {
+        $timetable = $entry->relationLoaded('timetable') ? $entry->timetable : $entry->timetable()->firstOrFail();
+        $period = $entry->relationLoaded('period') ? $entry->period : $entry->period()->first();
+        $academicYear = $timetable->academicYear()->firstOrFail();
+        $date = $substitutionDate->toDateString();
+
+        abort_unless($timetable->status === 'published', 409, 'Substitutions require a published timetable.');
+        abort_unless((int) $substituteTeacher->school_id === (int) $timetable->school_id && $substituteTeacher->role === 'teacher' && $substituteTeacher->is_active, 422, 'Substitute teacher is invalid for this school.');
+        abort_unless((int) $entry->teacher_id !== (int) $substituteTeacher->id, 422, 'Substitute must differ from the scheduled teacher.');
+        abort_unless($substitutionDate->dayOfWeekIso === (int) $entry->day_of_week, 422, 'Substitution date must match the timetable day.');
+        abort_unless($date >= $academicYear->starts_on->toDateString() && $date <= $academicYear->ends_on->toDateString(), 422, 'Substitution date must fall within the academic year.');
+        if ($timetable->effective_from) {
+            abort_unless($date >= $timetable->effective_from->toDateString(), 422, 'Substitution date must fall within the timetable effective period.');
+        }
+        if ($timetable->effective_to) {
+            abort_unless($date <= $timetable->effective_to->toDateString(), 422, 'Substitution date must fall within the timetable effective period.');
+        }
+        abort_unless(in_array((int) $entry->day_of_week, $this->workingDays($timetable->school_id), true), 422, 'Substitutions cannot be assigned on a configured non-working day.');
+        abort_if($this->isHoliday($timetable, $date), 422, 'Substitutions cannot be assigned on an academic holiday.');
+        abort_unless($period, 422, 'The timetable entry period is invalid.');
+
+        $availability = TeacherAvailability::query()
+            ->where('school_id', $timetable->school_id)
+            ->where('teacher_id', $substituteTeacher->id)
+            ->where('day_of_week', $entry->day_of_week)
+            ->where(function ($query) use ($timetable): void {
+                $query->whereNull('branch_id');
+                if ($timetable->branch_id !== null) {
+                    $query->orWhere('branch_id', $timetable->branch_id);
+                }
+            })
+            ->get();
+        abort_unless($this->isAvailable($availability, $period), 422, 'Substitute teacher is unavailable for this day or period.');
+
+        $collision = TimetableEntry::query()
+            ->where('school_id', $timetable->school_id)
+            ->where('teacher_id', $substituteTeacher->id)
+            ->where('day_of_week', $entry->day_of_week)
+            ->whereKeyNot($entry->id)
+            ->where('entry_type', 'lesson')
+            ->whereHas('timetable', function ($query) use ($timetable): void {
+                $query->where('academic_year_id', $timetable->academic_year_id)->where('status', 'published');
+            })
+            ->with('period')
+            ->get()
+            ->filter(fn (TimetableEntry $other): bool => $this->sameBranch($entry->branch_id, $other->branch_id) && $this->periodsOverlap($period, $other->period))
+            ->isNotEmpty();
+        abort_if($collision, 409, 'Substitute teacher already has a class at this time.');
+
+        $existingSubstitution = TeacherSubstitution::query()
+            ->where('school_id', $timetable->school_id)
+            ->where('timetable_entry_id', $entry->id)
+            ->whereDate('substitution_date', $date)
+            ->first();
+        $substitutionCollision = TeacherSubstitution::query()
+            ->where('school_id', $timetable->school_id)
+            ->where('substitute_teacher_id', $substituteTeacher->id)
+            ->whereDate('substitution_date', $date)
+            ->when($existingSubstitution, fn ($query) => $query->whereKeyNot($existingSubstitution->id))
+            ->with(['entry.period', 'entry.timetable'])
+            ->get()
+            ->contains(function (TeacherSubstitution $other) use ($entry, $period): bool {
+                $otherEntry = $other->entry;
+
+                return $otherEntry
+                    && ($otherEntry->entry_type ?? 'lesson') === 'lesson'
+                    && $otherEntry->timetable?->status === 'published'
+                    && (int) $otherEntry->day_of_week === (int) $entry->day_of_week
+                    && $this->sameBranch($entry->branch_id, $otherEntry->branch_id)
+                    && $this->periodsOverlap($period, $otherEntry->period);
+            });
+        abort_if($substitutionCollision, 409, 'Substitute teacher already has a class at this time.');
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
-    private function validateReferences(Timetable $timetable, array $data): void
+    private function validateReferences(Timetable $timetable, array $data, array $workingDays): void
     {
         $schoolId = $timetable->school_id;
         abort_unless(AcademicClass::query()->where('school_id', $schoolId)->whereKey($data['academic_class_id'])->where('academic_year_id', $timetable->academic_year_id)->where('is_active', true)->exists(), 422, 'Class is outside the timetable school or academic year.');
+        abort_unless(in_array((int) $data['day_of_week'], $workingDays, true), 422, 'Timetable entries cannot be scheduled on a configured non-working day.');
         abort_unless($this->scopedQuery(Period::query(), $timetable->branch_id)->where('school_id', $schoolId)->whereKey($data['period_id'])->where('is_active', true)->where('is_break', false)->exists(), 422, 'Period is invalid or inactive.');
         abort_unless(User::query()->where('school_id', $schoolId)->whereKey($data['teacher_id'])->where('role', 'teacher')->where('is_active', true)->exists(), 422, 'Teacher is invalid for this school.');
         abort_unless(Subject::query()->where('school_id', $schoolId)->whereKey($data['subject_id'])->where('is_active', true)->exists(), 422, 'Subject is invalid for this school.');
@@ -372,7 +476,49 @@ class TimetableService
 
     private function sameBranch(?int $firstBranchId, ?int $secondBranchId): bool
     {
-        return $firstBranchId === null || $secondBranchId === null || $firstBranchId === $secondBranchId;
+        return $firstBranchId === null || $secondBranchId === null || (int) $firstBranchId === (int) $secondBranchId;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function workingDays(int $schoolId): array
+    {
+        $workingDays = AttendancePolicy::query()->where('school_id', $schoolId)->first()?->working_days;
+        if (! is_array($workingDays) || $workingDays === []) {
+            return range(1, 5);
+        }
+
+        return collect($workingDays)
+            ->map(fn (mixed $day): int => (int) $day)
+            ->filter(fn (int $day): bool => $day >= 1 && $day <= 7)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function isHoliday(Timetable $timetable, string $date): bool
+    {
+        $policyHolidays = AttendancePolicy::query()->where('school_id', $timetable->school_id)->first()?->holidays ?? [];
+        if (is_array($policyHolidays) && in_array($date, array_map(static fn (mixed $holiday): string => (string) $holiday, $policyHolidays), true)) {
+            return true;
+        }
+
+        return AcademicHoliday::query()
+            ->where('school_id', $timetable->school_id)
+            ->where('type', 'holiday')
+            ->whereDate('starts_on', '<=', $date)
+            ->whereDate('ends_on', '>=', $date)
+            ->where(function (Builder $query) use ($timetable): void {
+                $query->whereNull('academic_year_id')->orWhere('academic_year_id', $timetable->academic_year_id);
+            })
+            ->where(function (Builder $query) use ($timetable): void {
+                $query->whereNull('branch_id');
+                if ($timetable->branch_id !== null) {
+                    $query->orWhere('branch_id', $timetable->branch_id);
+                }
+            })
+            ->exists();
     }
 
     /**

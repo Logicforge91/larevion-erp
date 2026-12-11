@@ -16,11 +16,12 @@ use Illuminate\Http\Request;
 
 class StudentController extends ApiController
 {
-    public function index(Request $request, School $school, PermissionService $permissions)
+    public function index(Request $request, School $school, PermissionService $permissions, GuardianService $guardians)
     {
         $query = $school->students()->select(['id', 'school_id', 'branch_id', 'academic_year_id', 'admission_number', 'first_name', 'last_name', 'date_of_birth', 'gender', 'class_name', 'section', 'roll_number', 'status', 'guardian_name', 'guardian_phone', 'guardian_email', 'created_at']);
         if ($request->user()->role === 'parent') {
-            $query->whereHas('guardians', fn ($guardianQuery) => $guardianQuery->where('authorized_for_portal', true)->whereHas('guardian', fn ($userQuery) => $userQuery->where('user_id', $request->user()->id)));
+            $query = $guardians->accessibleStudents($school, $request->user())
+                ->select(['id', 'school_id', 'branch_id', 'academic_year_id', 'admission_number', 'first_name', 'last_name', 'date_of_birth', 'gender', 'class_name', 'section', 'roll_number', 'status', 'guardian_name', 'guardian_phone', 'guardian_email', 'created_at']);
         }
         $branchIds = $permissions->scopeIds($request->user(), 'students.view', 'branch');
         if ($branchIds !== null) {
