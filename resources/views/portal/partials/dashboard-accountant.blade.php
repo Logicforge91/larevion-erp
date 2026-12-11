@@ -72,12 +72,7 @@
                 <label><span>Amount</span><input id="rd-payment-amount" name="amount" type="number" min="0.01" step="0.01" required></label>
                 <label><span>Payment method</span>
                     <select name="payment_method" required>
-                        <option value="cash">Cash</option>
-                        <option value="cheque">Cheque</option>
-                        <option value="card">Card</option>
-                        <option value="bank_transfer">Bank transfer</option>
-                        <option value="online">Online</option>
-                        <option value="upi">UPI</option>
+                        @foreach ($dashboard['paymentMethods'] ?? [] as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                     </select>
                 </label>
             </div>

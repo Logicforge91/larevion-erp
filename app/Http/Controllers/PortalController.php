@@ -206,6 +206,7 @@ class PortalController extends Controller
         return view('portal.index', [
             'role' => $role,
             'screen' => $screen,
+            'currentUserName' => auth()->user()?->name ?? '',
             'dashboard' => $dashboard,
             'portal' => $portal,
             'parentScreen' => $screen === 'dashboard' ? null : $this->parentScreensMeta()[$screen] ?? null,

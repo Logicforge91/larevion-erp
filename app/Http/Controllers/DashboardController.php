@@ -82,8 +82,16 @@ class DashboardController extends Controller
         $statusTotal = max(1, $schoolCount);
         $activeDegrees = (int) round(($activeSchools / $statusTotal) * 360);
 
+        $platformDashboard = $this->roleDashboards->platformDashboard();
+
         return view('welcome', [
             'school' => $school,
+            'schoolCurrency' => match (strtoupper((string) ($school->currency ?? 'INR'))) {
+                'USD' => '$',
+                'EUR' => '€',
+                'GBP' => '£',
+                default => '₹',
+            },
             'schoolCount' => $schoolCount,
             'activeSchools' => $activeSchools,
             'studentCount' => $studentCount,
@@ -95,7 +103,10 @@ class DashboardController extends Controller
             'activeDegrees' => $activeDegrees,
             'recentSchools' => $recentSchools,
             'portals' => $this->portals(),
-            'platformDashboard' => $this->roleDashboards->platformDashboard(),
+            'platformDashboard' => $platformDashboard,
+            'ticketDetails' => collect($platformDashboard['recentTickets'])
+                ->mapWithKeys(fn (array $ticket): array => [$ticket['detailId'] => ['title' => $ticket['subject'], 'eyebrow' => 'Support ticket', 'rows' => $ticket['rows']]])
+                ->all(),
         ]);
     }
 

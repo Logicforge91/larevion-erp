@@ -8,21 +8,6 @@
         @endif
     </head>
     <body class="management-page super-admin-portal super-admin-dashboard-page">
-        @php
-            $schoolCount = $schoolCount ?? 0;
-            $activeSchools = $activeSchools ?? 0;
-            $studentCount = $studentCount ?? 0;
-            $activeVendors = $activeVendors ?? 0;
-            $monthlyRevenue = $monthlyRevenue ?? 0;
-            $pendingApprovals = $pendingApprovals ?? 0;
-            $revenueTrend = $revenueTrend ?? [];
-            $hasRevenueData = $hasRevenueData ?? false;
-            $activeDegrees = $activeDegrees ?? 0;
-            $recentSchools = $recentSchools ?? collect();
-            $platformDashboard = $platformDashboard ?? ['openTickets' => 0, 'recentTickets' => [], 'expiringSoon' => 0, 'suspendedSchools' => 0, 'pendingVendors' => 0, 'schoolsByStatus' => []];
-            $ticketDetails = collect($platformDashboard['recentTickets'] ?? [])->mapWithKeys(fn ($t) => [$t['detailId'] => ['title' => $t['subject'], 'eyebrow' => 'Support ticket', 'rows' => $t['rows']]])->all();
-            $schoolCurrency = (($school ?? null)?->currency ?: '₹');
-        @endphp
         @include('school-admin.partials.icons')
         <div class="app-shell">
             @include('super-admin.partials.sidebar', ['activeSidebarKey' => 'dashboard'])

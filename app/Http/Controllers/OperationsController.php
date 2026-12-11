@@ -33,6 +33,48 @@ use Throwable;
 
 class OperationsController extends Controller
 {
+    /** @var array<string, string> Roles an admin may invite into a school workspace. */
+    private const STAFF_ROLES = [
+        'teacher' => 'Teacher',
+        'principal' => 'Principal',
+        'accountant' => 'Accountant',
+        'hr' => 'HR',
+        'librarian' => 'Librarian',
+        'transport_manager' => 'Transport manager',
+    ];
+
+    /** @var array<string, string> */
+    private const GRADING_OPTIONS = [
+        'marks' => 'Marks',
+        'grades' => 'Grades',
+        'percentage' => 'Percentage',
+        'letter' => 'Letter grades',
+        'gpa' => 'GPA',
+    ];
+
+    /** @var array<string, string> */
+    private const PROMOTION_OPTIONS = [
+        'manual' => 'Manual approval',
+        'automatic' => 'Automatic',
+    ];
+
+    /** @var array<string, string> */
+    private const LANGUAGE_OPTIONS = [
+        'en' => 'English',
+        'si' => 'සිංහල',
+        'ta' => 'தமிழ்',
+    ];
+
+    /** @var array<string, string> */
+    private const NOTIFICATION_CHANNELS = [
+        'email' => 'Email',
+        'sms' => 'SMS',
+        'push' => 'Push notifications',
+        'whatsapp' => 'WhatsApp',
+    ];
+
+    /** Maximum entries per homepage content group, shared by form and public page. */
+    private const HOMEPAGE_LIMITS = ['testimonials' => 3, 'faqs' => 4, 'admissions_timeline' => 4];
     public function __construct(private readonly SchoolAdminNavigation $navigation, private readonly SchoolWorkspace $workspace) {}
 
     public static function modules(): array
@@ -173,7 +215,7 @@ class OperationsController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', Rule::in(['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager'])],
+            'role' => ['required', Rule::in(array_keys(self::STAFF_ROLES))],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $school->getKey())],
             'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
             'return_to' => ['nullable', Rule::in(['settings', 'hr'])],
@@ -443,12 +485,12 @@ class OperationsController extends Controller
         $this->authorizeUserManagement($request, 'settings.update');
         $school = $this->workspace->current();
         $rules = match ($screen) {
-            'general' => ['timezone' => ['required', 'timezone'], 'language' => ['required', Rule::in(['en', 'si', 'ta'])], 'currency' => ['required', 'string', 'size:3']],
-            'notifications' => ['email' => ['sometimes', 'boolean'], 'sms' => ['sometimes', 'boolean'], 'push' => ['sometimes', 'boolean'], 'whatsapp' => ['sometimes', 'boolean']],
+            'general' => ['timezone' => ['required', 'timezone'], 'language' => ['required', Rule::in(array_keys(self::LANGUAGE_OPTIONS))], 'currency' => ['required', 'string', 'size:3']],
+            'notifications' => collect(array_keys(self::NOTIFICATION_CHANNELS))->mapWithKeys(fn (string $channel): array => [$channel => ['sometimes', 'boolean']])->all(),
             'security' => ['mfa_required' => ['sometimes', 'boolean'], 'session_timeout' => ['required', 'integer', 'min:15', 'max:1440']],
             'academic' => [
-                'grading' => ['required', Rule::in(['marks', 'grades', 'percentage', 'letter', 'gpa'])],
-                'promotion' => ['required', 'string', 'max:50'],
+                'grading' => ['required', Rule::in(array_keys(self::GRADING_OPTIONS))],
+                'promotion' => ['required', Rule::in(array_keys(self::PROMOTION_OPTIONS))],
                 'curriculum' => ['required', Rule::in(SchoolConfigurationService::CURRICULUMS)],
                 'working_days' => ['required', 'array', 'min:1', 'distinct'],
                 'working_days.*' => ['integer', 'between:1,7'],
@@ -547,12 +589,28 @@ class OperationsController extends Controller
         $canManageRoles = $user instanceof User && app(PermissionService::class)->allows($user, 'roles.manage');
         $canAssignRoles = $user instanceof User && app(PermissionService::class)->allows($user, 'users.assign_roles');
 
+        $recordStatuses = WorkspaceRecord::STATUSES;
+        $rowStatusOptions = collect($rows)
+            ->map(fn (array $row): string => strtolower(str_replace(' ', '_', (string) ($row['status'] ?? ''))))
+            ->filter()
+            ->unique()
+            ->mapWithKeys(fn (string $status): array => [$status => ucfirst(str_replace('_', ' ', $status))])
+            ->all();
+
+        $homepageSettings = is_array($branding?->settings) ? $branding->settings : [];
+        $homepageGroup = function (string $key) use ($homepageSettings): array {
+            $values = is_array(data_get($homepageSettings, $key)) ? data_get($homepageSettings, $key) : [];
+
+            return array_pad(array_slice($values, 0, self::HOMEPAGE_LIMITS[$key]), self::HOMEPAGE_LIMITS[$key], []);
+        };
+
         return view('operations.index', [
             'school' => $school,
             'module' => $module,
             'screen' => $screen,
             'moduleConfig' => $config,
             'screenConfig' => $config['screens'][$screen],
+            'screenKind' => $config['screens'][$screen]['kind'] ?? 'list',
             'stats' => $this->stats($module, $rows),
             'columns' => $columns,
             'rows' => $rows,
@@ -575,6 +633,25 @@ class OperationsController extends Controller
             'canManageRoles' => $canManageRoles,
             'canAssignRoles' => $canAssignRoles,
             'genericCrud' => $this->usesGenericRecords($module, $screen),
+            'recordStatuses' => $recordStatuses,
+            'rowStatusOptions' => $rowStatusOptions,
+            'staffRoles' => self::STAFF_ROLES,
+            'gradingOptions' => self::GRADING_OPTIONS,
+            'promotionOptions' => self::PROMOTION_OPTIONS,
+            'languageOptions' => self::LANGUAGE_OPTIONS,
+            'notificationChannels' => self::NOTIFICATION_CHANNELS,
+            'gradingModel' => $schoolSettings['academic.grading'] ?? 'percentage',
+            'promotionWorkflow' => $schoolSettings['academic.promotion'] ?? 'manual',
+            'generalTimezone' => $schoolSettings['general.timezone'] ?? $school->timezone,
+            'generalLanguage' => $schoolSettings['general.language'] ?? 'en',
+            'generalCurrency' => $schoolSettings['general.currency'] ?? $school->currency,
+            'mfaRequired' => (bool) ($schoolSettings['security.mfa_required'] ?? false),
+            'sessionTimeout' => $schoolSettings['security.session_timeout'] ?? 480,
+            'homepageSettings' => $homepageSettings,
+            'homepageTestimonials' => $homepageGroup('testimonials'),
+            'homepageFaqs' => $homepageGroup('faqs'),
+            'homepageTimeline' => $homepageGroup('admissions_timeline'),
+            'homepageOpenHouse' => is_array(data_get($homepageSettings, 'open_house')) ? data_get($homepageSettings, 'open_house') : [],
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -783,7 +860,7 @@ class OperationsController extends Controller
      */
     private function recordStatuses(): array
     {
-        return ['draft', 'active', 'pending', 'approved', 'completed', 'closed', 'archived'];
+        return array_keys(WorkspaceRecord::STATUSES);
     }
 
     /**

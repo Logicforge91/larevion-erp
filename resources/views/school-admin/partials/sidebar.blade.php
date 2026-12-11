@@ -1,11 +1,3 @@
-@php
-    $sidebarUser = auth()->user();
-    $sidebarName = $sidebarUser?->name ?: 'Signed out';
-    $sidebarRole = $sidebarUser?->role ? ucfirst(str_replace('_', ' ', $sidebarUser->role)) : 'School administrator';
-    $sidebarInitials = collect(explode(' ', $sidebarName))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
-    $sidebarSchoolInitials = collect(explode(' ', $school->name))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
-    $sidebarLogo = $school->logo_path ? (str_starts_with($school->logo_path, 'http') ? $school->logo_path : asset('storage/'.$school->logo_path)) : null;
-@endphp
 <aside class="sidebar" id="schoolAdminSidebar">
     <div class="brand">
         <div class="brand-mark"><svg class="icon"><use href="#icon-school"/></svg></div>
@@ -26,25 +18,22 @@
                 <div class="sidebar-label">{{ $group['label'] }}</div>
                 <nav class="side-nav" aria-label="{{ $group['label'] }} navigation">
                     @foreach ($group['items'] as $item)
-                        @php($hasChildren = count($item['children'] ?? []) > 0)
-                        @php($isActive = $item['key'] === $activeSidebarKey)
-                        <div class="side-nav-item {{ $hasChildren ? 'has-submenu' : '' }} {{ $isActive ? 'is-active' : '' }}" data-nav-item data-nav-key="{{ $item['key'] }}">
+                        <div class="side-nav-item {{ $item['hasChildren'] ? 'has-submenu' : '' }} {{ $item['isActive'] ? 'is-active' : '' }}" data-nav-item data-nav-key="{{ $item['key'] }}">
                             <div class="side-link-row">
-                                <a class="side-link {{ $isActive ? 'active' : '' }}" href="{{ $item['href'] }}" data-nav-link @if($isActive) aria-current="page" @endif>
+                                <a class="side-link {{ $item['isActive'] ? 'active' : '' }}" href="{{ $item['href'] }}" data-nav-link @if($item['isActive']) aria-current="page" @endif>
                                     <svg class="icon"><use href="#icon-{{ $item['icon'] }}"/></svg>
                                     <span>{{ $item['label'] }}</span>
                                 </a>
-                                @if ($hasChildren)
-                                    <button class="submenu-toggle" type="button" data-submenu-toggle aria-controls="school-admin-submenu-{{ $item['key'] }}" aria-expanded="{{ $isActive ? 'true' : 'false' }}" aria-label="Toggle {{ $item['label'] }} submenu">
+                                @if ($item['hasChildren'])
+                                    <button class="submenu-toggle" type="button" data-submenu-toggle aria-controls="school-admin-submenu-{{ $item['key'] }}" aria-expanded="{{ $item['isActive'] ? 'true' : 'false' }}" aria-label="Toggle {{ $item['label'] }} submenu">
                                         <svg class="icon icon-sm"><use href="#icon-chevron"/></svg>
                                     </button>
                                 @endif
                             </div>
-                            @if ($hasChildren)
-                                <div class="side-subnav {{ $isActive ? 'is-open' : '' }}" id="school-admin-submenu-{{ $item['key'] }}" data-submenu>
+                            @if ($item['hasChildren'])
+                                <div class="side-subnav {{ $item['isActive'] ? 'is-open' : '' }}" id="school-admin-submenu-{{ $item['key'] }}" data-submenu>
                                     @foreach ($item['children'] as $child)
-                                        @php($isChildActive = parse_url($child['href'], PHP_URL_PATH) === request()->getPathInfo())
-                                        <a class="side-sub-link {{ $isChildActive ? 'active' : '' }}" href="{{ $child['href'] }}" data-nav-link @if($isChildActive) aria-current="page" @endif><span class="side-sub-link__dot"></span><span>{{ $child['label'] }}</span></a>
+                                        <a class="side-sub-link {{ $child['isActive'] ? 'active' : '' }}" href="{{ $child['href'] }}" data-nav-link @if($child['isActive']) aria-current="page" @endif><span class="side-sub-link__dot"></span><span>{{ $child['label'] }}</span></a>
                                     @endforeach
                                 </div>
                             @endif

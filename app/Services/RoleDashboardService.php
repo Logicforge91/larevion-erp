@@ -464,6 +464,13 @@ class RoleDashboardService
                 'receipts' => $parentData['fees']['receipts'] ?? [],
                 'meeting' => $parentData['communication']['meeting'] ?? null,
                 'canRequestLeave' => true,
+                'leaveTypes' => [
+                    'sick' => 'Sick leave',
+                    'medical' => 'Medical leave',
+                    'family' => 'Family leave',
+                    'personal' => 'Personal leave',
+                    'other' => 'Other',
+                ],
             ];
         } catch (Throwable) {
             return $this->emptyDashboard('parent');
@@ -703,6 +710,14 @@ class RoleDashboardService
                 'schoolId' => $school->getKey(),
                 'collectionRate' => $collectionRate,
                 'canRecordPayment' => true,
+                'paymentMethods' => [
+                    'cash' => 'Cash',
+                    'cheque' => 'Cheque',
+                    'card' => 'Card',
+                    'bank_transfer' => 'Bank transfer',
+                    'online' => 'Online',
+                    'upi' => 'UPI',
+                ],
             ];
         } catch (Throwable) {
             return $this->emptyDashboard('accountant');
@@ -823,6 +838,14 @@ class RoleDashboardService
                 'departments' => $departmentRows,
                 'canReviewLeave' => $user ? $this->canDo($user, 'attendance.approve') : false,
                 'canInvite' => $user ? $this->canDo($user, 'users.invite') : false,
+                'inviteRoles' => [
+                    'teacher' => 'Teacher',
+                    'principal' => 'Principal',
+                    'accountant' => 'Accountant',
+                    'hr' => 'HR',
+                    'librarian' => 'Librarian',
+                    'transport_manager' => 'Transport manager',
+                ],
             ];
         } catch (Throwable) {
             return $this->emptyDashboard('hr');
@@ -1029,6 +1052,10 @@ class RoleDashboardService
                 'activity' => $circulation,
                 'overdueList' => $overdueList,
                 'canCreate' => auth()->user() ? $this->canDo(auth()->user(), 'library.create') : false,
+                'recordStatuses' => WorkspaceRecord::STATUSES,
+                'libraryUrl' => route('school-admin.operations.index', ['module' => 'library']),
+                'overdueUrl' => route('school-admin.operations.screen', ['module' => 'library', 'screen' => 'overdue']),
+                'issueUrl' => route('school-admin.operations.screen', ['module' => 'library', 'screen' => 'issue']),
             ];
         } catch (Throwable) {
             return $this->emptyWorkspace('librarian');
@@ -1093,6 +1120,10 @@ class RoleDashboardService
                 'activity' => $activity,
                 'routes' => $routeRows,
                 'canCreate' => auth()->user() ? $this->canDo(auth()->user(), 'transport.create') : false,
+                'recordStatuses' => WorkspaceRecord::STATUSES,
+                'transportUrl' => route('school-admin.operations.index', ['module' => 'transport']),
+                'routeBuilderUrl' => route('school-admin.operations.screen', ['module' => 'transport', 'screen' => 'route-builder']),
+                'maintenanceUrl' => route('school-admin.operations.screen', ['module' => 'transport', 'screen' => 'maintenance']),
             ];
         } catch (Throwable) {
             return $this->emptyWorkspace('transport_manager');
@@ -1312,6 +1343,9 @@ class RoleDashboardService
             'canSubmit' => false,
             'canRequestLeave' => false,
             'canRecordPayment' => false,
+            'leaveTypes' => [],
+            'paymentMethods' => [],
+            'inviteRoles' => [],
             'canReviewLeave' => false,
             'canAnnounce' => false,
             'canInvite' => false,
@@ -1332,6 +1366,13 @@ class RoleDashboardService
             'routes' => [],
             'finance' => ['collected' => '—', 'outstanding' => '—'],
             'canCreate' => false,
+            'recordStatuses' => WorkspaceRecord::STATUSES,
+            'libraryUrl' => '#',
+            'overdueUrl' => '#',
+            'issueUrl' => '#',
+            'transportUrl' => '#',
+            'routeBuilderUrl' => '#',
+            'maintenanceUrl' => '#',
             'canBranch' => false,
             'canEnquiry' => false,
         ];

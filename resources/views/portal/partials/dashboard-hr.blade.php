@@ -74,12 +74,7 @@
             </div>
             <label><span>Role</span>
                 <select name="role" required>
-                    <option value="teacher">Teacher</option>
-                    <option value="principal">Principal</option>
-                    <option value="accountant">Accountant</option>
-                    <option value="hr">HR</option>
-                    <option value="librarian">Librarian</option>
-                    <option value="transport_manager">Transport manager</option>
+                    @foreach ($dashboard['inviteRoles'] ?? [] as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                 </select>
             </label>
             <div class="rd-form__grid">

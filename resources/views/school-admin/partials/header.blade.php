@@ -1,22 +1,3 @@
-@php
-    $headerUser = auth()->user();
-    $selectedBranchId = request()->integer('branch_id');
-    $selectedAcademicYearId = request()->integer('academic_year_id');
-    $currentHeaderYear = collect($headerAcademicYears ?? [])->firstWhere('is_current', true);
-    $selectedHeaderBranch = $selectedBranchId ? collect($headerBranches ?? [])->firstWhere('id', $selectedBranchId) : null;
-    $selectedHeaderYear = $selectedAcademicYearId ? collect($headerAcademicYears ?? [])->firstWhere('id', $selectedAcademicYearId) : null;
-    $headerAcademicYear = $selectedHeaderYear['name'] ?? ($academicYear ?? ($currentHeaderYear['name'] ?? 'No academic year configured'));
-    $headerBranch = $branchName ?? ($selectedHeaderBranch['name'] ?? 'All branches');
-    $headerName = $headerUser?->name ?: 'Signed out';
-    $headerRole = $headerUser?->role ? ucfirst(str_replace('_', ' ', $headerUser->role)) : 'School admin';
-    $headerInitials = collect(explode(' ', $headerName))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
-    $schoolInitials = collect(explode(' ', $school->name))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
-    $headerAttentionItems = $attentionItems ?? [];
-    $hasCommunicationAccess = collect($sidebarGroups ?? [])->contains(fn (array $group): bool => collect($group['items'] ?? [])->contains(fn (array $item): bool => ($item['key'] ?? null) === 'communication'));
-    $notificationCentreUrl = $hasCommunicationAccess ? route('school-admin.operations.screen', ['module' => 'communication', 'screen' => 'delivery-history']) : route('school-admin.dashboard');
-    $contextUrl = fn (array $context): string => request()->fullUrlWithQuery($context);
-    $schoolLogo = $school->logo_path ? (str_starts_with($school->logo_path, 'http') ? $school->logo_path : asset('storage/'.$school->logo_path)) : null;
-@endphp
 <header class="topbar" data-header-shell>
     <button class="mobile-menu" id="schoolAdminOpen" type="button" aria-controls="schoolAdminSidebar" aria-expanded="false" aria-label="Open navigation"><svg class="icon"><use href="#icon-menu"/></svg></button>
     <div class="topbar-context">
@@ -27,7 +8,7 @@
             <div class="header-menu-panel" id="header-schools-menu" data-header-menu role="menu">
                 <div class="header-menu-heading"><strong>School workspace</strong><span>{{ count($headerSchools ?? []) }}</span></div>
                 @forelse ($headerSchools ?? [] as $headerSchool)
-                    <a href="{{ $contextUrl(['school_id' => $headerSchool['id'], 'branch_id' => null, 'academic_year_id' => null]) }}" role="menuitem"><span class="workspace-logo">{{ collect(explode(' ', $headerSchool['name']))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') }}</span><span><strong>{{ $headerSchool['name'] }}</strong><small>{{ $headerSchool['id'] === $school->id ? 'Current workspace' : 'Open workspace' }}</small></span></a>
+                    <a href="{{ $contextUrl(['school_id' => $headerSchool['id'], 'branch_id' => null, 'academic_year_id' => null]) }}" role="menuitem"><span class="workspace-logo">{{ $headerSchool['initials'] }}</span><span><strong>{{ $headerSchool['name'] }}</strong><small>{{ $headerSchool['id'] === $school->id ? 'Current workspace' : 'Open workspace' }}</small></span></a>
                 @empty
                     <span class="header-menu-empty">No school workspaces available.</span>
                 @endforelse

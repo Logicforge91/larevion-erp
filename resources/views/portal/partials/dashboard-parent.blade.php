@@ -82,11 +82,7 @@
             <input type="hidden" name="student_id" value="{{ $dashboard['studentId'] ?? $selectedStudentId }}">
             <label><span>Leave type</span>
                 <select name="leave_type" required>
-                    <option value="sick">Sick leave</option>
-                    <option value="medical">Medical leave</option>
-                    <option value="family">Family leave</option>
-                    <option value="personal">Personal leave</option>
-                    <option value="other">Other</option>
+                    @foreach ($dashboard['leaveTypes'] ?? [] as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                 </select>
             </label>
             <div class="rd-form__grid">
