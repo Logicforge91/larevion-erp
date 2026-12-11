@@ -59,6 +59,33 @@ Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin
         ->whereNumber('user')
         ->middleware(['auth', 'permission:users.assign_roles', 'module.permission:settings'])
         ->name('school-admin.users.roles');
+    Route::post('/workspace/modules/{module}/{screen}/records/import', [OperationsController::class, 'importRecords'])
+        ->whereIn('module', OperationsController::modules())
+        ->where('screen', '[a-z0-9-]+')
+        ->middleware('module.permission')
+        ->name('school-admin.workspace.records.import');
+    Route::post('/workspace/modules/{module}/{screen}/records/bulk', [OperationsController::class, 'bulkRecords'])
+        ->whereIn('module', OperationsController::modules())
+        ->where('screen', '[a-z0-9-]+')
+        ->middleware('module.permission')
+        ->name('school-admin.workspace.records.bulk');
+    Route::post('/workspace/modules/{module}/{screen}/records', [OperationsController::class, 'storeRecord'])
+        ->whereIn('module', OperationsController::modules())
+        ->where('screen', '[a-z0-9-]+')
+        ->middleware('module.permission')
+        ->name('school-admin.workspace.records.store');
+    Route::patch('/workspace/modules/{module}/{screen}/records/{record}', [OperationsController::class, 'updateRecord'])
+        ->whereIn('module', OperationsController::modules())
+        ->where('screen', '[a-z0-9-]+')
+        ->whereNumber('record')
+        ->middleware('module.permission')
+        ->name('school-admin.workspace.records.update');
+    Route::delete('/workspace/modules/{module}/{screen}/records/{record}', [OperationsController::class, 'destroyRecord'])
+        ->whereIn('module', OperationsController::modules())
+        ->where('screen', '[a-z0-9-]+')
+        ->whereNumber('record')
+        ->middleware('module.permission')
+        ->name('school-admin.workspace.records.destroy');
     Route::get('/workspace/modules/{module}', [OperationsController::class, 'index'])
         ->whereIn('module', OperationsController::modules())
         ->middleware('module.permission')

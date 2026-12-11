@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Branch;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Models\Subscription;
 use Illuminate\View\View;
 use Throwable;
 
@@ -18,18 +19,40 @@ class SchoolManagementController extends Controller
         try {
             $schools = School::withoutGlobalScope(TenantScope::class)
                 ->with(['branches' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)->select(['id', 'school_id', 'name'])])
-                ->withCount(['students' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
+                ->withCount([
+                    'students' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+                    'users' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+                ])
+                ->latest('id')
+                ->get();
+            $plans = Subscription::withoutGlobalScope(TenantScope::class)
+                ->with('plan:id,name')
+                ->whereIn('school_id', $schools->modelKeys())
                 ->latest('id')
                 ->get()
+                ->unique('school_id')
+                ->keyBy('school_id');
+            $schools = $schools
                 ->map(fn (School $school): array => [
+                    'delete_reason' => $school->tenant_id
+                        ? 'This school has a provisioned workspace. Set its status to inactive or suspended instead.'
+                        : ((int) $school->students_count > 0
+                            ? 'This school has students. Archive or deactivate it instead.'
+                            : ((int) $school->users_count > 0
+                                ? 'This school has users. Archive or deactivate it instead.'
+                                : null)),
                     'id' => $school->id,
                     'name' => $school->name,
+                    'email' => $school->email,
+                    'phone' => $school->phone,
+                    'address' => $school->address,
                     'branch' => $school->branches->pluck('name')->join(', ') ?: '—',
                     'students' => number_format((int) $school->students_count),
-                    'plan' => '—',
+                    'plan' => $plans->get($school->id)?->plan?->name ?: '—',
                     'status' => $school->status ?: 'inactive',
                     'updated' => optional($school->updated_at)->format('d M Y, H:i') ?: '—',
                 ])
+                ->map(fn (array $school): array => [...$school, 'can_delete' => $school['delete_reason'] === null])
                 ->values()
                 ->all();
             $branchOptions = Branch::withoutGlobalScope(TenantScope::class)->orderBy('name')->pluck('name')->all();
@@ -37,8 +60,16 @@ class SchoolManagementController extends Controller
             // The directory renders an empty state until the database is available.
         }
 
-        $statusLabels = ['active' => 'Active', 'pending' => 'Pending', 'inactive' => 'Inactive', 'approved' => 'Approved'];
+        $statusLabels = [
+            'active' => 'Active',
+            'pending' => 'Pending',
+            'inactive' => 'Inactive',
+            'approved' => 'Approved',
+            'rejected' => 'Rejected',
+            'suspended' => 'Suspended',
+        ];
         $schoolCount = count($schools);
+        $planOptions = collect($schools)->pluck('plan')->filter(fn (string $plan): bool => $plan !== '—')->unique()->sort()->values()->all();
         $branchCount = count($branchOptions);
         $recordLabel = $schoolCount === 1 ? 'record' : 'records';
         $schoolLabel = $schoolCount === 1 ? 'school' : 'schools';
@@ -49,6 +80,7 @@ class SchoolManagementController extends Controller
             'statusLabels',
             'branchOptions',
             'schoolCount',
+            'planOptions',
             'branchCount',
             'recordLabel',
             'schoolLabel',
