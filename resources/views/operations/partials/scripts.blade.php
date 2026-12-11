@@ -54,6 +54,10 @@
         const nextPage = document.querySelector('[data-operations-next]');
         const pageButton = document.querySelector('[data-operations-page]');
         const reset = document.querySelector('[data-operations-reset]');
+        const bulkForm = document.querySelector('[data-operations-bulk-form]');
+        const bulkIds = document.querySelector('[data-operations-bulk-ids]');
+        const bulkAction = document.querySelector('[data-operations-bulk-action]');
+        const bulkStatus = document.querySelector('[data-operations-bulk-status]');
         let currentPage = 1;
         let filteredRows = rows;
 
@@ -111,7 +115,33 @@
             updateSelection();
         });
         rowChecks.forEach((checkbox) => checkbox.addEventListener('change', updateSelection));
-        bulk?.addEventListener('click', () => toast(`${rowChecks.filter((checkbox) => checkbox.checked).length} records selected for a permitted bulk action.`));
+        bulk?.addEventListener('click', () => {
+            if (!bulkForm) {
+                toast(`${rowChecks.filter((checkbox) => checkbox.checked).length} records selected.`);
+                return;
+            }
+            bulkForm.hidden = !bulkForm.hidden;
+            if (!bulkForm.hidden) bulkForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+        bulkAction?.addEventListener('change', () => { if (bulkStatus) bulkStatus.hidden = bulkAction.value === 'delete'; });
+        bulkForm?.addEventListener('submit', (event) => {
+            const selected = rowChecks.filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.value);
+            if (!selected.length) {
+                event.preventDefault();
+                toast('Select at least one record first.');
+                return;
+            }
+            if (bulkIds) {
+                bulkIds.replaceChildren(...selected.map((id) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'ids[]';
+                    input.value = id;
+                    return input;
+                }));
+            }
+            if (bulkAction?.value === 'delete' && !window.confirm('Delete the selected records? This cannot be undone.')) event.preventDefault();
+        });
         list?.querySelector('[data-operations-filter]')?.addEventListener('click', (event) => {
             const button = event.currentTarget;
             const expanded = button.getAttribute('aria-expanded') === 'true';
@@ -121,8 +151,21 @@
         list?.querySelector('[data-operations-import]')?.addEventListener('change', (event) => {
             const file = event.target.files?.[0];
             if (!file) return;
-            toast(`${file.name} selected. Import persistence must be completed by the module endpoint.`);
-            event.target.value = '';
+            const formData = new FormData();
+            formData.append('file', file);
+            fetch(list.dataset.operationsImportUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '', Accept: 'application/json' },
+                body: formData,
+            }).then(async (response) => {
+                if (response.ok) {
+                    window.location.reload();
+                    return;
+                }
+                const result = await response.json().catch(() => ({}));
+                throw new Error(Object.values(result.errors ?? {}).flat().join(' ') || result.message || 'Import failed.');
+            }).catch((error) => toast(error.message)).finally(() => { event.target.value = ''; });
         });
         list?.querySelector('[data-operations-export]')?.addEventListener('click', () => {
             if (!filteredRows.length) { toast('There are no records to export.'); return; }

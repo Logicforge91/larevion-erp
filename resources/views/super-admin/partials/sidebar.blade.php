@@ -11,7 +11,7 @@
             ],
         ],
         [
-            'label' => 'School Management',
+            'label' => 'School management',
             'items' => [
                 ['key' => 'schools', 'label' => 'All schools', 'icon' => 'school', 'href' => route('super-admin.schools')],
                 ['key' => 'create-school', 'label' => 'Add school', 'icon' => 'plus', 'href' => route('super-admin.module', ['module' => 'create-school'])],
@@ -31,7 +31,7 @@
             ],
         ],
         [
-            'label' => 'Vendors & Marketplace',
+            'label' => 'Vendors & marketplace',
             'items' => [
                 ['key' => 'vendors', 'label' => 'All vendors', 'icon' => 'users', 'href' => route('super-admin.module', ['module' => 'vendors'])],
                 ['key' => 'vendor-approvals', 'label' => 'Vendor approvals', 'icon' => 'check', 'href' => route('super-admin.module', ['module' => 'vendor-approvals'])],
@@ -65,19 +65,23 @@
     ];
 @endphp
 
-<aside class="sidebar super-admin-sidebar" id="superAdminSidebar" aria-label="Super Admin navigation">
-    <div class="brand">
-        <div class="brand-mark"><svg class="icon"><use href="#icon-school"/></svg></div>
-        <div class="brand-name">larevion<span>erp</span></div>
+<aside class="sidebar super-admin-sidebar admin-sidebar" id="superAdminSidebar" aria-label="Super Admin navigation">
+    <div class="admin-sidebar__brand">
+        <a class="admin-brand" href="{{ route('dashboard') }}" aria-label="{{ config('app.name', 'Larevion') }} platform dashboard">
+            <span class="admin-brand__mark"><svg class="icon"><use href="#icon-school"/></svg></span>
+            <span class="admin-brand__copy"><strong>Larevion</strong><small>ERP CONTROL CENTER</small></span>
+        </a>
         <button class="sidebar-collapse" id="superAdminCollapse" type="button" aria-label="Collapse sidebar" aria-expanded="true"><svg class="icon icon-sm"><use href="#icon-sidebar"/></svg></button>
         <button class="sidebar-close" id="superAdminClose" type="button" aria-label="Close navigation"><svg class="icon icon-sm"><use href="#icon-close"/></svg></button>
     </div>
 
-    <div class="workspace-switcher super-admin-workspace">
+    <div class="workspace-switcher super-admin-workspace admin-workspace-card">
         <div class="workspace-logo" style="--school-brand: #c4b5fd; --school-brand-ink: #312e81;"><svg class="icon icon-sm"><use href="#icon-shield"/></svg></div>
         <div class="workspace-copy"><strong>Platform workspace</strong><span>Super Admin portal</span></div>
+        <span class="admin-workspace-card__status" aria-label="Workspace online"></span>
     </div>
 
+    <div class="admin-sidebar__section-title"><span>Workspace navigation</span><span>⌘K</span></div>
     <div class="sidebar-nav-scroll">
         @foreach ($sidebarGroups as $group)
             <div class="sidebar-group">
@@ -85,9 +89,10 @@
                 <nav class="side-nav" aria-label="{{ $group['label'] }} navigation">
                     @foreach ($group['items'] as $item)
                         @php($isActive = $activeSidebarKey === $item['key'])
-                        <a class="side-link {{ $isActive ? 'active' : '' }}" href="{{ $item['href'] }}" @if($isActive) aria-current="page" @endif>
-                            <svg class="icon"><use href="#icon-{{ $item['icon'] }}"/></svg>
+                        <a class="side-link admin-nav-link {{ $isActive ? 'active' : '' }}" href="{{ $item['href'] }}" @if($isActive) aria-current="page" @endif>
+                            <span class="admin-nav-link__icon"><svg class="icon"><use href="#icon-{{ $item['icon'] }}"/></svg></span>
                             <span>{{ $item['label'] }}</span>
+                            @if ($isActive)<span class="admin-nav-link__active-dot" aria-hidden="true"></span>@endif
                         </a>
                     @endforeach
                 </nav>
@@ -95,8 +100,19 @@
         @endforeach
     </div>
 
-    <div class="sidebar-bottom">
-        <div class="help-card"><div class="help-icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></div><strong>Need help?</strong><p>Open the support workspace for authorized assistance.</p><a href="{{ route('super-admin.module', ['module' => 'support-tickets']) }}">Open support <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div>
-        <div class="side-user"><div class="avatar">{{ $sidebarInitials }}</div><div class="side-user-copy"><strong>{{ $sidebarName }}</strong><span>Super Admin</span></div><form method="POST" action="{{ route('account.logout') }}">@csrf<button type="submit" aria-label="Sign out" title="Sign out"><span class="side-user-logout-label">Sign out</span><svg class="icon icon-sm"><use href="#icon-arrow"/></svg></button></form></div>
+    <div class="sidebar-bottom admin-sidebar__footer">
+        <a class="admin-help-card" href="{{ route('super-admin.module', ['module' => 'support-tickets']) }}">
+            <span class="admin-help-card__icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></span>
+            <span><strong>Need a hand?</strong><small>Open support workspace</small></span>
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-arrow"/></svg>
+        </a>
+        <div class="side-user admin-user-card">
+            <div class="avatar admin-user-card__avatar">{{ $sidebarInitials }}</div>
+            <div class="side-user-copy"><strong>{{ $sidebarName }}</strong><span>Platform administrator</span></div>
+            <form method="POST" action="{{ route('account.logout') }}">
+                @csrf
+                <button type="submit" aria-label="Sign out" title="Sign out"><svg class="icon icon-sm"><use href="#icon-arrow"/></svg></button>
+            </form>
+        </div>
     </div>
 </aside>

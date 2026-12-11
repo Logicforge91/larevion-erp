@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\FeatureFlag;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Models\SubscriptionCoupon;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -148,6 +149,40 @@ class PlatformAdminPortalTest extends TestCase
         ])->assertOk()->assertJsonPath('data.features.0.feature', 'reports');
 
         $this->assertDatabaseHas('tenant_features', ['tenant_id' => $tenant->id, 'feature' => 'reports', 'enabled' => true]);
+    }
+
+    public function test_super_admin_can_create_update_and_delete_a_coupon_from_the_web_workspace(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $this->actingAs($admin)
+            ->post(route('super-admin.coupons.store'), [
+                'code' => 'WELCOME-2026',
+                'discount_type' => 'percent',
+                'discount_amount' => 20,
+                'max_redemptions' => 100,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('subscription_coupons', ['code' => 'WELCOME-2026', 'discount_amount' => 20]);
+        $coupon = SubscriptionCoupon::query()->where('code', 'WELCOME-2026')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->patch(route('super-admin.coupons.update', ['id' => $coupon->id]), [
+                'code' => 'WELCOME-UPDATED',
+                'discount_type' => 'percent',
+                'discount_amount' => 25,
+                'max_redemptions' => 100,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('subscription_coupons', ['id' => $coupon->id, 'code' => 'WELCOME-UPDATED', 'discount_amount' => 25]);
+
+        $this->actingAs($admin)
+            ->delete(route('super-admin.coupons.destroy', ['id' => $coupon->id]))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('subscription_coupons', ['id' => $coupon->id]);
     }
 
     public function test_non_super_admin_cannot_open_platform_dashboard(): void
