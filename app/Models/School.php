@@ -273,6 +273,11 @@ class School extends Model
         return $this->hasMany(AuditLog::class);
     }
 
+    public function workspaceRecords(): HasMany
+    {
+        return $this->hasMany(WorkspaceRecord::class);
+    }
+
     public function periods(): HasMany
     {
         return $this->hasMany(Period::class);

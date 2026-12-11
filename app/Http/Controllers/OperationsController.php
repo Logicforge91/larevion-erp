@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
+use App\Models\WorkspaceRecord;
 use App\Services\PermissionService;
 use App\Services\RoleService;
 use App\Services\SchoolAdmin\AuditService;
@@ -45,6 +46,119 @@ class OperationsController extends Controller
     public function show(string $module, string $screen): View
     {
         return $this->render($module, $screen);
+    }
+
+    public function storeRecord(Request $request, string $module, string $screen, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeRecordAction($request, $module, 'create');
+        $this->moduleConfig($module)['screens'][$screen] ?? abort(404);
+        abort_unless($this->usesGenericRecords($module, $screen), 404);
+        $school = $this->workspace->current();
+        abort_unless($school->exists, 403, 'Select an active school workspace before creating a record.');
+        $data = $this->validateRecord($request);
+        $record = $school->workspaceRecords()->create([...$data, 'module' => $module, 'screen' => $screen, 'created_by' => $request->user()->getKey()]);
+        $audit->record($school, 'workspace.record.created', WorkspaceRecord::class, $record->getKey(), ['module' => $module, 'screen' => $screen]);
+
+        return back()->with('status', 'Record created successfully.');
+    }
+
+    public function importRecords(Request $request, string $module, string $screen, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeRecordAction($request, $module, 'create');
+        $this->moduleConfig($module)['screens'][$screen] ?? abort(404);
+        abort_unless($this->usesGenericRecords($module, $screen), 404);
+        $school = $this->workspace->current();
+        $data = $request->validate(['file' => ['required', 'file', 'max:2048', 'extensions:csv,txt']]);
+        $handle = fopen($data['file']->getRealPath(), 'rb');
+        abort_unless(is_resource($handle), 422, 'The import file could not be read.');
+        $headers = fgetcsv($handle);
+        $headers = is_array($headers) ? array_map(fn ($header): string => str($header)->trim()->lower()->replace(' ', '_')->toString(), $headers) : [];
+        abort_unless(in_array('name', $headers, true), 422, 'The CSV must contain a name column.');
+        $imported = 0;
+
+        DB::transaction(function () use ($handle, $headers, $school, $module, $screen, $request, &$imported): void {
+            while (($values = fgetcsv($handle)) !== false) {
+                if (count(array_filter($values, fn ($value): bool => trim((string) $value) !== '')) === 0) {
+                    continue;
+                }
+                $row = array_pad($values, count($headers), null);
+                $record = array_combine($headers, array_slice($row, 0, count($headers)));
+                if (! is_array($record)) {
+                    continue;
+                }
+                $validated = validator($record, [
+                    'name' => ['required', 'string', 'max:180'],
+                    'detail' => ['nullable', 'string', 'max:255'],
+                    'owner' => ['nullable', 'string', 'max:180'],
+                    'effective_date' => ['nullable', 'date'],
+                    'status' => ['nullable', Rule::in($this->recordStatuses())],
+                    'notes' => ['nullable', 'string', 'max:5000'],
+                ])->validate();
+                $school->workspaceRecords()->create([
+                    ...$validated,
+                    'module' => $module,
+                    'screen' => $screen,
+                    'status' => $validated['status'] ?? 'draft',
+                    'created_by' => $request->user()->getKey(),
+                ]);
+                $imported++;
+            }
+        });
+        fclose($handle);
+        $audit->record($school, 'workspace.records.imported', WorkspaceRecord::class, null, ['module' => $module, 'screen' => $screen, 'count' => $imported]);
+
+        return back()->with('status', $imported.' record(s) imported successfully.');
+    }
+
+    public function updateRecord(Request $request, string $module, string $screen, int $record, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeRecordAction($request, $module, 'update');
+        $this->moduleConfig($module)['screens'][$screen] ?? abort(404);
+        abort_unless($this->usesGenericRecords($module, $screen), 404);
+        $school = $this->workspace->current();
+        $workspaceRecord = $school->workspaceRecords()->where('module', $module)->where('screen', $screen)->findOrFail($record);
+        $workspaceRecord->update($this->validateRecord($request));
+        $audit->record($school, 'workspace.record.updated', WorkspaceRecord::class, $workspaceRecord->getKey(), ['module' => $module, 'screen' => $screen]);
+
+        return back()->with('status', 'Record updated successfully.');
+    }
+
+    public function destroyRecord(Request $request, string $module, string $screen, int $record, AuditService $audit): RedirectResponse
+    {
+        $this->authorizeRecordAction($request, $module, 'delete');
+        $this->moduleConfig($module)['screens'][$screen] ?? abort(404);
+        abort_unless($this->usesGenericRecords($module, $screen), 404);
+        $school = $this->workspace->current();
+        $workspaceRecord = $school->workspaceRecords()->where('module', $module)->where('screen', $screen)->findOrFail($record);
+        $workspaceRecord->delete();
+        $audit->record($school, 'workspace.record.deleted', WorkspaceRecord::class, $record, ['module' => $module, 'screen' => $screen]);
+
+        return back()->with('status', 'Record deleted successfully.');
+    }
+
+    public function bulkRecords(Request $request, string $module, string $screen, AuditService $audit): RedirectResponse
+    {
+        $action = $request->input('action');
+        $this->authorizeRecordAction($request, $module, $action === 'delete' ? 'delete' : 'update');
+        $this->moduleConfig($module)['screens'][$screen] ?? abort(404);
+        abort_unless($this->usesGenericRecords($module, $screen), 404);
+        $school = $this->workspace->current();
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['delete', 'status'])],
+            'status' => ['required_if:action,status', Rule::in($this->recordStatuses())],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+        $query = $school->workspaceRecords()->where('module', $module)->where('screen', $screen)->whereIn('id', $data['ids']);
+        $count = $query->count();
+        if ($data['action'] === 'delete') {
+            $query->delete();
+        } else {
+            $query->update(['status' => $data['status']]);
+        }
+        $audit->record($school, 'workspace.records.bulk_updated', WorkspaceRecord::class, null, ['module' => $module, 'screen' => $screen, 'action' => $data['action'], 'count' => $count]);
+
+        return back()->with('status', $count.' record(s) updated successfully.');
     }
 
     public function storeUser(Request $request): RedirectResponse
@@ -439,6 +553,7 @@ class OperationsController extends Controller
             'schoolSettings' => $schoolSettings,
             'canManageRoles' => $canManageRoles,
             'canAssignRoles' => $canAssignRoles,
+            'genericCrud' => $this->usesGenericRecords($module, $screen),
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -495,6 +610,9 @@ class OperationsController extends Controller
             return [];
         }
 
+        $canManageUsers = auth()->user() instanceof User
+            && app(PermissionService::class)->allows(auth()->user(), 'settings.update');
+
         try {
             return match (true) {
                 $module === 'front-office' && $screen === 'enquiries' => $school->admissionEnquiries()->latest()->limit(100)->get()->map(fn (AdmissionEnquiry $enquiry): array => [
@@ -505,11 +623,15 @@ class OperationsController extends Controller
                     'status' => ucfirst(str_replace('_', ' ', $enquiry->status)),
                 ])->all(),
                 $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->with('department:id,name')->latest()->limit(100)->get()->map(fn (User $user): array => [
+                    'id' => $user->id,
                     'name' => $user->name,
                     'detail' => $user->email,
                     'owner' => ucfirst(str_replace('_', ' ', $user->role)).($user->department ? ' · '.$user->department->name : ''),
                     'updated' => optional($user->updated_at)->format('d M Y') ?: '—',
                     'status' => $user->is_active ? 'Active' : 'Disabled',
+                    'can_disable' => $canManageUsers
+                        && ! auth()->user()->is($user)
+                        && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
                 ])->all(),
                 $module === 'hr' && $screen === 'departments' => $school->departments()->withCount(['users' => fn ($query) => $query->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])])->orderBy('name')->limit(100)->get()->map(fn (Department $department): array => [
                     'id' => $department->id,
@@ -527,7 +649,9 @@ class OperationsController extends Controller
                     'owner' => ucfirst(str_replace('_', ' ', $user->role)),
                     'updated' => $user->last_login_at?->format('d M Y H:i') ?: 'Never',
                     'status' => $user->is_active ? 'Active' : 'Disabled',
-                    'can_disable' => ! auth()->user()->is($user) && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
+                    'can_disable' => $canManageUsers
+                        && ! auth()->user()->is($user)
+                        && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
                     'role_ids' => DB::table('user_roles')->where('tenant_id', $school->tenant_id)->where('user_id', $user->id)->pluck('role_id')->map(fn ($id): int => (int) $id)->all(),
                     'role_slug' => $user->role,
                 ])->all(),
@@ -568,7 +692,23 @@ class OperationsController extends Controller
                     'updated' => optional($invoice->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($invoice->status),
                 ])->all(),
-                default => [],
+                default => $school->workspaceRecords()
+                    ->where('module', $module)
+                    ->where('screen', $screen)
+                    ->latest()
+                    ->limit(200)
+                    ->get()
+                    ->map(fn (WorkspaceRecord $record): array => [
+                        'id' => $record->id,
+                        'name' => $record->name,
+                        'detail' => $record->detail ?: '—',
+                        'owner' => $record->owner ?: '—',
+                        'updated' => optional($record->updated_at)->format('d M Y') ?: '—',
+                        'effective_date' => $record->effective_date?->format('Y-m-d'),
+                        'status' => ucfirst(str_replace('_', ' ', $record->status)),
+                        'raw_status' => $record->status,
+                        'notes' => $record->notes,
+                    ])->all(),
             };
         } catch (Throwable) {
             return [];
@@ -588,6 +728,63 @@ class OperationsController extends Controller
     private function detailBlocks(string $module, string $screen): array
     {
         return [['label' => 'Record', 'value' => ucfirst(str_replace('-', ' ', $screen))], ['label' => 'Owner', 'value' => 'School operations team'], ['label' => 'Last updated', 'value' => '—'], ['label' => 'Audit trail', 'value' => 'Available to permitted users']];
+    }
+
+    private function usesGenericRecords(string $module, string $screen): bool
+    {
+        return ! in_array($module.'|'.$screen, [
+            'front-office|enquiries',
+            'hr|employee-list',
+            'hr|create-employee',
+            'hr|departments',
+            'settings|profile',
+            'settings|branding',
+            'settings|branches',
+            'settings|academic',
+            'settings|general',
+            'settings|roles-permissions',
+            'settings|roles',
+            'settings|permissions',
+            'settings|users',
+            'settings|notifications',
+            'settings|security',
+            'settings|audit-logs',
+            'reports|categories',
+            'reports|filters',
+            'reports|student-reports',
+            'reports|attendance-reports',
+            'reports|financial-reports',
+        ], true);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function recordStatuses(): array
+    {
+        return ['draft', 'active', 'pending', 'approved', 'completed', 'closed', 'archived'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateRecord(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:180'],
+            'detail' => ['nullable', 'string', 'max:255'],
+            'owner' => ['nullable', 'string', 'max:180'],
+            'effective_date' => ['nullable', 'date'],
+            'status' => ['required', Rule::in($this->recordStatuses())],
+            'notes' => ['nullable', 'string', 'max:5000'],
+        ]);
+    }
+
+    private function authorizeRecordAction(Request $request, string $module, string $action): void
+    {
+        abort_unless($request->user(), 401);
+        $permission = $module === 'settings' ? 'settings.update' : $module.'.'.$action;
+        abort_unless(app(PermissionService::class)->allowsAnyScope($request->user(), $permission), 403, 'Permission denied.');
     }
 
     private function settingsSections(): array

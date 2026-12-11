@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\FeatureFlag;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Models\SubscriptionCoupon;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,6 +82,60 @@ class PlatformAdminPortalTest extends TestCase
         $this->assertDatabaseHas('tenants', ['name' => 'Northstar Academy', 'status' => 'pending_activation']);
     }
 
+    public function test_api_school_approval_returns_422_when_documents_are_not_verified(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $response = $this->post('/api/v1/platform/schools', [
+            'name' => 'Pending Documents Academy',
+            'owner_name' => 'Pending Owner',
+            'owner_email' => 'pending@example.com',
+            'documents' => [[
+                'type' => 'registration',
+                'file' => UploadedFile::fake()->create('registration.pdf', 20, 'application/pdf'),
+            ]],
+        ]);
+
+        $response->assertCreated();
+        $school = School::withoutGlobalScope(TenantScope::class)->where('name', 'Pending Documents Academy')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->postJson('/api/v1/platform/schools/'.$school->id.'/approve')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['documents' => 'Verify all required school documents before approval.']);
+
+        $this->assertDatabaseHas('schools', ['id' => $school->id, 'status' => 'pending']);
+        $this->assertDatabaseMissing('tenants', ['name' => 'Pending Documents Academy']);
+    }
+
+    public function test_web_school_approval_redirects_with_a_document_error(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $response = $this->post('/api/v1/platform/schools', [
+            'name' => 'Web Approval Academy',
+            'owner_name' => 'Web Owner',
+            'owner_email' => 'web-owner@example.com',
+            'documents' => [[
+                'type' => 'registration',
+                'file' => UploadedFile::fake()->create('registration.pdf', 20, 'application/pdf'),
+            ]],
+        ]);
+
+        $response->assertCreated();
+        $school = School::withoutGlobalScope(TenantScope::class)->where('name', 'Web Approval Academy')->firstOrFail();
+        $approvalQueue = route('super-admin.module', ['module' => 'school-approvals']);
+
+        $this->actingAs($admin)
+            ->from($approvalQueue)
+            ->post(route('super-admin.schools.approve', ['id' => $school->id]))
+            ->assertRedirect($approvalQueue)
+            ->assertSessionHasErrors(['documents' => 'Verify all required school documents before approval.']);
+
+        $this->assertDatabaseHas('schools', ['id' => $school->id, 'status' => 'pending']);
+        $this->assertDatabaseMissing('tenants', ['name' => 'Web Approval Academy']);
+    }
+
     public function test_super_admin_can_activate_modules_for_a_tenant(): void
     {
         $admin = User::factory()->create(['role' => 'super_admin']);
@@ -94,6 +149,40 @@ class PlatformAdminPortalTest extends TestCase
         ])->assertOk()->assertJsonPath('data.features.0.feature', 'reports');
 
         $this->assertDatabaseHas('tenant_features', ['tenant_id' => $tenant->id, 'feature' => 'reports', 'enabled' => true]);
+    }
+
+    public function test_super_admin_can_create_update_and_delete_a_coupon_from_the_web_workspace(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $this->actingAs($admin)
+            ->post(route('super-admin.coupons.store'), [
+                'code' => 'WELCOME-2026',
+                'discount_type' => 'percent',
+                'discount_amount' => 20,
+                'max_redemptions' => 100,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('subscription_coupons', ['code' => 'WELCOME-2026', 'discount_amount' => 20]);
+        $coupon = SubscriptionCoupon::query()->where('code', 'WELCOME-2026')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->patch(route('super-admin.coupons.update', ['id' => $coupon->id]), [
+                'code' => 'WELCOME-UPDATED',
+                'discount_type' => 'percent',
+                'discount_amount' => 25,
+                'max_redemptions' => 100,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('subscription_coupons', ['id' => $coupon->id, 'code' => 'WELCOME-UPDATED', 'discount_amount' => 25]);
+
+        $this->actingAs($admin)
+            ->delete(route('super-admin.coupons.destroy', ['id' => $coupon->id]))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('subscription_coupons', ['id' => $coupon->id]);
     }
 
     public function test_non_super_admin_cannot_open_platform_dashboard(): void
