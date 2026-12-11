@@ -57,6 +57,38 @@ class WorkspaceModuleRoutingTest extends TestCase
         });
     }
 
+    public function test_workspace_crud_routes_are_registered_and_module_protected(): void
+    {
+        $expectedRoutes = [
+            'school-admin.users.store' => ['POST', 'workspace/modules/settings/users'],
+            'school-admin.branches.store' => ['POST', 'workspace/modules/settings/branches'],
+            'school-admin.branches.update' => ['PATCH', 'workspace/modules/settings/branches/{branch}'],
+            'school-admin.branches.destroy' => ['DELETE', 'workspace/modules/settings/branches/{branch}'],
+            'school-admin.departments.store' => ['POST', 'workspace/modules/hr/departments'],
+            'school-admin.departments.update' => ['PATCH', 'workspace/modules/hr/departments/{department}'],
+            'school-admin.departments.destroy' => ['DELETE', 'workspace/modules/hr/departments/{department}'],
+            'school-admin.school-profile.update' => ['PATCH', 'workspace/modules/settings/profile'],
+            'school-admin.branding.update' => ['POST', 'workspace/modules/settings/branding'],
+            'school-admin.settings.update' => ['PATCH', 'workspace/modules/settings/{screen}'],
+            'school-admin.users.status' => ['PATCH', 'workspace/modules/settings/users/{user}'],
+            'school-admin.roles.store' => ['POST', 'workspace/modules/settings/roles'],
+            'school-admin.roles.permissions' => ['PUT', 'workspace/modules/settings/roles/{role}/permissions'],
+            'school-admin.users.roles' => ['PUT', 'workspace/modules/settings/users/{user}/roles'],
+        ];
+
+        foreach ($expectedRoutes as $name => [$method, $uri]) {
+            $route = $this->app['router']->getRoutes()->getByName($name);
+
+            $this->assertNotNull($route, $name.' should be registered.');
+            $this->assertSame($uri, $route->uri(), $name.' should use the workspace URL.');
+            $this->assertContains($method, $route->methods(), $name.' should accept '.$method.'.');
+            $this->assertTrue(
+                collect($route->middleware())->contains(fn (string $middleware): bool => str_starts_with($middleware, 'module.permission')),
+                $name.' should be module protected.',
+            );
+        }
+    }
+
     public function test_school_admin_module_routes_do_not_keep_the_legacy_path(): void
     {
         $schoolAdminRoutes = collect($this->app['router']->getRoutes()->getRoutes())

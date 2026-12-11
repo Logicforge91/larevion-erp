@@ -254,6 +254,12 @@
         search?.addEventListener('input', applyScreenFilters);
         filters.forEach((filter) => filter.addEventListener('change', applyScreenFilters));
 
+        document.querySelector('#daily-date')?.addEventListener('change', (event) => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('date', event.target.value);
+            window.location.assign(url.toString());
+        });
+
         document.querySelectorAll('[data-copy-summary]').forEach((button) => button.addEventListener('click', async () => {
             const summary = `${document.querySelector('[data-total-count]')?.textContent || 0} students · ${['Present', 'Absent', 'Leave'].map((status) => `${document.querySelector(`[data-summary-count="${status}"]`)?.textContent || 0} ${status.toLowerCase()}`).join(' · ')}`;
             try { await navigator.clipboard.writeText(summary); } catch (error) { /* Clipboard access is optional. */ }

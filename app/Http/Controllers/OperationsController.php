@@ -495,6 +495,9 @@ class OperationsController extends Controller
             return [];
         }
 
+        $canManageUsers = auth()->user() instanceof User
+            && app(PermissionService::class)->allows(auth()->user(), 'settings.update');
+
         try {
             return match (true) {
                 $module === 'front-office' && $screen === 'enquiries' => $school->admissionEnquiries()->latest()->limit(100)->get()->map(fn (AdmissionEnquiry $enquiry): array => [
@@ -505,11 +508,15 @@ class OperationsController extends Controller
                     'status' => ucfirst(str_replace('_', ' ', $enquiry->status)),
                 ])->all(),
                 $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->with('department:id,name')->latest()->limit(100)->get()->map(fn (User $user): array => [
+                    'id' => $user->id,
                     'name' => $user->name,
                     'detail' => $user->email,
                     'owner' => ucfirst(str_replace('_', ' ', $user->role)).($user->department ? ' · '.$user->department->name : ''),
                     'updated' => optional($user->updated_at)->format('d M Y') ?: '—',
                     'status' => $user->is_active ? 'Active' : 'Disabled',
+                    'can_disable' => $canManageUsers
+                        && ! auth()->user()->is($user)
+                        && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
                 ])->all(),
                 $module === 'hr' && $screen === 'departments' => $school->departments()->withCount(['users' => fn ($query) => $query->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])])->orderBy('name')->limit(100)->get()->map(fn (Department $department): array => [
                     'id' => $department->id,
@@ -527,7 +534,9 @@ class OperationsController extends Controller
                     'owner' => ucfirst(str_replace('_', ' ', $user->role)),
                     'updated' => $user->last_login_at?->format('d M Y H:i') ?: 'Never',
                     'status' => $user->is_active ? 'Active' : 'Disabled',
-                    'can_disable' => ! auth()->user()->is($user) && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
+                    'can_disable' => $canManageUsers
+                        && ! auth()->user()->is($user)
+                        && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
                     'role_ids' => DB::table('user_roles')->where('tenant_id', $school->tenant_id)->where('user_id', $user->id)->pluck('role_id')->map(fn ($id): int => (int) $id)->all(),
                     'role_slug' => $user->role,
                 ])->all(),
