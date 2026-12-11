@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\AcademicYear;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
 use Closure;
@@ -85,6 +86,47 @@ final class SchoolWorkspace
             'students_count' => 0,
             'staff_count' => 0,
         ]));
+    }
+
+    public function selectedBranchId(?School $school = null): ?int
+    {
+        $branchId = request()->integer('branch_id') ?: null;
+        if (! $branchId) {
+            return null;
+        }
+
+        $school ??= $this->current();
+        abort_unless($school->exists && $school->branches()->whereKey($branchId)->exists(), 404, 'The selected branch does not belong to this school workspace.');
+
+        return $branchId;
+    }
+
+    public function selectedAcademicYearId(?School $school = null): ?int
+    {
+        $academicYearId = request()->integer('academic_year_id') ?: null;
+        if (! $academicYearId) {
+            return null;
+        }
+
+        $school ??= $this->current();
+        abort_unless($school->exists && $school->academicYears()->whereKey($academicYearId)->exists(), 404, 'The selected academic year does not belong to this school workspace.');
+
+        return $academicYearId;
+    }
+
+    public function academicYear(?School $school = null): ?AcademicYear
+    {
+        $school ??= $this->current();
+        if (! $school->exists) {
+            return null;
+        }
+
+        $selectedAcademicYearId = $this->selectedAcademicYearId($school);
+
+        return $school->academicYears()
+            ->when($selectedAcademicYearId, fn ($query) => $query->whereKey($selectedAcademicYearId))
+            ->when(! $selectedAcademicYearId, fn ($query) => $query->orderByDesc('is_current')->orderByDesc('starts_on'))
+            ->first();
     }
 
     private function cache(School $school): School

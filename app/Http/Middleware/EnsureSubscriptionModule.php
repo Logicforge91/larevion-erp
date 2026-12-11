@@ -27,6 +27,7 @@ class EnsureSubscriptionModule
         $feature = match (true) {
             $module === 'payroll' || ($module === 'reports' && $screen === 'hr-payroll') => 'payroll',
             $module === 'transport' || ($module === 'reports' && $screen === 'transport-reports') => 'transport',
+            $module === 'lms' => 'lms',
             default => null,
         };
 

@@ -1,12 +1,12 @@
 <main class="portal-content" id="portal-main-content" tabindex="-1">
     <div class="portal-breadcrumb"><a href="{{ route('teacher.portal') }}">Teacher Portal</a><i>/</i><strong>Homework</strong></div>
     <section class="portal-screen-heading"><div><span class="portal-eyebrow">Classroom assignments</span><h1>Homework</h1><p>{{ $screenMeta['description'] }}</p></div><button class="portal-primary-button" type="button" data-teacher-open-homework-form><svg class="icon icon-sm"><use href="#icon-plus"/></svg>Create homework</button></section>
-    <section class="portal-panel" id="teacher-homework-form-panel" hidden><div class="portal-panel-heading"><div><span class="portal-eyebrow">New assignment</span><h2>Create homework</h2></div><button class="portal-row-button" type="button" data-teacher-close-homework-form>Close</button></div><form class="portal-form" data-teacher-homework-form><label><span>Assigned class and subject</span><select name="context" required><option value="">Select an assigned subject</option>@foreach ($data['contexts'] ?? [] as $context)<option value="{{ $context['class_id'] }}:{{ $context['subject_id'] }}" data-academic-year="{{ $context['academic_year_id'] }}">{{ $context['class'] }} · {{ $context['subject'] }}</option>@endforeach</select></label><div class="portal-form-grid"><label><span>Title</span><input name="title" required maxlength="200" placeholder="Homework title"></label><label><span>Due date</span><input name="due_at" type="datetime-local" required></label></div><label><span>Instructions</span><textarea name="instructions" rows="3" maxlength="20000" placeholder="Explain what students need to submit"></textarea></label><div class="portal-form-grid"><label><span>Maximum marks</span><input name="max_marks" type="number" min="1" step="0.01"></label><label><span>Assignment type</span><select name="assignment_type"><option value="homework">Homework</option><option value="project">Project</option><option value="classwork">Classwork</option></select></label></div><div class="portal-inline-actions"><button class="portal-outline-button" type="button" data-teacher-close-homework-form>Cancel</button><button class="portal-primary-button" type="submit">Save draft <svg class="icon icon-sm"><use href="#icon-check"/></svg></button></div></form></section>
-    @php($pendingAssignments = collect($data['assignments'])->filter(fn ($assignment) => strtolower($assignment['status'] ?? '') !== 'evaluated')->count())
+    <section class="portal-panel" id="teacher-homework-form-panel" hidden><div class="portal-panel-heading"><div><span class="portal-eyebrow">New assignment</span><h2>Create homework</h2></div><button class="portal-row-button" type="button" data-teacher-close-homework-form>Close</button></div><form class="portal-form" data-teacher-homework-form enctype="multipart/form-data"><label><span>Assigned class and subject</span><select name="context" required><option value="">Select an assigned subject</option>@foreach ($data['contexts'] ?? [] as $context)<option value="{{ $context['class_id'] }}:{{ $context['subject_id'] }}" data-academic-year="{{ $context['academic_year_id'] }}">{{ $context['class'] }} · {{ $context['subject'] }}</option>@endforeach</select></label><div class="portal-form-grid"><label><span>Title</span><input name="title" required maxlength="200" placeholder="Homework title"></label><label><span>Due date</span><input name="due_at" type="datetime-local" required></label></div><label><span>Instructions</span><textarea name="instructions" rows="3" maxlength="20000" placeholder="Explain what students need to submit"></textarea></label><div class="portal-form-grid"><label><span>Maximum marks</span><input name="max_marks" type="number" min="1" step="0.01"></label><label><span>Assignment type</span><select name="assignment_type"><option value="homework">Homework</option><option value="project">Project</option><option value="classwork">Classwork</option></select></label></div><label><span>Study materials</span><input name="attachments[]" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip" multiple></label><div class="portal-inline-actions"><button class="portal-outline-button" type="button" data-teacher-close-homework-form>Cancel</button><button class="portal-primary-button" type="submit">Save draft <svg class="icon icon-sm"><use href="#icon-check"/></svg></button></div></form></section>
+    @php($pendingAssignments = collect($data['assignments'])->filter(fn ($assignment) => ! in_array(strtolower($assignment['status'] ?? ''), ['evaluated', 'completed'], true))->count())
     <section class="portal-tab-list"><button class="is-active" type="button" data-portal-toast="All assignments selected">All assignments <b>{{ count($data['assignments']) }}</b></button><button type="button" data-portal-toast="Review pending selected">Review pending <b>{{ $pendingAssignments }}</b></button><button type="button" data-portal-toast="Evaluated selected">Evaluated</button></section>
     @php($classes = collect($data['assignments'])->pluck('class')->filter()->unique())
     <section class="portal-panel" id="teacher-homework-review-panel" hidden><div class="portal-panel-heading"><div><span class="portal-eyebrow">Submission review</span><h2 id="teacher-homework-review-title">Assignment submissions</h2></div><button class="portal-row-button" type="button" data-teacher-close-review>Close</button></div><div class="portal-assignment-list" id="teacher-homework-submissions"></div></section>
-    <section class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Assignments</span><h2>Homework workflow</h2></div><select class="portal-select"><option>All classes</option>@foreach ($classes as $class)<option>{{ $class }}</option>@endforeach</select></div><div class="portal-assignment-list portal-teacher-assignment-list">@forelse ($data['assignments'] as $assignment)<article><span class="portal-assignment-icon portal-stat-icon--{{ $assignment['tone'] }}"><svg class="icon icon-sm"><use href="#icon-book"/></svg></span><span><strong>{{ $assignment['title'] }}</strong><small>{{ $assignment['class'] }} · Due {{ $assignment['due'] }}</small></span><strong>{{ $assignment['submitted'] }}</strong><em class="portal-status portal-status--{{ $assignment['tone'] }}">{{ $assignment['status'] }}</em><button class="portal-row-button" type="button" data-teacher-review-assignment="{{ $assignment['id'] }}" data-teacher-review-title="{{ $assignment['title'] }}">Review <svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></article>@empty<div class="portal-empty-state"><strong>No homework records</strong><span>Create an assignment to start the review workflow.</span></div>@endforelse</div></section>
+    <section class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Assignments</span><h2>Homework workflow</h2></div><select class="portal-select"><option>All classes</option>@foreach ($classes as $class)<option>{{ $class }}</option>@endforeach</select></div><div class="portal-assignment-list portal-teacher-assignment-list">@forelse ($data['assignments'] as $assignment)<article><span class="portal-assignment-icon portal-stat-icon--{{ $assignment['tone'] }}"><svg class="icon icon-sm"><use href="#icon-book"/></svg></span><span><strong>{{ $assignment['title'] }}</strong><small>{{ $assignment['class'] }} · Due {{ $assignment['due'] }}</small></span><strong>{{ $assignment['submitted'] }}</strong><em class="portal-status portal-status--{{ $assignment['tone'] }}">{{ $assignment['status'] }}</em>@if (strtolower($assignment['status'] ?? '') === 'draft')<button class="portal-row-button" type="button" data-teacher-publish-assignment="{{ $assignment['id'] }}">Publish</button>@endif<button class="portal-row-button" type="button" data-teacher-review-assignment="{{ $assignment['id'] }}" data-teacher-review-title="{{ $assignment['title'] }}">Review <svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></article>@empty<div class="portal-empty-state"><strong>No homework records</strong><span>Create an assignment to start the review workflow.</span></div>@endforelse</div></section>
 </main>
 <script>
     (() => {
@@ -18,10 +18,10 @@
         const reviewTitle = document.querySelector('#teacher-homework-review-title');
         const submissionsPanel = document.querySelector('#teacher-homework-submissions');
         const apiToken = () => document.querySelector('meta[name="api-token"]')?.content;
-        const apiHeaders = () => ({
+        const apiHeaders = (json = true) => ({
             Accept: 'application/json',
-            'Content-Type': 'application/json',
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+            ...(json ? { 'Content-Type': 'application/json' } : {}),
             ...(apiToken() ? { Authorization: 'Bearer ' + apiToken() } : {}),
         });
         const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#039;' })[character]);
@@ -92,6 +92,23 @@
             }
         };
         document.querySelectorAll('[data-teacher-review-assignment]').forEach((button) => button.addEventListener('click', () => openReview(button.dataset.teacherReviewAssignment, button.dataset.teacherReviewTitle)));
+        document.querySelectorAll('[data-teacher-publish-assignment]').forEach((button) => button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                const response = await fetch('/api/v1/assignments/' + button.dataset.teacherPublishAssignment + '/publish', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: apiHeaders(),
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Unable to publish homework.');
+                toast('Homework published and notifications queued.');
+                window.setTimeout(() => window.location.reload(), 450);
+            } catch (error) {
+                toast(error.message);
+                button.disabled = false;
+            }
+        }));
         form?.addEventListener('submit', async (event) => {
             event.preventDefault();
             const submit = form.querySelector('[type="submit"]');
@@ -101,23 +118,18 @@
                 toast('Select an assigned class and subject.');
                 return;
             }
-            const payload = {
-                academic_year_id: Number(selected.dataset.academicYear),
-                academic_class_id: Number(context[0]),
-                subject_id: Number(context[1]),
-                title: form.elements.title.value,
-                due_at: form.elements.due_at.value,
-                instructions: form.elements.instructions.value || null,
-                assignment_type: form.elements.assignment_type.value,
-                max_marks: form.elements.max_marks.value ? Number(form.elements.max_marks.value) : null,
-            };
+            const payload = new FormData(form);
+            payload.delete('context');
+            payload.append('academic_year_id', selected.dataset.academicYear);
+            payload.append('academic_class_id', context[0]);
+            payload.append('subject_id', context[1]);
             submit.disabled = true;
             try {
                 const response = await fetch('/api/v1/assignments', {
                     method: 'POST',
                     credentials: 'same-origin',
-                    headers: apiHeaders(),
-                    body: JSON.stringify(payload),
+                    headers: apiHeaders(false),
+                    body: payload,
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Unable to save homework.');

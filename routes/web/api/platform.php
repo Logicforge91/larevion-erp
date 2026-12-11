@@ -271,6 +271,7 @@ Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'te
     Route::post('/attendance/sessions/{id}/lock', [AttendanceManagementController::class, 'lockSession'])->whereNumber('id')->middleware(['permission:attendance.approve', 'subscription.feature:attendance']);
     Route::get('/attendance/reports/monthly', [AttendanceManagementController::class, 'monthlyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
     Route::get('/attendance/reports/daily', [AttendanceManagementController::class, 'dailyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::get('/attendance/dashboard', [AttendanceManagementController::class, 'dailyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
     Route::get('/attendance/reports/yearly', [AttendanceManagementController::class, 'yearlyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
     Route::get('/attendance/policy', [AttendanceManagementController::class, 'policy'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
     Route::put('/attendance/policy', [AttendanceManagementController::class, 'updatePolicy'])->middleware(['permission:settings.update', 'subscription.feature:attendance']);

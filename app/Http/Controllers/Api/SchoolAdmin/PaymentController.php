@@ -19,6 +19,7 @@ use App\Models\RefundRequest;
 use App\Models\School;
 use App\Services\GuardianService;
 use App\Services\PaymentManagementService;
+use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
@@ -59,9 +60,11 @@ class PaymentController extends ApiController
         return new PaymentResource($record);
     }
 
-    public function initiate(InitiatePaymentRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse
+    public function initiate(InitiatePaymentRequest $request, School $school, PaymentManagementService $payments, AuditService $audit, GuardianService $guardians, PermissionService $permissions): JsonResponse
     {
-        $payment = $payments->initiate($school, $request->validated(), $request->user()?->getAuthIdentifier());
+        $data = $request->validated();
+        $this->authorizeOnlinePayment($request, $school, $data, $guardians, $permissions);
+        $payment = $payments->initiate($school, $data, $request->user()?->getAuthIdentifier());
         $audit->record($school, 'payment.initiated', Payment::class, $payment->getKey(), ['payment_number' => $payment->payment_number]);
 
         return (new PaymentResource($payment))->response()->setStatusCode(201);
@@ -75,9 +78,12 @@ class PaymentController extends ApiController
         return (new PaymentResource($payment))->response()->setStatusCode(201);
     }
 
-    public function verify(VerifyPaymentRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): PaymentResource
+    public function verify(VerifyPaymentRequest $request, School $school, PaymentManagementService $payments, AuditService $audit, GuardianService $guardians, PermissionService $permissions): PaymentResource
     {
-        $payment = $payments->verify($school, $request->validated(), $request->user()?->getAuthIdentifier());
+        $data = $request->validated();
+        $paymentRecord = $school->payments()->findOrFail($data['payment_id']);
+        $this->authorizeOnlinePayment($request, $school, ['student_id' => $paymentRecord->student_id], $guardians, $permissions);
+        $payment = $payments->verify($school, $data, $request->user()?->getAuthIdentifier());
         $audit->record($school, 'payment.verified', Payment::class, $payment->getKey(), ['payment_number' => $payment->payment_number]);
 
         return new PaymentResource($payment);
@@ -114,6 +120,30 @@ class PaymentController extends ApiController
 
         $student = $school->students()->findOrFail($payment->student_id);
         abort_unless($guardians->canAccess($request->user(), $student), 404, 'Payment not found.');
+    }
+
+    /**
+     * Authorize the online payment initiation and verification boundary for both
+     * school finance staff and parents paying an invoice for a verified child.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function authorizeOnlinePayment(Request $request, School $school, array $data, GuardianService $guardians, PermissionService $permissions): void
+    {
+        $studentId = $data['student_id'] ?? null;
+        if (! $studentId && ! empty($data['fee_invoice_id'])) {
+            $studentId = $school->feeInvoices()->findOrFail($data['fee_invoice_id'])->student_id;
+        }
+        abort_unless($studentId, 422, 'A student or fee invoice is required for a payment.');
+
+        $student = $school->students()->findOrFail((int) $studentId);
+        if ($request->user()?->role === 'parent') {
+            abort_unless($guardians->canAccess($request->user(), $student), 404, 'Fee payment was not found.');
+
+            return;
+        }
+
+        abort_unless($permissions->allowsResource($request->user(), 'fees.collect', $student, 'branch'), 403, 'Permission denied for this student scope.');
     }
 
     public function requestRefund(RefundRequestRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse

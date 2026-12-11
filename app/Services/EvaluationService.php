@@ -57,7 +57,10 @@ class EvaluationService
                 'metadata' => $payload['metadata'] ?? null,
             ]);
             $evaluation->save();
-            $lockedSubmission->update(['status' => 'evaluated']);
+            $lockedSubmission->update(['status' => $publishFeedback ? 'completed' : 'evaluated']);
+            if ($publishFeedback) {
+                $assignment->update(['feedback_published' => true]);
+            }
             $this->auditService->record($school, $publishFeedback ? 'assignment.feedback.published' : 'assignment.evaluated', AssignmentEvaluation::class, $evaluation->getKey(), ['assignment_id' => $assignment->getKey(), 'submission_id' => $submission->getKey()]);
 
             return $evaluation->refresh();

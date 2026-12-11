@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\EmployeeAttendance;
 use App\Models\LeaveApplication;
+use App\Models\StudentAttendance;
 use App\Models\TimetableEntry;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
@@ -19,6 +20,8 @@ class SchoolAdminController extends Controller
     public function index(): View
     {
         $school = $this->workspace->current();
+        $branchId = $this->workspace->selectedBranchId($school);
+        $selectedAcademicYear = $this->workspace->academicYear($school);
         $now = now();
         $today = $now->copy()->startOfDay();
         $currentDay = $today->dayOfWeekIso;
@@ -27,14 +30,33 @@ class SchoolAdminController extends Controller
             $now->hour >= 12 => 'afternoon',
             default => 'morning',
         };
-        $studentTotal = $school->exists ? $school->students()->count() : 0;
-        $todayAttendance = $school->exists ? $school->attendanceRecords()->whereDate('attendance_date', today()) : null;
+        $studentTotal = $school->exists ? $school->students()->when($branchId, fn ($query) => $query->where('branch_id', $branchId))->count() : 0;
+        $todayAttendance = $school->exists
+            ? StudentAttendance::query()
+                ->where('school_id', $school->getKey())
+                ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
+                ->whereHas('session', fn ($query) => $query->whereDate('session_date', today())->where('session_type', 'student')->whereIn('workflow_status', ['submitted', 'approved']))
+            : null;
         $attendanceTotal = $todayAttendance?->count() ?? 0;
-        $present = $todayAttendance?->whereIn('status', ['present', 'late'])->count() ?? 0;
-        $applicationTotal = $school->exists ? $school->admissionApplications()->count() : 0;
-        $underReview = $school->exists ? $school->admissionApplications()->whereIn('status', ['submitted', 'under_review'])->count() : 0;
-        $approved = $school->exists ? $school->admissionApplications()->where('status', 'approved')->count() : 0;
-        $academicYear = $school->exists ? $school->academicYears()->where('is_current', true)->value('name') : null;
+        $present = $todayAttendance?->whereIn('status', ['PRESENT', 'LATE'])->count() ?? 0;
+        if ($school->exists && $attendanceTotal === 0) {
+            $legacyAttendance = $school->attendanceRecords()
+                ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
+                ->when($selectedAcademicYear, fn ($query) => $query->where('academic_year_id', $selectedAcademicYear->getKey()))
+                ->whereDate('attendance_date', today())
+                ->whereIn('workflow_status', ['submitted', 'approved']);
+            $attendanceTotal = $legacyAttendance->count();
+            $present = $legacyAttendance->whereIn('status', ['present', 'late'])->count();
+        }
+        $applications = $school->exists
+            ? $school->admissionApplications()
+                ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
+                ->when($selectedAcademicYear, fn ($query) => $query->where('academic_year_id', $selectedAcademicYear->getKey()))
+            : null;
+        $applicationTotal = $applications?->count() ?? 0;
+        $underReview = $applications?->whereIn('status', ['submitted', 'under_review'])->count() ?? 0;
+        $approved = $applications?->where('status', 'approved')->count() ?? 0;
+        $academicYear = $selectedAcademicYear?->name;
         $branches = $school->exists ? $school->branches()->where('is_active', true)->count() : 0;
         $attendanceRate = $attendanceTotal > 0 ? round(($present / $attendanceTotal) * 100, 1) : 0;
         $staffTotal = $school->exists ? $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->count() : 0;
@@ -45,6 +67,10 @@ class SchoolAdminController extends Controller
         $upcomingSchedule = $school->exists
             ? TimetableEntry::query()
                 ->where('school_id', $school->getKey())
+                ->when($branchId, fn ($query) => $query->where(function ($branchQuery) use ($branchId): void {
+                    $branchQuery->whereNull('branch_id')->orWhere('branch_id', $branchId);
+                }))
+                ->when($selectedAcademicYear, fn ($query) => $query->whereHas('timetable', fn ($timetableQuery) => $timetableQuery->where('academic_year_id', $selectedAcademicYear->getKey())))
                 ->whereIn('day_of_week', collect(range(0, 6))->map(fn (int $offset): int => (($currentDay - 1 + $offset) % 7) + 1)->all())
                 ->with(['period', 'subject', 'academicClass', 'section', 'teacher'])
                 ->get()
@@ -90,6 +116,9 @@ class SchoolAdminController extends Controller
             'activeSidebarKey' => 'dashboard',
             'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
             'academicYear' => $academicYear ?: 'No academic year configured',
+            'branchName' => $branchId ? $school->branches()->whereKey($branchId)->value('name') : null,
+            'selectedBranchId' => $branchId,
+            'selectedAcademicYearId' => $selectedAcademicYear?->getKey(),
             'metrics' => [
                 ['icon' => 'student', 'tone' => 'blue', 'value' => number_format($studentTotal), 'label' => 'Total students'],
                 ['icon' => 'check', 'tone' => 'green', 'value' => $attendanceRate.'%', 'label' => 'Today’s attendance'],

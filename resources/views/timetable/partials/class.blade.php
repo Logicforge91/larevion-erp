@@ -10,6 +10,8 @@
         @if ($screen !== 'teacher')
             <div class="timetable-context-field"><label for="timetable-class">Class</label><select id="timetable-class" name="class_id">@forelse ($classes as $class)<option value="{{ $class->id }}" @selected($class->id === $selectedClass?->id)>{{ $class->name }}</option>@empty<option value="">No classes configured</option>@endforelse</select></div>
             <div class="timetable-context-field"><label for="timetable-section">Section</label><select id="timetable-section" name="section_id"><option value="">All sections</option>@foreach ($selectedClass?->sections ?? [] as $section)<option value="{{ $section->id }}" @selected($section->id === $selectedSectionId)>{{ $section->name }}</option>@endforeach</select></div>
+        @else
+            <div class="timetable-context-field"><label for="timetable-teacher">Teacher</label><select id="timetable-teacher" name="teacher_id">@forelse ($teachers as $teacher)<option value="{{ $teacher->id }}" @selected($teacher->id === $selectedTeacherId)>{{ $teacher->name }}</option>@empty<option value="">No teachers configured</option>@endforelse</select></div>
         @endif
         <div class="timetable-context-field"><label for="timetable-branch">Branch</label><select id="timetable-branch" name="branch_id"><option value="">School-wide</option>@foreach ($branches as $branch)<option value="{{ $branch->id }}" @selected($branch->id === $selectedBranchId)>{{ $branch->name }}</option>@endforeach</select></div>
         <div class="timetable-week-nav"><span><small>Academic year</small><strong>{{ $academicYear }}</strong></span><button class="btn btn-quiet" type="submit">View schedule</button></div>

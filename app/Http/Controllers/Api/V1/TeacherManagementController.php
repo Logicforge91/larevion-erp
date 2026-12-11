@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Services\GuardianService;
 use App\Services\RoleService;
 use App\Services\SchoolAdmin\AuditService;
+use App\Services\TeacherScopeService;
 use App\Services\TenantService;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,7 +36,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TeacherManagementController extends Controller
 {
-    public function __construct(private readonly TenantContext $tenantContext) {}
+    public function __construct(
+        private readonly TenantContext $tenantContext,
+        private readonly TeacherScopeService $teacherScopes,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -351,18 +355,7 @@ class TeacherManagementController extends Controller
 
     private function assertTeachingScope(School $school, User $actor, int $classId, ?int $subjectId, ?int $sectionId): void
     {
-        if (in_array($actor->role, ['super_admin', 'school_admin', 'principal'], true)) {
-            return;
-        }
-        abort_unless($actor->role === 'teacher', 403, 'Only teachers can manage teaching content.');
-        $subjectAssignment = $subjectId !== null && SubjectAllocation::query()->where('school_id', $school->getKey())->where('academic_class_id', $classId)->where('subject_id', $subjectId)->where('teacher_id', $actor->getKey())->exists();
-        $classTeacherQuery = AcademicSection::query()->where('school_id', $school->getKey())->where('academic_class_id', $classId)->where('class_teacher_id', $actor->getKey());
-        if ($sectionId !== null) {
-            $classTeacherQuery->whereKey($sectionId);
-        }
-        $classTeacher = $classTeacherQuery->exists();
-        $classAssignment = $subjectId === null && SubjectAllocation::query()->where('school_id', $school->getKey())->where('academic_class_id', $classId)->where('teacher_id', $actor->getKey())->exists();
-        abort_unless($subjectAssignment || $classTeacher || $classAssignment, 403, 'You are not assigned to this class or subject.');
+        $this->teacherScopes->assertCanTeachContext($school, $actor, $classId, $subjectId, $sectionId);
     }
 
     private function assertAcademicContext(School $school, ?int $academicYearId, int $classId, ?int $subjectId, ?int $sectionId): void

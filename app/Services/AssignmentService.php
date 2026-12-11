@@ -11,7 +11,6 @@ use App\Models\Assignment;
 use App\Models\AssignmentAttachment;
 use App\Models\School;
 use App\Models\Student;
-use App\Models\SubjectAllocation;
 use App\Models\User;
 use App\Services\SchoolAdmin\AuditService;
 use Carbon\CarbonImmutable;
@@ -29,6 +28,7 @@ class AssignmentService
     public function __construct(
         private readonly AuditService $auditService,
         private readonly TenantService $tenantService,
+        private readonly TeacherScopeService $teacherScopes,
     ) {}
 
     /**
@@ -64,7 +64,14 @@ class AssignmentService
                 });
             });
 
-        return $query->orderBy('due_at')->orderByDesc('id')->paginate($filters['per_page'] ?? 25);
+        $paginator = $query->orderBy('due_at')->orderByDesc('id')->paginate($filters['per_page'] ?? 25);
+        if ($students !== null) {
+            $paginator->getCollection()->each(function (Assignment $assignment): void {
+                $assignment->setAttribute('workflow_status', $this->workflowStatus($assignment));
+            });
+        }
+
+        return $paginator;
     }
 
     public function findForViewer(School $school, User $viewer, int $assignmentId, ?int $studentId = null): Assignment
@@ -90,7 +97,12 @@ class AssignmentService
             $query->with(['submissions.student', 'submissions.evaluation', 'submissions.attachments']);
         }
 
-        return $query->findOrFail($assignmentId);
+        $assignment = $query->findOrFail($assignmentId);
+        if ($students !== null) {
+            $assignment->setAttribute('workflow_status', $this->workflowStatus($assignment));
+        }
+
+        return $assignment;
     }
 
     /**
@@ -323,6 +335,7 @@ class AssignmentService
     {
         $assignment->loadMissing(['academicClass', 'academicSection']);
         abort_unless((int) $assignment->school_id === (int) $student->school_id, 404, 'Assignment not found.');
+        abort_unless($assignment->branch_id === null || (int) $assignment->branch_id === (int) $student->branch_id, 403, 'This assignment is not assigned to the student\'s branch.');
         abort_unless($assignment->academicClass?->name === $student->class_name, 403, 'This assignment is not assigned to the student\'s class.');
         if ($assignment->academic_section_id !== null) {
             abort_unless($assignment->academicSection?->name === $student->section, 403, 'This assignment is not assigned to the student\'s section.');
@@ -369,17 +382,7 @@ class AssignmentService
     /** @param array<string, mixed> $payload */
     private function assertTeacherCanManageContext(School $school, User $teacher, array $payload): void
     {
-        $subjectAllocation = SubjectAllocation::query()
-            ->where('school_id', $school->getKey())
-            ->where('academic_class_id', $payload['academic_class_id'])
-            ->where('subject_id', $payload['subject_id'])
-            ->where('teacher_id', $teacher->getKey())
-            ->exists();
-        $classTeacher = isset($payload['academic_section_id']) && $payload['academic_section_id'] !== null
-            ? AcademicSection::query()->where('school_id', $school->getKey())->whereKey($payload['academic_section_id'])->where('academic_class_id', $payload['academic_class_id'])->where('class_teacher_id', $teacher->getKey())->exists()
-            : AcademicSection::query()->where('school_id', $school->getKey())->where('academic_class_id', $payload['academic_class_id'])->where('class_teacher_id', $teacher->getKey())->exists();
-
-        abort_unless($subjectAllocation || $classTeacher, 403, 'You are not assigned to this class or subject.');
+        $this->teacherScopes->assertCanTeachContext($school, $teacher, (int) $payload['academic_class_id'], (int) $payload['subject_id'], isset($payload['academic_section_id']) && $payload['academic_section_id'] !== null ? (int) $payload['academic_section_id'] : null);
     }
 
     /** @return Collection<int, Student>|null */
@@ -415,10 +418,11 @@ class AssignmentService
     /** @param Collection<int, Student> $students */
     private function scopeToStudents(Builder $query, School $school, Collection $students): void
     {
-        $classes = AcademicClass::query()->where('school_id', $school->getKey())->get(['id', 'name'])->keyBy('name');
+        $classes = AcademicClass::query()->where('school_id', $school->getKey())->get(['id', 'academic_year_id', 'name']);
         $sections = AcademicSection::query()->where('school_id', $school->getKey())->get(['id', 'academic_class_id', 'name']);
         $contexts = $students->map(function (Student $student) use ($classes, $sections): ?array {
-            $academicClass = $classes->get($student->class_name);
+            $academicClass = $classes->first(fn (AcademicClass $item): bool => $item->name === $student->class_name
+                && ($item->academic_year_id === null || (int) $item->academic_year_id === (int) $student->academic_year_id));
             if (! $academicClass) {
                 return null;
             }
@@ -428,8 +432,9 @@ class AssignmentService
                 'class_id' => $academicClass->getKey(),
                 'section_id' => $section?->getKey(),
                 'academic_year_id' => $student->academic_year_id,
+                'branch_id' => $student->branch_id,
             ];
-        })->filter();
+        })->filter()->values();
         if ($contexts->isEmpty()) {
             $query->whereKey(0);
 
@@ -455,10 +460,34 @@ class AssignmentService
                             if ($context['section_id'] !== null) {
                                 $sectionScope->orWhere('academic_section_id', $context['section_id']);
                             }
+                        })
+                        ->where(function (Builder $branchScope) use ($context): void {
+                            $branchScope->whereNull('branch_id');
+                            if ($context['branch_id'] !== null) {
+                                $branchScope->orWhere('branch_id', $context['branch_id']);
+                            }
                         });
                 });
             }
         });
+    }
+
+    private function workflowStatus(Assignment $assignment): string
+    {
+        if ($assignment->status === 'draft') {
+            return 'draft';
+        }
+
+        $submission = $assignment->submissions->first();
+        if (! $submission) {
+            return $assignment->status;
+        }
+
+        return match ($submission->status) {
+            'completed' => 'completed',
+            'evaluated' => 'evaluated',
+            default => 'submitted',
+        };
     }
 
     private function scopeStaffAssignments(Builder $query, User $viewer): void

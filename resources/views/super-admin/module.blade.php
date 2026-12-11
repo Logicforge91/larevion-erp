@@ -18,7 +18,7 @@
             @include('super-admin.partials.header')
             <main class="management-content">
                 <nav class="management-breadcrumbs" aria-label="Breadcrumbs"><a href="{{ route('dashboard') }}">Super Admin</a><span>/</span><strong>{{ $page['eyebrow'] }}</strong><span>/</span><strong>{{ $page['title'] }}</strong></nav>
-                <section class="management-heading"><div><p class="eyebrow">{{ $page['eyebrow'] }}</p><h1>{{ $page['title'] }}</h1><p>{{ $page['description'] }}</p></div>@if($page['action'])@if($module === 'create-school')<button class="ui-button ui-button--primary" type="button" data-modal-open="school-create-modal">{{ $page['action'] }}</button>@elseif($module === 'tenants')<button class="ui-button ui-button--primary" type="button" data-modal-open="tenant-create-modal">{{ $page['action'] }}</button>@elseif($module === 'plans')<button class="ui-button ui-button--primary" type="button" data-modal-open="plan-create-modal">{{ $page['action'] }}</button>@elseif($module === 'branches')<button class="ui-button ui-button--primary" type="button" data-modal-open="branch-create" data-branch-create-open>{{ $page['action'] }}</button>@elseif($module === 'school-details')<button class="ui-button ui-button--primary" type="button" data-modal-open="school-edit-modal">{{ $page['action'] }}</button>@elseif($module === 'coupons')<button class="ui-button ui-button--primary" type="button" data-modal-open="coupon-create-modal">{{ $page['action'] }}</button>@elseif($module === 'categories')<button class="ui-button ui-button--primary" type="button" data-modal-open="category-create-modal">{{ $page['action'] }}</button>@elseif($module === 'commissions')<button class="ui-button ui-button--primary" type="button" data-modal-open="commission-create-modal">{{ $page['action'] }}</button>@elseif($module === 'vendors')<a class="ui-button ui-button--primary" href="{{ route('vendor.register') }}">{{ $page['action'] }}</a>@elseif(str_starts_with($page['action'], 'Export'))<a class="ui-button ui-button--primary" href="#module-export">{{ $page['action'] }}</a>@endif @endif</section>
+                <section class="management-heading"><div><p class="eyebrow">{{ $page['eyebrow'] }}</p><h1>{{ $page['title'] }}</h1><p>{{ $page['description'] }}</p></div>@if($page['action'])@if($module === 'create-school')<button class="ui-button ui-button--primary" type="button" data-modal-open="school-create-modal">{{ $page['action'] }}</button>@elseif($module === 'tenants')<button class="ui-button ui-button--primary" type="button" data-modal-open="tenant-create-modal">{{ $page['action'] }}</button>@elseif($module === 'plans')<button class="ui-button ui-button--primary" type="button" data-modal-open="plan-create-modal">{{ $page['action'] }}</button>@elseif($module === 'branches')<button class="ui-button ui-button--primary" type="button" data-modal-open="branch-create" data-branch-create-open>{{ $page['action'] }}</button>@elseif($module === 'school-details')<button class="ui-button ui-button--primary" type="button" data-modal-open="school-edit-modal">{{ $page['action'] }}</button>@elseif($module === 'coupons')<button class="ui-button ui-button--primary" type="button" data-modal-open="coupon-create-modal">{{ $page['action'] }}</button>@elseif($module === 'categories')<button class="ui-button ui-button--primary" type="button" data-modal-open="category-create-modal">{{ $page['action'] }}</button>@elseif($module === 'commissions')<button class="ui-button ui-button--primary" type="button" data-modal-open="commission-create-modal">{{ $page['action'] }}</button>@elseif($module === 'users')<button class="ui-button ui-button--primary" type="button" data-modal-open="user-create-modal">{{ $page['action'] }}</button>@elseif($module === 'vendors')<a class="ui-button ui-button--primary" href="{{ route('vendor.register') }}">{{ $page['action'] }}</a>@elseif(str_starts_with($page['action'], 'Export'))<a class="ui-button ui-button--primary" href="#module-export">{{ $page['action'] }}</a>@endif @endif</section>
                 @if (session('status'))<div class="module-card" role="status">{{ session('status') }}</div>@endif
                 @if ($errors->any())<div class="module-card" role="alert"><strong>Changes need attention.</strong><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 
@@ -296,6 +296,26 @@
                     </form>
                 </div>
             </div>
+        @elseif ($module === 'users')
+            <div class="ui-modal" id="user-create-modal" data-super-admin-modal aria-hidden="true">
+                <div class="ui-modal__backdrop" data-modal-close></div>
+                <div class="ui-modal__dialog ui-modal__dialog--wide" role="dialog" aria-modal="true" aria-labelledby="user-create-title">
+                    <div class="ui-modal__header"><div><p class="eyebrow">Administration</p><h2 id="user-create-title">Create workspace user</h2></div><button class="ui-button ui-button--icon" type="button" data-modal-close aria-label="Close form"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+                    <p class="modal-copy">Select the school workspace first. School users are connected to that school and tenant when the account is created.</p>
+                    <form class="listing-create-form" method="POST" action="{{ route('super-admin.users.store') }}">
+                        @csrf
+                        <div class="module-form-grid">
+                            <x-ui.input label="Full name" name="name" value="{{ old('name') }}" required/>
+                            <x-ui.input label="Email" name="email" type="email" value="{{ old('email') }}" required/>
+                            <label class="module-form-field">Role<select name="role" required data-user-role><option value="">Select role</option>@foreach(config('portals.invitation_roles', []) as $roleModule)@php($roleDefinition = config('portals.modules.'.$roleModule))@if(is_array($roleDefinition) && !empty($roleDefinition['role']))<option value="{{ $roleDefinition['role'] }}" @selected(old('role') === $roleDefinition['role'])>{{ $roleDefinition['label'] ?? ucfirst(str_replace('_', ' ', $roleDefinition['role'])) }}</option>@endif @endforeach</select></label>
+                            <label class="module-form-field">School workspace<select name="school_id" required data-user-school><option value="">Select school</option>@foreach($schoolOptions as $schoolOption)<option value="{{ $schoolOption->id }}" @selected((string) old('school_id') === (string) $schoolOption->id)>{{ $schoolOption->name }} ({{ $schoolOption->slug }})</option>@endforeach</select><small data-user-school-help>Required for school roles. Super Admin accounts remain platform-scoped.</small></label>
+                            <x-ui.input label="Password" name="password" type="password" required/>
+                            <x-ui.input label="Confirm password" name="password_confirmation" type="password" required/>
+                        </div>
+                        <div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">Create user</button></div>
+                    </form>
+                </div>
+            </div>
         @endif
         @if ($module === 'branches')
             <div class="ui-modal" id="branch-create" data-super-admin-modal data-branch-create-modal aria-hidden="true">
@@ -453,6 +473,26 @@
 
                 openButtons.forEach((button) => button.addEventListener('click', () => openModal(document.getElementById(button.dataset.modalOpen), button)));
                 modals.forEach((modal) => modal.querySelectorAll('[data-modal-close]').forEach((button) => button.addEventListener('click', () => closeModal(modal))));
+                const userRole = document.querySelector('[data-user-role]');
+                const userSchool = document.querySelector('[data-user-school]');
+                const userSchoolHelp = document.querySelector('[data-user-school-help]');
+                const syncUserSchool = () => {
+                    if (!userRole || !userSchool) {
+                        return;
+                    }
+
+                    const isPlatformUser = userRole.value === 'super_admin';
+                    userSchool.disabled = isPlatformUser;
+                    userSchool.required = !isPlatformUser;
+                    if (isPlatformUser) {
+                        userSchool.value = '';
+                    }
+                    if (userSchoolHelp) {
+                        userSchoolHelp.textContent = isPlatformUser ? 'This account is connected to the platform, not a school.' : 'Required for school roles.';
+                    }
+                };
+                userRole?.addEventListener('change', syncUserSchool);
+                syncUserSchool();
                 document.addEventListener('keydown', (event) => {
                     if (event.key === 'Escape') {
                         closeModal(document.querySelector('.ui-modal.is-open'));

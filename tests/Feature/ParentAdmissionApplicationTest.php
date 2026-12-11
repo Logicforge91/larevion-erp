@@ -8,7 +8,10 @@ use App\Models\AdmissionApplication;
 use App\Models\AdmissionStatusHistory;
 use App\Models\Guardian;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\StudentGuardian;
+use App\Models\Subscription;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -202,6 +205,17 @@ class ParentAdmissionApplicationTest extends TestCase
             'status' => 'active',
         ]);
         $school = School::factory()->create(['tenant_id' => $tenant->id]);
+        $basicPlan = SubscriptionPlan::query()->where('code', 'basic')->firstOrFail();
+        Subscription::withoutGlobalScope(TenantScope::class)->create([
+            'tenant_id' => $tenant->id,
+            'school_id' => $school->id,
+            'subscription_plan_id' => $basicPlan->id,
+            'billing_interval' => 'monthly',
+            'status' => 'active',
+            'starts_at' => now(),
+            'current_period_start' => now(),
+            'current_period_end' => now()->addMonth(),
+        ]);
         $parent = User::factory()->create(['school_id' => $school->id, 'role' => 'parent']);
         TenantMembership::query()->create(['tenant_id' => $tenant->id, 'user_id' => $parent->id, 'role' => 'parent', 'status' => 'active']);
 

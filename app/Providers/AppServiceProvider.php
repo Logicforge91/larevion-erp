@@ -2,6 +2,12 @@
 
 namespace App\Providers;
 
+use App\Events\AssignmentEvaluated;
+use App\Events\AssignmentPublished;
+use App\Events\AssignmentSubmitted;
+use App\Jobs\SendAssignmentEvaluatedNotifications;
+use App\Jobs\SendAssignmentPublishedNotifications;
+use App\Jobs\SendAssignmentSubmittedNotification;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\Tenant;
@@ -100,6 +106,15 @@ class AppServiceProvider extends ServiceProvider
                     'updated_at' => now(),
                 ]);
             }
+        });
+        Event::listen(AssignmentPublished::class, function (AssignmentPublished $event): void {
+            SendAssignmentPublishedNotifications::dispatch($event->assignment->getKey(), $event->assignment->tenant_id);
+        });
+        Event::listen(AssignmentSubmitted::class, function (AssignmentSubmitted $event): void {
+            SendAssignmentSubmittedNotification::dispatch($event->submission->getKey(), $event->submission->tenant_id);
+        });
+        Event::listen(AssignmentEvaluated::class, function (AssignmentEvaluated $event): void {
+            SendAssignmentEvaluatedNotifications::dispatch($event->evaluation->getKey(), $event->evaluation->tenant_id);
         });
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(Student::class, StudentPolicy::class);

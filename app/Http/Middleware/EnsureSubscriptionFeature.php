@@ -21,6 +21,10 @@ class EnsureSubscriptionFeature
      */
     public function handle(Request $request, Closure $next, string $feature): Response
     {
+        if ($request->user()?->role === 'super_admin') {
+            return $next($request);
+        }
+
         $tenant = app(TenantContext::class)->get();
         if (! $tenant && $request->route('school')) {
             $schoolId = data_get($request->route('school'), 'id', $request->route('school'));

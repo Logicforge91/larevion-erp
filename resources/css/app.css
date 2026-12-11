@@ -5950,6 +5950,27 @@ kbd {
     gap: 18px;
 }
 
+.attendance-notification-preview__body {
+    padding: 0 22px;
+}
+
+.attendance-notification-preview__body p,
+.attendance-notification-preview__body ul {
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.attendance-notification-preview__body ul {
+    padding-left: 18px;
+    color: var(--ui-ink);
+}
+
+.attendance-notification-preview__body li + li {
+    margin-top: 8px;
+}
+
 .attendance-list-heading {
     display: flex;
     align-items: flex-start;

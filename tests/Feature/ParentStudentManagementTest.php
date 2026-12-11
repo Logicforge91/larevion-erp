@@ -70,7 +70,10 @@ class ParentStudentManagementTest extends TestCase
             ->get(route('parent.portal', ['student_id' => $children['second']->id]))
             ->assertOk()
             ->assertSee('Child Two')
-            ->assertSee('Class 8');
+            ->assertSee('Class 8')
+            ->assertSee('screen=fees', false)
+            ->assertSee('screen=communication', false)
+            ->assertSee('student_id='.$children['second']->id, false);
         $this->actingAs($parent)
             ->get(route('parent.portal', ['student_id' => $children['unlinked']->id]))
             ->assertNotFound();
