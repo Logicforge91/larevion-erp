@@ -9,6 +9,7 @@ use App\Models\FeeType;
 use App\Models\School;
 use App\Models\Student;
 use App\Services\FeeManagementService;
+use App\Services\GuardianService;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
 use Illuminate\Http\JsonResponse;
@@ -190,8 +191,13 @@ class FeeManagementController extends ApiController
         return (new FeeInvoiceResource($invoice))->response()->setStatusCode(201);
     }
 
-    public function studentFees(School $school, int $student, FeeManagementService $fees): AnonymousResourceCollection
+    public function studentFees(Request $request, School $school, int $student, FeeManagementService $fees, GuardianService $guardians): AnonymousResourceCollection
     {
+        $record = $school->students()->findOrFail($student);
+        if ($request->user()?->role === 'parent') {
+            abort_unless($guardians->canAccess($request->user(), $record), 404, 'Student fee records were not found.');
+        }
+
         return FeeInvoiceResource::collection($fees->studentInvoices($school, $student));
     }
 
@@ -277,13 +283,17 @@ class FeeManagementController extends ApiController
         return new FeeInvoiceResource($record);
     }
 
-    public function outstanding(School $school, FeeManagementService $fees): JsonResponse
+    public function outstanding(Request $request, School $school, FeeManagementService $fees): JsonResponse
     {
+        abort_unless($request->user()?->role !== 'parent', 403, 'School-wide fee summaries are not available to parent accounts.');
+
         return response()->json(['data' => $fees->outstanding($school)]);
     }
 
-    public function collectionSummary(School $school, FeeManagementService $fees): JsonResponse
+    public function collectionSummary(Request $request, School $school, FeeManagementService $fees): JsonResponse
     {
+        abort_unless($request->user()?->role !== 'parent', 403, 'School-wide fee summaries are not available to parent accounts.');
+
         return response()->json(['data' => $fees->collectionSummary($school)]);
     }
 

@@ -9,8 +9,10 @@ use App\Models\AdmissionApplication;
 use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\Exam;
+use App\Models\LeaveApplication;
 use App\Models\Lesson;
 use App\Models\LessonPlan;
+use App\Models\ParentMeeting;
 use App\Models\ReportCard;
 use App\Models\School;
 use App\Models\Student;
@@ -18,7 +20,9 @@ use App\Models\StudentResult;
 use App\Models\SubjectAllocation;
 use App\Models\Timetable;
 use App\Models\User;
+use App\Models\WorkspaceRecord;
 use App\Services\AdmissionManagementService;
+use App\Services\GuardianService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Support\AdmissionFormConfiguration;
 use App\Support\SchoolWorkspace;
@@ -40,6 +44,7 @@ class PortalController extends Controller
     public function __construct(
         private readonly SchoolWorkspace $workspace,
         private readonly AdmissionFormConfiguration $admissionFormConfiguration,
+        private readonly GuardianService $guardians,
     ) {}
 
     public function parent(): View
@@ -219,18 +224,25 @@ class PortalController extends Controller
     {
         $user = request()->user();
         abort_unless($user && $user->role === $role, 403);
-        $query = Student::query()->with(['school', 'branch', 'academicYear']);
 
         if ($role === 'student') {
-            $query->where('user_id', $user->getAuthIdentifier());
-        } else {
-            $query->whereHas('guardians', function (Builder $guardianLinkQuery) use ($user): void {
-                $guardianLinkQuery->where('authorized_for_portal', true)
-                    ->whereHas('guardian', fn (Builder $guardianQuery) => $guardianQuery->where('user_id', $user->getAuthIdentifier()));
-            });
+            return Student::query()
+                ->with(['school', 'branch', 'academicYear'])
+                ->where('user_id', $user->getAuthIdentifier())
+                ->orderBy('first_name')
+                ->orderBy('last_name')
+                ->orderBy('id')
+                ->get();
         }
 
-        return $query->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
+        $school = $this->workspace->current();
+
+        return $this->guardians->accessibleStudents($school, $user)
+            ->with(['school', 'branch', 'academicYear'])
+            ->orderBy('first_name')
+            ->orderBy('last_name')
+            ->orderBy('id')
+            ->get();
     }
 
     private function selectedStudent(Collection $linkedStudents): ?Student
@@ -353,10 +365,84 @@ class PortalController extends Controller
             'examination' => $this->examinationData($student),
             'homework' => $this->homeworkData($student),
             'transport' => ['route' => '—', 'vehicle' => '—', 'driver' => '—', 'attendant' => '—', 'pickup' => '—', 'dropoff' => '—', 'status' => 'No route assigned', 'lastUpdated' => '—', 'stops' => []],
-            'leave' => ['balance' => '—', 'requests' => []],
-            'communication' => ['notices' => [], 'messages' => [], 'meeting' => ['date' => '—', 'time' => '—', 'teacher' => '—', 'status' => '—']],
+            'leave' => auth()->user()?->role === 'parent' ? $this->parentLeaveData($student) : ['balance' => '—', 'requests' => []],
+            'communication' => auth()->user()?->role === 'parent' ? $this->parentCommunicationData($student) : ['notices' => [], 'messages' => [], 'meeting' => ['date' => '—', 'time' => '—', 'teacher' => '—', 'status' => '—']],
             'marketplace' => ['products' => [], 'cartCount' => '0 items', 'cartTotal' => $currency.'0.00', 'order' => '—'],
             'profile' => ['contact' => $this->profileContact(), 'preferences' => []],
+        ];
+    }
+
+    private function parentLeaveData(?Student $student): array
+    {
+        if (! $student) {
+            return ['balance' => '—', 'requests' => []];
+        }
+
+        $requests = LeaveApplication::query()
+            ->where('school_id', $student->school_id)
+            ->where('student_id', $student->getKey())
+            ->latest('starts_on')
+            ->latest('id')
+            ->limit(25)
+            ->get();
+
+        return [
+            'balance' => '—',
+            'requests' => $requests->map(fn (LeaveApplication $request): array => [
+                'type' => Str::headline($request->leave_type),
+                'dates' => $request->starts_on->format('d M Y').' – '.$request->ends_on->format('d M Y'),
+                'reason' => $request->reason,
+                'status' => ucfirst($request->status),
+                'tone' => match ($request->status) {
+                    'approved' => 'approved',
+                    'rejected' => 'danger',
+                    default => 'warning',
+                },
+            ])->all(),
+        ];
+    }
+
+    private function parentCommunicationData(?Student $student): array
+    {
+        $notices = $student
+            ? WorkspaceRecord::query()
+                ->where('school_id', $student->school_id)
+                ->where('module', 'communication')
+                ->where('screen', 'announcements')
+                ->whereIn('status', ['active', 'approved'])
+                ->where(fn (Builder $query) => $query
+                    ->whereNull('effective_date')
+                    ->orWhereDate('effective_date', '<=', today()))
+                ->latest('effective_date')
+                ->latest('id')
+                ->limit(10)
+                ->get()
+            : collect();
+        $meeting = $student && auth()->id()
+            ? ParentMeeting::query()
+                ->where('school_id', $student->school_id)
+                ->where('student_id', $student->getKey())
+                ->where('parent_id', auth()->id())
+                ->with('teacher:id,name')
+                ->whereIn('status', ['requested', 'confirmed'])
+                ->orderBy('scheduled_at')
+                ->first()
+            : null;
+
+        return [
+            'notices' => $notices->map(fn (WorkspaceRecord $notice): array => [
+                'date' => $notice->effective_date?->format('d M Y') ?: $notice->created_at?->format('d M Y'),
+                'title' => $notice->name,
+                'copy' => $notice->notes ?: $notice->detail ?: 'School announcement',
+                'tone' => 'blue',
+            ])->all(),
+            'messages' => [],
+            'meeting' => [
+                'date' => $meeting?->scheduled_at?->format('d M Y') ?? '—',
+                'time' => $meeting?->scheduled_at?->format('h:i A') ?? '—',
+                'teacher' => $meeting?->teacher?->name ?? 'No meeting scheduled',
+                'status' => $meeting ? ucfirst($meeting->status) : '—',
+            ],
         ];
     }
 

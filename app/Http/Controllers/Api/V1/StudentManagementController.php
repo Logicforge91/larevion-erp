@@ -34,12 +34,12 @@ use Throwable;
 
 class StudentManagementController extends Controller
 {
-    public function index(Request $request, TenantContext $context, PermissionService $permissions): JsonResponse
+    public function index(Request $request, TenantContext $context, PermissionService $permissions, GuardianService $guardians): JsonResponse
     {
         $school = $this->school($request, $context);
         $query = $school->students()->with(['profile', 'guardians.guardian'])->withCount('enrollments');
         if ($request->user()->role === 'parent') {
-            $query->whereHas('guardians', fn ($guardianQuery) => $guardianQuery->where('authorized_for_portal', true)->whereHas('guardian', fn ($userQuery) => $userQuery->where('user_id', $request->user()->id)));
+            $query = $guardians->accessibleStudents($school, $request->user())->with(['profile', 'guardians.guardian'])->withCount('enrollments');
         } elseif ($request->user()->role === 'student' || $request->user()->role === 'teacher') {
             $permissions->restrictStudentQuery($query, $request->user(), $school->id);
         } else {
@@ -114,7 +114,7 @@ class StudentManagementController extends Controller
         $student = $school->students()->findOrFail($id);
         abort_unless($permissions->allowsResource($request->user(), 'students.update', $student, 'branch'), 403);
         $data = $request->validate([
-            'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)],
+            'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)->where('role', 'parent')],
             'name' => ['required', 'string', 'max:150'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:40'],
@@ -372,12 +372,12 @@ class StudentManagementController extends Controller
         return response()->json(['data' => ['created' => $created, 'errors' => $errors]], $errors === [] ? 201 : 207);
     }
 
-    public function export(Request $request, TenantContext $context): StreamedResponse
+    public function export(Request $request, TenantContext $context, GuardianService $guardians): StreamedResponse
     {
         $school = $this->school($request, $context);
         $query = $school->students()->orderBy('id');
         if ($request->user()->role === 'parent') {
-            $query->whereHas('guardians', fn ($guardianQuery) => $guardianQuery->where('authorized_for_portal', true)->whereHas('guardian', fn ($userQuery) => $userQuery->where('user_id', $request->user()->id)));
+            $query = $guardians->accessibleStudents($school, $request->user())->orderBy('id');
         } else {
             $permissions = app(PermissionService::class);
             $branchIds = $permissions->scopeIds($request->user(), 'students.export', 'branch');

@@ -17,6 +17,7 @@ use App\Models\Payment;
 use App\Models\PaymentReconciliation;
 use App\Models\RefundRequest;
 use App\Models\School;
+use App\Services\GuardianService;
 use App\Services\PaymentManagementService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Support\Money;
@@ -26,9 +27,12 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PaymentController extends ApiController
 {
-    public function index(Request $request, School $school): AnonymousResourceCollection
+    public function index(Request $request, School $school, GuardianService $guardians): AnonymousResourceCollection
     {
         $query = $school->payments()->with(['student:id,admission_number,first_name,last_name', 'invoice:id,invoice_number,total,amount_paid,status', 'receipt']);
+        if ($request->user()?->role === 'parent') {
+            $query->whereIn('student_id', $guardians->accessibleStudents($school, $request->user())->select('students.id'));
+        }
 
         foreach (['status', 'payment_method', 'student_id', 'fee_invoice_id'] as $filter) {
             if ($request->filled($filter)) {
@@ -47,9 +51,12 @@ class PaymentController extends ApiController
         return PaymentResource::collection($query->latest('id')->paginate($this->perPage($request)));
     }
 
-    public function show(School $school, int $payment, PaymentManagementService $payments): PaymentResource
+    public function show(Request $request, School $school, int $payment, PaymentManagementService $payments, GuardianService $guardians): PaymentResource
     {
-        return new PaymentResource($payments->find($school, $payment));
+        $record = $payments->find($school, $payment);
+        $this->authorizeParentPayment($request, $school, $record, $guardians);
+
+        return new PaymentResource($record);
     }
 
     public function initiate(InitiatePaymentRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse
@@ -91,9 +98,22 @@ class PaymentController extends ApiController
         return response()->json(['data' => ['event_id' => $event->event_id, 'status' => $event->status]]);
     }
 
-    public function receipt(School $school, int $payment, PaymentManagementService $payments): PaymentReceiptResource
+    public function receipt(Request $request, School $school, int $payment, PaymentManagementService $payments, GuardianService $guardians): PaymentReceiptResource
     {
+        $record = $payments->find($school, $payment);
+        $this->authorizeParentPayment($request, $school, $record, $guardians);
+
         return new PaymentReceiptResource($payments->receipt($school, $payment));
+    }
+
+    private function authorizeParentPayment(Request $request, School $school, Payment $payment, GuardianService $guardians): void
+    {
+        if ($request->user()?->role !== 'parent') {
+            return;
+        }
+
+        $student = $school->students()->findOrFail($payment->student_id);
+        abort_unless($guardians->canAccess($request->user(), $student), 404, 'Payment not found.');
     }
 
     public function requestRefund(RefundRequestRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse
@@ -106,6 +126,8 @@ class PaymentController extends ApiController
 
     public function refunds(Request $request, School $school): AnonymousResourceCollection
     {
+        abort_unless($request->user()?->role !== 'parent', 403, 'School refund records are not available to parent accounts.');
+
         $refunds = $school->refundRequests()->with('payment:id,payment_number,status,amount_minor,currency')->latest('id')->paginate($this->perPage($request));
 
         return RefundRequestResource::collection($refunds);
@@ -119,8 +141,10 @@ class PaymentController extends ApiController
         return new RefundResource($refund);
     }
 
-    public function refund(School $school, int $refund, PaymentManagementService $payments): RefundResource
+    public function refund(Request $request, School $school, int $refund, PaymentManagementService $payments): RefundResource
     {
+        abort_unless($request->user()?->role !== 'parent', 403, 'School refund records are not available to parent accounts.');
+
         return new RefundResource($payments->refund($school, $refund));
     }
 

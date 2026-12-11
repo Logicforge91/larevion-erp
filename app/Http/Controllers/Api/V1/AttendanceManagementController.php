@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Models\User;
 use App\Notifications\StudentAbsenceNotification;
+use App\Services\GuardianService;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Support\TenantContext;
@@ -454,11 +455,15 @@ class AttendanceManagementController extends Controller
         return response()->json(['data' => $policy]);
     }
 
-    public function leaves(Request $request, TenantContext $context): JsonResponse
+    public function leaves(Request $request, TenantContext $context, GuardianService $guardians): JsonResponse
     {
-        $this->ensureEmployeeAttendanceManager($request->user());
         $school = $this->school($request, $context);
         $query = LeaveApplication::query()->where('school_id', $school->id)->with(['student:id,first_name,last_name', 'employee:id,name'])->latest();
+        if ($request->user()->role === 'parent') {
+            $query->whereIn('student_id', $guardians->accessibleStudents($school, $request->user())->select('students.id'));
+        } else {
+            $this->ensureEmployeeAttendanceManager($request->user());
+        }
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }

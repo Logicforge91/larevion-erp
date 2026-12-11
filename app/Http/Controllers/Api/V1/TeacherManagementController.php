@@ -18,6 +18,7 @@ use App\Models\TeacherProfile;
 use App\Models\TeacherQualification;
 use App\Models\TenantMembership;
 use App\Models\User;
+use App\Services\GuardianService;
 use App\Services\RoleService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Services\TenantService;
@@ -273,7 +274,7 @@ class TeacherManagementController extends Controller
         return Storage::disk($material->disk)->download($material->path, $material->original_name);
     }
 
-    public function meetings(Request $request): JsonResponse
+    public function meetings(Request $request, GuardianService $guardians): JsonResponse
     {
         abort_unless(in_array($request->user()->role, ['teacher', 'parent', 'school_admin', 'principal', 'super_admin'], true), 403, 'This account cannot access parent meetings.');
         $school = $this->school($request);
@@ -281,24 +282,41 @@ class TeacherManagementController extends Controller
         if ($request->user()->role === 'teacher') {
             $query->where('teacher_id', $request->user()->getKey());
         } elseif ($request->user()->role === 'parent') {
-            $query->where('parent_id', $request->user()->getKey());
+            $query
+                ->where('parent_id', $request->user()->getKey())
+                ->whereIn('student_id', $guardians->accessibleStudents($school, $request->user())->select('students.id'));
         }
 
         return response()->json(['data' => $query->orderBy('scheduled_at')->paginate(min($request->integer('per_page', 25), 100))]);
     }
 
-    public function storeMeeting(Request $request, AuditService $audit): JsonResponse
+    public function storeMeeting(Request $request, AuditService $audit, GuardianService $guardians): JsonResponse
     {
         abort_unless(in_array($request->user()->role, ['teacher', 'parent', 'school_admin', 'principal', 'super_admin'], true), 403, 'This account cannot create parent meetings.');
         $school = $this->school($request);
         $data = $request->validate(['student_id' => ['required', 'integer', Rule::exists('students', 'id')->where('school_id', $school->getKey())], 'teacher_id' => ['required', 'integer', Rule::exists('users', 'id')->where('school_id', $school->getKey())->where('role', 'teacher')], 'parent_id' => ['nullable', 'integer'], 'scheduled_at' => ['required', 'date', 'after:now'], 'duration_minutes' => ['sometimes', 'integer', 'between:15,180'], 'mode' => ['sometimes', Rule::in(['in_person', 'online', 'phone'])], 'purpose' => ['nullable', 'string', 'max:200'], 'notes' => ['nullable', 'string', 'max:5000']]);
         $student = $school->students()->findOrFail($data['student_id']);
+        if ($request->user()->role === 'parent') {
+            abort_unless($guardians->canAccess($request->user(), $student), 404, 'Student profile not found.');
+        }
         $teacher = $school->users()->where('role', 'teacher')->findOrFail($data['teacher_id']);
         if ($request->user()->role === 'teacher') {
             abort_unless((int) $teacher->getKey() === (int) $request->user()->getKey(), 403, 'You can only create meetings for yourself.');
         }
         $this->assertTeacherCanReachStudent($school, $teacher, $student);
-        $guardianUserIds = $student->guardians()->with('guardian')->get()->pluck('guardian.user_id')->filter()->values();
+        $guardianUserIds = $student->guardians()
+            ->where('student_guardians.school_id', $school->getKey())
+            ->where('student_guardians.authorized_for_portal', true)
+            ->whereHas('guardian', fn (Builder $guardianQuery): Builder => $guardianQuery
+                ->where('guardians.school_id', $school->getKey())
+                ->whereHas('user', fn (Builder $userQuery): Builder => $userQuery
+                    ->where('users.school_id', $school->getKey())
+                    ->where('users.role', 'parent')))
+            ->with('guardian')
+            ->get()
+            ->pluck('guardian.user_id')
+            ->filter()
+            ->values();
         $parentId = $request->user()->role === 'parent' ? $request->user()->getKey() : ($request->integer('parent_id') ?: $guardianUserIds->first());
         abort_unless($parentId, 422, 'A parent account is required for the meeting.');
         abort_unless($guardianUserIds->contains((int) $parentId), 403, 'The parent is not linked to this student.');
@@ -308,11 +326,15 @@ class TeacherManagementController extends Controller
         return response()->json(['data' => $meeting->load(['student', 'parent', 'teacher'])], 201);
     }
 
-    public function updateMeeting(Request $request, int $id, AuditService $audit): JsonResponse
+    public function updateMeeting(Request $request, int $id, AuditService $audit, GuardianService $guardians): JsonResponse
     {
         abort_unless(in_array($request->user()->role, ['teacher', 'parent', 'school_admin', 'principal', 'super_admin'], true), 403, 'This account cannot update parent meetings.');
         $school = $this->school($request);
         $meeting = ParentMeeting::query()->where('school_id', $school->getKey())->findOrFail($id);
+        if ($request->user()->role === 'parent') {
+            $student = $school->students()->findOrFail($meeting->student_id);
+            abort_unless($guardians->canAccess($request->user(), $student), 404, 'Meeting not found.');
+        }
         abort_unless(in_array($request->user()->role, ['super_admin', 'school_admin', 'principal'], true) || in_array($request->user()->getKey(), [$meeting->teacher_id, $meeting->parent_id], true), 403, 'You cannot update this meeting.');
         $data = $request->validate(['scheduled_at' => ['sometimes', 'date', 'after:now'], 'status' => ['sometimes', Rule::in(['requested', 'confirmed', 'declined', 'completed', 'cancelled'])], 'notes' => ['nullable', 'string', 'max:5000']]);
         $meeting->update($data);
