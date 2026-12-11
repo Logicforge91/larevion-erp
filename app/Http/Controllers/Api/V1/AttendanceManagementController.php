@@ -248,7 +248,7 @@ class AttendanceManagementController extends Controller
                 'subject_key' => 0,
                 'subject_id' => null,
                 'session_type' => 'employee',
-            ], ['created_by' => $request->user()->id]);
+            ], ['created_by' => $request->user()->id, 'workflow_status' => 'draft', 'is_locked' => false]);
             abort_if($session->is_locked, 422, 'This attendance session is locked.');
             abort_if($session->workflow_status !== 'draft', 422, 'Only draft attendance sessions can be changed.');
             $employeesOnLeave = LeaveApplication::query()->where('school_id', $school->id)->whereIn('employee_id', collect($data['records'])->pluck('employee_id'))->where('status', 'approved')->whereDate('starts_on', '<=', $data['date'])->whereDate('ends_on', '>=', $data['date'])->pluck('employee_id')->map(fn (mixed $employeeId): int => (int) $employeeId)->all();
