@@ -7,6 +7,7 @@ use App\Models\LeaveApplication;
 use App\Models\StudentAttendance;
 use App\Models\TimetableEntry;
 use App\Models\WorkspaceRecord;
+use App\Services\RoleDashboardService;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
@@ -16,6 +17,7 @@ class SchoolAdminController extends Controller
     public function __construct(
         private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
+        private readonly RoleDashboardService $roleDashboards,
     ) {}
 
     public function index(): View
@@ -148,6 +150,12 @@ class SchoolAdminController extends Controller
             'dashboardProfile' => $roleDashboard['profile'],
             'quickActions' => $roleDashboard['quickActions'],
             'roleActivity' => $roleDashboard['activity'],
+            'roleDashboardData' => $this->roleDashboards->workspaceDashboard($role, $school, [
+                'students' => $studentTotal,
+                'staff' => $staffTotal,
+                'branches' => $branches,
+                'applications' => $applicationTotal,
+            ]),
         ]);
     }
 

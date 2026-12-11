@@ -7,6 +7,7 @@ use App\Models\SchoolApproval;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\Vendor;
+use App\Services\RoleDashboardService;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,10 @@ use Throwable;
 
 class DashboardController extends Controller
 {
-    public function __construct(private readonly SchoolWorkspace $workspace) {}
+    public function __construct(
+        private readonly SchoolWorkspace $workspace,
+        private readonly RoleDashboardService $roleDashboards,
+    ) {}
 
     public function index(): View
     {
@@ -91,6 +95,7 @@ class DashboardController extends Controller
             'activeDegrees' => $activeDegrees,
             'recentSchools' => $recentSchools,
             'portals' => $this->portals(),
+            'platformDashboard' => $this->roleDashboards->platformDashboard(),
         ]);
     }
 

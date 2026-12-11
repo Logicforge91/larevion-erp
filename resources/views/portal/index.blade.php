@@ -41,6 +41,9 @@
             </div>
         </div>
         @include('portal.partials.bottom-nav')
+        @if ($screen === 'dashboard')
+            @include('partials.role-dashboard-dialog', ['details' => $dashboard['details'] ?? []])
+        @endif
         @include('portal.partials.scripts')
     </body>
 </html>

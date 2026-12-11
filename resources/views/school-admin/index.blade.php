@@ -24,5 +24,6 @@
             </div>
         </div>
         @include('school-admin.partials.scripts')
+        @include('partials.role-dashboard-dialog', ['details' => $roleDashboardData['details'] ?? []])
     </body>
 </html>

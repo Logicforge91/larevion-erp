@@ -19,6 +19,8 @@
             $hasRevenueData = $hasRevenueData ?? false;
             $activeDegrees = $activeDegrees ?? 0;
             $recentSchools = $recentSchools ?? collect();
+            $platformDashboard = $platformDashboard ?? ['openTickets' => 0, 'recentTickets' => [], 'expiringSoon' => 0, 'suspendedSchools' => 0, 'pendingVendors' => 0, 'schoolsByStatus' => []];
+            $ticketDetails = collect($platformDashboard['recentTickets'] ?? [])->mapWithKeys(fn ($t) => [$t['detailId'] => ['title' => $t['subject'], 'eyebrow' => 'Support ticket', 'rows' => $t['rows']]])->all();
             $schoolCurrency = (($school ?? null)?->currency ?: '₹');
         @endphp
         @include('school-admin.partials.icons')
@@ -35,6 +37,7 @@
                             <p>Keep schools, subscriptions and platform operations moving from one calm control center.</p>
                         </div>
                         <div class="heading-actions">
+                            <button type="button" class="btn btn-primary" data-rd-open="rd-school-dialog"><svg class="icon icon-sm"><use href="#icon-plus"/></svg>Register school</button>
                             <a class="btn btn-quiet" href="{{ route('super-admin.schools') }}"><svg class="icon icon-sm"><use href="#icon-school"/></svg>View schools</a>
                         </div>
                     </section>
@@ -83,6 +86,31 @@
 
                     <section class="portals" aria-labelledby="portals-title"><div class="section-heading"><div><h2 id="portals-title">Role-based portals</h2><p>Open a focused workspace for each supported role.</p></div></div><div class="portal-grid">@foreach ($portals as $portal)<x-portal-card :portal="$portal" />@endforeach</div></section>
 
+                    <section class="bottom-grid rd-dashboard--platform" style="margin-bottom:20px">
+                        <div class="panel"><div class="panel-heading"><div><h2>Support queue</h2><p class="panel-subtitle">{{ $platformDashboard['openTickets'] }} open tickets</p></div><a href="{{ route('super-admin.module', ['module' => 'support-tickets']) }}">Open support</a></div>
+                            <div class="rd-list">
+                                @forelse ($platformDashboard['recentTickets'] as $ticket)
+                                    <div class="rd-list-item">
+                                        <span><strong>{{ $ticket['subject'] }}</strong><small>{{ $ticket['status'] }} · {{ $ticket['priority'] }} priority · Updated {{ $ticket['updated'] ?: '—' }}</small></span>
+                                        <button type="button" class="portal-row-button" data-rd-detail="{{ $ticket['detailId'] }}" aria-haspopup="dialog">View</button>
+                                    </div>
+                                @empty
+                                    <div class="rd-empty-note"><strong>No support tickets</strong><span>Tickets raised by schools and vendors will appear here.</span></div>
+                                @endforelse
+                            </div>
+                        </div>
+                        <div class="panel"><div class="panel-heading"><div><h2>Platform health</h2><p class="panel-subtitle">Watch items</p></div></div>
+                            <div class="rd-list">
+                                <div class="rd-list-item"><span><strong>Subscriptions expiring in 14 days</strong><small>Renewal follow-up needed</small></span><span class="rd-chip">{{ $platformDashboard['expiringSoon'] }}</span></div>
+                                <div class="rd-list-item"><span><strong>Suspended / inactive schools</strong><small>Review tenant access</small></span><span class="rd-chip">{{ $platformDashboard['suspendedSchools'] }}</span></div>
+                                <div class="rd-list-item"><span><strong>Vendors awaiting verification</strong><small>Pending verification</small></span><span class="rd-chip">{{ $platformDashboard['pendingVendors'] }}</span></div>
+                                @foreach ($platformDashboard['schoolsByStatus'] as $row)
+                                    <div class="rd-list-item"><span><strong>{{ $row['status'] }} schools</strong></span><span class="rd-chip">{{ $row['count'] }}</span></div>
+                                @endforeach
+                            </div>
+                        </div>
+                    </section>
+
                     <section class="bottom-grid">
                         <div class="panel"><div class="panel-heading"><h2>Recent schools</h2><a href="{{ route('super-admin.schools') }}">View all</a></div><div class="activity-list">@forelse ($recentSchools as $recentSchool)<div class="activity-item"><div class="activity-symbol green"><svg class="icon icon-sm"><use href="#icon-school"/></svg></div><div class="activity-copy"><strong>{{ $recentSchool->name }}</strong><span>{{ ucfirst($recentSchool->status ?: 'inactive') }} · {{ number_format((int) $recentSchool->students_count) }} students</span></div><div class="activity-time">{{ optional($recentSchool->updated_at)->format('d M Y') ?: '—' }}</div></div>@empty<div class="listing-empty"><strong>No schools found</strong><span>Create a school record to start building the network.</span></div>@endforelse</div></div>
                         <div class="panel"><div class="panel-heading"><div><h2>Data health</h2><p class="panel-subtitle">Platform readiness</p></div><a href="{{ route('super-admin.module', ['module' => 'audit-logs']) }}">Audit logs</a></div><div class="admin-health-list"><div><span class="admin-health-list__icon is-green"><svg class="icon icon-sm"><use href="#icon-check"/></svg></span><span><strong>Tenant isolation</strong><small>Workspace data is scoped</small></span><b>Healthy</b></div><div><span class="admin-health-list__icon is-blue"><svg class="icon icon-sm"><use href="#icon-shield"/></svg></span><span><strong>Access control</strong><small>Roles and permissions active</small></span><b>Healthy</b></div><div><span class="admin-health-list__icon is-purple"><svg class="icon icon-sm"><use href="#icon-clock"/></svg></span><span><strong>Activity monitoring</strong><small>Audit trail is available</small></span><b>Live</b></div></div></div>
@@ -90,6 +118,32 @@
                 </main>
             </div>
         </div>
+        <dialog class="rd-dialog" id="rd-school-dialog" aria-labelledby="rd-school-title">
+            <form class="rd-dialog__panel rd-form" method="post" enctype="multipart/form-data" action="{{ route('super-admin.schools.store') }}">
+                @csrf
+                <div class="rd-dialog__head">
+                    <div><span class="rd-dialog__eyebrow">Platform</span><h2 id="rd-school-title">Register new school</h2></div>
+                    <button type="button" class="rd-dialog__close" data-rd-close aria-label="Close"><svg class="icon icon-sm"><use href="#icon-close" /></svg></button>
+                </div>
+                <div class="rd-form__grid">
+                    <label><span>School name</span><input name="name" required maxlength="180" placeholder="School legal name"></label>
+                    <label><span>Phone</span><input name="phone" maxlength="40" placeholder="School phone"></label>
+                </div>
+                <label><span>Address</span><input name="address" maxlength="2000" placeholder="School address"></label>
+                <div class="rd-form__grid">
+                    <label><span>Owner name</span><input name="owner_name" required maxlength="150" placeholder="Owner / proprietor"></label>
+                    <label><span>Owner email</span><input name="owner_email" type="email" required maxlength="255" placeholder="owner@school.edu"></label>
+                </div>
+                <label><span>Owner phone</span><input name="owner_phone" maxlength="40" placeholder="Owner phone (optional)"></label>
+                <label><span>Registration documents (PDF/JPG/PNG, up to 10 files)</span><input name="documents[]" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple required></label>
+                <div class="rd-dialog__actions">
+                    <button type="button" class="portal-outline-button" data-rd-close>Cancel</button>
+                    <button type="submit" class="btn btn-primary"><svg class="icon icon-sm"><use href="#icon-plus" /></svg>Submit for approval</button>
+                </div>
+                <p class="rd-form__hint">The school enters the approvals queue — it goes live after your team verifies the documents.</p>
+            </form>
+        </dialog>
+        @include('partials.role-dashboard-dialog', ['details' => $ticketDetails])
         @include('super-admin.partials.scripts')
         <script>
             (() => {
