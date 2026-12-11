@@ -1,3 +1,15 @@
+@import "tailwindcss";
+
+@theme {
+    --color-larevion-indigo: #6255e7;
+    --color-larevion-sky: #38a6f4;
+    --color-larevion-mint: #26b99a;
+    --color-larevion-sun: #f6b84a;
+    --color-larevion-coral: #f26f75;
+    --color-larevion-ink: #1d2945;
+    --font-sans: "Instrument Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
 /*
  * Larevion UI system
  * One source of truth for public pages, authentication, portals and ERP workspaces.
@@ -5,36 +17,36 @@
 
 :root {
     color-scheme: light;
-    --ui-ink: #17233f;
-    --ui-ink-soft: #52617d;
-    --ui-muted: #7f8aa1;
-    --ui-line: #e5eaf2;
-    --ui-line-strong: #d4dce9;
+    --ui-ink: #1d2945;
+    --ui-ink-soft: #52617a;
+    --ui-muted: #7b87a0;
+    --ui-line: #e3e8f3;
+    --ui-line-strong: #cfd8ea;
     --ui-surface: #ffffff;
-    --ui-surface-soft: #f7f9fc;
-    --ui-canvas: #f2f5f9;
-    --ui-sidebar: #101a33;
-    --ui-sidebar-soft: #192442;
-    --ui-primary: #5146e5;
-    --ui-primary-dark: #4038bd;
-    --ui-primary-soft: #eeedff;
-    --ui-teal: #1eb9a9;
-    --ui-teal-soft: #e2f8f4;
-    --ui-blue: #3f8df5;
-    --ui-blue-soft: #e8f2ff;
-    --ui-orange: #ed9952;
-    --ui-orange-soft: #fff0e5;
-    --ui-red: #dc6273;
-    --ui-red-soft: #fff0f2;
-    --ui-green: #29986a;
-    --ui-green-soft: #e6f7ee;
-    --ui-purple: #7956d8;
-    --ui-purple-soft: #f0ebff;
-    --ui-radius-sm: 8px;
-    --ui-radius-md: 14px;
-    --ui-radius-lg: 22px;
-    --ui-shadow-sm: 0 4px 16px rgba(23, 35, 63, 0.05);
-    --ui-shadow-md: 0 18px 50px rgba(23, 35, 63, 0.09);
+    --ui-surface-soft: #f7f8fe;
+    --ui-canvas: #f3f5fb;
+    --ui-sidebar: #342d77;
+    --ui-sidebar-soft: #48408f;
+    --ui-primary: #6255e7;
+    --ui-primary-dark: #4d41c7;
+    --ui-primary-soft: #efedff;
+    --ui-teal: #26b99a;
+    --ui-teal-soft: #e3f8f3;
+    --ui-blue: #38a6f4;
+    --ui-blue-soft: #e8f5ff;
+    --ui-orange: #f0a83c;
+    --ui-orange-soft: #fff4df;
+    --ui-red: #e45c68;
+    --ui-red-soft: #fff0f1;
+    --ui-green: #24996f;
+    --ui-green-soft: #e4f7ef;
+    --ui-purple: #8a5de8;
+    --ui-purple-soft: #f2ebff;
+    --ui-radius-sm: 10px;
+    --ui-radius-md: 16px;
+    --ui-radius-lg: 24px;
+    --ui-shadow-sm: 0 8px 24px rgba(43, 49, 91, 0.07);
+    --ui-shadow-md: 0 22px 60px rgba(43, 49, 91, 0.14);
     --workspace-sidebar-width: 276px;
     --workspace-sidebar-collapsed-width: 100px;
     --portal-sidebar-width: 260px;
@@ -7557,6 +7569,322 @@ body.is-modal-open {
     .document-print--receipt { margin: 18px auto; padding: 14px; }
     .document-print--receipt .receipt { padding: 20px; }
     .document-print--receipt .row { align-items: flex-start; flex-direction: column; gap: 4px; }
+}
+
+/* Larevion Learning — colorful education experience */
+body:not(.larevion-home) {
+    background:
+        radial-gradient(circle at 8% 2%, rgba(56, 166, 244, 0.09), transparent 24rem),
+        radial-gradient(circle at 92% 8%, rgba(246, 184, 74, 0.11), transparent 22rem),
+        var(--ui-canvas);
+}
+
+:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--ui-blue) 72%, white);
+    outline-offset: 3px;
+}
+
+.sidebar,
+.portal-sidebar,
+.marketplace-sidebar,
+.vendor-sidebar,
+.admin-sidebar {
+    background:
+        radial-gradient(circle at 16% 8%, rgba(94, 220, 203, 0.18), transparent 15rem),
+        radial-gradient(circle at 85% 92%, rgba(246, 184, 74, 0.14), transparent 18rem),
+        linear-gradient(165deg, #332c73 0%, #403783 48%, #252055 100%);
+}
+
+.side-nav a.active,
+.side-nav button.active,
+.portal-nav-link.active,
+.admin-nav-link.active {
+    border-color: rgba(255, 255, 255, 0.18);
+    background: linear-gradient(105deg, rgba(255, 255, 255, 0.19), rgba(255, 255, 255, 0.08));
+    box-shadow: inset 3px 0 0 #65dfc8, 0 10px 28px rgba(12, 11, 45, 0.18);
+}
+
+.module-card,
+.ui-card,
+.panel,
+.portal-card,
+.metric,
+.listing-shell,
+.management-card,
+.dashboard-card {
+    border-color: color-mix(in srgb, var(--ui-line) 86%, var(--ui-primary));
+    box-shadow: var(--ui-shadow-sm);
+}
+
+.module-card:hover,
+.ui-card:hover,
+.portal-card:hover,
+.metric:hover {
+    border-color: color-mix(in srgb, var(--ui-primary) 28%, var(--ui-line));
+}
+
+.btn-primary,
+.ui-button--primary {
+    background: linear-gradient(135deg, #675be9, #5146d6);
+    box-shadow: 0 9px 22px rgba(81, 70, 214, 0.22);
+}
+
+.btn-primary:hover,
+.ui-button--primary:hover {
+    background: linear-gradient(135deg, #7468f1, #5549db);
+    box-shadow: 0 12px 28px rgba(81, 70, 214, 0.3);
+}
+
+.ui-button--danger {
+    background: linear-gradient(135deg, #ed6b76, #d94f61);
+    box-shadow: 0 9px 22px rgba(217, 79, 97, 0.2);
+}
+
+.ui-field__input,
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+select,
+textarea {
+    transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.ui-field__input:focus,
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):focus,
+select:focus,
+textarea:focus {
+    border-color: color-mix(in srgb, var(--ui-primary) 65%, var(--ui-line));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui-primary-soft) 82%, transparent);
+}
+
+.data-table tbody tr {
+    transition: background 140ms ease, transform 140ms ease;
+}
+
+.data-table tbody tr:hover {
+    background: linear-gradient(90deg, var(--ui-primary-soft), color-mix(in srgb, var(--ui-blue-soft) 45%, white));
+}
+
+.ui-global-dialog {
+    position: fixed;
+    z-index: 200;
+    inset: 0;
+    display: none;
+    place-items: center;
+    padding: 20px;
+}
+
+.ui-global-dialog.is-open {
+    display: grid;
+}
+
+.ui-global-dialog__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(20, 21, 52, 0.6);
+    backdrop-filter: blur(8px);
+    animation: ui-fade-in 160ms ease both;
+}
+
+.ui-global-dialog__panel {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    width: min(100%, 460px);
+    justify-items: center;
+    gap: 18px;
+    padding: 32px;
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    border-radius: 26px;
+    background: var(--ui-surface);
+    box-shadow: 0 30px 90px rgba(23, 24, 66, 0.3);
+    text-align: center;
+    animation: ui-dialog-in 220ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.ui-global-dialog__panel--form {
+    width: min(100%, 560px);
+    justify-items: stretch;
+    text-align: left;
+}
+
+.ui-global-dialog__form,
+.ui-global-dialog__fields {
+    display: grid;
+    gap: 14px;
+    width: 100%;
+}
+
+.ui-global-dialog__field {
+    display: grid;
+    gap: 7px;
+}
+
+.ui-global-dialog__field > span {
+    color: var(--ui-ink-soft);
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.ui-global-dialog__field input,
+.ui-global-dialog__field textarea {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 13px;
+    border: 1px solid var(--ui-line-strong);
+    border-radius: 12px;
+    background: var(--ui-surface-soft);
+    color: var(--ui-ink);
+    outline: 0;
+}
+
+.ui-global-dialog__field textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.ui-global-dialog__icon {
+    display: grid;
+    width: 58px;
+    height: 58px;
+    place-items: center;
+    border-radius: 20px 20px 20px 8px;
+    background: linear-gradient(135deg, var(--ui-orange-soft), #ffe2aa);
+    color: #a86b0b;
+    font-size: 25px;
+    font-weight: 850;
+    transform: rotate(-4deg);
+}
+
+.ui-global-dialog__content {
+    display: grid;
+    gap: 7px;
+}
+
+.ui-global-dialog__eyebrow {
+    color: var(--ui-primary);
+    font-size: 11px;
+    font-weight: 850;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+}
+
+.ui-global-dialog__content h2,
+.ui-global-dialog__content p {
+    margin: 0;
+}
+
+.ui-global-dialog__content h2 {
+    color: var(--ui-ink);
+    font-size: 22px;
+    letter-spacing: -.04em;
+}
+
+.ui-global-dialog__content p {
+    color: var(--ui-ink-soft);
+    font-size: 14px;
+}
+
+.ui-global-dialog__actions {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    gap: 10px;
+}
+
+.ui-global-dialog__actions .ui-button {
+    min-width: 120px;
+}
+
+.ui-toast-region {
+    position: fixed;
+    z-index: 220;
+    top: 20px;
+    right: 20px;
+    display: grid;
+    width: min(390px, calc(100vw - 40px));
+    gap: 10px;
+}
+
+.ui-toast {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 11px;
+    padding: 14px 14px 14px 16px;
+    border: 1px solid var(--ui-line);
+    border-radius: 15px;
+    background: color-mix(in srgb, var(--ui-surface) 94%, transparent);
+    box-shadow: var(--ui-shadow-md);
+    color: var(--ui-ink);
+    font-size: 13px;
+    backdrop-filter: blur(14px);
+    animation: ui-toast-in 220ms ease both;
+}
+
+.ui-toast__mark {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--ui-red);
+    box-shadow: 0 0 0 5px var(--ui-red-soft);
+}
+
+.ui-toast--success .ui-toast__mark {
+    background: var(--ui-green);
+    box-shadow: 0 0 0 5px var(--ui-green-soft);
+}
+
+.ui-toast button {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--ui-surface-soft);
+    color: var(--ui-muted);
+}
+
+@keyframes ui-fade-in {
+    from { opacity: 0; }
+}
+
+@keyframes ui-dialog-in {
+    from { opacity: 0; transform: translateY(14px) scale(.97); }
+}
+
+@keyframes ui-toast-in {
+    from { opacity: 0; transform: translateX(18px); }
+}
+
+@media (max-width: 560px) {
+    .ui-global-dialog__panel {
+        padding: 25px 20px 20px;
+        border-radius: 22px;
+    }
+
+    .ui-global-dialog__actions {
+        flex-direction: column-reverse;
+    }
+
+    .ui-global-dialog__actions .ui-button {
+        width: 100%;
+    }
+
+    .ui-toast-region {
+        top: 12px;
+        right: 12px;
+        width: calc(100vw - 24px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
 }
 
 @media (max-width: 720px) {
