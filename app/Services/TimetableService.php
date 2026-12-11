@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AcademicClass;
 use App\Models\AcademicSection;
 use App\Models\AcademicYear;
+use App\Models\AttendancePolicy;
 use App\Models\Classroom;
 use App\Models\Period;
 use App\Models\School;
@@ -177,11 +178,12 @@ class TimetableService
                 ->orderBy('period_number')
                 ->get();
             abort_if($periods->isEmpty(), 422, 'Configure active teaching periods before generating a timetable.');
+            $workingDays = AttendancePolicy::query()->where('school_id', $school->id)->first()?->working_days ?: range(1, 5);
             $teacherIds = $classes->flatMap(fn (AcademicClass $class): Collection => $class->subjectAllocations->pluck('teacher_id'))->filter()->unique()->values();
             $availability = $this->scopedQuery(TeacherAvailability::query(), $branchId)
                 ->where('school_id', $school->id)
                 ->whereIn('teacher_id', $teacherIds)
-                ->whereIn('day_of_week', range(1, 5))
+                ->whereIn('day_of_week', $workingDays)
                 ->get()
                 ->groupBy(fn (TeacherAvailability $record): string => $record->teacher_id.':'.$record->day_of_week);
             $classrooms = $this->scopedQuery(Classroom::query(), $branchId)
@@ -201,7 +203,7 @@ class TimetableService
                         abort_unless($allocation->teacher_id, 422, "Subject {$allocation->subject_id} has no allocated teacher.");
                         for ($count = 0; $count < $allocation->periods_per_week; $count++) {
                             $placed = false;
-                            foreach (range(1, 5) as $day) {
+                            foreach ($workingDays as $day) {
                                 foreach ($periods as $period) {
                                     $slot = $day.':'.$period->id;
                                     $classSlot = $class->id.':'.($section?->id ?? 0).':'.$slot;

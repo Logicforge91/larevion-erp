@@ -10,7 +10,9 @@ class SettingsService
     public const ALLOWED_KEYS = [
         'profile.name', 'profile.address', 'profile.phone', 'profile.email', 'branding.primary_color',
         'branding.secondary_color', 'branding.logo_path', 'general.timezone', 'general.language',
-        'general.currency', 'academic.current_year_id', 'academic.grading', 'academic.promotion',
+        'general.currency', 'academic.current_year_id', 'academic.curriculum', 'academic.grading',
+        'academic.grading_system_id', 'academic.promotion', 'academic.working_days',
+        'academic.school_start_time', 'academic.school_end_time',
         'notifications.email', 'notifications.sms', 'notifications.push', 'notifications.whatsapp',
         'security.mfa_required', 'security.session_timeout', 'payment.gateway', 'payment.environment',
     ];

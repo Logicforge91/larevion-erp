@@ -18,6 +18,7 @@ use App\Models\WorkspaceRecord;
 use App\Services\PermissionService;
 use App\Services\RoleService;
 use App\Services\SchoolAdmin\AuditService;
+use App\Services\SchoolAdmin\SchoolConfigurationService;
 use App\Services\SchoolAdmin\SettingsService;
 use App\Services\SubscriptionService;
 use App\Support\SchoolAdminNavigation;
@@ -437,7 +438,7 @@ class OperationsController extends Controller
         return $settings;
     }
 
-    public function updateSchoolSettings(Request $request, string $screen, SettingsService $settings, AuditService $audit): RedirectResponse
+    public function updateSchoolSettings(Request $request, string $screen, SettingsService $settings, SchoolConfigurationService $configuration, AuditService $audit): RedirectResponse
     {
         $this->authorizeUserManagement($request, 'settings.update');
         $school = $this->workspace->current();
@@ -445,11 +446,23 @@ class OperationsController extends Controller
             'general' => ['timezone' => ['required', 'timezone'], 'language' => ['required', Rule::in(['en', 'si', 'ta'])], 'currency' => ['required', 'string', 'size:3']],
             'notifications' => ['email' => ['sometimes', 'boolean'], 'sms' => ['sometimes', 'boolean'], 'push' => ['sometimes', 'boolean'], 'whatsapp' => ['sometimes', 'boolean']],
             'security' => ['mfa_required' => ['sometimes', 'boolean'], 'session_timeout' => ['required', 'integer', 'min:15', 'max:1440']],
-            'academic' => ['grading' => ['required', 'string', 'max:50'], 'promotion' => ['required', 'string', 'max:50']],
+            'academic' => [
+                'grading' => ['required', Rule::in(['marks', 'grades', 'percentage', 'letter', 'gpa'])],
+                'promotion' => ['required', 'string', 'max:50'],
+                'curriculum' => ['required', Rule::in(SchoolConfigurationService::CURRICULUMS)],
+                'working_days' => ['required', 'array', 'min:1', 'distinct'],
+                'working_days.*' => ['integer', 'between:1,7'],
+                'school_start_time' => ['required', 'date_format:H:i'],
+                'school_end_time' => ['required', 'date_format:H:i', 'after:school_start_time'],
+            ],
             default => abort(404),
         };
         $data = $request->validate($rules);
-        $settings->update($school, collect($data)->map(fn ($value, $key): array => ['key' => $screen.'.'.$key, 'value' => $value])->values()->all());
+        if ($screen === 'academic') {
+            $configuration->update($school, ['academic' => $data]);
+        } else {
+            $settings->update($school, collect($data)->map(fn ($value, $key): array => ['key' => $screen.'.'.$key, 'value' => $value])->values()->all());
+        }
         $audit->record($school, 'settings.updated', $school::class, $school->getKey(), ['screen' => $screen, 'keys' => array_keys($data)]);
 
         return back()->with('status', ucfirst($screen).' settings updated successfully.');
@@ -554,6 +567,11 @@ class OperationsController extends Controller
             'departments' => $departments,
             'branding' => $branding,
             'schoolSettings' => $schoolSettings,
+            'curriculumOptions' => SchoolConfigurationService::CURRICULUMS,
+            'workingDayOptions' => [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'],
+            'configuredWorkingDays' => $schoolSettings['academic.working_days'] ?? [1, 2, 3, 4, 5],
+            'schoolStartTime' => $schoolSettings['academic.school_start_time'] ?? '',
+            'schoolEndTime' => $schoolSettings['academic.school_end_time'] ?? '',
             'canManageRoles' => $canManageRoles,
             'canAssignRoles' => $canAssignRoles,
             'genericCrud' => $this->usesGenericRecords($module, $screen),
