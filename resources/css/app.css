@@ -434,6 +434,26 @@ input[type="radio"] {
     accent-color: var(--ui-primary);
 }
 
+/* Checkbox and radio controls should keep their native compact shape inside forms. */
+.module-form fieldset input[type="checkbox"],
+.module-form fieldset input[type="radio"],
+.operations-field input[type="checkbox"],
+.operations-field input[type="radio"] {
+    width: auto;
+    min-height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.operations-field > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .ui-field__message,
 .account-auth-field-error,
 .field-error,
@@ -769,6 +789,8 @@ button.workspace-switcher {
 
 .side-link:hover,
 .side-link.active,
+.side-sub-link:hover,
+.side-sub-link.active,
 .portal-side-link:hover,
 .portal-side-link.is-active,
 .marketplace-nav-link:hover,
@@ -778,6 +800,7 @@ button.workspace-switcher {
 }
 
 .side-link.active,
+.side-sub-link.active,
 .portal-side-link.is-active,
 .marketplace-nav-link.is-active {
     box-shadow: inset 3px 0 0 #8d82ff;
@@ -793,6 +816,7 @@ button.workspace-switcher {
 }
 
 .side-link.active svg,
+.side-sub-link.active svg,
 .portal-side-link.is-active svg,
 .marketplace-nav-link.is-active svg {
     color: #a49dff;
@@ -5744,6 +5768,249 @@ kbd {
 
 /* Module-specific dashboard surfaces */
 
+/* Workspace settings and operational forms */
+
+.operations-settings-form,
+.operations-report-filters {
+    display: grid;
+    gap: 18px;
+}
+
+.operations-settings-form {
+    padding: 22px;
+}
+
+.operations-settings-field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.operations-report-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    padding: 22px;
+}
+
+.operations-report-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.operations-settings-card {
+    min-width: 0;
+}
+
+a.operations-settings-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-height: 100%;
+    padding: 16px;
+    transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+a.operations-settings-card:hover {
+    border-color: color-mix(in srgb, var(--ui-primary) 32%, var(--ui-line));
+    background: var(--ui-surface-soft);
+    transform: translateY(-1px);
+}
+
+form.operations-settings-card {
+    display: grid;
+    gap: 16px;
+    padding: 18px;
+}
+
+.operations-settings-card > span:not(.operations-settings-card__icon) {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+}
+
+.operations-settings-card strong {
+    color: var(--ui-ink);
+    font-size: 13px;
+}
+
+.operations-settings-card small {
+    color: var(--ui-muted);
+    font-size: 10px;
+    line-height: 1.45;
+}
+
+.operations-settings-card em {
+    width: fit-content;
+    margin-top: 5px;
+    padding: 4px 7px;
+    border-radius: 999px;
+    background: var(--ui-primary-soft);
+    color: var(--ui-primary);
+    font-size: 9px;
+    font-style: normal;
+    font-weight: 800;
+}
+
+.operations-settings-card__icon {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--ui-primary-soft);
+    color: var(--ui-primary);
+}
+
+.operations-homepage-content-group {
+    display: grid;
+    gap: 16px;
+    padding-top: 18px;
+    border-top: 1px solid var(--ui-line);
+}
+
+.operations-homepage-content-group .module-card__heading {
+    padding: 0 0 2px;
+    border-bottom: 0;
+}
+
+.operations-homepage-content-group h3 {
+    margin: 3px 0 0;
+    color: var(--ui-ink);
+    font-size: 15px;
+}
+
+.operations-homepage-entry {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--ui-line);
+    border-radius: 11px;
+    background: var(--ui-surface-soft);
+}
+
+.operations-homepage-entry > strong {
+    color: var(--ui-ink-soft);
+    font-size: 11px;
+}
+
+.operations-homepage-preview {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ui-primary);
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.operations-report-count {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: var(--ui-primary-soft);
+    color: var(--ui-primary);
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.operations-table {
+    min-width: 760px;
+}
+
+.operations-row-actions,
+.operations-inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.operations-inline-form {
+    margin-bottom: 6px;
+}
+
+.operations-inline-form:last-child {
+    margin-bottom: 0;
+}
+
+.operations-inline-form input,
+.operations-row-actions select {
+    width: auto;
+    min-height: 32px;
+    max-width: 170px;
+    padding: 6px 8px;
+    border: 1px solid var(--ui-line);
+    border-radius: 7px;
+    background: var(--ui-surface);
+    color: var(--ui-ink);
+    font-size: 10px;
+}
+
+.operations-row-button--icon {
+    width: 34px;
+    justify-content: center;
+    padding-right: 6px;
+    padding-left: 6px;
+    letter-spacing: 0.1em;
+}
+
+.operations-upload {
+    position: relative;
+    overflow: hidden;
+}
+
+.operations-upload input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.operations-page-size {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.operations-page-size select {
+    min-height: 29px;
+    padding: 4px 7px;
+    border: 1px solid var(--ui-line);
+    border-radius: 6px;
+    background: var(--ui-surface);
+    color: var(--ui-ink-soft);
+    font-size: 10px;
+}
+
+.is-column-hidden {
+    display: none;
+}
+
+.operations-toast {
+    position: fixed;
+    z-index: 90;
+    right: 20px;
+    bottom: 20px;
+    max-width: min(360px, calc(100vw - 40px));
+    padding: 12px 15px;
+    border: 1px solid var(--ui-line-strong);
+    border-radius: 10px;
+    background: var(--ui-sidebar);
+    box-shadow: var(--ui-shadow-md);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+body.is-modal-open {
+    overflow: hidden;
+}
+
 .operations-content,
 .academic-content,
 .admission-content,
@@ -6715,6 +6982,11 @@ kbd {
     .ui-card-grid, .marketplace-category-grid { grid-template-columns: 1fr; }
     .module-form-grid > .wide, .module-form-grid > fieldset, .operations-field--wide, .vendor-field--wide, .admission-field--wide, .exam-field--wide, .parent-application-field--wide, .ui-form-grid > .wide { grid-column: auto; }
     .module-form, .operations-form, .vendor-form, .exam-form, .parent-application-form { padding: 16px; }
+    .operations-settings-form { padding: 16px; }
+    .operations-settings-field-grid, .operations-report-filters { grid-template-columns: 1fr; }
+    .operations-report-filters { padding: 16px; }
+    .operations-report-filter-actions { width: 100%; }
+    .operations-report-filter-actions > .ui-button { flex: 1 1 auto; }
     .module-form-actions, .operations-form-footer, .vendor-form-actions, .admission-form-actions, .exam-form-actions { align-items: stretch; padding: 14px 16px; }
     .module-form-actions > .ui-button, .operations-form-footer > div, .vendor-form-actions > div, .admission-form-actions > .ui-button, .exam-form-actions > .btn { flex: 1 1 auto; }
     .bottom-grid, .operations-dashboard-grid, .vendor-dashboard-grid, .finance-dashboard-grid, .exam-dashboard-grid, .academic-layout, .attendance-report-grid, .admission-dashboard-grid, .portal-lower-grid { gap: 12px; }
