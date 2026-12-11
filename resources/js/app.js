@@ -1,4 +1,8 @@
 document.querySelectorAll('form[data-confirm]').forEach((form) => {
+    if (form.closest('.super-admin-module-page')) {
+        return;
+    }
+
     form.addEventListener('submit', (event) => {
         if (!window.confirm(form.dataset.confirm || 'Continue with this workspace change?')) {
             event.preventDefault();

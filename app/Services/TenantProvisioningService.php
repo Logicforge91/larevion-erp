@@ -13,6 +13,7 @@ use App\Models\TenantMembership;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class TenantProvisioningService
 {
@@ -25,7 +26,12 @@ class TenantProvisioningService
             }
             abort_unless($school->status === 'pending', 409, 'Only pending school applications can be provisioned.');
             $documents = $school->documents()->withoutGlobalScope(TenantScope::class);
-            abort_unless($documents->where('status', '!=', 'verified')->doesntExist() && $documents->exists(), 422, 'Verify all required school documents before approval.');
+            if ($documents->doesntExist()) {
+                throw ValidationException::withMessages(['documents' => 'At least one school document is required before approval.']);
+            }
+            if ($documents->where('status', '!=', 'verified')->exists()) {
+                throw ValidationException::withMessages(['documents' => 'Verify all required school documents before approval.']);
+            }
             $baseSlug = Str::slug($school->slug ?: $school->name);
             $slug = $baseSlug;
             for ($suffix = 2; Tenant::query()->where('slug', $slug)->exists(); $suffix++) {

@@ -31,6 +31,9 @@
         };
 
         document.querySelectorAll('[data-academic-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.academicToast)));
+        document.querySelectorAll('[data-academic-toast*="filters opened"]').forEach((button) => button.addEventListener('click', () => {
+            button.closest('.module-toolbar')?.querySelector('[data-academic-filter]')?.focus();
+        }));
 
         const academicData = window.schoolAdminAcademicData || {};
         const rowIndex = (button) => {

@@ -138,37 +138,37 @@ return [
             'email' => env('DEMO_PLATFORM_EMAIL', 'platform.demo@larevion.test'),
             'password' => env('DEMO_PLATFORM_PASSWORD', 'Platform@12345'),
         ],
-        'school_admin' => [
-            'email' => env('DEMO_SCHOOL_ADMIN_EMAIL', 'schooladmin.demo@larevion.test'),
-            'password' => env('DEMO_SCHOOL_ADMIN_PASSWORD', 'SchoolAdmin@12345'),
-        ],
-        'principal' => [
-            'email' => env('DEMO_PRINCIPAL_EMAIL', 'principal.demo@larevion.test'),
-            'password' => env('DEMO_PRINCIPAL_PASSWORD', 'Principal@12345'),
-        ],
-        'teacher' => [
-            'email' => env('DEMO_TEACHER_EMAIL', 'teacher.demo@larevion.test'),
-            'password' => env('DEMO_TEACHER_PASSWORD', 'Teacher@12345'),
-        ],
-        'student' => [
-            'email' => env('DEMO_STUDENT_EMAIL', 'student.demo@larevion.test'),
-            'password' => env('DEMO_STUDENT_PASSWORD', 'Student@12345'),
-        ],
-        'parent' => [
-            'email' => env('DEMO_PARENT_EMAIL', 'parent.demo@larevion.test'),
-            'password' => env('DEMO_PARENT_PASSWORD', 'Parent@12345'),
-        ],
-        'accountant' => [
-            'email' => env('DEMO_ACCOUNTANT_EMAIL', 'accountant.demo@larevion.test'),
-            'password' => env('DEMO_ACCOUNTANT_PASSWORD', 'Accountant@12345'),
-        ],
-        'hr' => [
-            'email' => env('DEMO_HR_EMAIL', 'hr.demo@larevion.test'),
-            'password' => env('DEMO_HR_PASSWORD', 'HrDemo@12345'),
-        ],
-        'vendor' => [
-            'email' => env('DEMO_VENDOR_EMAIL', 'vendor.demo@larevion.test'),
-            'password' => env('DEMO_VENDOR_PASSWORD', 'Vendor@12345'),
-        ],
+        // 'school_admin' => [
+        //     'email' => env('DEMO_SCHOOL_ADMIN_EMAIL', 'schooladmin.demo@larevion.test'),
+        //     'password' => env('DEMO_SCHOOL_ADMIN_PASSWORD', 'SchoolAdmin@12345'),
+        // ],
+        // 'principal' => [
+        //     'email' => env('DEMO_PRINCIPAL_EMAIL', 'principal.demo@larevion.test'),
+        //     'password' => env('DEMO_PRINCIPAL_PASSWORD', 'Principal@12345'),
+        // ],
+        // 'teacher' => [
+        //     'email' => env('DEMO_TEACHER_EMAIL', 'teacher.demo@larevion.test'),
+        //     'password' => env('DEMO_TEACHER_PASSWORD', 'Teacher@12345'),
+        // ],
+        // 'student' => [
+        //     'email' => env('DEMO_STUDENT_EMAIL', 'student.demo@larevion.test'),
+        //     'password' => env('DEMO_STUDENT_PASSWORD', 'Student@12345'),
+        // ],
+        // 'parent' => [
+        //     'email' => env('DEMO_PARENT_EMAIL', 'parent.demo@larevion.test'),
+        //     'password' => env('DEMO_PARENT_PASSWORD', 'Parent@12345'),
+        // ],
+        // 'accountant' => [
+        //     'email' => env('DEMO_ACCOUNTANT_EMAIL', 'accountant.demo@larevion.test'),
+        //     'password' => env('DEMO_ACCOUNTANT_PASSWORD', 'Accountant@12345'),
+        // ],
+        // 'hr' => [
+        //     'email' => env('DEMO_HR_EMAIL', 'hr.demo@larevion.test'),
+        //     'password' => env('DEMO_HR_PASSWORD', 'HrDemo@12345'),
+        // ],
+        // 'vendor' => [
+        //     'email' => env('DEMO_VENDOR_EMAIL', 'vendor.demo@larevion.test'),
+        //     'password' => env('DEMO_VENDOR_PASSWORD', 'Vendor@12345'),
+        // ],
     ],
 ];
