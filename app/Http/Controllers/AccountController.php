@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Models\TenantMembership;
 use App\Models\User;
 use App\Services\AuthenticationAuditService;
 use App\Services\AuthService;
-use App\Services\InvitationService;
 use App\Services\LoginAction;
 use App\Services\MfaService;
 use App\Services\OtpService;
@@ -55,58 +56,59 @@ class AccountController extends Controller
         ]);
     }
 
-    public function register(Request $request, InvitationService $invitations, ?string $module = null): RedirectResponse
+    public function register(Request $request, ?string $module = null): RedirectResponse
     {
         $module ??= $request->route('module');
-        $hasInvitationToken = filled($request->input('invitation_token'));
         $registrationModules = collect(config('portals.modules', []))
             ->only(config('portals.invitation_roles', []))
             ->all();
         $allowedModules = $module ? [$module] : array_keys($registrationModules);
+        $selectedModuleKey = $module ?? $request->input('module');
+        $moduleDefinition = is_string($selectedModuleKey) ? config('portals.modules.'.$selectedModuleKey) : null;
+        $selectedRole = is_array($moduleDefinition) ? ($moduleDefinition['role'] ?? null) : null;
+        $schoolScopedRoles = ['school_admin', 'school_owner', 'principal', 'teacher', 'student', 'parent', 'accountant', 'hr', 'librarian', 'transport_manager'];
         $data = $request->validate([
             'module' => ['required', Rule::in($allowedModules)],
-            'invitation_token' => ['nullable', 'string', 'max:255'],
-            'email' => [
-                Rule::requiredIf(! $hasInvitationToken),
-                'nullable',
-                'email',
-                'max:255',
-                Rule::when(! $hasInvitationToken, [Rule::unique('users', 'email')]),
-            ],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'name' => ['required', 'string', 'max:150'],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'school_slug' => [
+                Rule::requiredIf(in_array($selectedRole, $schoolScopedRoles, true)),
+                'nullable',
+                'string',
+                'max:150',
+                Rule::exists('schools', 'slug')->where(fn ($query) => $query->where('status', 'active')),
+            ],
         ]);
 
         $selectedModule = config('portals.modules.'.$data['module']);
         $selectedRole = is_array($selectedModule) ? ($selectedModule['role'] ?? null) : null;
+        $school = filled($data['school_slug'] ?? null)
+            ? School::withoutGlobalScope(TenantScope::class)->where('slug', $data['school_slug'])->where('status', 'active')->firstOrFail()
+            : null;
 
-        if (! $hasInvitationToken) {
-            if (! in_array($selectedRole, ['student', 'parent'], true)) {
-                throw ValidationException::withMessages(['invitation_token' => 'An invitation token is required for this workspace.']);
-            }
-
+        $user = DB::transaction(function () use ($data, $selectedRole, $school): User {
             $user = User::query()->create([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
+                'school_id' => $school?->getKey(),
                 'role' => $selectedRole,
                 'is_active' => true,
             ]);
-            $user->sendEmailVerificationNotification();
 
-            return redirect()->route($selectedModule['login_route'])->with('status', 'Your account was created. Verify your email before signing in.');
-        }
+            if ($school) {
+                TenantMembership::withoutGlobalScope(TenantScope::class)->create([
+                    'tenant_id' => $school->tenant_id,
+                    'user_id' => $user->getKey(),
+                    'role' => $selectedRole,
+                    'status' => 'active',
+                ]);
+            }
 
-        $invitationRole = $invitations->roleForToken($data['invitation_token']);
-        if (! $invitationRole) {
-            throw ValidationException::withMessages(['invitation_token' => 'This invitation is invalid or expired.']);
-        }
-
-        if (! is_array($selectedModule) || $invitationRole !== $selectedRole) {
-            throw ValidationException::withMessages(['module' => 'This invitation is for a different workspace.']);
-        }
-
-        $invitations->accept($data['invitation_token'], $data['name'], $data['password']);
+            return $user;
+        });
+        $user->sendEmailVerificationNotification();
 
         return redirect()->route($selectedModule['login_route'])->with('status', 'Your account was created. Verify your email before signing in.');
     }
@@ -120,19 +122,28 @@ class AccountController extends Controller
             'login' => ['required_without:email', 'string', 'max:255'],
             'email' => ['required_without:login', 'nullable', 'string', 'max:255'],
             'password' => ['required', 'string'],
+            'school_slug' => ['nullable', 'string', 'max:150'],
             'module' => [$module ? 'nullable' : 'required', Rule::in($allowedModules)],
         ]);
         $selectedModuleKey = $module ?? $credentials['module'];
         $selectedModule = config('portals.modules.'.$selectedModuleKey);
         $login = $credentials['login'] ?? $credentials['email'];
         try {
-            $user = $loginAction->verifyCredentials($request, $login, $credentials['password']);
+            $user = $loginAction->verifyCredentials($request, $login, $credentials['password'], $credentials['school_slug'] ?? null);
         } catch (HttpException $exception) {
             throw ValidationException::withMessages(['login' => $exception->getMessage()]);
         }
 
+        if ($user->school_id && blank($credentials['school_slug'] ?? null)) {
+            throw ValidationException::withMessages(['school_slug' => 'Enter your school workspace slug to continue.']);
+        }
+
         if ($selectedModuleKey !== 'auto' && (! is_array($selectedModule) || $user->role !== $selectedModule['role'])) {
             throw ValidationException::withMessages(['module' => 'This account does not have access to the selected workspace.']);
+        }
+
+        if (in_array($user->role, ['school_admin', 'school_owner', 'principal', 'teacher', 'student', 'parent', 'accountant', 'hr', 'librarian', 'transport_manager'], true) && blank($user->school_id)) {
+            throw ValidationException::withMessages(['login' => 'This account is not assigned to a school workspace. Contact your administrator.']);
         }
 
         if ($user->role === 'vendor' && ! $user->vendor()->exists()) {

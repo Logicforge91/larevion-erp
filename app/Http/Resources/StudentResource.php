@@ -22,14 +22,14 @@ class StudentResource extends JsonResource
             'roll_number' => $this->roll_number,
             'status' => $this->status,
             'guardian' => $request->user()?->role === 'parent'
-                ? $this->whenLoaded('guardians', fn () => $this->guardians->first(fn ($link): bool => $link->guardian?->user_id === $request->user()->id)?->guardian?->only(['name', 'email', 'phone']))
+                ? $this->whenLoaded('guardians', fn () => $this->guardians->first(fn ($link): bool => $link->authorized_for_portal && $link->guardian?->user_id === $request->user()->id)?->guardian?->only(['name', 'email', 'phone']))
                 : ['name' => $this->guardian_name, 'phone' => $this->guardian_phone, 'email' => $this->guardian_email],
             'branch_id' => $this->branch_id,
             'academic_year_id' => $this->academic_year_id,
             'created_at' => $this->created_at?->toISOString(),
             'profile' => $this->whenLoaded('profile', fn () => $this->profile?->only(['national_id', 'preferred_name', 'religion', 'nationality', 'metadata'])),
             'guardians' => $this->whenLoaded('guardians', fn () => $this->guardians
-                ->when($request->user()?->role === 'parent', fn ($links) => $links->filter(fn ($link): bool => $link->guardian?->user_id === $request->user()?->id))
+                ->when($request->user()?->role === 'parent', fn ($links) => $links->filter(fn ($link): bool => $link->authorized_for_portal && $link->guardian?->user_id === $request->user()?->id))
                 ->map(fn ($link): array => [
                     'id' => $link->guardian_id,
                     'name' => $link->guardian?->name,

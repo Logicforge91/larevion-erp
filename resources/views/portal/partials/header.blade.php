@@ -1,8 +1,16 @@
 @php
+    $portalHomeUrl = $portal['homeRoute'] ?? ($role === 'parent' ? route('parent.portal') : ($role === 'student' ? route('student.portal') : route('teacher.portal')));
     $portalSchoolInitials = collect(explode(' ', $portal['school']))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
     $portalProfileRoute = $portal['profileRoute'] ?? route($role === 'parent' ? 'parent.screen' : ($role === 'student' ? 'student.screen' : 'teacher.screen'), ['screen' => 'profile']);
     $portalQuickRoute = $portal['quickRoute'] ?? route($role === 'teacher' ? 'teacher.screen' : ($role === 'student' ? 'student.screen' : 'parent.screen'), ['screen' => $role === 'teacher' ? 'homework' : ($role === 'student' ? 'assignment-submission' : 'marketplace')]);
     $portalQuickLabel = $portal['quickLabel'] ?? ($role === 'teacher' ? 'Create homework' : ($role === 'student' ? 'Submit assignment' : 'Open school store'));
+    $portalActivity = $portal['activity'] ?? [];
+    $portalNotificationRoute = match ($role) {
+        'parent' => route('parent.screen', ['screen' => 'communication']),
+        'student' => route('student.screen', ['screen' => 'notifications']),
+        'teacher' => route('teacher.screen', ['screen' => 'communication']),
+        default => $portalHomeUrl,
+    };
 @endphp
 <header class="portal-header">
     <div class="portal-header-context">
@@ -24,7 +32,7 @@
             </form>
         @endif
         <label class="search-box portal-header-search"><svg class="icon icon-sm"><use href="#icon-search"/></svg><input type="search" placeholder="Search workspace" aria-label="Search workspace"><kbd>/</kbd></label>
-        <div class="header-menu"><button class="portal-icon-button" type="button" aria-label="Notifications" data-header-menu-toggle aria-expanded="false" aria-controls="portal-notifications-menu"><svg class="icon icon-sm"><use href="#icon-bell"/></svg><i></i></button><div class="header-menu-panel header-menu-panel--notifications" id="portal-notifications-menu" data-header-menu role="menu"><div class="header-menu-heading"><strong>Notifications</strong><span>Live</span></div><div class="header-menu-empty">No new notifications for this account.</div></div></div>
+        <div class="header-menu"><button class="portal-icon-button" type="button" aria-label="Notifications" data-header-menu-toggle aria-expanded="false" aria-controls="portal-notifications-menu"><svg class="icon icon-sm"><use href="#icon-bell"/></svg>@if(count($portalActivity) > 0)<i></i>@endif</button><div class="header-menu-panel header-menu-panel--notifications" id="portal-notifications-menu" data-header-menu role="menu"><div class="header-menu-heading"><strong>Notification centre</strong><span>{{ count($portalActivity) }} updates</span></div>@forelse ($portalActivity as $item)<a class="header-notification-item" href="{{ $portalNotificationRoute }}" role="menuitem"><span class="header-notification-item__count {{ $item['tone'] ?? 'blue' }}"><svg class="icon icon-sm"><use href="#icon-{{ $item['icon'] ?? 'bell' }}"/></svg></span><span><strong>{{ $item['title'] }}</strong><small>{{ $item['copy'] }}</small></span></a>@empty<div class="header-menu-empty">No new notifications for this account.</div>@endforelse<a href="{{ $portalNotificationRoute }}" role="menuitem">Open notification centre <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div></div>
         <div class="header-menu"><button class="quick-create" type="button" aria-label="Quick create" data-header-menu-toggle aria-expanded="false" aria-controls="portal-quick-menu"><svg class="icon icon-sm"><use href="#icon-plus"/></svg></button><div class="header-menu-panel header-menu-panel--quick-create" id="portal-quick-menu" data-header-menu role="menu"><div class="header-menu-heading"><strong>Quick action</strong><span>Open</span></div><a href="{{ $portalQuickRoute }}" role="menuitem"><svg class="icon icon-sm"><use href="#icon-plus"/></svg>{{ $portalQuickLabel }}</a></div></div>
         <div class="header-menu"><button class="language-selector" type="button" aria-label="Select language" data-header-menu-toggle aria-expanded="false" aria-controls="portal-language-menu"><span>{{ strtoupper(app()->getLocale()) }}</span><svg class="icon icon-sm"><use href="#icon-chevron"/></svg></button><div class="header-menu-panel header-menu-panel--language" id="portal-language-menu" data-header-menu role="menu"><button type="button" data-language="en">English <span>✓</span></button><button type="button" data-language="si">සිංහල</button><button type="button" data-language="ta">தமிழ்</button></div></div>
         <button class="theme-toggle" id="portalTheme" type="button" aria-label="Toggle dark mode"><svg class="icon theme-icon-sun"><use href="#icon-sun"/></svg><svg class="icon theme-icon-moon"><use href="#icon-moon"/></svg></button>

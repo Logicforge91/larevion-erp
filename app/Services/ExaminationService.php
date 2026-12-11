@@ -25,7 +25,10 @@ use Illuminate\Validation\ValidationException;
 
 class ExaminationService
 {
-    public function __construct(private readonly AuditService $auditService) {}
+    public function __construct(
+        private readonly AuditService $auditService,
+        private readonly TeacherScopeService $teacherScopes,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $payload
@@ -269,6 +272,8 @@ class ExaminationService
                 $assessment = $examSubject->assessments->firstWhere('id', (int) $markPayload['exam_assessment_id']);
                 abort_unless($assessment, 404, "marks.{$index}.exam_assessment_id is not part of this examination subject.");
                 $student = $school->students()->whereKey($markPayload['student_id'])->firstOrFail();
+                $this->teacherScopes->assertCanTeachContext($school, $actor, (int) $examSubject->academic_class_id, (int) $examSubject->subject_id, $examSubject->academic_section_id ? (int) $examSubject->academic_section_id : null);
+                $this->teacherScopes->assertStudentBelongsToContext($school, $student, (int) $examSubject->academic_class_id, $examSubject->academic_section_id ? (int) $examSubject->academic_section_id : null);
                 $marks = $markPayload['marks'] ?? null;
                 $status = $markPayload['status'] ?? ($marks === null ? 'missing' : 'entered');
 

@@ -14,6 +14,9 @@
         const saveButton = document.querySelector('[data-save-attendance]');
         const submitButton = document.querySelector('[data-submit-attendance]');
         const approveButton = document.querySelector('[data-approve-attendance]');
+        const notificationPreview = document.querySelector('[data-parent-notification-preview]');
+        const notificationEmpty = notificationPreview?.querySelector('[data-parent-notification-empty]');
+        const notificationList = notificationPreview?.querySelector('[data-parent-notification-list]');
         let attendanceSessionId = null;
 
         const attendanceRequest = async (path, method = 'POST', payload = null) => {
@@ -66,11 +69,26 @@
         };
 
         const updateSummary = () => {
+            const visibleRows = rows.filter((row) => !row.hidden);
             ['Present', 'Absent', 'Leave'].forEach((status) => {
-                const count = rows.filter((row) => row.dataset.status === status).length;
+                const count = visibleRows.filter((row) => row.dataset.status === status).length;
                 const node = document.querySelector(`[data-summary-count="${status}"]`);
                 if (node) node.textContent = count;
             });
+        };
+        const updateNotificationPreview = () => {
+            if (!notificationPreview || !notificationEmpty || !notificationList) return;
+            const absentStudents = rows
+                .filter((row) => row.dataset.status === 'Absent' && !row.hidden)
+                .map((row) => row.querySelector('.attendance-student strong')?.textContent?.trim())
+                .filter(Boolean);
+            notificationList.replaceChildren(...absentStudents.map((name) => {
+                const item = document.createElement('li');
+                item.textContent = `${name} has been marked absent today.`;
+                return item;
+            }));
+            notificationEmpty.hidden = absentStudents.length > 0;
+            notificationList.hidden = absentStudents.length === 0;
         };
         const setStatus = (row, status) => {
             row.dataset.status = status;
@@ -81,9 +99,10 @@
                 button.setAttribute('aria-pressed', active ? 'true' : 'false');
             });
             updateSummary();
+            updateNotificationPreview();
         };
         rows.forEach((row) => row.querySelectorAll('[data-attendance-status]').forEach((button) => button.addEventListener('click', () => setStatus(row, button.dataset.attendanceStatus))));
-        document.querySelector('[data-mark-all-present]')?.addEventListener('click', () => { rows.forEach((row) => setStatus(row, 'Present')); toast('All students marked present'); });
+        document.querySelector('[data-mark-all-present]')?.addEventListener('click', () => { rows.filter((row) => !row.hidden).forEach((row) => setStatus(row, 'Present')); toast('All students marked present'); });
 
         const setWorkflow = (status) => {
             if (workflowStatus) workflowStatus.textContent = status;
@@ -163,6 +182,7 @@
             if (firstSection) sectionSelect.value = firstSection;
         }
         filterAttendanceStudents();
+        updateNotificationPreview();
         const loadAttendanceSession = async () => {
             if (!classSelect?.value || !document.querySelector('[data-attendance-date]')?.value) return;
             const parameters = new URLSearchParams({

@@ -15,9 +15,9 @@ class LoginAction
 {
     public function __construct(private readonly AuthenticationAuditService $audit) {}
 
-    public function attempt(Request $request, string $login, string $password): array
+    public function attempt(Request $request, string $login, string $password, ?string $schoolSlug = null): array
     {
-        $user = $this->verifyCredentials($request, $login, $password);
+        $user = $this->verifyCredentials($request, $login, $password, $schoolSlug);
 
         if ($user->mfa_enabled) {
             app(OtpService::class)->send($user);
@@ -48,9 +48,10 @@ class LoginAction
         return ['user' => $user, 'token' => $plainToken];
     }
 
-    public function verifyCredentials(Request $request, string $login, string $password): User
+    public function verifyCredentials(Request $request, string $login, string $password, ?string $schoolSlug = null): User
     {
         $normalizedLogin = mb_strtolower(trim($login));
+        $normalizedSchoolSlug = mb_strtolower(trim((string) $schoolSlug));
         $recentFailures = DB::table('login_attempts')
             ->whereRaw('LOWER(login) = ?', [$normalizedLogin])
             ->where('ip_address', $request->ip())
@@ -59,9 +60,13 @@ class LoginAction
             ->count();
         abort_if($recentFailures >= 10, 429, 'Too many unsuccessful login attempts. Try again later.');
 
-        $user = User::withoutGlobalScope(TenantScope::class)
+        $userQuery = User::withoutGlobalScope(TenantScope::class)
             ->where(fn ($query) => $query->whereRaw('LOWER(email) = ?', [$normalizedLogin])->orWhereRaw('LOWER(username) = ?', [$normalizedLogin]))
-            ->first();
+            ->when($normalizedSchoolSlug !== '', fn ($query) => $query->whereHas('school', fn ($schoolQuery) => $schoolQuery
+                ->withoutGlobalScope(TenantScope::class)
+                ->whereRaw('LOWER(slug) = ?', [$normalizedSchoolSlug])
+                ->where('status', 'active')));
+        $user = $userQuery->first();
         $valid = $user && $user->is_active && Hash::check($password, $user->password);
 
         DB::table('login_attempts')->insert([

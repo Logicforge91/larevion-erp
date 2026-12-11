@@ -29,6 +29,7 @@ use App\Models\VendorSchoolAssignment;
 use App\Models\VendorSettlement;
 use App\Repositories\TenantRepository;
 use App\Services\PlatformAuditService;
+use App\Services\RoleService;
 use App\Services\SchoolApprovalService;
 use App\Services\SchoolOnboardingService;
 use App\Services\SubscriptionService;
@@ -56,6 +57,7 @@ class SuperAdminController extends Controller
             'owner_name' => ['required', 'string', 'max:150'],
             'owner_email' => ['required', 'email', 'max:255'],
             'owner_phone' => ['nullable', 'string', 'max:40'],
+            'plan_id' => ['sometimes', 'integer', Rule::exists('subscription_plans', 'id')->where('is_active', true)],
             'documents' => ['required', 'array', 'min:1', 'max:10'],
             'documents.*' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
@@ -307,6 +309,79 @@ class SuperAdminController extends Controller
         return back()->with('status', "User {$user->name} is now ".($user->is_active ? 'active' : 'inactive').'.');
     }
 
+    public function storeUser(Request $request, RoleService $roles, PlatformAuditService $audit): RedirectResponse
+    {
+        $managedRoles = collect(config('portals.invitation_roles', []))
+            ->map(fn (string $module): ?string => config('portals.modules.'.$module.'.role'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $schoolRoles = array_values(array_diff($managedRoles, ['super_admin']));
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'role' => ['required', Rule::in($managedRoles)],
+            'school_id' => [
+                'nullable',
+                'integer',
+                Rule::requiredIf(in_array($request->input('role'), $schoolRoles, true)),
+                Rule::excludeIf($request->input('role') === 'super_admin'),
+                Rule::exists('schools', 'id')->where(fn ($query) => $query->where('status', 'active')->whereNotNull('tenant_id')),
+            ],
+            'password' => ['required', 'string', 'min:12', 'confirmed'],
+        ]);
+
+        $school = null;
+        $tenant = null;
+        if ($data['role'] !== 'super_admin') {
+            $school = School::withoutGlobalScope(TenantScope::class)
+                ->with('tenant')
+                ->whereKey($data['school_id'])
+                ->where('status', 'active')
+                ->firstOrFail();
+            $tenant = $school->tenant;
+            abort_unless($tenant?->status === 'active', 422, 'The selected school workspace is not active.');
+        }
+
+        $user = DB::transaction(function () use ($data, $school, $tenant, $request, $roles): User {
+            $user = User::withoutGlobalScope(TenantScope::class)->create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'role' => $data['role'],
+                'school_id' => $school?->getKey(),
+                'is_active' => true,
+            ]);
+            $user->forceFill(['email_verified_at' => now()])->save();
+
+            if ($school && $tenant) {
+                TenantMembership::withoutGlobalScope(TenantScope::class)->create([
+                    'tenant_id' => $tenant->getKey(),
+                    'user_id' => $user->getKey(),
+                    'role' => $data['role'],
+                    'status' => 'active',
+                ]);
+                $role = Role::withoutGlobalScope(TenantScope::class)
+                    ->whereNull('tenant_id')
+                    ->where('slug', $data['role'])
+                    ->firstOrFail();
+                $roles->assign($tenant, $user, [$role->getKey()], $request->user());
+            }
+
+            return $user;
+        });
+
+        $audit->record($request, 'platform.user.created', $user, [
+            'role' => $user->role,
+            'school_id' => $school?->getKey(),
+            'tenant_id' => $tenant?->getKey(),
+        ]);
+
+        return back()->with('status', "User {$user->name} created and connected to ".($school?->name ?: 'the platform').'.');
+    }
+
     public function cancelSubscription(Request $request, int $id, SubscriptionService $subscriptions, PlatformAuditService $audit): RedirectResponse
     {
         $subscription = Subscription::withoutGlobalScope(TenantScope::class)->findOrFail($id);
@@ -495,7 +570,7 @@ class SuperAdminController extends Controller
             'orders' => ['eyebrow' => 'Marketplace', 'title' => 'Orders', 'description' => 'Monitor marketplace orders, fulfilment, cancellations and delivery status.', 'action' => 'Export orders'],
             'returns' => ['eyebrow' => 'Marketplace', 'title' => 'Returns', 'description' => 'Review return requests, exchanges and supporting evidence.', 'action' => null],
             'refunds' => ['eyebrow' => 'Marketplace', 'title' => 'Refunds', 'description' => 'Review refund requests, payment references and approval status.', 'action' => null],
-            'users' => ['eyebrow' => 'Administration', 'title' => 'Users', 'description' => 'Review platform users, workspace access, activation and suspension.', 'action' => null],
+            'users' => ['eyebrow' => 'Administration', 'title' => 'Users', 'description' => 'Review platform users, workspace access, activation and suspension.', 'action' => 'Add user'],
             'roles-permissions' => ['eyebrow' => 'Administration', 'title' => 'Roles & permissions', 'description' => 'Review role, tenant, branch and record-level access policies.', 'action' => null],
             'support-tickets' => ['eyebrow' => 'Administration', 'title' => 'Support tickets', 'description' => 'Review school and vendor requests with status and priority context.', 'action' => null],
             'audit-logs' => ['eyebrow' => 'Administration', 'title' => 'Audit logs', 'description' => 'Trace platform changes by user, tenant, action and timestamp.', 'action' => 'Export audit log'],
@@ -514,6 +589,7 @@ class SuperAdminController extends Controller
         $tenantRows = collect();
         $tenantFilters = [];
         $plans = collect();
+        $registrationPlans = SubscriptionPlan::query()->where('is_active', true)->orderBy('monthly_price')->get(['id', 'name', 'monthly_price', 'currency']);
         $moduleRows = collect();
         $schoolOptions = collect();
         $vendorOptions = collect();
@@ -566,7 +642,7 @@ class SuperAdminController extends Controller
         } elseif ($module === 'commissions') {
             $moduleRows = CommissionRule::query()->with('vendor:id,business_name')->orderBy('priority')->latest()->limit(100)->get();
         } elseif ($module === 'support-tickets') {
-            $moduleRows = SupportTicket::query()->with([
+            $moduleRows = SupportTicket::withoutGlobalScope(TenantScope::class)->with([
                 'tenant:id,name',
                 'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
                 'requester:id,name,email',
@@ -578,6 +654,12 @@ class SuperAdminController extends Controller
             ])->latest()->limit(100)->get();
         } elseif ($module === 'users') {
             $moduleRows = User::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(100)->get();
+            $schoolOptions = School::withoutGlobalScope(TenantScope::class)
+                ->where('status', 'active')
+                ->whereNotNull('tenant_id')
+                ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug']);
         } elseif ($module === 'coupons') {
             $moduleRows = SubscriptionCoupon::query()->latest()->limit(100)->get();
         } elseif ($module === 'categories') {
@@ -634,6 +716,7 @@ class SuperAdminController extends Controller
             'tenantRows' => $tenantRows,
             'tenantFilters' => $tenantFilters,
             'plans' => $plans,
+            'registrationPlans' => $registrationPlans,
             'moduleRows' => $moduleRows,
             'schoolOptions' => $schoolOptions,
             'vendorOptions' => $vendorOptions,

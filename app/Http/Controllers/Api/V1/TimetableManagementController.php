@@ -35,6 +35,7 @@ class TimetableManagementController extends Controller
     public function storePeriod(Request $request, TenantContext $context, AuditService $audit): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $data = $request->validate([
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->id)],
             'name' => ['required', 'string', 'max:50'],
@@ -66,6 +67,7 @@ class TimetableManagementController extends Controller
     public function storeClassroom(Request $request, TenantContext $context, AuditService $audit): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $data = $request->validate([
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->id)],
             'name' => ['required', 'string', 'max:100'],
@@ -97,6 +99,7 @@ class TimetableManagementController extends Controller
     public function storeAvailability(Request $request, TenantContext $context, AuditService $audit): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $data = $request->validate([
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->id)],
             'teacher_id' => ['required', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)->where('role', 'teacher')],
@@ -107,6 +110,9 @@ class TimetableManagementController extends Controller
             'is_available' => ['required', 'boolean'],
         ]);
         abort_unless(isset($data['period_id']) || (isset($data['starts_at']) && isset($data['ends_at'])), 422, 'Availability requires a period or start and end times.');
+        if (isset($data['period_id'])) {
+            abort_unless($this->branchScope(Period::query()->where('school_id', $school->id), $data['branch_id'] ?? null)->whereKey($data['period_id'])->exists(), 422, 'Period must belong to the selected school and branch.');
+        }
         $availability = TeacherAvailability::updateOrCreate([
             'school_id' => $school->id,
             'branch_id' => $data['branch_id'] ?? null,
@@ -142,6 +148,7 @@ class TimetableManagementController extends Controller
     public function storeTemplate(Request $request, TenantContext $context, AuditService $audit): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $data = $request->validate([
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->id)],
             'academic_year_id' => ['nullable', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $school->id)],
@@ -159,6 +166,7 @@ class TimetableManagementController extends Controller
     public function storeTimetable(Request $request, TenantContext $context, AuditService $audit): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $data = $request->validate([
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->id)],
             'academic_year_id' => ['required', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $school->id)],
@@ -207,6 +215,7 @@ class TimetableManagementController extends Controller
     public function generate(Request $request, TenantContext $context, TimetableService $service, AuditService $audit): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $data = $request->validate([
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->id)],
             'academic_year_id' => ['required', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $school->id)],
@@ -227,6 +236,7 @@ class TimetableManagementController extends Controller
     public function updateEntries(Request $request, string $id, TenantContext $context, TimetableService $service, AuditService $audit): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $timetable = Timetable::query()->where('school_id', $school->id)->findOrFail($id);
         $data = $request->validate([
             'entries' => ['required', 'array', 'max:1000'],
@@ -249,6 +259,7 @@ class TimetableManagementController extends Controller
     public function validateTimetable(Request $request, string $id, TenantContext $context, TimetableService $service): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $timetable = Timetable::query()->where('school_id', $school->id)->findOrFail($id);
         $conflicts = $service->validate($timetable);
 
@@ -258,6 +269,7 @@ class TimetableManagementController extends Controller
     public function versions(Request $request, string $id, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $timetable = Timetable::query()->where('school_id', $school->id)->findOrFail($id);
 
         return response()->json(['data' => $timetable->versions()->orderByDesc('version')->get()]);
@@ -266,6 +278,7 @@ class TimetableManagementController extends Controller
     public function publish(Request $request, string $id, TenantContext $context, TimetableService $service, AuditService $audit): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $timetable = Timetable::query()->where('school_id', $school->id)->findOrFail($id);
         $published = $service->publish($timetable, $request->user());
         $audit->record($school, 'timetable.published', Timetable::class, $published->id, ['version' => $published->version]);
@@ -273,9 +286,10 @@ class TimetableManagementController extends Controller
         return response()->json(['data' => $published]);
     }
 
-    public function substitutions(Request $request, TenantContext $context, AuditService $audit): JsonResponse
+    public function substitutions(Request $request, TenantContext $context, TimetableService $service, AuditService $audit): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->ensureTimetableManager($request->user());
         $data = $request->validate([
             'timetable_entry_id' => ['required', 'integer', Rule::exists('timetable_entries', 'id')->where('school_id', $school->id)],
             'substitute_teacher_id' => ['required', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)->where('role', 'teacher')->where('is_active', true)],
@@ -283,17 +297,12 @@ class TimetableManagementController extends Controller
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
         $entry = TimetableEntry::query()->where('school_id', $school->id)->with('timetable')->findOrFail($data['timetable_entry_id']);
-        abort_unless($entry->timetable->status === 'published', 409, 'Substitutions require a published timetable.');
-        abort_unless(Carbon::parse($data['substitution_date'])->dayOfWeekIso === (int) $entry->day_of_week, 422, 'Substitution date must match the timetable day.');
-        abort_unless((int) $entry->teacher_id !== (int) $data['substitute_teacher_id'], 422, 'Substitute must differ from the scheduled teacher.');
-        $existing = TeacherSubstitution::query()
+        $substituteTeacher = User::query()
             ->where('school_id', $school->id)
-            ->where('timetable_entry_id', $entry->id)
-            ->whereDate('substitution_date', $data['substitution_date'])
-            ->first();
-        $collision = $this->branchScope(TimetableEntry::query()->where('school_id', $school->id)->where('teacher_id', $data['substitute_teacher_id'])->where('day_of_week', $entry->day_of_week)->where('period_id', $entry->period_id)->whereHas('timetable', fn ($query) => $query->where('academic_year_id', $entry->timetable->academic_year_id)->where('status', 'published')), $entry->branch_id)->exists();
-        $collision = $collision || $this->branchScope(TeacherSubstitution::query()->where('school_id', $school->id)->where('substitute_teacher_id', $data['substitute_teacher_id'])->whereDate('substitution_date', $data['substitution_date'])->when($existing, fn ($query) => $query->whereKeyNot($existing->id))->whereHas('entry', fn ($query) => $query->where('period_id', $entry->period_id)), $entry->branch_id)->exists();
-        abort_if($collision, 409, 'Substitute teacher already has a class at this time.');
+            ->where('role', 'teacher')
+            ->where('is_active', true)
+            ->findOrFail($data['substitute_teacher_id']);
+        $service->assertSubstituteCanCover($entry, $substituteTeacher, Carbon::parse($data['substitution_date']));
         $substitution = TeacherSubstitution::updateOrCreate([
             'school_id' => $school->id,
             'branch_id' => $entry->branch_id,
