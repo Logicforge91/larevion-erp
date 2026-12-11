@@ -27,6 +27,9 @@ class RoleDashboardServiceTest extends TestCase
             $this->assertFalse($dashboard['canRequestLeave']);
             $this->assertFalse($dashboard['canRecordPayment']);
             $this->assertFalse($dashboard['canReviewLeave']);
+            $this->assertArrayHasKey('leaveTypes', $dashboard);
+            $this->assertArrayHasKey('paymentMethods', $dashboard);
+            $this->assertArrayHasKey('inviteRoles', $dashboard);
         }
     }
 
@@ -44,6 +47,7 @@ class RoleDashboardServiceTest extends TestCase
             $this->assertSame([], $dashboard['activity']);
             $this->assertSame([], $dashboard['details']);
             $this->assertFalse($dashboard['canCreate']);
+            $this->assertSame(\App\Models\WorkspaceRecord::STATUSES, $dashboard['recordStatuses']);
         }
     }
 
