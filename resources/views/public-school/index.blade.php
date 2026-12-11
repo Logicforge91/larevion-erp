@@ -16,6 +16,21 @@
                 'streetAddress' => $contactAddress,
             ] : null,
         ];
+        $seoFaqs = collect(data_get($brandingSettings, 'faqs', []))
+            ->filter(fn ($faq): bool => is_array($faq) && filled($faq['question'] ?? null) && filled($faq['answer'] ?? null))
+            ->values();
+        $faqSchema = [
+            '@context' => 'https://schema.org',
+            '@type' => 'FAQPage',
+            'mainEntity' => $seoFaqs->map(fn (array $faq): array => [
+                '@type' => 'Question',
+                'name' => $faq['question'],
+                'acceptedAnswer' => [
+                    '@type' => 'Answer',
+                    'text' => $faq['answer'],
+                ],
+            ])->all(),
+        ];
     @endphp
     <head>
         <meta charset="utf-8">
@@ -35,6 +50,11 @@
         <script type="application/ld+json">
             {!! json_encode($schoolSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}
         </script>
+        @if ($seoFaqs->isNotEmpty())
+            <script type="application/ld+json">
+                {!! json_encode($faqSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}
+            </script>
+        @endif
         <script>
             (() => {
                 try {
@@ -45,10 +65,8 @@
                 }
             })();
         </script>
-        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-            @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/js/app.js'])
-        @else
-            <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}</style>
+        @if ($hasViteAssets)
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
     </head>
     <body class="public-school-site public-school-site--2026" style="--school-primary: {{ $primaryColor }}; --school-secondary: {{ $secondaryColor }};">
@@ -65,7 +83,20 @@
             $aboutDescription = data_get($brandingSettings, 'about_description') ?: 'From the first welcome to the next big milestone, we give learners the care, challenge and confidence to find their own way forward.';
             $admissionsOpen = data_get($brandingSettings, 'admissions_open', true) !== false;
             $admissionsNote = data_get($brandingSettings, 'admissions_note') ?: 'Enquiries are open for the current academic year.';
+            $testimonials = collect(data_get($brandingSettings, 'testimonials', []))
+                ->filter(fn ($testimonial): bool => is_array($testimonial) && filled($testimonial['quote'] ?? null))
+                ->values();
+            $faqs = $seoFaqs;
+            $admissionsTimeline = collect(data_get($brandingSettings, 'admissions_timeline', []))
+                ->filter(fn ($timelineStep): bool => is_array($timelineStep) && filled($timelineStep['title'] ?? null))
+                ->values();
+            $openHouse = is_array(data_get($brandingSettings, 'open_house')) ? data_get($brandingSettings, 'open_house') : [];
+            $openHouseDate = (string) data_get($openHouse, 'date', '');
+            $hasOpenHouse = filled(data_get($openHouse, 'title'))
+                && ($openHouseDate === '' || (preg_match('/^\d{4}-\d{2}-\d{2}$/', $openHouseDate) === 1 && $openHouseDate >= now()->toDateString()));
         @endphp
+
+        <a class="public-school-skip-link" href="#school-main-content">Skip to content</a>
 
         @if ($admissionsOpen)
             <div class="public-school-announcement" role="status" aria-label="Admissions announcement">
@@ -88,6 +119,9 @@
                 <a href="{{ $homeUrl }}#about">Our story</a>
                 <a href="{{ $homeUrl }}#learning">Learning</a>
                 <a href="{{ $homeUrl }}#branches">Campuses</a>
+                <a href="{{ $homeUrl }}#admissions">Admissions</a>
+                @if ($testimonials->isNotEmpty())<a href="{{ $homeUrl }}#stories">Stories</a>@endif
+                @if ($faqs->isNotEmpty())<a href="{{ $homeUrl }}#faqs">FAQs</a>@endif
                 <a href="{{ $homeUrl }}#contact">Contact</a>
             </nav>
             <div class="public-school-header__actions public-school-header__actions--2026">
@@ -104,7 +138,7 @@
             </div>
         </header>
 
-        <main>
+        <main id="school-main-content">
             <section class="public-school-hero public-school-hero--2026" id="home" aria-labelledby="school-hero-title">
                 <div class="public-school-hero__copy">
                     <span class="public-school-eyebrow public-school-eyebrow--2026"><i></i>{{ $tagline }}</span>
@@ -154,6 +188,17 @@
                 </div>
             </section>
 
+            @if ($testimonials->isNotEmpty())
+                <section class="public-school-section public-school-section--2026 public-school-stories" id="stories" aria-labelledby="stories-title">
+                    <div class="public-school-section-heading public-school-section-heading--split"><div><span class="public-school-eyebrow public-school-eyebrow--2026">FROM OUR COMMUNITY</span><h2 id="stories-title">A place families<br><em>feel at home.</em></h2></div><p>Hear from the people who know {{ $schoolName }} best.</p></div>
+                    <div class="public-school-testimonial-grid">
+                        @foreach ($testimonials as $testimonial)
+                            <article class="public-school-testimonial-card"><span class="public-school-testimonial-card__mark">“</span><blockquote>{{ $testimonial['quote'] }}</blockquote><footer><strong>{{ $testimonial['name'] ?: 'School community member' }}</strong>@if (! empty($testimonial['role']))<span>{{ $testimonial['role'] }}</span>@endif</footer></article>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+
             <section class="public-school-section public-school-section--learning" id="learning">
                 <div class="public-school-learning-panel">
                     <div class="public-school-learning-panel__copy"><span class="public-school-eyebrow public-school-eyebrow--light">LEARNING AT {{ strtoupper($schoolName) }}</span><h2>Big questions.<br><em>Bright possibilities.</em></h2><p>Our academic programme balances ambition with care. Learners build knowledge, voice and the confidence to use both.</p><a class="public-school-button public-school-button--light" href="{{ $enquiryUrl }}">Talk to admissions <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a></div>
@@ -172,11 +217,33 @@
                 </div>
             </section>
 
-            <section class="public-school-admissions" aria-labelledby="admissions-title">
-                <div><span class="public-school-eyebrow public-school-eyebrow--light">A SIMPLE NEXT STEP</span><h2 id="admissions-title">Ready to see what<br><em>could be possible?</em></h2><p>{{ $admissionsNote }}</p></div>
+            @if ($admissionsTimeline->isNotEmpty())
+                <section class="public-school-section public-school-section--2026 public-school-admissions-timeline" id="admissions" aria-labelledby="admissions-timeline-title">
+                    <div class="public-school-section-heading public-school-section-heading--split"><div><span class="public-school-eyebrow public-school-eyebrow--2026">YOUR ADMISSIONS PATH</span><h2 id="admissions-timeline-title">A clear path to<br><em>your next chapter.</em></h2></div><p>Every school journey is personal. Here is what families can expect when they take the next step with {{ $schoolName }}.</p></div>
+                    <div class="public-school-timeline-list">
+                        @foreach ($admissionsTimeline as $index => $timelineStep)
+                            <article class="public-school-timeline-step"><span class="public-school-timeline-step__number">{{ str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT) }}</span><div><span class="public-school-timeline-step__date">{{ data_get($timelineStep, 'date') ?: 'Next step' }}</span><h3>{{ data_get($timelineStep, 'title') }}</h3><p>{{ data_get($timelineStep, 'description') ?: 'Our admissions team will guide your family through this step.' }}</p></div></article>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+
+            <section class="public-school-admissions" id="{{ $admissionsTimeline->isNotEmpty() ? 'admissions-cta' : 'admissions' }}" aria-labelledby="admissions-title">
+                <div><span class="public-school-eyebrow public-school-eyebrow--light">A SIMPLE NEXT STEP</span><h2 id="admissions-title">Ready to see what<br><em>could be possible?</em></h2><p>{{ $admissionsNote }}</p>@if ($hasOpenHouse)<div class="public-school-admissions__event"><span>UPCOMING EVENT</span><strong>{{ data_get($openHouse, 'title') }}</strong><small>{{ $openHouseDate ?: 'Date to be announced' }}</small>@if (filled(data_get($openHouse, 'note')))<p>{{ data_get($openHouse, 'note') }}</p>@endif</div>@endif</div>
                 <div class="public-school-admissions__steps"><span><b>01</b>Tell us about your learner</span><span><b>02</b>Meet the school team</span><span><b>03</b>Find your next chapter</span></div>
                 <a class="public-school-button public-school-button--light" href="{{ $enquiryUrl }}">Start an enquiry <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a>
             </section>
+
+            @if ($faqs->isNotEmpty())
+                <section class="public-school-section public-school-section--2026 public-school-faq" id="faqs" aria-labelledby="faqs-title">
+                    <div class="public-school-section-heading public-school-section-heading--split"><div><span class="public-school-eyebrow public-school-eyebrow--2026">GOOD TO KNOW</span><h2 id="faqs-title">Questions,<br><em>made clearer.</em></h2></div><p>Everything you need for the next step in your admissions journey.</p></div>
+                    <div class="public-school-faq-list">
+                        @foreach ($faqs as $faq)
+                            <details><summary>{{ $faq['question'] }}<svg class="icon icon-sm" aria-hidden="true"><use href="#icon-chevron" /></svg></summary><p>{{ $faq['answer'] }}</p></details>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
 
             <section class="public-school-contact public-school-contact--2026" id="contact">
                 <div><span class="public-school-eyebrow public-school-eyebrow--2026">COME AND SAY HELLO</span><h2>We would love to<br><em>hear from you.</em></h2><p>Ask a question, arrange a visit or begin your admissions journey with our team.</p></div>

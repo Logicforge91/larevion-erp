@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Guardian;
+use App\Models\Permission;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentGuardian;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AuthorizationAccessTest extends TestCase
@@ -50,5 +52,53 @@ class AuthorizationAccessTest extends TestCase
 
         $this->assertTrue($permissions->allowsResource($parent, 'students.view', $linkedStudent));
         $this->assertFalse($permissions->allowsResource($parent, 'students.view', $unlinkedStudent));
+    }
+
+    public function test_school_scoped_school_admin_can_access_workspace_permissions(): void
+    {
+        $tenant = Tenant::query()->create(['name' => 'School tenant', 'slug' => 'school-tenant', 'status' => 'active']);
+        $school = School::factory()->create(['tenant_id' => $tenant->id]);
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => 'school_admin']);
+        $permission = Permission::query()->create([
+            'name' => 'workspace.scoped-test',
+            'module' => 'workspace',
+            'action' => 'scoped-test',
+            'description' => 'Test school-scoped workspace access.',
+        ]);
+        $roleId = DB::table('roles')->whereNull('tenant_id')->where('slug', 'school_admin')->value('id');
+
+        DB::table('user_roles')->insert([
+            'tenant_id' => $tenant->id,
+            'user_id' => $admin->id,
+            'role_id' => $roleId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('role_permissions')->insert([
+            'role_id' => $roleId,
+            'permission_id' => $permission->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('role_scopes')->insert([
+            'role_id' => $roleId,
+            'scope_type' => 'school',
+            'scope_id' => $school->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        app(TenantContext::class)->set($tenant);
+
+        $permissions = app(PermissionService::class);
+
+        $this->assertTrue($permissions->allows($admin, $permission->name));
+        $this->assertTrue($permissions->allowsAnyScope($admin, $permission->name));
+
+        $otherSchool = School::factory()->create(['tenant_id' => $tenant->id]);
+        $otherAdmin = User::factory()->create(['school_id' => $otherSchool->id, 'role' => 'school_admin']);
+
+        $this->assertFalse($permissions->allows($otherAdmin, $permission->name));
+        $this->assertFalse($permissions->allowsAnyScope($otherAdmin, $permission->name));
     }
 }

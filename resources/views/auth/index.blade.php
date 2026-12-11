@@ -4,10 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $mode === 'login' ? 'Sign in' : 'Create account' }} · {{ config('app.name', 'Larevion') }}</title>
-    @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-        @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/css/auth.css', 'resources/js/app.js'])
-    @else
-        <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}{!! file_get_contents(resource_path('css/auth.css')) !!}</style>
+    @if ($hasViteAssets)
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
 
 </head>

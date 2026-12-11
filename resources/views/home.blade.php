@@ -12,28 +12,14 @@
     <meta property="og:url" content="{{ route('home') }}">
     <meta name="twitter:card" content="summary_large_image">
     <title>{{ config('app.name', 'Larevion') }} · The operating system for modern schools</title>
-    @php
-        $viteManifestPath = public_path('build/manifest.json');
-        $sourceStylesheets = [resource_path('css/app.css'), resource_path('css/erp-identity.css')];
-        $hasCurrentViteBuild = file_exists($viteManifestPath);
-
-        if ($hasCurrentViteBuild) {
-            foreach ($sourceStylesheets as $sourceStylesheet) {
-                if (! file_exists($sourceStylesheet) || filemtime($viteManifestPath) < filemtime($sourceStylesheet)) {
-                    $hasCurrentViteBuild = false;
-                    break;
-                }
-            }
-        }
-    @endphp
-    @if ($hasCurrentViteBuild || file_exists(public_path('hot')))
-        @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/js/app.js'])
-    @else
-        <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}</style>
+    @if ($hasViteAssets)
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
 </head>
-<body class="platform-home school-portal-home larevion-home">
+<body class="larevion-home">
     @include('school-admin.partials.icons')
+
+    <a class="larevion-home-skip-link" href="#platform-main-content">Skip to content</a>
 
     <header class="larevion-home-header">
         <a class="larevion-home-brand" href="{{ route('home', [], false) }}" aria-label="{{ config('app.name', 'Larevion') }} home">
@@ -53,7 +39,7 @@
         </div>
     </header>
 
-    <main>
+    <main id="platform-main-content">
         <section class="larevion-home-hero" id="platform">
             <div class="larevion-home-hero__copy">
                 <span class="larevion-home-kicker"><i></i> The modern school operating system</span>
@@ -153,25 +139,31 @@
                 <div><span class="larevion-home-kicker">YOUR FRONT DOOR TO SCHOOL</span><h2>The right space for<br><em>every role.</em></h2></div>
                 <p>Choose your secure portal below. Each workspace is focused, familiar and connected to the bigger picture.</p>
             </div>
-            <div class="larevion-home-role-grid larevion-home-role-grid--learners">
+            <div class="larevion-home-portal-tools" data-portal-finder>
+                <label class="larevion-home-portal-search"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-search"/></svg><span class="sr-only">Search portals</span><input type="search" placeholder="Search by role or workspace" autocomplete="off" data-portal-search></label>
+                <div class="larevion-home-portal-filters" role="group" aria-label="Filter portals"><button type="button" class="is-active" data-portal-filter="all" aria-pressed="true">Everyone</button><button type="button" data-portal-filter="learner" aria-pressed="false">Learners &amp; families</button><button type="button" data-portal-filter="team" aria-pressed="false">School team</button></div>
+                <span class="larevion-home-portal-count" data-portal-count aria-live="polite">{{ count($learnerPortals) + count($managementPortals) }} portals available</span>
+            </div>
+            <div class="larevion-home-role-grid larevion-home-role-grid--learners" data-portal-group-grid="learner">
                 @foreach ($learnerPortals as $portal)
-                    <article class="larevion-home-role-card larevion-home-role-card--{{ $portal['tone'] }}">
+                    <article class="larevion-home-role-card larevion-home-role-card--{{ $portal['tone'] }}" data-portal-card data-portal-group="learner" data-portal-search-text="{{ strtolower($portal['label'].' '.$portal['description']) }}">
                         <span class="larevion-home-role-card__icon"><svg class="icon"><use href="#icon-{{ $portal['icon'] }}"/></svg></span>
                         <div><span class="larevion-home-role-card__label">FOR {{ strtoupper($portal['label']) }}S</span><h3>{{ $portal['label'] }} portal</h3><p>{{ $portal['description'] }}</p></div>
                         <div class="larevion-home-role-card__links"><a href="{{ $portal['login_url'] }}">Sign in</a>@if ($portal['register_url'])<a href="{{ $portal['register_url'] }}">Create account</a>@endif</div>
                     </article>
                 @endforeach
             </div>
-            <div class="larevion-home-team-heading"><span class="larevion-home-kicker">SCHOOL TEAM</span><span>Focused workspaces for the people who keep everything moving.</span></div>
-            <div class="larevion-home-role-grid larevion-home-role-grid--team">
+            <div class="larevion-home-team-heading" data-portal-group-heading="team"><span class="larevion-home-kicker">SCHOOL TEAM</span><span>Focused workspaces for the people who keep everything moving.</span></div>
+            <div class="larevion-home-role-grid larevion-home-role-grid--team" data-portal-group-grid="team">
                 @foreach ($managementPortals as $portal)
-                    <a class="larevion-home-team-card larevion-home-team-card--{{ $portal['tone'] }}" href="{{ $portal['login_url'] }}">
+                    <a class="larevion-home-team-card larevion-home-team-card--{{ $portal['tone'] }}" href="{{ $portal['login_url'] }}" data-portal-card data-portal-group="team" data-portal-search-text="{{ strtolower($portal['label'].' '.$portal['description']) }}">
                         <span class="larevion-home-team-card__icon"><svg class="icon icon-sm"><use href="#icon-{{ $portal['icon'] }}"/></svg></span>
                         <span><strong>{{ $portal['label'] }}</strong><small>{{ $portal['description'] }}</small></span>
                         <svg class="icon icon-sm larevion-home-team-card__mark"><use href="#icon-chevron-right"/></svg>
                     </a>
                 @endforeach
             </div>
+            <p class="larevion-home-portal-empty" data-portal-empty hidden>No matching portal found. Try a different role or workspace name.</p>
             <p class="larevion-home-role-note"><svg class="icon icon-sm"><use href="#icon-shield"/></svg> Staff accounts are provided by your school administrator.</p>
         </section>
 

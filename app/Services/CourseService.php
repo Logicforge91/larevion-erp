@@ -27,8 +27,9 @@ class CourseService
             ->with(['academicYear:id,name', 'branch:id,name'])
             ->withCount(['modules', 'enrollments']);
 
-        if (in_array($viewer->role, ['student', 'parent'], true)) {
+        if ($this->isLearner($viewer)) {
             $query->where('status', 'published');
+            $this->scopeToAccessibleEnrollments($query, $school, $viewer);
         } else {
             $query->when($filters['status'] ?? null, fn (Builder $builder, string $status): Builder => $builder->where('status', $status));
         }
@@ -45,12 +46,24 @@ class CourseService
 
     public function findForViewer(School $school, User $viewer, int $courseId): Course
     {
-        $query = Course::query()->where('school_id', $school->getKey())->with([
-            'academicYear:id,name', 'branch:id,name', 'modules.lessons', 'quizzes',
-        ]);
+        $isLearner = $this->isLearner($viewer);
+        $relations = [
+            'academicYear:id,name',
+            'branch:id,name',
+            'modules.lessons',
+            'quizzes',
+        ];
+        if ($isLearner) {
+            $relations['modules'] = fn (Builder $builder): Builder => $builder->where('status', 'published');
+            $relations['modules.lessons'] = fn (Builder $builder): Builder => $builder->where('status', 'published');
+            $relations['quizzes'] = fn (Builder $builder): Builder => $builder->where('status', 'published');
+        }
 
-        if (in_array($viewer->role, ['student', 'parent'], true)) {
+        $query = Course::query()->where('school_id', $school->getKey())->with($relations);
+
+        if ($isLearner) {
             $query->where('status', 'published');
+            $this->scopeToAccessibleEnrollments($query, $school, $viewer);
         }
 
         return $query->findOrFail($courseId);
@@ -155,11 +168,49 @@ class CourseService
         return CourseEnrollment::query()->where('course_id', $course->getKey())->where('student_id', $student->getKey())->whereIn('status', ['active', 'completed'])->firstOrFail();
     }
 
+    /** @return array<int, int> */
+    public function studentIdsForViewer(School $school, User $viewer): array
+    {
+        if (! $this->isLearner($viewer)) {
+            return [];
+        }
+
+        $students = $school->students();
+        if ($viewer->role === 'student') {
+            $students->where('user_id', $viewer->getKey());
+        } else {
+            $students->whereHas('guardians', fn (Builder $query): Builder => $query
+                ->where('authorized_for_portal', true)
+                ->whereHas('guardian', fn (Builder $guardianQuery): Builder => $guardianQuery->where('user_id', $viewer->getKey())));
+        }
+
+        return $students->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+    }
+
     public function authorizeStaff(User $actor, ?Course $course = null): void
     {
         abort_unless(in_array($actor->role, ['super_admin', 'school_admin', 'principal', 'teacher'], true), 403, 'Only authorized staff can manage courses.');
         if ($course && $actor->role === 'teacher') {
             abort_unless((int) $course->created_by === (int) $actor->getKey(), 403, 'You are not assigned to this course.');
         }
+    }
+
+    private function isLearner(User $viewer): bool
+    {
+        return in_array($viewer->role, ['student', 'parent'], true);
+    }
+
+    private function scopeToAccessibleEnrollments(Builder $query, School $school, User $viewer): void
+    {
+        $studentIds = $this->studentIdsForViewer($school, $viewer);
+        if ($studentIds === []) {
+            $query->whereKey(0);
+
+            return;
+        }
+
+        $query->whereHas('enrollments', fn (Builder $enrollmentQuery): Builder => $enrollmentQuery
+            ->whereIn('student_id', $studentIds)
+            ->whereIn('status', ['active', 'completed']));
     }
 }

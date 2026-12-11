@@ -6,10 +6,8 @@
         <meta name="theme-color" content="{{ $secondaryColor }}">
         <meta name="description" content="Start an admissions enquiry with {{ $schoolName }}.">
         <title>Admissions enquiry · {{ $schoolName }}</title>
-        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-            @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/js/app.js'])
-        @else
-            <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}</style>
+        @if ($hasViteAssets)
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
     </head>
     <body class="public-school-site public-school-site--2026 public-school-enquiry-page" style="--school-primary: {{ $primaryColor }}; --school-secondary: {{ $secondaryColor }};">
