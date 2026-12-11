@@ -2577,6 +2577,37 @@ kbd {
     gap: 8px;
 }
 
+.account-auth-form > label.account-auth-role-picker,
+.account-auth-form > label.account-auth-school-field {
+    gap: 8px;
+}
+
+.account-auth-role-picker select,
+.account-auth-school-field input {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--ui-line-strong);
+    border-radius: 10px;
+    background: var(--ui-surface);
+    color: var(--ui-ink);
+    outline: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.account-auth-role-picker select:focus,
+.account-auth-school-field input:focus {
+    border-color: var(--ui-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 14%, transparent);
+}
+
+.account-auth-field-hint {
+    color: var(--ui-muted);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.45;
+}
+
 .account-auth-form .ui-button,
 .auth-form .ui-button {
     width: 100%;
@@ -6895,6 +6926,50 @@ body.is-modal-open {
     border-bottom: 1px solid var(--school-line);
     background: transparent;
 }
+
+.header-notification-item {
+    align-items: flex-start !important;
+}
+
+.header-notification-item > span:last-child {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+}
+
+.header-notification-item strong {
+    overflow: hidden;
+    color: var(--ui-ink);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.header-notification-item small {
+    overflow: hidden;
+    color: var(--ui-muted);
+    font-size: 10px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+}
+
+.header-notification-item__count {
+    display: grid;
+    width: 25px;
+    height: 25px;
+    flex: 0 0 25px;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--ui-blue-soft);
+    color: var(--ui-blue);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.header-notification-item__count.orange { background: var(--ui-orange-soft); color: var(--ui-orange); }
+.header-notification-item__count.purple { background: var(--ui-purple-soft); color: var(--ui-purple); }
+.header-notification-item__count.red { background: var(--ui-red-soft); color: var(--ui-red); }
+.header-notification-item__count.green { background: var(--ui-green-soft); color: var(--ui-green); }
 
 .public-school-site--2026 .public-school-brand--2026 { gap: 11px; }
 .public-school-site--2026 .public-school-brand--2026 > span:first-child,

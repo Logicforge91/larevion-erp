@@ -24,6 +24,25 @@ final class SchoolWorkspace
         $school = $user?->school;
         $tenant = app(TenantContext::class)->get();
 
+        $requestedSchoolId = request()->integer('school_id') ?: null;
+        if ($requestedSchoolId) {
+            $requestedSchool = School::withoutGlobalScope(TenantScope::class)
+                ->with('tenant')
+                ->whereKey($requestedSchoolId)
+                ->when($user?->role !== 'super_admin', fn ($query) => $query->whereKey($user?->school_id))
+                ->first();
+
+            abort_unless($requestedSchool, 404, 'The requested school workspace could not be found.');
+
+            $school = $requestedSchool;
+            $tenant = $school->tenant;
+            if ($tenant) {
+                app(TenantContext::class)->set($tenant);
+            }
+
+            return $this->cache($school->loadCount($this->countsWithoutTenantScope()));
+        }
+
         if (! $tenant && $user?->school_id) {
             $school = School::withoutGlobalScope(TenantScope::class)->with('tenant')->find($user->school_id);
             if ($school?->tenant && $user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $school->tenant_id)->where('status', 'active')->exists()) {
