@@ -20,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class SchoolManagementController extends Controller
 {
@@ -75,6 +76,7 @@ class SchoolManagementController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'timezone' => ['sometimes', 'timezone'],
             'currency' => ['sometimes', 'string', 'size:3'],
+            'plan_id' => ['sometimes', 'integer', Rule::exists('subscription_plans', 'id')->where('is_active', true)],
             'owner_name' => ['required', 'string', 'max:150'],
             'owner_email' => ['required', 'email', 'max:255'],
             'owner_phone' => ['nullable', 'string', 'max:40'],

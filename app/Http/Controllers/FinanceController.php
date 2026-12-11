@@ -336,6 +336,7 @@ class FinanceController extends Controller
             $status = $this->isOverdue($invoice) ? 'overdue' : $invoice->status;
 
             return [
+                'id' => $invoice->getKey(),
                 'number' => $invoice->invoice_number,
                 'student' => $invoice->student?->full_name ?? '—',
                 'class' => trim(($invoice->student?->class_name ?? '').($invoice->student?->section ? '-'.$invoice->student->section : '')) ?: '—',
@@ -354,6 +355,8 @@ class FinanceController extends Controller
             $status = $this->isOverdue($invoice) ? 'overdue' : $invoice->status;
 
             return [
+                'id' => $invoice->getKey(),
+                'student_id' => $invoice->student_id,
                 'student' => $invoice->student?->full_name ?? '—',
                 'initials' => $this->initials($invoice->student?->full_name ?? ''),
                 'admission' => $invoice->student?->admission_number ?? '—',
@@ -362,6 +365,7 @@ class FinanceController extends Controller
                 'total' => $this->money(Money::toMinor($invoice->total), $school),
                 'paid' => $this->money(Money::toMinor($invoice->amount_paid), $school),
                 'balance' => $this->money(max(Money::toMinor($invoice->total) - Money::toMinor($invoice->amount_paid), 0), $school),
+                'balance_value' => number_format(max(Money::toMinor($invoice->total) - Money::toMinor($invoice->amount_paid), 0) / 100, 2, '.', ''),
                 'due' => $invoice->due_date?->format('d M Y') ?: '—',
                 'status' => $this->statusLabel($status), 'tone' => $this->tone($status),
             ];

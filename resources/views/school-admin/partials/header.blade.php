@@ -11,6 +11,9 @@
     $headerRole = $headerUser?->role ? ucfirst(str_replace('_', ' ', $headerUser->role)) : 'School admin';
     $headerInitials = collect(explode(' ', $headerName))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
     $schoolInitials = collect(explode(' ', $school->name))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
+    $headerAttentionItems = $attentionItems ?? [];
+    $hasCommunicationAccess = collect($sidebarGroups ?? [])->contains(fn (array $group): bool => collect($group['items'] ?? [])->contains(fn (array $item): bool => ($item['key'] ?? null) === 'communication'));
+    $notificationCentreUrl = $hasCommunicationAccess ? route('school-admin.operations.screen', ['module' => 'communication', 'screen' => 'delivery-history']) : route('school-admin.dashboard');
     $contextUrl = fn (array $context): string => request()->fullUrlWithQuery($context);
     $schoolLogo = $school->logo_path ? (str_starts_with($school->logo_path, 'http') ? $school->logo_path : asset('storage/'.$school->logo_path)) : null;
 @endphp
@@ -24,7 +27,7 @@
             <div class="header-menu-panel" id="header-schools-menu" data-header-menu role="menu">
                 <div class="header-menu-heading"><strong>School workspace</strong><span>{{ count($headerSchools ?? []) }}</span></div>
                 @forelse ($headerSchools ?? [] as $headerSchool)
-                    <a href="{{ $contextUrl(['school_id' => $headerSchool['id']]) }}" role="menuitem"><span class="workspace-logo">{{ collect(explode(' ', $headerSchool['name']))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') }}</span><span><strong>{{ $headerSchool['name'] }}</strong><small>{{ $headerSchool['id'] === $school->id ? 'Current workspace' : 'Open workspace' }}</small></span></a>
+                    <a href="{{ $contextUrl(['school_id' => $headerSchool['id'], 'branch_id' => null, 'academic_year_id' => null]) }}" role="menuitem"><span class="workspace-logo">{{ collect(explode(' ', $headerSchool['name']))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') }}</span><span><strong>{{ $headerSchool['name'] }}</strong><small>{{ $headerSchool['id'] === $school->id ? 'Current workspace' : 'Open workspace' }}</small></span></a>
                 @empty
                     <span class="header-menu-empty">No school workspaces available.</span>
                 @endforelse
@@ -57,8 +60,8 @@
     <div class="topbar-actions">
         <label class="search-box"><svg class="icon icon-sm"><use href="#icon-search"/></svg><input id="globalSearch" type="search" placeholder="Search school records" aria-label="Search school records"><kbd>/</kbd></label>
         <div class="header-menu">
-            <button class="notification" type="button" aria-label="Notifications" data-header-menu-toggle aria-expanded="false" aria-controls="header-notifications-menu"><svg class="icon icon-sm"><use href="#icon-bell"/></svg></button>
-            <div class="header-menu-panel header-menu-panel--notifications" id="header-notifications-menu" data-header-menu role="menu"><div class="header-menu-heading"><strong>Notifications</strong><span>Live</span></div><div class="header-menu-empty">No new notifications for this workspace.</div><a href="{{ route('school-admin.operations.screen', ['module' => 'communication', 'screen' => 'delivery-history']) }}" role="menuitem">Open communication history <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div>
+            <button class="notification" type="button" aria-label="Notifications" data-header-menu-toggle aria-expanded="false" aria-controls="header-notifications-menu"><svg class="icon icon-sm"><use href="#icon-bell"/></svg>@if(count($headerAttentionItems) > 0)<i></i>@endif</button>
+            <div class="header-menu-panel header-menu-panel--notifications" id="header-notifications-menu" data-header-menu role="menu"><div class="header-menu-heading"><strong>Notification centre</strong><span>{{ count($headerAttentionItems) }} open</span></div>@forelse ($headerAttentionItems as $item)<a class="header-notification-item" href="{{ $item['url'] }}" role="menuitem"><span class="header-notification-item__count {{ $item['tone'] ?? 'blue' }}">{{ $item['count'] }}</span><span><strong>{{ $item['title'] }}</strong><small>{{ $item['description'] }}</small></span></a>@empty<div class="header-menu-empty">No open notifications for this workspace.</div>@endforelse<a href="{{ $notificationCentreUrl }}" role="menuitem">Open notification centre <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div>
         </div>
         <div class="header-menu">
             <button class="quick-create" type="button" aria-label="Quick create" data-header-menu-toggle aria-expanded="false" aria-controls="header-quick-create-menu"><svg class="icon icon-sm"><use href="#icon-plus"/></svg></button>
