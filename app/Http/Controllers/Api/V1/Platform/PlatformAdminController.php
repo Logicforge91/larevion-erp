@@ -61,7 +61,7 @@ class PlatformAdminController extends Controller
                 'revenue' => PlatformTransaction::query()->where('status', 'succeeded')->sum('amount'),
             ],
             'support' => [
-                'open_tickets' => SupportTicket::query()->whereIn('status', ['open', 'in_progress'])->count(),
+                'open_tickets' => SupportTicket::withoutGlobalScope(TenantScope::class)->whereIn('status', ['open', 'in_progress'])->count(),
             ],
             'recent_schools' => School::withoutGlobalScope(TenantScope::class)->latest()->limit(8)->get(['id', 'name', 'status', 'created_at']),
         ]]);
@@ -287,7 +287,7 @@ class PlatformAdminController extends Controller
             'priority' => ['sometimes', 'nullable', Rule::in(['low', 'normal', 'high', 'urgent'])],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
-        $query = SupportTicket::query()->with([
+        $query = SupportTicket::withoutGlobalScope(TenantScope::class)->with([
             'tenant:id,name',
             'school' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class)->select(['id', 'name']),
             'requester' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class)->select(['id', 'name', 'email']),
@@ -314,7 +314,7 @@ class PlatformAdminController extends Controller
             'priority' => ['sometimes', Rule::in(['low', 'normal', 'high', 'urgent'])],
             'metadata' => ['sometimes', 'array'],
         ]);
-        $ticket = SupportTicket::query()->create($data + ['requester_id' => $data['requester_id'] ?? $request->user()->getKey()]);
+        $ticket = SupportTicket::withoutGlobalScope(TenantScope::class)->create($data + ['requester_id' => $data['requester_id'] ?? $request->user()->getKey()]);
         $audit->record($request, 'platform.support_ticket.created', $ticket);
 
         return response()->json(['data' => $ticket->load([
@@ -326,7 +326,7 @@ class PlatformAdminController extends Controller
 
     public function updateSupportTicket(Request $request, int $id, PlatformAuditService $audit): JsonResponse
     {
-        $ticket = SupportTicket::query()->findOrFail($id);
+        $ticket = SupportTicket::withoutGlobalScope(TenantScope::class)->findOrFail($id);
         $data = $request->validate([
             'assignee_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
             'priority' => ['sometimes', Rule::in(['low', 'normal', 'high', 'urgent'])],

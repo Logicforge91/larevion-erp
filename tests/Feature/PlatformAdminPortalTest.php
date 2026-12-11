@@ -7,8 +7,10 @@ use App\Models\FeatureFlag;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
 use App\Models\SubscriptionCoupon;
+use App\Models\SupportTicket;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -190,5 +192,37 @@ class PlatformAdminPortalTest extends TestCase
         $user = User::factory()->create(['role' => 'school_admin']);
 
         $this->actingAs($user)->getJson('/api/v1/platform/dashboard')->assertForbidden();
+    }
+
+    public function test_support_tickets_are_isolated_in_a_tenant_context_and_visible_to_platform_admins(): void
+    {
+        $firstTenant = Tenant::query()->create(['name' => 'First support tenant', 'slug' => 'first-support-tenant', 'status' => 'active']);
+        $secondTenant = Tenant::query()->create(['name' => 'Second support tenant', 'slug' => 'second-support-tenant', 'status' => 'active']);
+        $firstSchool = School::factory()->create(['tenant_id' => $firstTenant->id]);
+        $secondSchool = School::factory()->create(['tenant_id' => $secondTenant->id]);
+        $firstTicket = SupportTicket::query()->create([
+            'tenant_id' => $firstTenant->id,
+            'school_id' => $firstSchool->id,
+            'subject' => 'First school request',
+            'description' => 'First school support request.',
+        ]);
+        SupportTicket::query()->create([
+            'tenant_id' => $secondTenant->id,
+            'school_id' => $secondSchool->id,
+            'subject' => 'Second school request',
+            'description' => 'Second school support request.',
+        ]);
+
+        app(TenantContext::class)->set($firstTenant);
+
+        $this->assertSame([$firstTicket->id], SupportTicket::query()->pluck('id')->all());
+
+        app(TenantContext::class)->clear();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $this->actingAs($admin)
+            ->getJson('/api/v1/platform/support-tickets')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
     }
 }

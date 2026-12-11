@@ -566,7 +566,7 @@ class SuperAdminController extends Controller
         } elseif ($module === 'commissions') {
             $moduleRows = CommissionRule::query()->with('vendor:id,business_name')->orderBy('priority')->latest()->limit(100)->get();
         } elseif ($module === 'support-tickets') {
-            $moduleRows = SupportTicket::query()->with([
+            $moduleRows = SupportTicket::withoutGlobalScope(TenantScope::class)->with([
                 'tenant:id,name',
                 'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
                 'requester:id,name,email',
