@@ -6,6 +6,7 @@ use App\Models\EmployeeAttendance;
 use App\Models\LeaveApplication;
 use App\Models\StudentAttendance;
 use App\Models\TimetableEntry;
+use App\Models\WorkspaceRecord;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
@@ -110,6 +111,14 @@ class SchoolAdminController extends Controller
             $attentionItems[] = ['count' => 1, 'title' => 'Academic year is not configured', 'description' => 'Set the current year before publishing schedules and reports.', 'tone' => 'red', 'url' => route('school-admin.academics.screen', ['screen' => 'academic-year'])];
         }
 
+        $role = auth()->user()?->role ?: 'school_admin';
+        $roleDashboard = $this->roleDashboard($role, $school->getKey(), [
+            'students' => $studentTotal,
+            'staff' => $staffTotal,
+            'branches' => $branches,
+            'applications' => $applicationTotal,
+        ]);
+
         return view('school-admin.index', [
             'school' => $school,
             'greeting' => $greeting,
@@ -119,7 +128,7 @@ class SchoolAdminController extends Controller
             'branchName' => $branchId ? $school->branches()->whereKey($branchId)->value('name') : null,
             'selectedBranchId' => $branchId,
             'selectedAcademicYearId' => $selectedAcademicYear?->getKey(),
-            'metrics' => [
+            'metrics' => $roleDashboard['metrics'] ?: [
                 ['icon' => 'student', 'tone' => 'blue', 'value' => number_format($studentTotal), 'label' => 'Total students'],
                 ['icon' => 'check', 'tone' => 'green', 'value' => $attendanceRate.'%', 'label' => 'Today’s attendance'],
                 ['icon' => 'users', 'tone' => 'purple', 'value' => number_format($staffTotal), 'label' => 'Staff members'],
@@ -136,6 +145,111 @@ class SchoolAdminController extends Controller
             'dashboardContext' => ['academicYear' => $academicYear ?: 'No academic year configured', 'branches' => $branches],
             'upcomingSchedule' => $upcomingSchedule,
             'attentionItems' => $attentionItems,
+            'dashboardProfile' => $roleDashboard['profile'],
+            'quickActions' => $roleDashboard['quickActions'],
+            'roleActivity' => $roleDashboard['activity'],
         ]);
+    }
+
+    /**
+     * @param  array{students: int, staff: int, branches: int, applications: int}  $schoolMetrics
+     * @return array{profile: array{eyebrow: string, title: string, copy: string}, metrics: array<int, array<string, string>>, quickActions: array<int, array<string, string>>, activity: array<int, array<string, string>>}
+     */
+    private function roleDashboard(string $role, int $schoolId, array $schoolMetrics): array
+    {
+        $records = WorkspaceRecord::query()
+            ->where('school_id', $schoolId)
+            ->when(in_array($role, ['librarian', 'transport_manager'], true), fn ($query) => $query->where('module', $role === 'librarian' ? 'library' : 'transport'))
+            ->latest('updated_at')
+            ->limit(8)
+            ->get();
+
+        $activity = $records->take(5)->map(fn (WorkspaceRecord $record): array => [
+            'title' => $record->name,
+            'description' => $record->detail ?: $record->notes ?: str($record->screen)->headline()->toString(),
+            'status' => str($record->status)->headline()->toString(),
+            'time' => $record->updated_at?->diffForHumans() ?: 'Recently',
+        ])->all();
+
+        if ($role === 'librarian') {
+            return [
+                'profile' => ['eyebrow' => 'Library operations', 'title' => 'Library command centre', 'copy' => 'Manage the live catalogue, circulation, returns and overdue items.'],
+                'metrics' => [
+                    $this->metric('book', 'purple', (string) $records->count(), 'Catalogue records'),
+                    $this->metric('arrow', 'blue', (string) $records->whereIn('status', ['issued', 'active'])->count(), 'Currently issued'),
+                    $this->metric('warning', 'orange', (string) $records->where('status', 'overdue')->count(), 'Overdue items'),
+                    $this->metric('check', 'green', (string) $records->whereIn('status', ['returned', 'completed'])->count(), 'Returned items'),
+                ],
+                'quickActions' => $this->specialistActions('library'),
+                'activity' => $activity,
+            ];
+        }
+
+        if ($role === 'transport_manager') {
+            return [
+                'profile' => ['eyebrow' => 'Transport operations', 'title' => 'Transport control room', 'copy' => 'Coordinate routes, vehicles, drivers and student transport safely.'],
+                'metrics' => [
+                    $this->metric('branch', 'blue', (string) $records->where('screen', 'routes')->count(), 'Configured routes'),
+                    $this->metric('check', 'green', (string) $records->where('status', 'active')->count(), 'Active records'),
+                    $this->metric('users', 'purple', (string) $records->where('screen', 'drivers')->count(), 'Driver records'),
+                    $this->metric('warning', 'orange', (string) $records->whereIn('status', ['pending', 'reported'])->count(), 'Needs attention'),
+                ],
+                'quickActions' => $this->specialistActions('transport'),
+                'activity' => $activity,
+            ];
+        }
+
+        $profile = $role === 'school_owner'
+            ? ['eyebrow' => 'Institution governance', 'title' => 'School owner overview', 'copy' => 'Monitor branches, people and institutional operations from verified school records.']
+            : ['eyebrow' => 'School operations', 'title' => 'School administration overview', 'copy' => 'Keep daily school operations coordinated from one live workspace.'];
+
+        return [
+            'profile' => $profile,
+            'metrics' => $role === 'school_owner' ? [
+                $this->metric('branch', 'purple', (string) $schoolMetrics['branches'], 'Active branches'),
+                $this->metric('student', 'blue', (string) $schoolMetrics['students'], 'Students'),
+                $this->metric('users', 'green', (string) $schoolMetrics['staff'], 'Staff members'),
+                $this->metric('report', 'orange', (string) $schoolMetrics['applications'], 'Applications'),
+            ] : [],
+            'quickActions' => $role === 'school_owner' ? $this->specialistActions('settings') : $this->specialistActions('school_admin'),
+            'activity' => $activity,
+        ];
+    }
+
+    /** @return array{icon: string, tone: string, value: string, label: string} */
+    private function metric(string $icon, string $tone, string $value, string $label): array
+    {
+        return compact('icon', 'tone', 'value', 'label');
+    }
+
+    /** @return array<int, array{label: string, hint: string, icon: string, tone: string, url: string}> */
+    private function specialistActions(string $workspace): array
+    {
+        return match ($workspace) {
+            'library' => [
+                ['label' => 'Catalogue', 'hint' => 'Books and resources', 'icon' => 'book', 'tone' => 'purple', 'url' => route('school-admin.operations.index', ['module' => 'library'])],
+                ['label' => 'Issue records', 'hint' => 'Loans and returns', 'icon' => 'arrow', 'tone' => 'blue', 'url' => route('school-admin.operations.screen', ['module' => 'library', 'screen' => 'issue-return'])],
+                ['label' => 'Overdue items', 'hint' => 'Follow-up queue', 'icon' => 'warning', 'tone' => 'orange', 'url' => route('school-admin.operations.screen', ['module' => 'library', 'screen' => 'fines'])],
+                ['label' => 'Library reports', 'hint' => 'Circulation insight', 'icon' => 'chart', 'tone' => 'green', 'url' => route('school-admin.operations.screen', ['module' => 'reports', 'screen' => 'library-reports'])],
+            ],
+            'transport' => [
+                ['label' => 'Routes', 'hint' => 'Stops and schedules', 'icon' => 'branch', 'tone' => 'blue', 'url' => route('school-admin.operations.index', ['module' => 'transport'])],
+                ['label' => 'Vehicles', 'hint' => 'Fleet records', 'icon' => 'school', 'tone' => 'green', 'url' => route('school-admin.operations.screen', ['module' => 'transport', 'screen' => 'vehicles'])],
+                ['label' => 'Drivers', 'hint' => 'Driver assignments', 'icon' => 'users', 'tone' => 'purple', 'url' => route('school-admin.operations.screen', ['module' => 'transport', 'screen' => 'drivers'])],
+                ['label' => 'Transport reports', 'hint' => 'Operational insight', 'icon' => 'chart', 'tone' => 'orange', 'url' => route('school-admin.operations.screen', ['module' => 'reports', 'screen' => 'transport-reports'])],
+            ],
+            'settings' => [
+                ['label' => 'Institution', 'hint' => 'School profile', 'icon' => 'school', 'tone' => 'purple', 'url' => route('school-admin.operations.index', ['module' => 'settings'])],
+                ['label' => 'Branches', 'hint' => 'Campus directory', 'icon' => 'branch', 'tone' => 'blue', 'url' => route('school-admin.operations.screen', ['module' => 'settings', 'screen' => 'branches'])],
+                ['label' => 'Users', 'hint' => 'Workspace access', 'icon' => 'users', 'tone' => 'green', 'url' => route('school-admin.users.index')],
+                ['label' => 'Reports', 'hint' => 'Institution insight', 'icon' => 'chart', 'tone' => 'orange', 'url' => route('school-admin.operations.index', ['module' => 'reports'])],
+            ],
+            default => [
+                ['label' => 'Attendance', 'hint' => 'Student attendance', 'icon' => 'check', 'tone' => 'blue', 'url' => route('school-admin.attendance.student')],
+                ['label' => 'New admission', 'hint' => 'Create application', 'icon' => 'plus', 'tone' => 'purple', 'url' => route('school-admin.admissions.create')],
+                ['label' => 'New enquiry', 'hint' => 'Capture a lead', 'icon' => 'users', 'tone' => 'orange', 'url' => route('school-admin.admissions.enquiries.create')],
+                ['label' => 'Reports', 'hint' => 'School insight', 'icon' => 'chart', 'tone' => 'green', 'url' => route('school-admin.operations.index', ['module' => 'reports'])],
+            ],
+        };
     }
 }
