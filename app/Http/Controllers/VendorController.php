@@ -8,7 +8,6 @@ use App\Models\MarketplaceCommission;
 use App\Models\OrderItem;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
-use App\Models\Scopes\TenantScope;
 use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Models\VendorProductSchoolMapping;
