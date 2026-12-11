@@ -97,6 +97,7 @@ class RoleResponsibilitiesTest extends TestCase
         $tenant = Tenant::query()->create(['name' => 'Principal tenant', 'slug' => 'principal-tenant', 'status' => 'active']);
         $school = School::factory()->create(['tenant_id' => $tenant->id]);
         $principal = User::factory()->create(['school_id' => $school->id, 'role' => 'principal']);
+        $hr = User::factory()->create(['school_id' => $school->id, 'role' => 'hr']);
 
         app(TenantContext::class)->set($tenant);
         $permissions = app(PermissionService::class);
@@ -105,5 +106,9 @@ class RoleResponsibilitiesTest extends TestCase
         $this->assertTrue($permissions->allows($principal, 'hr.view'));
         $this->assertTrue($permissions->allows($principal, 'reports.view'));
         $this->assertFalse($permissions->allows($principal, 'payroll.view'));
+        $this->assertTrue($permissions->allows($hr, 'payroll.view'));
+        $this->assertTrue($permissions->allows($hr, 'payroll.create'));
+        $this->assertTrue($permissions->allows($hr, 'payroll.update'));
+        $this->assertTrue($permissions->allows($hr, 'payroll.delete'));
     }
 }

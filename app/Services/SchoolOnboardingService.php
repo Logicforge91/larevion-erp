@@ -5,16 +5,22 @@ namespace App\Services;
 use App\Events\SchoolRegistered;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Models\SubscriptionPlan;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class SchoolOnboardingService
 {
-    /** @param array{name: string, slug?: string, address?: string|null, phone?: string|null, email?: string|null, timezone?: string, currency?: string, owner_name: string, owner_email: string, owner_phone?: string|null, documents: array<int, array{type: string, file: UploadedFile}>} $data */
+    /** @param array{name: string, slug?: string, address?: string|null, phone?: string|null, email?: string|null, timezone?: string, currency?: string, plan_id?: int, owner_name: string, owner_email: string, owner_phone?: string|null, documents: array<int, array{type: string, file: UploadedFile}>} $data */
     public function register(array $data): School
     {
         $school = DB::transaction(function () use ($data): School {
+            $plan = SubscriptionPlan::query()
+                ->where('is_active', true)
+                ->when(isset($data['plan_id']), fn ($query) => $query->whereKey($data['plan_id']), fn ($query) => $query->where('code', 'starter'))
+                ->first();
+            abort_unless($plan, 422, 'The selected subscription plan is not available.');
             $slugBase = Str::slug($data['slug'] ?? $data['name']);
             $slug = $slugBase;
             for ($suffix = 2; School::withoutGlobalScope(TenantScope::class)->where('slug', $slug)->exists(); $suffix++) {
@@ -24,6 +30,7 @@ class SchoolOnboardingService
             $school = School::query()->create([
                 'name' => $data['name'],
                 'slug' => $slug,
+                'requested_plan_id' => $plan->id,
                 'address' => $data['address'] ?? null,
                 'phone' => $data['phone'] ?? $data['owner_phone'] ?? null,
                 'email' => $data['email'] ?? $data['owner_email'],
@@ -55,6 +62,7 @@ class SchoolOnboardingService
             $school->approvals()->create(['status' => 'submitted']);
 
             return $school->load([
+                'requestedPlan',
                 'contacts' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
                 'documents' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
             ]);

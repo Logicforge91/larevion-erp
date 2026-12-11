@@ -20,6 +20,7 @@ class School extends Model
     protected $fillable = [
         'name',
         'tenant_id',
+        'requested_plan_id',
         'slug',
         'logo_path',
         'address',
@@ -36,6 +37,11 @@ class School extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    public function requestedPlan(): BelongsTo
+    {
+        return $this->belongsTo(SubscriptionPlan::class, 'requested_plan_id');
     }
 
     public function branches(): HasMany

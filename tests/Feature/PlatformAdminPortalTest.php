@@ -7,6 +7,7 @@ use App\Models\FeatureFlag;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
 use App\Models\SubscriptionCoupon;
+use App\Models\SubscriptionPlan;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
 use App\Models\User;
@@ -82,6 +83,45 @@ class PlatformAdminPortalTest extends TestCase
 
         $this->assertDatabaseHas('schools', ['id' => $school->id, 'status' => 'approved']);
         $this->assertDatabaseHas('tenants', ['name' => 'Northstar Academy', 'status' => 'pending_activation']);
+    }
+
+    public function test_school_registration_carries_the_selected_plan_into_provisioning_and_invites_the_owner(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $plan = SubscriptionPlan::query()->create([
+            'code' => 'growth-2026',
+            'name' => 'Growth 2026',
+            'monthly_price' => 9900,
+            'annual_price' => 99000,
+            'currency' => 'INR',
+            'trial_days' => 14,
+            'is_active' => true,
+        ]);
+        $plan->limits()->create(['metric' => 'students', 'quantity' => 1000]);
+
+        $response = $this->post('/api/v1/platform/schools', [
+            'name' => 'Growth Academy',
+            'owner_name' => 'Growth Owner',
+            'owner_email' => 'growth-owner@example.com',
+            'plan_id' => $plan->id,
+            'documents' => [[
+                'type' => 'registration',
+                'file' => UploadedFile::fake()->create('registration.pdf', 20, 'application/pdf'),
+            ]],
+        ]);
+
+        $response->assertCreated();
+        $school = School::withoutGlobalScope(TenantScope::class)->where('name', 'Growth Academy')->firstOrFail();
+        $document = $school->documents()->withoutGlobalScope(TenantScope::class)->firstOrFail();
+
+        $this->assertSame($plan->id, $school->requested_plan_id);
+        $this->actingAs($admin)->postJson('/api/v1/platform/schools/'.$school->id.'/documents/'.$document->id.'/review', ['verified' => true])->assertOk();
+        $this->actingAs($admin)->postJson('/api/v1/platform/schools/'.$school->id.'/approve')->assertOk();
+
+        $this->assertDatabaseHas('subscriptions', ['school_id' => $school->id, 'subscription_plan_id' => $plan->id, 'status' => 'pending_activation']);
+        $this->assertDatabaseHas('school_subscriptions', ['school_id' => $school->id, 'plan_code' => 'growth-2026', 'status' => 'pending_activation']);
+        $this->assertDatabaseHas('user_invitations', ['email' => 'growth-owner@example.com', 'role' => 'school_owner']);
     }
 
     public function test_api_school_approval_returns_422_when_documents_are_not_verified(): void

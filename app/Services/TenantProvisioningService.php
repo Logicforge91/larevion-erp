@@ -8,6 +8,7 @@ use App\Models\AcademicYear;
 use App\Models\Branch;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -32,17 +33,21 @@ class TenantProvisioningService
             if ($documents->where('status', '!=', 'verified')->exists()) {
                 throw ValidationException::withMessages(['documents' => 'Verify all required school documents before approval.']);
             }
+            $plan = $school->requestedPlan()->where('is_active', true)->first()
+                ?? SubscriptionPlan::query()->where('code', 'starter')->where('is_active', true)->firstOrFail();
+            $limits = $plan->limits()->pluck('quantity', 'metric')->map(fn ($quantity): int => (int) $quantity)->all();
+            $limits = array_merge(['students' => 500, 'users' => 25, 'branches' => 1], $limits);
             $baseSlug = Str::slug($school->slug ?: $school->name);
             $slug = $baseSlug;
             for ($suffix = 2; Tenant::query()->where('slug', $slug)->exists(); $suffix++) {
                 $slug = $baseSlug.'-'.$suffix;
             }
-            $tenant = Tenant::query()->create(['name' => $school->name, 'slug' => $slug, 'status' => 'pending_activation', 'limits' => ['students' => 500, 'users' => 25, 'branches' => 1]]);
+            $tenant = Tenant::query()->create(['name' => $school->name, 'slug' => $slug, 'status' => 'pending_activation', 'limits' => $limits]);
             $tenant->domains()->create(['domain' => $slug.'.'.parse_url(config('app.url'), PHP_URL_HOST), 'is_primary' => true, 'verified_at' => now()]);
             $school->update(['tenant_id' => $tenant->id, 'status' => 'approved']);
             $this->provisionSchoolDefaults($tenant, $school);
-            DB::table('school_subscriptions')->insert(['school_id' => $school->id, 'tenant_id' => $tenant->id, 'plan_code' => 'starter', 'status' => 'pending_activation', 'limits' => json_encode(['students' => 500, 'users' => 25, 'branches' => 1]), 'created_at' => now(), 'updated_at' => now()]);
-            app(SubscriptionService::class)->provisionPending($tenant, $school);
+            DB::table('school_subscriptions')->insert(['school_id' => $school->id, 'tenant_id' => $tenant->id, 'plan_code' => $plan->code, 'status' => 'pending_activation', 'limits' => json_encode($limits), 'created_at' => now(), 'updated_at' => now()]);
+            app(SubscriptionService::class)->provisionPending($tenant, $school, $plan);
             $this->ensureDefaultFeatures($tenant);
             $this->ensureDefaultRoles($tenant);
             TenantProvisioned::dispatch($tenant, $school);

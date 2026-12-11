@@ -171,6 +171,7 @@ Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'te
     Route::patch('/academic-years/{id}', [AcademicManagementController::class, 'updateYear'])->whereNumber('id')->middleware('permission:academics.update');
     Route::post('/academic-years/{id}/activate', [AcademicManagementController::class, 'activateYear'])->whereNumber('id')->middleware('permission:academics.update');
     Route::post('/academic-years/{id}/close', [AcademicManagementController::class, 'closeYear'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::post('/academic-years/{id}/prepare-next', [AcademicManagementController::class, 'prepareNextYear'])->whereNumber('id')->middleware('permission:academics.create');
     Route::get('/academic-terms', [AcademicManagementController::class, 'terms'])->middleware('permission:academics.view');
     Route::post('/academic-terms', [AcademicManagementController::class, 'storeTerm'])->middleware('permission:academics.create');
     Route::patch('/academic-terms/{id}', [AcademicManagementController::class, 'updateTerm'])->whereNumber('id')->middleware('permission:academics.update');

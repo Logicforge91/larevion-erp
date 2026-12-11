@@ -56,6 +56,7 @@ class SuperAdminController extends Controller
             'owner_name' => ['required', 'string', 'max:150'],
             'owner_email' => ['required', 'email', 'max:255'],
             'owner_phone' => ['nullable', 'string', 'max:40'],
+            'plan_id' => ['sometimes', 'integer', Rule::exists('subscription_plans', 'id')->where('is_active', true)],
             'documents' => ['required', 'array', 'min:1', 'max:10'],
             'documents.*' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
@@ -514,6 +515,7 @@ class SuperAdminController extends Controller
         $tenantRows = collect();
         $tenantFilters = [];
         $plans = collect();
+        $registrationPlans = SubscriptionPlan::query()->where('is_active', true)->orderBy('monthly_price')->get(['id', 'name', 'monthly_price', 'currency']);
         $moduleRows = collect();
         $schoolOptions = collect();
         $vendorOptions = collect();
@@ -634,6 +636,7 @@ class SuperAdminController extends Controller
             'tenantRows' => $tenantRows,
             'tenantFilters' => $tenantFilters,
             'plans' => $plans,
+            'registrationPlans' => $registrationPlans,
             'moduleRows' => $moduleRows,
             'schoolOptions' => $schoolOptions,
             'vendorOptions' => $vendorOptions,

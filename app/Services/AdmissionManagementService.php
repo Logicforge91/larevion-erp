@@ -172,6 +172,10 @@ class AdmissionManagementService
             }
 
             $primaryGuardian = $application->guardians()->where('is_primary', true)->first();
+            $guardianUser = $application->guardian_user_id
+                ? $school->users()->whereKey($application->guardian_user_id)->where('role', 'parent')->first()
+                : null;
+            abort_unless(! $application->guardian_user_id || $guardianUser, 422, 'The parent account is not assigned to this school.');
             $student = $school->students()->create([
                 'branch_id' => $application->branch_id,
                 'academic_year_id' => $application->academic_year_id,
@@ -192,14 +196,21 @@ class AdmissionManagementService
             app(StudentEnrollmentService::class)->start($school, $student, $actor);
             $student->statusHistory()->create(['school_id' => $school->id, 'changed_by' => $actor->id, 'to_status' => 'active', 'reason' => 'Admitted from application '.$application->application_number.'.']);
             foreach ($application->guardians()->get() as $applicationGuardian) {
-                app(GuardianService::class)->attach($school, $student, [
+                $guardianData = [
                     'name' => $applicationGuardian->name,
                     'email' => $applicationGuardian->email,
                     'phone' => $applicationGuardian->phone,
                     'relationship' => $applicationGuardian->relationship,
                     'is_primary' => $applicationGuardian->is_primary,
                     'authorized_for_portal' => false,
-                ]);
+                ];
+                if ($guardianUser && $applicationGuardian->is_primary) {
+                    $guardianData['user_id'] = $guardianUser->id;
+                    $guardianData['authorized_for_portal'] = true;
+                    $guardianData['receives_academic_notices'] = true;
+                    $guardianData['receives_financial_notices'] = true;
+                }
+                app(GuardianService::class)->attach($school, $student, $guardianData);
             }
             $this->transition($application, 'enrolled', $actor, 'Application enrolled.');
             $application->forceFill(['student_id' => $student->id])->save();
