@@ -34,9 +34,10 @@ class TenantProvisioningService
                 throw ValidationException::withMessages(['documents' => 'Verify all required school documents before approval.']);
             }
             $plan = $school->requestedPlan()->where('is_active', true)->first()
+                ?? SubscriptionPlan::query()->where('code', 'basic')->where('is_active', true)->first()
                 ?? SubscriptionPlan::query()->where('code', 'starter')->where('is_active', true)->firstOrFail();
             $limits = $plan->limits()->pluck('quantity', 'metric')->map(fn ($quantity): int => (int) $quantity)->all();
-            $limits = array_merge(['students' => 500, 'users' => 25, 'branches' => 1], $limits);
+            $limits = array_merge(['students' => 500, 'users' => 25], $limits);
             $baseSlug = Str::slug($school->slug ?: $school->name);
             $slug = $baseSlug;
             for ($suffix = 2; Tenant::query()->where('slug', $slug)->exists(); $suffix++) {
@@ -59,7 +60,9 @@ class TenantProvisioningService
     public function register(array $attributes, User $owner): Tenant
     {
         return DB::transaction(function () use ($attributes, $owner): Tenant {
-            $limits = array_merge(['students' => 500, 'users' => 25, 'branches' => 1], $attributes['limits'] ?? []);
+            $plan = SubscriptionPlan::query()->where('is_active', true)->where('code', 'basic')->first()
+                ?? SubscriptionPlan::query()->where('is_active', true)->where('code', 'starter')->firstOrFail();
+            $limits = array_merge(['students' => 500, 'users' => 25], $plan->limits()->pluck('quantity', 'metric')->map(fn ($quantity): int => (int) $quantity)->all(), $attributes['limits'] ?? []);
             $baseSlug = Str::slug($attributes['slug'] ?? $attributes['name']);
             $slug = $baseSlug;
             for ($suffix = 2; Tenant::query()->where('slug', $slug)->exists(); $suffix++) {
@@ -93,7 +96,7 @@ class TenantProvisioningService
             DB::table('school_subscriptions')->insert([
                 'school_id' => $school->id,
                 'tenant_id' => $tenant->id,
-                'plan_code' => 'starter',
+                'plan_code' => $plan->code,
                 'status' => 'active',
                 'limits' => json_encode($limits),
                 'starts_at' => now(),
@@ -101,9 +104,9 @@ class TenantProvisioningService
                 'updated_at' => now(),
             ]);
             $subscriptions = app(SubscriptionService::class);
-            $subscriptions->provisionPending($tenant, $school);
-            $subscriptions->activatePendingForTenant($tenant, false);
             $this->ensureDefaultFeatures($tenant);
+            $subscriptions->provisionPending($tenant, $school, $plan);
+            $subscriptions->activatePendingForTenant($tenant, false);
             $this->ensureDefaultRoles($tenant);
             TenantProvisioned::dispatch($tenant, $school);
 

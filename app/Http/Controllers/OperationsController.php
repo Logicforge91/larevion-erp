@@ -19,6 +19,7 @@ use App\Services\PermissionService;
 use App\Services\RoleService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Services\SchoolAdmin\SettingsService;
+use App\Services\SubscriptionService;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
@@ -198,11 +199,13 @@ class OperationsController extends Controller
         return redirect()->route('school-admin.operations.screen', $destination)->with('status', 'User account created. Share the login details securely.');
     }
 
-    public function storeBranch(Request $request, AuditService $audit): RedirectResponse
+    public function storeBranch(Request $request, AuditService $audit, SubscriptionService $subscriptions): RedirectResponse
     {
         $this->authorizeUserManagement($request, 'settings.update');
         $school = $this->workspace->current();
         abort_unless($school->exists, 403, 'Select an active school workspace before creating a branch.');
+        $tenant = Tenant::query()->findOrFail($school->tenant_id);
+        $subscriptions->assertWithinLimit($tenant, 'branches', Branch::query()->whereIn('school_id', $tenant->schools()->pluck('id'))->count());
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'code' => ['required', 'string', 'max:30', 'alpha_dash', Rule::unique('branches', 'code')->where('school_id', $school->getKey())],

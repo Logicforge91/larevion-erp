@@ -3,13 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\FeatureFlag;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Models\Subscription;
 use App\Models\SubscriptionCoupon;
 use App\Models\SubscriptionPlan;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
+use App\Models\TenantMembership;
 use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -20,6 +23,69 @@ use Tests\TestCase;
 class PlatformAdminPortalTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_public_subscription_catalog_exposes_the_basic_standard_and_premium_matrix(): void
+    {
+        $response = $this->getJson('/api/v1/subscription-plans')->assertOk();
+        $plans = collect($response->json('data'))->keyBy('code');
+
+        $this->assertSame(99900, $plans['basic']['monthly_price']);
+        $this->assertSame(249900, $plans['standard']['monthly_price']);
+        $this->assertSame(499900, $plans['premium']['monthly_price']);
+        $this->assertSame('INR', $plans['basic']['currency']);
+
+        $basicFeatures = collect($plans['basic']['features'])->pluck('enabled', 'feature');
+        $standardFeatures = collect($plans['standard']['features'])->pluck('enabled', 'feature');
+        $premiumFeatures = collect($plans['premium']['features'])->pluck('enabled', 'feature');
+
+        $this->assertTrue($basicFeatures['attendance']);
+        $this->assertTrue($basicFeatures['finance']);
+        $this->assertTrue($basicFeatures['examinations']);
+        $this->assertFalse($basicFeatures['transport']);
+        $this->assertFalse($basicFeatures['payroll']);
+        $this->assertSame(200, collect($plans['basic']['limits'])->firstWhere('metric', 'students')['quantity']);
+
+        $this->assertTrue($standardFeatures['transport']);
+        $this->assertFalse($standardFeatures['payroll']);
+        $this->assertSame(1000, collect($plans['standard']['limits'])->firstWhere('metric', 'students')['quantity']);
+
+        $this->assertTrue($premiumFeatures['transport']);
+        $this->assertTrue($premiumFeatures['payroll']);
+        $this->assertTrue($premiumFeatures['multiple_branches']);
+        $this->assertSame(3000, collect($plans['premium']['limits'])->firstWhere('metric', 'students')['quantity']);
+        $this->assertNull(collect($plans['premium']['limits'])->firstWhere('metric', 'branches'));
+    }
+
+    public function test_basic_plan_forbids_the_transport_workspace_module(): void
+    {
+        [$tenant, $school, $user] = $this->createPlanWorkspace('basic', 'transport_manager');
+        app(TenantContext::class)->set($tenant);
+
+        $this->actingAs($user)
+            ->get(route('school-admin.operations.index', ['module' => 'transport']))
+            ->assertForbidden();
+    }
+
+    public function test_basic_plan_rejects_a_second_branch_from_the_web_workspace(): void
+    {
+        [$tenant, $school, $user] = $this->createPlanWorkspace('basic', 'school_owner');
+        Branch::withoutGlobalScope(TenantScope::class)->create([
+            'school_id' => $school->id,
+            'name' => 'Main Campus',
+            'code' => 'MAIN',
+            'is_active' => true,
+        ]);
+        app(TenantContext::class)->set($tenant);
+
+        $this->actingAs($user)
+            ->post(route('school-admin.branches.store'), [
+                'name' => 'North Campus',
+                'code' => 'NORTH',
+            ])
+            ->assertUnprocessable();
+
+        $this->assertDatabaseMissing('branches', ['school_id' => $school->id, 'code' => 'NORTH']);
+    }
 
     public function test_super_admin_can_create_and_update_a_subscription_plan(): void
     {
@@ -54,6 +120,39 @@ class PlatformAdminPortalTest extends TestCase
         $this->assertDatabaseMissing('plan_features', ['subscription_plan_id' => $planId, 'feature' => 'students']);
         $this->assertDatabaseHas('plan_limits', ['subscription_plan_id' => $planId, 'metric' => 'users', 'quantity' => 50]);
         $this->assertTrue(AuditLog::withoutGlobalScopes()->where('action', 'platform.subscription_plan.updated')->where('entity_id', $planId)->exists());
+    }
+
+    /**
+     * @return array{0: Tenant, 1: School, 2: User}
+     */
+    private function createPlanWorkspace(string $planCode, string $role): array
+    {
+        $plan = SubscriptionPlan::query()->where('code', $planCode)->firstOrFail();
+        $tenant = Tenant::query()->create([
+            'name' => ucfirst($planCode).' plan tenant',
+            'slug' => $planCode.'-plan-tenant',
+            'status' => 'active',
+        ]);
+        $school = School::factory()->create(['tenant_id' => $tenant->id]);
+        $user = User::factory()->create(['school_id' => $school->id, 'role' => $role]);
+        TenantMembership::query()->create([
+            'tenant_id' => $tenant->id,
+            'user_id' => $user->id,
+            'role' => $role,
+            'status' => 'active',
+        ]);
+        Subscription::withoutGlobalScope(TenantScope::class)->create([
+            'tenant_id' => $tenant->id,
+            'school_id' => $school->id,
+            'subscription_plan_id' => $plan->id,
+            'billing_interval' => 'monthly',
+            'status' => 'active',
+            'starts_at' => now(),
+            'current_period_start' => now(),
+            'current_period_end' => now()->addMonth(),
+        ]);
+
+        return [$tenant, $school, $user];
     }
 
     public function test_super_admin_can_onboard_review_and_approve_a_school(): void

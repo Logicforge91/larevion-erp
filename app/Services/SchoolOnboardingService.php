@@ -16,10 +16,10 @@ class SchoolOnboardingService
     public function register(array $data): School
     {
         $school = DB::transaction(function () use ($data): School {
-            $plan = SubscriptionPlan::query()
-                ->where('is_active', true)
-                ->when(isset($data['plan_id']), fn ($query) => $query->whereKey($data['plan_id']), fn ($query) => $query->where('code', 'starter'))
-                ->first();
+            $plan = isset($data['plan_id'])
+                ? SubscriptionPlan::query()->where('is_active', true)->whereKey($data['plan_id'])->first()
+                : SubscriptionPlan::query()->where('is_active', true)->where('code', 'basic')->first()
+                    ?? SubscriptionPlan::query()->where('is_active', true)->where('code', 'starter')->first();
             abort_unless($plan, 422, 'The selected subscription plan is not available.');
             $slugBase = Str::slug($data['slug'] ?? $data['name']);
             $slug = $slugBase;
