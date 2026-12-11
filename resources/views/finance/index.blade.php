@@ -14,7 +14,7 @@
             @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
     </head>
-    <body class="erp-2026 school-admin-portal finance-module">
+    <body class="erp-2026 school-admin-portal finance-module" data-school-id="{{ $school->getKey() }}">
         <a class="skip-link" href="#main-content">Skip to main content</a>
         @include('school-admin.partials.icons')
         <div class="app-shell">

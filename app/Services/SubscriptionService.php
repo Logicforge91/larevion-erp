@@ -75,9 +75,10 @@ class SubscriptionService
         });
     }
 
-    public function provisionPending(Tenant $tenant, School $school): Subscription
+    public function provisionPending(Tenant $tenant, School $school, ?SubscriptionPlan $plan = null): Subscription
     {
-        $plan = SubscriptionPlan::query()->where('code', 'starter')->firstOrFail();
+        $plan ??= SubscriptionPlan::query()->where('code', 'basic')->where('is_active', true)->first()
+            ?? SubscriptionPlan::query()->where('code', 'starter')->firstOrFail();
 
         return Subscription::withoutGlobalScope(TenantScope::class)->firstOrCreate(
             ['tenant_id' => $tenant->id],

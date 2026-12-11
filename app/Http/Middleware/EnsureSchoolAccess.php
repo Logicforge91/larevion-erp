@@ -11,7 +11,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureSchoolAccess
 {
-    public function handle(Request $request, Closure $next, TenantContext $context): Response
+    public function __construct(private readonly TenantContext $context) {}
+
+    public function handle(Request $request, Closure $next): Response
     {
         $school = $request->route('school');
         $user = $request->user();
@@ -24,14 +26,14 @@ class EnsureSchoolAccess
         $tenant = $school->tenant;
         abort_unless($tenant, 404, 'The school tenant could not be resolved.');
 
-        $context->push();
-        $context->set($tenant);
+        $this->context->push();
+        $this->context->set($tenant);
         $request->route()->setParameter('school', $school);
 
         try {
             return $next($request);
         } finally {
-            $context->restore();
+            $this->context->restore();
         }
     }
 }

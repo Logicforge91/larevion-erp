@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AttendancePolicy;
 use App\Models\Classroom;
 use App\Models\Period;
+use App\Models\School;
 use App\Models\TeacherAvailability;
 use App\Models\Timetable;
 use App\Models\TimetableEntry;
@@ -43,14 +45,17 @@ class TimetableController extends Controller
     private function render(string $screen, Request $request, TimetableService $timetables): View
     {
         $school = $this->workspace->current();
-        $branchId = $request->integer('branch_id') ?: null;
-        abort_if($branchId && ! $school->branches()->whereKey($branchId)->exists(), 404);
+        $branchId = $this->workspace->selectedBranchId($school);
         $years = $school->exists ? $school->academicYears()->orderByDesc('is_current')->orderByDesc('starts_on')->get() : collect();
-        $year = $years->firstWhere('id', $request->integer('academic_year_id')) ?? $years->firstWhere('is_current', true) ?? $years->first();
+        $year = $years->firstWhere('id', $this->workspace->selectedAcademicYearId($school)) ?? $years->firstWhere('is_current', true) ?? $years->first();
         $classes = $school->exists ? $school->academicClasses()->where('academic_year_id', $year?->id)->with('sections:id,academic_class_id,name')->orderBy('name')->get() : collect();
         $class = $classes->firstWhere('id', $request->integer('class_id')) ?? $classes->first();
         $sectionId = $request->integer('section_id') ?: null;
-        $teacherId = $screen === 'teacher' ? ($request->integer('teacher_id') ?: auth()->id()) : null;
+        $teachers = $school->exists ? $school->users()->where('role', 'teacher')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+        $selectedTeacher = $teachers->firstWhere('id', $request->integer('teacher_id')) ?? $teachers->first();
+        $teacherId = $screen === 'teacher'
+            ? $selectedTeacher?->id
+            : null;
         $timetable = $school->exists && $year ? Timetable::query()
             ->where('school_id', $school->id)
             ->where('academic_year_id', $year->id)
@@ -66,13 +71,15 @@ class TimetableController extends Controller
             ->orderByDesc('updated_at')
             ->first() : null;
         $entries = $timetable ? TimetableEntry::query()->where('timetable_id', $timetable->id)->when($teacherId, fn ($query) => $query->where('teacher_id', $teacherId), fn ($query) => $query->where('academic_class_id', $class?->id)->when($sectionId, fn ($sectionQuery) => $sectionQuery->where('section_id', $sectionId)))->with(['period', 'subject', 'teacher:id,name', 'classroom', 'section'])->get() : collect();
-        $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+        $dayLabels = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
+        $dayNumbers = $this->workingDays($school);
+        $days = array_map(fn (int $day): string => $dayLabels[$day], $dayNumbers);
         $periods = $school->exists ? Period::query()->where('school_id', $school->id)->where(function ($query) use ($branchId): void {
             $query->whereNull('branch_id')->when($branchId, fn ($branchQuery) => $branchQuery->orWhere('branch_id', $branchId));
         })->where('is_active', true)->where('is_break', false)->orderBy('period_number')->get() : collect();
-        $timeSlots = $periods->map(function (Period $period) use ($entries, $days): array {
+        $timeSlots = $periods->map(function (Period $period) use ($entries, $dayNumbers): array {
             $lessons = [];
-            foreach (range(1, count($days)) as $day) {
+            foreach ($dayNumbers as $day) {
                 $matchingEntries = $entries->filter(fn (TimetableEntry $item): bool => (int) $item->day_of_week === $day && (int) $item->period_id === (int) $period->id);
                 $lessons[] = $matchingEntries->isNotEmpty()
                     ? ['subject' => $matchingEntries->map(fn (TimetableEntry $entry): string => ($entry->subject?->name ?? 'Lesson').($entry->section ? ' ('.$entry->section->name.')' : ''))->join(', '), 'teacher' => $matchingEntries->pluck('teacher.name')->filter()->unique()->join(', '), 'room' => $matchingEntries->pluck('classroom.name')->filter()->unique()->join(', '), 'color' => 'blue']
@@ -95,7 +102,6 @@ class TimetableController extends Controller
             }
         })->orderBy('name')->get()->map(fn (Classroom $room): array => ['name' => $room->name, 'type' => $room->building ?? 'Classroom', 'capacity' => $room->capacity.' seats', 'status' => 'Available'])->all() : [];
         $conflicts = $timetable ? collect($timetables->validate($timetable))->map(fn (array $conflict): array => ['time' => 'Schedule', 'title' => str($conflict['type'])->replace('_', ' ')->title()->toString(), 'copy' => $conflict['message'], 'tone' => 'warning'])->all() : [];
-        $teachers = $school->exists ? $school->users()->where('role', 'teacher')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
         $substitutionEntries = $screen === 'substitution' ? $entries->filter(fn (TimetableEntry $entry): bool => $entry->entry_type === 'lesson')->values() : collect();
         $academicYear = $year?->name ?? 'No academic year configured';
 
@@ -112,5 +118,27 @@ class TimetableController extends Controller
             'days' => $days, 'timeSlots' => $timeSlots, 'teacherAvailability' => $teacherAvailability, 'classrooms' => $classrooms, 'conflicts' => $conflicts,
             'weekLabel' => now()->startOfWeek()->format('d M').' – '.now()->endOfWeek()->format('d M Y'),
         ]);
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function workingDays(School $school): array
+    {
+        $configuredDays = $school->exists
+            ? AttendancePolicy::query()->where('school_id', $school->id)->first()?->working_days
+            : null;
+
+        if (! is_array($configuredDays) || $configuredDays === []) {
+            return range(1, 5);
+        }
+
+        return collect($configuredDays)
+            ->map(fn (mixed $day): int => (int) $day)
+            ->filter(fn (int $day): bool => $day >= 1 && $day <= 7)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
     }
 }

@@ -89,6 +89,23 @@ class AcademicManagementController extends Controller
         return response()->json(['data' => $year]);
     }
 
+    public function prepareNextYear(Request $request, string $id, TenantContext $context, AcademicManagementService $service, AuditService $audit): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $year = $school->academicYears()->findOrFail($id);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:30'],
+            'starts_on' => ['required', 'date', 'after:'.$year->ends_on->toDateString()],
+            'ends_on' => ['required', 'date', 'after:starts_on'],
+            'is_current' => ['sometimes', 'boolean'],
+            'clone_structure' => ['sometimes', 'boolean'],
+        ]);
+        $nextYear = $service->prepareNextYear($school, $year, $data);
+        $audit->record($school, 'academic_year.prepared', AcademicYear::class, $nextYear->id, ['source_academic_year_id' => $year->id]);
+
+        return response()->json(['data' => $nextYear], 201);
+    }
+
     public function terms(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);

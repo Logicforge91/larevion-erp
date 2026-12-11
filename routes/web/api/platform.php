@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\Platform\SchoolManagementController as ApiSchool
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPlanController;
 use App\Http\Controllers\Api\V1\Platform\TenantController;
 use App\Http\Controllers\Api\V1\RoleController;
+use App\Http\Controllers\Api\V1\SchoolConfigurationController;
 use App\Http\Controllers\Api\V1\StudentManagementController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\V1\TenantSettingsController;
@@ -166,11 +167,14 @@ Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->gr
 Route::post('/platform/schools', [ApiSchoolManagementController::class, 'register'])->middleware('throttle:5,1');
 
 Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+    Route::get('/school-configuration', [SchoolConfigurationController::class, 'show'])->middleware('permission:settings.view');
+    Route::put('/school-configuration', [SchoolConfigurationController::class, 'update'])->middleware('permission:settings.update');
     Route::get('/academic-years', [AcademicManagementController::class, 'years'])->middleware('permission:academics.view');
     Route::post('/academic-years', [AcademicManagementController::class, 'storeYear'])->middleware('permission:academics.create');
     Route::patch('/academic-years/{id}', [AcademicManagementController::class, 'updateYear'])->whereNumber('id')->middleware('permission:academics.update');
     Route::post('/academic-years/{id}/activate', [AcademicManagementController::class, 'activateYear'])->whereNumber('id')->middleware('permission:academics.update');
     Route::post('/academic-years/{id}/close', [AcademicManagementController::class, 'closeYear'])->whereNumber('id')->middleware('permission:academics.update');
+    Route::post('/academic-years/{id}/prepare-next', [AcademicManagementController::class, 'prepareNextYear'])->whereNumber('id')->middleware('permission:academics.create');
     Route::get('/academic-terms', [AcademicManagementController::class, 'terms'])->middleware('permission:academics.view');
     Route::post('/academic-terms', [AcademicManagementController::class, 'storeTerm'])->middleware('permission:academics.create');
     Route::patch('/academic-terms/{id}', [AcademicManagementController::class, 'updateTerm'])->whereNumber('id')->middleware('permission:academics.update');
@@ -239,6 +243,7 @@ Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->gr
     Route::post('/admissions/applications/{id}/enroll', [AdmissionManagementController::class, 'enrollApplication'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
     Route::post('/admissions/applications/{id}/cancel', [AdmissionManagementController::class, 'cancelApplication'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
     Route::post('/admissions/applications/{id}/fees', [AdmissionManagementController::class, 'collectFee'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
+    Route::post('/admissions/applications/{id}/payment-arrangement', [AdmissionManagementController::class, 'approvePaymentArrangement'])->whereNumber('id')->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
     Route::post('/admissions/applications/{id}/documents', [AdmissionManagementController::class, 'uploadDocuments'])->whereNumber('id')->middleware(['permission:admissions.create', 'subscription.feature:admissions']);
     Route::get('/admissions/applications/{id}/documents/{document}', [AdmissionManagementController::class, 'downloadDocument'])->whereNumber(['id', 'document'])->middleware(['permission:admissions.view', 'subscription.feature:admissions']);
     Route::post('/admissions/applications/{id}/documents/{document}/review', [AdmissionManagementController::class, 'reviewDocument'])->whereNumber(['id', 'document'])->middleware(['permission:admissions.approve', 'subscription.feature:admissions']);
@@ -266,6 +271,7 @@ Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'te
     Route::post('/attendance/sessions/{id}/lock', [AttendanceManagementController::class, 'lockSession'])->whereNumber('id')->middleware(['permission:attendance.approve', 'subscription.feature:attendance']);
     Route::get('/attendance/reports/monthly', [AttendanceManagementController::class, 'monthlyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
     Route::get('/attendance/reports/daily', [AttendanceManagementController::class, 'dailyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
+    Route::get('/attendance/dashboard', [AttendanceManagementController::class, 'dailyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
     Route::get('/attendance/reports/yearly', [AttendanceManagementController::class, 'yearlyReport'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
     Route::get('/attendance/policy', [AttendanceManagementController::class, 'policy'])->middleware(['permission:attendance.view', 'subscription.feature:attendance']);
     Route::put('/attendance/policy', [AttendanceManagementController::class, 'updatePolicy'])->middleware(['permission:settings.update', 'subscription.feature:attendance']);

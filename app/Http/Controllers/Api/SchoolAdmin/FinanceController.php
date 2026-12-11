@@ -8,6 +8,7 @@ use App\Http\Resources\FeeInvoiceResource;
 use App\Models\FeeInvoice;
 use App\Models\Payment;
 use App\Models\School;
+use App\Services\GuardianService;
 use App\Services\PaymentManagementService;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
@@ -18,9 +19,12 @@ use Illuminate\Support\Carbon;
 
 class FinanceController extends ApiController
 {
-    public function index(Request $request, School $school)
+    public function index(Request $request, School $school, GuardianService $guardians)
     {
         $query = $school->feeInvoices()->with('student:id,admission_number,first_name,last_name');
+        if ($request->user()?->role === 'parent') {
+            $query->whereIn('student_id', $guardians->accessibleStudents($school, $request->user())->select('students.id'));
+        }
         foreach (['branch_id', 'academic_year_id', 'student_id', 'status'] as $filter) {
             if ($request->filled($filter)) {
                 $query->where($filter, $request->input($filter));
@@ -67,9 +71,12 @@ class FinanceController extends ApiController
         return (new FeeInvoiceResource($invoice->load('student:id,admission_number,first_name,last_name')))->response()->setStatusCode(201);
     }
 
-    public function show(School $school, int $invoice): FeeInvoiceResource
+    public function show(Request $request, School $school, int $invoice, GuardianService $guardians): FeeInvoiceResource
     {
-        return new FeeInvoiceResource($this->invoice($school, $invoice)->load('student:id,admission_number,first_name,last_name', 'transactions'));
+        $record = $this->invoice($school, $invoice);
+        $this->authorizeParentInvoice($request, $school, $record, $guardians);
+
+        return new FeeInvoiceResource($record->load('student:id,admission_number,first_name,last_name', 'transactions'));
     }
 
     public function update(FeeInvoiceRequest $request, School $school, int $invoice, AuditService $audit): FeeInvoiceResource
@@ -118,6 +125,16 @@ class FinanceController extends ApiController
     private function invoice(School $school, int $invoice): FeeInvoice
     {
         return $school->feeInvoices()->findOrFail($invoice);
+    }
+
+    private function authorizeParentInvoice(Request $request, School $school, FeeInvoice $invoice, GuardianService $guardians): void
+    {
+        if ($request->user()?->role !== 'parent') {
+            return;
+        }
+
+        $student = $school->students()->findOrFail($invoice->student_id);
+        abort_unless($guardians->canAccess($request->user(), $student), 404, 'Fee invoice not found.');
     }
 
     private function normalizeStatus(string $status): string

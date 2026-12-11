@@ -18,7 +18,9 @@ use App\Models\WorkspaceRecord;
 use App\Services\PermissionService;
 use App\Services\RoleService;
 use App\Services\SchoolAdmin\AuditService;
+use App\Services\SchoolAdmin\SchoolConfigurationService;
 use App\Services\SchoolAdmin\SettingsService;
+use App\Services\SubscriptionService;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
@@ -171,7 +173,7 @@ class OperationsController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', Rule::in(['teacher', 'principal', 'accountant', 'hr'])],
+            'role' => ['required', Rule::in(['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager'])],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $school->getKey())],
             'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
             'return_to' => ['nullable', Rule::in(['settings', 'hr'])],
@@ -198,11 +200,13 @@ class OperationsController extends Controller
         return redirect()->route('school-admin.operations.screen', $destination)->with('status', 'User account created. Share the login details securely.');
     }
 
-    public function storeBranch(Request $request, AuditService $audit): RedirectResponse
+    public function storeBranch(Request $request, AuditService $audit, SubscriptionService $subscriptions): RedirectResponse
     {
         $this->authorizeUserManagement($request, 'settings.update');
         $school = $this->workspace->current();
         abort_unless($school->exists, 403, 'Select an active school workspace before creating a branch.');
+        $tenant = Tenant::query()->findOrFail($school->tenant_id);
+        $subscriptions->assertWithinLimit($tenant, 'branches', Branch::query()->whereIn('school_id', $tenant->schools()->pluck('id'))->count());
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'code' => ['required', 'string', 'max:30', 'alpha_dash', Rule::unique('branches', 'code')->where('school_id', $school->getKey())],
@@ -434,7 +438,7 @@ class OperationsController extends Controller
         return $settings;
     }
 
-    public function updateSchoolSettings(Request $request, string $screen, SettingsService $settings, AuditService $audit): RedirectResponse
+    public function updateSchoolSettings(Request $request, string $screen, SettingsService $settings, SchoolConfigurationService $configuration, AuditService $audit): RedirectResponse
     {
         $this->authorizeUserManagement($request, 'settings.update');
         $school = $this->workspace->current();
@@ -442,11 +446,23 @@ class OperationsController extends Controller
             'general' => ['timezone' => ['required', 'timezone'], 'language' => ['required', Rule::in(['en', 'si', 'ta'])], 'currency' => ['required', 'string', 'size:3']],
             'notifications' => ['email' => ['sometimes', 'boolean'], 'sms' => ['sometimes', 'boolean'], 'push' => ['sometimes', 'boolean'], 'whatsapp' => ['sometimes', 'boolean']],
             'security' => ['mfa_required' => ['sometimes', 'boolean'], 'session_timeout' => ['required', 'integer', 'min:15', 'max:1440']],
-            'academic' => ['grading' => ['required', 'string', 'max:50'], 'promotion' => ['required', 'string', 'max:50']],
+            'academic' => [
+                'grading' => ['required', Rule::in(['marks', 'grades', 'percentage', 'letter', 'gpa'])],
+                'promotion' => ['required', 'string', 'max:50'],
+                'curriculum' => ['required', Rule::in(SchoolConfigurationService::CURRICULUMS)],
+                'working_days' => ['required', 'array', 'min:1', 'distinct'],
+                'working_days.*' => ['integer', 'between:1,7'],
+                'school_start_time' => ['required', 'date_format:H:i'],
+                'school_end_time' => ['required', 'date_format:H:i', 'after:school_start_time'],
+            ],
             default => abort(404),
         };
         $data = $request->validate($rules);
-        $settings->update($school, collect($data)->map(fn ($value, $key): array => ['key' => $screen.'.'.$key, 'value' => $value])->values()->all());
+        if ($screen === 'academic') {
+            $configuration->update($school, ['academic' => $data]);
+        } else {
+            $settings->update($school, collect($data)->map(fn ($value, $key): array => ['key' => $screen.'.'.$key, 'value' => $value])->values()->all());
+        }
         $audit->record($school, 'settings.updated', $school::class, $school->getKey(), ['screen' => $screen, 'keys' => array_keys($data)]);
 
         return back()->with('status', ucfirst($screen).' settings updated successfully.');
@@ -551,6 +567,11 @@ class OperationsController extends Controller
             'departments' => $departments,
             'branding' => $branding,
             'schoolSettings' => $schoolSettings,
+            'curriculumOptions' => SchoolConfigurationService::CURRICULUMS,
+            'workingDayOptions' => [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'],
+            'configuredWorkingDays' => $schoolSettings['academic.working_days'] ?? [1, 2, 3, 4, 5],
+            'schoolStartTime' => $schoolSettings['academic.school_start_time'] ?? '',
+            'schoolEndTime' => $schoolSettings['academic.school_end_time'] ?? '',
             'canManageRoles' => $canManageRoles,
             'canAssignRoles' => $canAssignRoles,
             'genericCrud' => $this->usesGenericRecords($module, $screen),
@@ -622,7 +643,7 @@ class OperationsController extends Controller
                     'updated' => optional($enquiry->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst(str_replace('_', ' ', $enquiry->status)),
                 ])->all(),
-                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->with('department:id,name')->latest()->limit(100)->get()->map(fn (User $user): array => [
+                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->with('department:id,name')->latest()->limit(100)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
                     'name' => $user->name,
                     'detail' => $user->email,
@@ -633,7 +654,7 @@ class OperationsController extends Controller
                         && ! auth()->user()->is($user)
                         && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
                 ])->all(),
-                $module === 'hr' && $screen === 'departments' => $school->departments()->withCount(['users' => fn ($query) => $query->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])])->orderBy('name')->limit(100)->get()->map(fn (Department $department): array => [
+                $module === 'hr' && $screen === 'departments' => $school->departments()->withCount(['users' => fn ($query) => $query->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])])->orderBy('name')->limit(100)->get()->map(fn (Department $department): array => [
                     'id' => $department->id,
                     'name' => $department->name,
                     'detail' => $department->code,
@@ -642,7 +663,7 @@ class OperationsController extends Controller
                     'status' => $department->is_active ? 'Active' : 'Inactive',
                     'description' => $department->description,
                 ])->all(),
-                $module === 'settings' && $screen === 'users' => $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->orderBy('name')->limit(200)->get()->map(fn (User $user): array => [
+                $module === 'settings' && $screen === 'users' => $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->orderBy('name')->limit(200)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
                     'name' => $user->name,
                     'detail' => $user->email,
@@ -818,7 +839,7 @@ class OperationsController extends Controller
     private function authorizeUserManagement(Request $request, string $permission): void
     {
         abort_unless($request->user(), 401);
-        abort_unless(in_array($request->user()->role, ['school_admin', 'super_admin'], true), 403);
+        abort_unless(in_array($request->user()->role, ['school_admin', 'school_owner', 'super_admin'], true), 403);
         abort_unless(app(PermissionService::class)->allows($request->user(), $permission), 403, 'Permission denied.');
     }
 }

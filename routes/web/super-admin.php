@@ -63,6 +63,7 @@ Route::middleware(['auth', 'role:super_admin'])->group(function (): void {
     Route::post('/super-admin/branches', [SuperAdminController::class, 'storeBranch'])->name('super-admin.branches.store');
     Route::patch('/super-admin/branches/{id}', [SuperAdminController::class, 'updateBranch'])->whereNumber('id')->name('super-admin.branches.update');
     Route::delete('/super-admin/branches/{id}', [SuperAdminController::class, 'destroyBranch'])->whereNumber('id')->name('super-admin.branches.destroy');
+    Route::post('/super-admin/users', [SuperAdminController::class, 'storeUser'])->name('super-admin.users.store');
     Route::patch('/super-admin/users/{id}/status', [SuperAdminController::class, 'updateUserStatus'])->whereNumber('id')->name('super-admin.users.status');
     Route::post('/super-admin/subscriptions/{id}/cancel', [SuperAdminController::class, 'cancelSubscription'])->whereNumber('id')->name('super-admin.subscriptions.cancel');
     Route::post('/super-admin/coupons', [SuperAdminController::class, 'storeCoupon'])->name('super-admin.coupons.store');

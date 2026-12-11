@@ -42,6 +42,9 @@ class SubmissionService
             if ($existing?->evaluation?->status === 'published') {
                 throw ValidationException::withMessages(['submission' => 'Published feedback cannot be replaced.']);
             }
+            if ($existing?->evaluation) {
+                $existing->evaluation->delete();
+            }
 
             $now = CarbonImmutable::now();
             $isLate = $now->greaterThan($lockedAssignment->due_at);

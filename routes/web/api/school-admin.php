@@ -32,6 +32,7 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
         ->middlewareFor('update', 'permission:admissions.approve')
         ->middleware('subscription.feature:admissions');
     Route::post('admission-applications/{application}/decision', [ApiAdmissionController::class, 'decide'])->middleware(['permission:admissions.approve', 'subscription.feature:admissions'])->name('api.admission-applications.decision');
+    Route::post('admission-applications/{application}/payment-arrangement', [ApiAdmissionController::class, 'approvePaymentArrangement'])->middleware(['permission:admissions.approve', 'subscription.feature:admissions'])->name('api.admission-applications.payment-arrangement');
     Route::apiResource('admission-enquiries', ApiAdmissionEnquiryController::class)
         ->parameters(['admission-enquiries' => 'enquiry'])
         ->names('api.admission-enquiries')
@@ -112,10 +113,10 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
     Route::put('fee-invoices/{invoice}', [ApiFinanceController::class, 'update'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.update');
     Route::post('fee-invoices/{invoice}/payments', [ApiFinanceController::class, 'payment'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.payment');
     Route::get('payments', [ApiPaymentController::class, 'index'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.payments.index');
-    Route::post('payments', [ApiPaymentController::class, 'initiate'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.payments.store');
-    Route::post('payments/initiate', [ApiPaymentController::class, 'initiate'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.payments.initiate');
+    Route::post('payments', [ApiPaymentController::class, 'initiate'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.payments.store');
+    Route::post('payments/initiate', [ApiPaymentController::class, 'initiate'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.payments.initiate');
     Route::post('payments/offline', [ApiPaymentController::class, 'storeOffline'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.payments.offline');
-    Route::post('payments/verify', [ApiPaymentController::class, 'verify'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.payments.verify');
+    Route::post('payments/verify', [ApiPaymentController::class, 'verify'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.payments.verify');
     Route::get('payments/reconciliation', [ApiPaymentController::class, 'reconciliation'])->middleware(['permission:fees.view', 'subscription.feature:finance'])->name('api.payments.reconciliation');
     Route::post('payments/reconciliation', [ApiPaymentController::class, 'storeReconciliation'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->name('api.payments.reconciliation.store');
     Route::post('payments/reconciliation/{reconciliation}/match', [ApiPaymentController::class, 'matchReconciliation'])->middleware(['permission:fees.collect', 'subscription.feature:finance'])->whereNumber('reconciliation')->name('api.payments.reconciliation.match');

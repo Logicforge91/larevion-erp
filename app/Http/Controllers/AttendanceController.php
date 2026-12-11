@@ -45,8 +45,7 @@ class AttendanceController extends Controller
         $date = $this->requestedDate();
         $period = request()->string('period')->trim()->value() ?: 'full-day';
         $subjectId = request()->integer('subject_id') ?: null;
-        $branchId = request()->integer('branch_id') ?: null;
-        abort_if($branchId && ! $school->branches()->whereKey($branchId)->exists(), 404);
+        $branchId = $this->workspace->selectedBranchId($school);
 
         $allStudents = $school->exists
             ? $school->students()
@@ -221,7 +220,7 @@ class AttendanceController extends Controller
 
         $records = StudentAttendance::query()
             ->where('school_id', $school->id)
-            ->whereHas('session', fn ($query) => $query->whereDate('session_date', $date->toDateString())->where('session_type', 'student'))
+            ->whereHas('session', fn ($query) => $query->whereDate('session_date', $date->toDateString())->where('session_type', 'student')->whereIn('workflow_status', ['submitted', 'approved']))
             ->with(['student:id,first_name,last_name,class_name,section', 'session:id,workflow_status'])
             ->get();
 
@@ -256,7 +255,7 @@ class AttendanceController extends Controller
 
         return StudentAttendance::query()
             ->where('school_id', $school->id)
-            ->whereHas('session', fn ($query) => $query->whereBetween('session_date', [$date->startOfMonth()->toDateString(), $date->endOfMonth()->toDateString()])->where('session_type', 'student'))
+            ->whereHas('session', fn ($query) => $query->whereBetween('session_date', [$date->startOfMonth()->toDateString(), $date->endOfMonth()->toDateString()])->where('session_type', 'student')->whereIn('workflow_status', ['submitted', 'approved']))
             ->with('session:id,session_date')
             ->get()
             ->groupBy(fn (StudentAttendance $record): string => $record->session->session_date->toDateString())
@@ -279,7 +278,7 @@ class AttendanceController extends Controller
             return [];
         }
 
-        $records = StudentAttendance::query()->where('school_id', $school->id)->whereHas('session', fn ($query) => $query->where('session_type', 'student'))->get(['status']);
+        $records = StudentAttendance::query()->where('school_id', $school->id)->whereHas('session', fn ($query) => $query->where('session_type', 'student')->whereIn('workflow_status', ['submitted', 'approved']))->get(['status']);
         $total = $records->count();
         $present = $records->filter(fn (StudentAttendance $record): bool => in_array($this->normalizedStatus($record->status), ['PRESENT', 'LATE'], true))->count();
 

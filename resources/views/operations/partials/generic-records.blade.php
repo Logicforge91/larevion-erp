@@ -6,7 +6,7 @@
             <p>Save a school-scoped record here. It will be available to permitted staff across this workspace.</p>
         </div>
     </div>
-    <form class="operations-form" method="POST" action="{{ route('school-admin.workspace.records.store', ['module' => $module, 'screen' => $screen]) }}">
+    <form class="operations-form" method="POST" action="{{ route('school-admin.workspace.records.store', ['module' => $module, 'screen' => $screen]) }}" data-operations-form data-unsaved-form>
         @csrf
         <div class="operations-field-grid">
             <label class="operations-field"><span>Name or title</span><input name="name" value="{{ old('name') }}" maxlength="180" required></label>

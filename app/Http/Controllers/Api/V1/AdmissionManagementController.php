@@ -199,6 +199,24 @@ class AdmissionManagementController extends Controller
         return new AdmissionApplicationResource($admissions->collectFee($this->school($request, $context), (int) $id, $request->user(), (float) $data['amount'], $data['payment_method'], $data['reference'] ?? null));
     }
 
+    public function approvePaymentArrangement(Request $request, string $id, TenantContext $context, AdmissionManagementService $admissions): AdmissionApplicationResource
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
+            'due_date' => ['required', 'date', 'after_or_equal:today'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        return new AdmissionApplicationResource($admissions->approvePaymentArrangement(
+            $this->school($request, $context),
+            (int) $id,
+            $request->user(),
+            (float) $data['amount'],
+            $data['due_date'],
+            $data['notes'] ?? null,
+        ));
+    }
+
     public function reviewDocument(Request $request, string $id, string $document, TenantContext $context, AdmissionManagementService $admissions): JsonResponse
     {
         $data = $request->validate(['verified' => ['required', 'boolean'], 'note' => ['nullable', 'string', 'max:1000']]);

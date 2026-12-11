@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AcademicClass;
 use App\Models\AcademicHoliday;
 use App\Models\AcademicSection;
+use App\Models\AcademicTerm;
 use App\Models\AcademicYear;
 use App\Models\School;
 use App\Models\Subject;
@@ -132,6 +133,56 @@ class SchoolAdminAcademicSetupTest extends TestCase
             'starts_on' => '2027-01-01',
             'ends_on' => '2027-12-31',
         ])->assertForbidden();
+    }
+
+    public function test_school_admin_can_prepare_the_next_year_from_a_closed_year(): void
+    {
+        ['school' => $school, 'user' => $admin] = $this->createSchoolAdmin();
+        $year = AcademicYear::query()->create([
+            'school_id' => $school->id,
+            'name' => '2026 Academic Year',
+            'starts_on' => '2026-01-01',
+            'ends_on' => '2026-12-31',
+            'is_current' => true,
+            'status' => 'closed',
+            'closed_at' => now(),
+        ]);
+        $class = AcademicClass::query()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $year->id,
+            'name' => 'Grade 8',
+            'code' => 'G8',
+            'capacity' => 40,
+            'is_active' => true,
+        ]);
+        AcademicSection::query()->create([
+            'school_id' => $school->id,
+            'academic_class_id' => $class->id,
+            'name' => 'A',
+            'capacity' => 40,
+        ]);
+        AcademicTerm::query()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $year->id,
+            'name' => 'Term 1',
+            'starts_on' => '2026-01-01',
+            'ends_on' => '2026-06-30',
+            'status' => 'completed',
+        ]);
+
+        $response = $this->actingAs($admin)->postJson('/api/v1/academic-years/'.$year->id.'/prepare-next', [
+            'name' => '2027 Academic Year',
+            'starts_on' => '2027-01-01',
+            'ends_on' => '2027-12-31',
+        ]);
+
+        $response->assertCreated()->assertJsonPath('data.name', '2027 Academic Year');
+        $nextYear = AcademicYear::withoutGlobalScopes()->where('school_id', $school->id)->where('name', '2027 Academic Year')->firstOrFail();
+        $nextClass = AcademicClass::withoutGlobalScopes()->where('academic_year_id', $nextYear->id)->where('code', 'G8')->firstOrFail();
+        $this->assertDatabaseHas('academic_sections', ['academic_class_id' => $nextClass->id, 'name' => 'A']);
+        $this->assertDatabaseHas('academic_terms', ['academic_year_id' => $nextYear->id, 'name' => 'Term 1', 'starts_on' => '2027-01-01', 'ends_on' => '2027-06-30', 'status' => 'planned']);
+        $this->assertTrue($nextYear->is_current);
+        $this->assertFalse($year->refresh()->is_current);
     }
 
     /**

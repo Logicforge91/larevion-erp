@@ -16,13 +16,15 @@
         $selectedModule = $selectedModule ?? ($selectedModuleKey ? ($modules[$selectedModuleKey] ?? null) : null);
         $isVendorModule = $selectedModuleKey === 'vendor';
         $selectedRole = $selectedModule['role'] ?? null;
-        $canRegisterWithoutInvitation = in_array($selectedRole, ['student', 'parent'], true);
+        $schoolScopedRoles = ['school_admin', 'school_owner', 'principal', 'teacher', 'student', 'parent', 'accountant', 'hr', 'librarian', 'transport_manager'];
+        $requiresSchoolIdentification = $isLogin && in_array($selectedRole, $schoolScopedRoles, true);
+        $requiresSchoolRegistration = ! $isLogin && in_array($selectedRole, $schoolScopedRoles, true);
         $demoCredentials = $isLogin && $selectedModule && app()->environment(['local', 'testing'])
             ? config('portals.demo_credentials.'.$selectedModuleKey)
             : null;
         $intended = request()->query('intended');
         $dedicatedLoginRoute = $selectedModule['login_route'] ?? null;
-        $loginAction = $isLogin && $selectedModuleKey && $dedicatedLoginRoute
+        $loginAction = $isLogin && $module && $dedicatedLoginRoute
             ? route($dedicatedLoginRoute.'.store', $intended ? ['intended' => $intended] : [], false)
             : route('login.store', $intended ? ['intended' => $intended] : [], false);
         $dedicatedRegisterRoute = $selectedModule['register_route'] ?? null;
@@ -81,23 +83,39 @@
                 <div class="account-auth-context"><span>Workspace</span><span><strong>{{ $selectedModule['label'] ?? 'Workspace' }}</strong></span></div>
             @endif
 
-            <form id="auth-form" class="account-auth-form" method="POST" action="{{ $isLogin ? $loginAction : $registerAction }}" data-auth-form data-vendor-registration="{{ $isVendorModule ? 'true' : 'false' }}" data-registration-role="{{ $selectedRole ?? '' }}">
+            <form id="auth-form" class="account-auth-form" method="POST" action="{{ $isLogin ? $loginAction : $registerAction }}" data-auth-form data-vendor-registration="{{ $isVendorModule ? 'true' : 'false' }}">
                 @csrf
-                <input type="hidden" name="module" value="{{ $selectedModuleKey ?? ($isLogin ? 'auto' : '') }}">
                 @if ($isLogin)
+                    @if (! $module)
+                        <label class="account-auth-role-picker">Sign in as
+                            <select name="module" data-auth-role-select required>
+                                <option value="auto" @selected(($selectedModuleKey ?? 'auto') === 'auto')>Auto-detect my workspace</option>
+                                @foreach ($modules as $moduleKey => $moduleOption)
+                                    <option value="{{ $moduleKey }}" data-requires-school="{{ in_array($moduleOption['role'] ?? null, $schoolScopedRoles, true) ? 'true' : 'false' }}" @selected($selectedModuleKey === $moduleKey)>{{ $moduleOption['label'] }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                    @else
+                        <input type="hidden" name="module" value="{{ $selectedModuleKey }}">
+                        <div class="account-auth-context"><span>Role</span><span><strong>{{ $selectedModule['label'] ?? 'Workspace' }}</strong></span></div>
+                    @endif
                     @if ($demoCredentials)
                         <div class="account-auth-demo" role="note"><strong>Demo credentials</strong><span>Email: <code>{{ $demoCredentials['email'] }}</code></span><span>Password: <code>{{ $demoCredentials['password'] }}</code></span></div>
                     @endif
+                    <label class="account-auth-school-field" data-school-field>School workspace <span data-school-required-label>{{ $requiresSchoolIdentification ? '(required)' : '(optional)' }}</span><input type="text" name="school_slug" value="{{ old('school_slug') }}" placeholder="e.g. greenwood-academy" autocomplete="organization" data-school-input @if ($requiresSchoolIdentification) required @endif><small class="account-auth-field-hint" data-school-hint>Use the school workspace slug supplied by your school administrator.</small>@error('school_slug')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                     <label>Email address or username<input type="text" name="login" value="{{ old('login', $demoCredentials['email'] ?? '') }}" required autocomplete="username" autofocus>@error('login')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                     <label>Password<input type="password" name="password" value="{{ $demoCredentials['password'] ?? '' }}" required autocomplete="current-password">@error('password')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                     <label><span><input type="checkbox" name="remember" value="1"> Keep me signed in</span><a class="account-auth-link" href="{{ route('password.request', [], false) }}">Forgot password?</a></label>
                 @else
+                    <input type="hidden" name="module" value="{{ $selectedModuleKey ?? '' }}">
+                    @if ($requiresSchoolRegistration)
+                        <label>School workspace <span>(required)</span><input type="text" name="school_slug" value="{{ old('school_slug') }}" placeholder="e.g. greenwood-academy" autocomplete="organization" required>@error('school_slug')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
+                    @endif
                     <div class="account-auth-vendor-fields" data-vendor-fields @if (! $isVendorModule) hidden @endif>
                         <label>Business name<input type="text" name="business_name" value="{{ old('business_name') }}" autocomplete="organization" @disabled(! $isVendorModule)>@error('business_name')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                         <label>Phone (optional)<input type="tel" name="phone" value="{{ old('phone') }}" autocomplete="tel" @disabled(! $isVendorModule)>@error('phone')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                     </div>
-                    <label>Email address <span>{{ $isVendorModule || ! $selectedModule ? 'required' : ($canRegisterWithoutInvitation ? '(required without an invitation)' : '(required only without an invitation)') }}</span><input type="email" name="email" value="{{ old('email') }}" autocomplete="email">@error('email')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
-                    <label data-invitation-field @if ($isVendorModule) hidden @endif>Invitation token <span>{{ $canRegisterWithoutInvitation ? '(optional)' : '(required)' }}</span><input type="text" name="invitation_token" value="{{ old('invitation_token') }}" autocomplete="one-time-code">@error('invitation_token')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
+                    <label>Email address <span>(required)</span><input type="email" name="email" value="{{ old('email') }}" required autocomplete="email">@error('email')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                     <label>Your name<input type="text" name="name" value="{{ old('name') }}" required autocomplete="name">@error('name')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                     <label>Password<input type="password" name="password" required autocomplete="new-password">@error('password')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                     <label>Confirm password<input type="password" name="password_confirmation" required autocomplete="new-password"></label>
@@ -106,9 +124,7 @@
                 <button class="ui-button ui-button--primary" type="submit">{{ $isLogin ? 'Sign in' : 'Create account' }}</button>
             </form>
 
-            @if (! $isLogin || $selectedModuleKey === 'vendor' || $canRegisterWithoutInvitation)
-                <div class="account-auth-meta"><a class="account-auth-link" href="{{ $isLogin ? $registerUrl : $loginUrl }}">{{ $isLogin ? 'Create an account' : 'Already registered? Sign in' }}</a></div>
-            @endif
+            <div class="account-auth-meta"><a class="account-auth-link" href="{{ $isLogin ? $registerUrl : $loginUrl }}">{{ $isLogin ? 'Create an account' : 'Already registered? Sign in' }}</a></div>
         @endif
     </main>
     </div>
@@ -117,14 +133,35 @@
         (() => {
             const form = document.querySelector('[data-auth-form]');
             const vendorFields = document.querySelector('[data-vendor-fields]');
-            const invitationField = document.querySelector('[data-invitation-field]');
             const termsField = document.querySelector('[data-terms-field]');
+            const roleSelect = document.querySelector('[data-auth-role-select]');
+            const schoolInput = document.querySelector('[data-school-input]');
+            const schoolRequiredLabel = document.querySelector('[data-school-required-label]');
+            const schoolHint = document.querySelector('[data-school-hint]');
             const isVendor = form?.dataset.vendorRegistration === 'true';
+            const syncSchoolRequirement = () => {
+                if (!schoolInput) {
+                    return;
+                }
+
+                const selectedOption = roleSelect?.selectedOptions[0];
+                const requiresSchool = selectedOption?.dataset.requiresSchool === 'true' || @json($requiresSchoolIdentification);
+                schoolInput.required = requiresSchool;
+                if (schoolRequiredLabel) {
+                    schoolRequiredLabel.textContent = requiresSchool ? '(required)' : '(optional)';
+                }
+                if (schoolHint) {
+                    schoolHint.textContent = requiresSchool
+                        ? 'Use the school workspace slug supplied by your school administrator.'
+                        : 'Platform and vendor accounts can leave this blank.';
+                }
+            };
+            roleSelect?.addEventListener('change', syncSchoolRequirement);
+            syncSchoolRequirement();
             if (vendorFields) {
                 vendorFields.hidden = !isVendor;
                 vendorFields.querySelectorAll('input').forEach((input) => { input.disabled = !isVendor; input.required = isVendor && input.name === 'business_name'; });
             }
-            if (invitationField) invitationField.hidden = isVendor;
             if (termsField) {
                 termsField.hidden = !isVendor;
                 const terms = termsField.querySelector('input');
