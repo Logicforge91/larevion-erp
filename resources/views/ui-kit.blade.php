@@ -12,7 +12,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0F172A">
-        <title>Larevion ERP — UI kit</title>
+        <title>{{ config('app.name', 'Larevion') }} — UI kit</title>
 
         <script>
             (() => {
@@ -26,10 +26,8 @@
             })();
         </script>
 
-        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-            @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/js/app.js'])
-        @else
-            <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}</style>
+        @if ($hasViteAssets)
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
     </head>
     <body class="ui-kit-page">
@@ -52,9 +50,9 @@
 
         <div class="ui-kit-shell">
             <header class="ui-kit-header">
-                <a class="ui-kit-brand" href="{{ route('dashboard') }}" aria-label="Back to Larevion dashboard">
+                <a class="ui-kit-brand" href="{{ route('dashboard') }}" aria-label="Back to {{ config('app.name', 'Larevion') }} dashboard">
                     <span class="ui-kit-brand__mark"><svg class="ui-icon"><use href="#icon-grid"/></svg></span>
-                    <span>Larevion <em>ERP</em></span>
+                    <span>{{ config('app.name', 'Larevion') }} <em>School OS</em></span>
                 </a>
                 <div class="ui-kit-header__actions">
                     <x-ui.badge status="information">Design system</x-ui.badge>
@@ -178,7 +176,7 @@
 
                 <section class="ui-kit-section" id="navigation" aria-labelledby="navigation-title">
                     <div class="ui-kit-section__heading"><div><p class="ui-eyebrow">Navigation</p><h2 id="navigation-title">Breadcrumbs and timelines</h2></div><span>Hierarchical navigation, activity, orders and approval history</span></div>
-                    <div class="ui-card ui-navigation-card"><nav class="ui-breadcrumbs" aria-label="Breadcrumb"><a href="{{ route('schools.index') }}">Schools</a><span>/</span><a href="{{ route('school-admin.dashboard') }}">Northbridge Academy</a><span>/</span><strong>Staff</strong></nav><div class="ui-timeline"><div class="ui-timeline__item is-complete"><span class="ui-timeline__marker">✓</span><div><strong>Staff import approved</strong><p>Alex Silva approved 24 teacher records.</p><time>Today, 09:42</time></div></div><div class="ui-timeline__item is-active"><span class="ui-timeline__marker">2</span><div><strong>Accounts are being provisioned</strong><p>Invitations will be sent when the review is complete.</p><time>In progress</time></div></div><div class="ui-timeline__item"><span class="ui-timeline__marker">3</span><div><strong>Onboarding complete</strong><p>Teachers can access their portal and mobile app.</p><time>Next</time></div></div></div></div>
+                    <div class="ui-card ui-navigation-card"><nav class="ui-breadcrumbs" aria-label="Breadcrumb"><a href="{{ route('super-admin.schools') }}">Schools</a><span>/</span><a href="{{ route('school-admin.dashboard') }}">Northbridge Academy</a><span>/</span><strong>Staff</strong></nav><div class="ui-timeline"><div class="ui-timeline__item is-complete"><span class="ui-timeline__marker">✓</span><div><strong>Staff import approved</strong><p>Alex Silva approved 24 teacher records.</p><time>Today, 09:42</time></div></div><div class="ui-timeline__item is-active"><span class="ui-timeline__marker">2</span><div><strong>Accounts are being provisioned</strong><p>Invitations will be sent when the review is complete.</p><time>In progress</time></div></div><div class="ui-timeline__item"><span class="ui-timeline__marker">3</span><div><strong>Onboarding complete</strong><p>Teachers can access their portal and mobile app.</p><time>Next</time></div></div></div></div>
                 </section>
             </main>
         </div>

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Role;
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +63,7 @@ class RoleService
 
     public function assign(Tenant $tenant, User $user, array $roleIds, User $actor): void
     {
-        abort_unless($user->tenantMemberships()->where('tenant_id', $tenant->id)->where('status', 'active')->exists(), 404, 'User is not a member of this tenant.');
+        abort_unless($user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->where('status', 'active')->exists(), 404, 'User is not a member of this tenant.');
         $roles = Role::query()->whereIn('id', $roleIds)->where(fn ($query) => $query->where('tenant_id', $tenant->id)->orWhereNull('tenant_id'))->get();
         abort_unless($roles->count() === count(array_unique($roleIds)), 422, 'A role is unavailable in this tenant.');
         abort_if($actor->role !== 'super_admin' && $roles->contains(fn (Role $role): bool => $role->slug === 'super_admin'), 403, 'Only a platform administrator can assign the platform role.');

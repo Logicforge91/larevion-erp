@@ -13,7 +13,6 @@ use App\Models\AdmissionWaitingList;
 use App\Models\ApplicationDocument;
 use App\Models\School;
 use App\Models\SchoolSetting;
-use App\Models\Student;
 use App\Models\User;
 use App\Support\AdmissionFormConfiguration;
 use Illuminate\Http\UploadedFile;
@@ -27,6 +26,7 @@ class AdmissionManagementService
     public function __construct(
         private readonly AdmissionFormConfiguration $formConfiguration,
         private readonly TenantService $tenantService,
+        private readonly StudentEnrollmentService $enrollments,
     ) {}
 
     public function createApplication(School $school, array $attributes, User $actor): AdmissionApplication
@@ -124,7 +124,8 @@ class AdmissionManagementService
             abort_unless(in_array($application->status, ['submitted', 'under_review'], true), 409, 'Only submitted applications can be approved.');
             $this->assertRequiredDocumentsVerified($school, $application);
             $class = $this->lockClassForApplication($school, $application);
-            $isFull = $this->classIsFull($class);
+            $this->enrollments->assertSectionAvailable($class, data_get($application->form_data, 'section'));
+            $isFull = $this->classIsFull($school, $class, data_get($application->form_data, 'section'));
             $decision = $isFull ? 'waitlisted' : 'approved';
             $this->transition($application, $decision, $reviewer, $reason);
             $application->approvals()->create(['school_id' => $school->id, 'reviewed_by' => $reviewer->id, 'decision' => $decision, 'reason' => $reason, 'decided_at' => now()]);
@@ -162,7 +163,8 @@ class AdmissionManagementService
             abort_unless($application->student_id === null, 409, 'This application has already been converted into a student.');
             abort_unless($this->moneyCents($application->admission_fee_paid) - $this->moneyCents($application->admission_fee_refunded) >= $this->moneyCents($application->admission_fee_amount), 409, 'The admission fee must be paid before enrollment.');
             $class = $this->lockClassForApplication($school, $application);
-            if ($this->classIsFull($class)) {
+            $this->enrollments->assertSectionAvailable($class, data_get($application->form_data, 'section'));
+            if ($this->classIsFull($school, $class, data_get($application->form_data, 'section'))) {
                 $this->transition($application, 'waitlisted', $actor, 'Class capacity filled before enrollment.');
                 $this->createWaitingListEntry($school, $application);
 
@@ -234,7 +236,8 @@ class AdmissionManagementService
             $application = $school->admissionApplications()->lockForUpdate()->findOrFail($entry->admission_application_id);
             $class = $this->lockClassForApplication($school, $application);
             $this->assertRequiredDocumentsVerified($school, $application);
-            abort_unless(! $this->classIsFull($class), 409, 'The class has no open capacity.');
+            $this->enrollments->assertSectionAvailable($class, data_get($application->form_data, 'section'));
+            abort_unless(! $this->classIsFull($school, $class, data_get($application->form_data, 'section')), 409, 'The class has no open capacity.');
             $this->transition($application, 'approved', $actor, 'A place was offered from the waiting list.');
             $application->approvals()->create(['school_id' => $school->id, 'reviewed_by' => $actor->id, 'decision' => 'approved', 'reason' => 'Offered from waiting list.', 'decided_at' => now()]);
             $entry->update(['status' => 'offered', 'resolved_at' => now()]);
@@ -409,7 +412,7 @@ class AdmissionManagementService
                 'document_type' => $document['type'],
                 'disk' => 'local',
                 'path' => $path,
-                'original_name' => $file->getClientOriginalName(),
+                'original_name' => mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255),
                 'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
                 'size' => $file->getSize(),
                 'status' => 'pending',
@@ -448,18 +451,9 @@ class AdmissionManagementService
         return $class;
     }
 
-    private function classIsFull(AcademicClass $class): bool
+    private function classIsFull(School $school, AcademicClass $class, ?string $section = null): bool
     {
-        if ($class->capacity === 0) {
-            return false;
-        }
-
-        return Student::query()
-            ->where('school_id', $class->school_id)
-            ->where('academic_year_id', $class->academic_year_id)
-            ->where('class_name', $class->name)
-            ->where('status', 'active')
-            ->count() >= $class->capacity;
+        return $this->enrollments->isFull($school, $class, $section);
     }
 
     private function createWaitingListEntry(School $school, AdmissionApplication $application): AdmissionWaitingList

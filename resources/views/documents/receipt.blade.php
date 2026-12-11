@@ -1,5 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Receipt {{ $receipt->receipt_number }}</title><style>body{font:14px Arial,sans-serif;max-width:760px;margin:35px auto;padding:20px;color:#172554}.receipt{border:1px solid #cbd5e1;border-radius:12px;padding:28px}.row{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid #e2e8f0}.muted{color:#64748b}button{float:right;padding:9px 14px}@media print{button{display:none}.receipt{border:0}}</style></head>
-<body><button type="button" onclick="window.print()">Print receipt</button><main class="receipt"><h1>{{ $school->name }}</h1><p class="muted">Payment receipt</p><div class="row"><strong>Receipt number</strong><span>{{ $receipt->receipt_number }}</span></div><div class="row"><strong>Issued</strong><span>{{ $receipt->issued_at->format('d M Y H:i') }}</span></div><div class="row"><strong>Student</strong><span>{{ $receipt->payment?->student?->full_name ?? 'School account' }}</span></div><div class="row"><strong>Invoice</strong><span>{{ $receipt->invoice?->invoice_number ?? '—' }}</span></div><div class="row"><strong>Payment</strong><span>{{ $receipt->payment?->payment_number ?? '—' }}</span></div><div class="row"><strong>Amount</strong><span>{{ $receipt->currency }} {{ $receipt->amount() }}</span></div><p class="muted">This receipt confirms a recorded payment. Keep it for your records.</p></main></body>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Receipt {{ $receipt->receipt_number }}</title>
+    @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+        @vite(['resources/css/app.css'])
+    @endif
+</head>
+<body class="document-print document-print--receipt"><button type="button" onclick="window.print()">Print receipt</button><main class="receipt"><h1>{{ $school->name }}</h1><p class="muted">Payment receipt</p><div class="row"><strong>Receipt number</strong><span>{{ $receipt->receipt_number }}</span></div><div class="row"><strong>Issued</strong><span>{{ $receipt->issued_at->format('d M Y H:i') }}</span></div><div class="row"><strong>Student</strong><span>{{ $receipt->payment?->student?->full_name ?? 'School account' }}</span></div><div class="row"><strong>Invoice</strong><span>{{ $receipt->invoice?->invoice_number ?? '—' }}</span></div><div class="row"><strong>Payment</strong><span>{{ $receipt->payment?->payment_number ?? '—' }}</span></div><div class="row"><strong>Amount</strong><span>{{ $receipt->currency }} {{ $receipt->amount() }}</span></div><p class="muted">This receipt confirms a recorded payment. Keep it for your records.</p></main></body>
 </html>

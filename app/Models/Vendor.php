@@ -33,6 +33,11 @@ class Vendor extends Model
         return $this->hasMany(VendorProduct::class);
     }
 
+    public function documents(): HasMany
+    {
+        return $this->hasMany(VendorDocument::class);
+    }
+
     public function schoolAssignments(): HasMany
     {
         return $this->hasMany(VendorSchoolAssignment::class);
@@ -46,6 +51,21 @@ class Vendor extends Model
     public function orderItems(): HasMany
     {
         return $this->hasMany(VendorOrderItem::class);
+    }
+
+    public function vendorOrders(): HasMany
+    {
+        return $this->hasMany(VendorOrder::class);
+    }
+
+    public function commissions(): HasMany
+    {
+        return $this->hasMany(MarketplaceCommission::class);
+    }
+
+    public function settlements(): HasMany
+    {
+        return $this->hasMany(VendorSettlement::class);
     }
 
     public function inventoryAdjustments(): HasMany

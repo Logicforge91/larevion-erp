@@ -48,6 +48,11 @@ class School extends Model
         return $this->hasMany(User::class);
     }
 
+    public function departments(): HasMany
+    {
+        return $this->hasMany(Department::class);
+    }
+
     public function academicYears(): HasMany
     {
         return $this->hasMany(AcademicYear::class);
@@ -61,6 +66,11 @@ class School extends Model
     public function subjects(): HasMany
     {
         return $this->hasMany(Subject::class);
+    }
+
+    public function questionBanks(): HasMany
+    {
+        return $this->hasMany(QuestionBank::class);
     }
 
     public function students(): HasMany
@@ -263,6 +273,11 @@ class School extends Model
         return $this->hasMany(AuditLog::class);
     }
 
+    public function workspaceRecords(): HasMany
+    {
+        return $this->hasMany(WorkspaceRecord::class);
+    }
+
     public function periods(): HasMany
     {
         return $this->hasMany(Period::class);
@@ -331,5 +346,25 @@ class School extends Model
     public function assignmentSubmissions(): HasMany
     {
         return $this->hasMany(AssignmentSubmission::class);
+    }
+
+    public function teacherProfiles(): HasMany
+    {
+        return $this->hasMany(TeacherProfile::class);
+    }
+
+    public function lessonPlans(): HasMany
+    {
+        return $this->hasMany(LessonPlan::class);
+    }
+
+    public function studyMaterials(): HasMany
+    {
+        return $this->hasMany(StudyMaterial::class);
+    }
+
+    public function parentMeetings(): HasMany
+    {
+        return $this->hasMany(ParentMeeting::class);
     }
 }

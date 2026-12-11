@@ -1,3 +1,20 @@
+<script>
+    (() => {
+        const toast = (message) => {
+            const node = document.createElement('div');
+            node.className = 'marketplace-toast';
+            node.textContent = message;
+            document.body.appendChild(node);
+            window.setTimeout(() => node.remove(), 2600);
+        };
+        document.querySelectorAll('[data-marketplace-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.marketplaceToast)));
+
+        const body = document.body;
+        const sidebar = document.querySelector('#marketplaceSidebar');
+        const overlay = document.querySelector('#marketplaceOverlay');
+        const open = document.querySelector('#marketplaceOpen');
+        const close = document.querySelector('#marketplaceClose');
+        const setOpen = (value) => { sidebar?.classList.toggle('is-open', value); overlay?.classList.toggle('is-visible', value); open?.setAttribute('aria-expanded', String(value)); };
         open?.addEventListener('click', () => setOpen(true)); close?.addEventListener('click', () => setOpen(false)); overlay?.addEventListener('click', () => setOpen(false));
         document.querySelector('#marketplaceTheme')?.addEventListener('click', () => { const dark = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; localStorage.setItem('larevion-theme', dark ? 'dark' : 'light'); });
         const closeHeaderMenus = () => document.querySelectorAll('.header-menu.is-open').forEach((menu) => { menu.classList.remove('is-open'); menu.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); });

@@ -2,25 +2,20 @@
 
 namespace App\Support;
 
+use App\Models\User;
+use App\Services\PermissionService;
 use Throwable;
 
 class SchoolAdminNavigation
 {
-    private array $permissions = [
-        'dashboard.view', 'front-office.view', 'admission.view', 'students.view', 'academics.view',
-        'attendance.view', 'timetable.view', 'examinations.view', 'finance.view', 'hr.view',
-        'library.view', 'transport.view', 'hostel.view', 'inventory.view', 'lms.view',
-        'communication.view', 'health.view', 'events.view', 'certificates.view', 'id-cards.view',
-        'documents.view', 'documents.upload', 'documents.verify', 'documents.manage_templates', 'documents.export', 'certificates.generate',
-        'payroll.view', 'marketplace.view', 'reports.view', 'help-desk.view', 'settings.view',
-    ];
-
     private array $modules = [
         'core', 'front-office', 'admission', 'students', 'academics', 'attendance', 'timetable',
         'examinations', 'finance', 'hr', 'library', 'transport', 'hostel', 'inventory', 'lms',
         'communication', 'health', 'events', 'certificates', 'id-cards', 'payroll', 'marketplace',
         'reports', 'help-desk', 'settings',
     ];
+
+    public function __construct(private readonly PermissionService $permissions) {}
 
     public function groups(): array
     {
@@ -100,11 +95,11 @@ class SchoolAdminNavigation
                 $operationsItem('Complaints', 'front-office', 'complaints'), $operationsItem('Appointments', 'front-office', 'appointments'),
                 $operationsItem('Correspondence', 'front-office', 'correspondence'), $operationsItem('Pickup authorization', 'front-office', 'pickup-authorization'),
             ], route('school-admin.operations.index', ['module' => 'front-office'])),
-            $group('Admission', 'admission', 'report', 'admission.view', 'admission', [
-                $admissionItem('Enquiries', 'school-admin.admissions.screen', ['screen' => 'enquiries'], 'admission.view'),
-                $admissionItem('Applications', 'school-admin.admissions.screen', ['screen' => 'applications'], 'admission.view'),
-                $admissionItem('Registration', 'school-admin.admissions.create', [], 'admission.view'),
-                $admissionItem('Approvals', 'school-admin.admissions.screen', ['screen' => 'approvals'], 'admission.view'),
+            $group('Admission', 'admission', 'report', 'admissions.view', 'admission', [
+                $admissionItem('Enquiries', 'school-admin.admissions.screen', ['screen' => 'enquiries'], 'admissions.view'),
+                $admissionItem('Applications', 'school-admin.admissions.screen', ['screen' => 'applications'], 'admissions.view'),
+                $admissionItem('Registration', 'school-admin.admissions.create', [], 'admissions.view'),
+                $admissionItem('Approvals', 'school-admin.admissions.screen', ['screen' => 'approvals'], 'admissions.view'),
             ], route('school-admin.admissions.index')),
             $group('Students', 'students', 'student', 'students.view', 'students', [
                 $studentItem('Student List', 'school-admin.students.index', [], 'students.view'),
@@ -226,9 +221,9 @@ class SchoolAdminNavigation
             $group('Settings', 'settings', 'settings', 'settings.view', 'settings', [
                 $operationsItem('School Profile', 'settings', 'profile'), $operationsItem('Branding', 'settings', 'branding'),
                 $operationsItem('Branch management', 'settings', 'branches'), $operationsItem('Academic settings', 'settings', 'academic'),
-                $operationsItem('General settings', 'settings', 'general'), $operationsItem('Roles & permissions', 'settings', 'roles-permissions'),
-                $operationsItem('Permissions', 'settings', 'roles-permissions'),
-                $operationsItem('User management', 'settings', 'users'), $operationsItem('Payment settings', 'settings', 'payment'),
+                $operationsItem('General settings', 'settings', 'general'), $operationsItem('Roles & permissions', 'settings', 'roles-permissions', 'roles.view'),
+                $operationsItem('Permissions', 'settings', 'roles-permissions', 'roles.view'),
+                $operationsItem('User management', 'settings', 'users', 'users.invite'), $operationsItem('Payment settings', 'settings', 'payment'),
                 $operationsItem('Notification settings', 'settings', 'notifications'), $operationsItem('Document templates', 'settings', 'documents'),
                 $operationsItem('Custom fields', 'settings', 'custom-fields'), $operationsItem('Subscription', 'settings', 'subscription'),
                 $operationsItem('Security', 'settings', 'security'), $operationsItem('Data management', 'settings', 'data-management'), $operationsItem('Integrations', 'settings', 'integrations'),
@@ -239,9 +234,8 @@ class SchoolAdminNavigation
 
     public function visibleGroups(array $groups): array
     {
-        $permissions = $this->permissionsForRole(auth()->user()?->role);
         $enabledModules = $this->enabledModules();
-        $visible = fn (array $item): bool => in_array($item['permission'] ?? null, $permissions, true)
+        $visible = fn (array $item): bool => $this->canView($item['permission'] ?? null)
             && in_array($item['module'] ?? 'core', $this->modules, true)
             && ($enabledModules === null || in_array($item['module'] ?? 'core', $enabledModules, true));
 
@@ -259,23 +253,22 @@ class SchoolAdminNavigation
         }, $groups)));
     }
 
-    private function permissionsForRole(?string $role): array
+    private function canView(?string $permission): bool
     {
-        if (! $role || in_array($role, ['super_admin', 'school_admin'], true)) {
-            return $this->permissions;
+        $user = auth()->user();
+        if (! $user instanceof User || ! $permission) {
+            return false;
         }
 
-        return match ($role) {
-            'principal' => array_values(array_filter($this->permissions, fn (string $permission): bool => ! in_array($permission, ['hr.view', 'payroll.view', 'settings.view', 'marketplace.view'], true))),
-            'teacher' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'students.view', 'academics.view', 'attendance.view', 'timetable.view', 'examinations.view', 'lms.view', 'communication.view', 'library.view', 'events.view', 'reports.view'], true))),
-            'accountant' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'finance.view', 'reports.view', 'communication.view', 'settings.view', 'documents.view', 'documents.upload', 'documents.export', 'certificates.view', 'certificates.generate'], true))),
-            'hr' => array_values(array_filter($this->permissions, fn (string $permission): bool => in_array($permission, ['dashboard.view', 'hr.view', 'payroll.view', 'reports.view', 'communication.view', 'settings.view', 'documents.view', 'documents.upload', 'documents.verify', 'documents.export', 'certificates.view', 'certificates.generate'], true))),
-            default => ['dashboard.view'],
-        };
+        return $this->permissions->allowsAnyScope($user, $permission);
     }
 
     private function enabledModules(): ?array
     {
+        if (auth()->user()?->role === 'super_admin') {
+            return null;
+        }
+
         try {
             $school = auth()->user()?->school;
             if (! $school) {

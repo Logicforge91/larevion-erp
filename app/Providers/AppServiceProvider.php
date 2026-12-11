@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\TenantFeature;
@@ -12,13 +13,16 @@ use App\Notifications\StudentAbsenceNotification;
 use App\Policies\StudentPolicy;
 use App\Policies\TenantPolicy;
 use App\Support\TenantContext;
+use App\Support\TenantUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -37,6 +41,12 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        View::share('hasViteAssets', file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')));
+
+        Auth::provider('tenant_eloquent', function (Application $app, array $config): TenantUserProvider {
+            return new TenantUserProvider($app['hash'], $config['model'], $app->make(TenantContext::class));
+        });
+
         RateLimiter::for('login', function (Request $request): Limit {
             $login = $request->input('login', $request->input('email', ''));
             $module = $request->route('module', $request->input('module', 'auto'));
@@ -45,6 +55,12 @@ class AppServiceProvider extends ServiceProvider
             $key = hash('sha256', implode('|', [$module, $login, $request->ip()]));
 
             return Limit::perMinute(5)->by($key);
+        });
+
+        RateLimiter::for('public-enquiries', function (Request $request): Limit {
+            $slug = $request->route('slug', 'default');
+
+            return Limit::perMinute(5)->by(hash('sha256', $request->ip().'|'.$slug));
         });
 
         Queue::createPayloadUsing(fn (string $connection, ?string $queue, array $payload): array => [
@@ -90,7 +106,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer(['school-admin.partials.header', 'portal.partials.header'], function ($view): void {
             $user = auth()->user();
             $memberships = $user
-                ? $user->tenantMemberships()->where('status', 'active')->whereHas('tenant', fn ($query) => $query->where('status', 'active'))->with('tenant:id,name,slug,status')->get()
+                ? $user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->whereHas('tenant', fn ($query) => $query->where('status', 'active'))->with('tenant:id,name,slug,status')->get()
                 : collect();
             $view->with('tenantMemberships', $memberships);
             $view->with('selectedTenantId', session('tenant_id') ?? app(TenantContext::class)->id() ?? $user?->school?->tenant_id);

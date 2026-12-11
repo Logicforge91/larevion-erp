@@ -17,6 +17,7 @@
         let attendanceSessionId = null;
 
         const attendanceRequest = async (path, method = 'POST', payload = null) => {
+            const apiToken = document.querySelector('meta[name="api-token"]')?.content;
             const response = await fetch(path, {
                 method,
                 credentials: 'same-origin',
@@ -24,6 +25,7 @@
                     'Accept': 'application/json',
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                    ...(apiToken ? { 'Authorization': `Bearer ${apiToken}` } : {}),
                 },
                 body: payload ? JSON.stringify(payload) : undefined,
             });
@@ -44,13 +46,15 @@
             if (classSections.size > 1 && !section) throw new Error('Choose a section before saving attendance.');
             if (!visibleRows.length) throw new Error('There are no students in the selected class and section.');
 
-            const statusMap = { Present: 'PRESENT', Absent: 'ABSENT', Leave: 'ON_LEAVE', 'Not marked': 'NOT_MARKED' };
-            const period = document.querySelector('[data-attendance-period]')?.value || 'Full day';
+            const statusMap = { Present: 'PRESENT', Late: 'LATE', Absent: 'ABSENT', Leave: 'ON_LEAVE', 'Not marked': 'NOT_MARKED' };
+            const period = document.querySelector('[data-attendance-period]')?.value || 'full-day';
             const result = await attendanceRequest('/api/v1/attendance/students/bulk', 'POST', {
                 date: document.querySelector('[data-attendance-date]')?.value,
+                branch_id: Number(document.querySelector('#attendance-branch')?.value) || null,
                 class_name: className,
                 section,
                 period: period.toLowerCase().replaceAll(' ', '-'),
+                subject_id: Number(document.querySelector('[data-attendance-subject]')?.value) || null,
                 records: visibleRows.map((row) => ({
                     student_id: Number(row.dataset.studentId),
                     status: statusMap[row.dataset.status] || 'NOT_MARKED',
@@ -141,8 +145,11 @@
         const filterAttendanceStudents = () => {
             const selectedClass = classSelect?.value;
             const selectedSection = sectionSelect?.value;
+            const selectedBranch = document.querySelector('#attendance-branch')?.value;
             rows.forEach((row) => {
-                row.hidden = Boolean(selectedClass && row.dataset.className !== selectedClass) || Boolean(selectedSection && row.dataset.section !== selectedSection);
+                row.hidden = Boolean(selectedClass && row.dataset.className !== selectedClass)
+                    || Boolean(selectedSection && row.dataset.section !== selectedSection)
+                    || Boolean(selectedBranch && row.dataset.branchId !== selectedBranch);
             });
         };
         classSelect?.addEventListener('change', filterAttendanceStudents);
@@ -162,13 +169,16 @@
                 date: document.querySelector('[data-attendance-date]').value,
                 class_name: classSelect.value,
                 section: sectionSelect?.value || '',
-                period: (document.querySelector('[data-attendance-period]')?.value || 'Full day').toLowerCase().replaceAll(' ', '-'),
+                period: (document.querySelector('[data-attendance-period]')?.value || 'full-day').toLowerCase().replaceAll(' ', '-'),
+                subject_id: document.querySelector('[data-attendance-subject]')?.value || '',
+                branch_id: document.querySelector('#attendance-branch')?.value || '',
             });
             try {
-                const records = await attendanceRequest(`/api/v1/attendance/students?${parameters}`, 'GET');
+                const response = await attendanceRequest(`/api/v1/attendance/students?${parameters}`, 'GET');
+                const records = Array.isArray(response) ? response : (response?.data ?? []);
                 records.forEach((record) => {
                     const row = rows.find((item) => Number(item.dataset.studentId) === Number(record.student_id));
-                    const label = { PRESENT: 'Present', ABSENT: 'Absent', LATE: 'Present', ON_LEAVE: 'Leave', HALF_DAY: 'Present', NOT_MARKED: 'Not marked' }[record.status];
+                    const label = { PRESENT: 'Present', ABSENT: 'Absent', LATE: 'Late', ON_LEAVE: 'Leave', HALF_DAY: 'Present', NOT_MARKED: 'Not marked' }[record.status];
                     if (row && label) setStatus(row, label);
                     if (row && record.remarks) row.querySelector('[data-attendance-remark]').value = record.remarks;
                     if (record.session?.id) attendanceSessionId = record.session.id;
@@ -180,7 +190,45 @@
                 // The grid remains usable if a viewer cannot access saved attendance history.
             }
         };
+        const contextControls = [
+            document.querySelector('[data-attendance-date]'),
+            classSelect,
+            sectionSelect,
+            document.querySelector('[data-attendance-period]'),
+            document.querySelector('[data-attendance-subject]'),
+            document.querySelector('#attendance-branch'),
+        ].filter(Boolean);
+        contextControls.forEach((control) => control.addEventListener('change', () => {
+            const query = new URLSearchParams({
+                date: document.querySelector('[data-attendance-date]')?.value || '',
+                class_name: classSelect?.value || '',
+                section: sectionSelect?.value || '',
+                period: document.querySelector('[data-attendance-period]')?.value || 'full-day',
+                subject_id: document.querySelector('[data-attendance-subject]')?.value || '',
+                branch_id: document.querySelector('#attendance-branch')?.value || '',
+            });
+            window.location.assign(`${window.location.pathname}?${query}`);
+        }));
         loadAttendanceSession();
+
+        document.querySelectorAll('[data-attendance-action]').forEach((button) => button.addEventListener('click', async () => {
+            const action = button.dataset.attendanceAction;
+            const id = button.dataset.attendanceId;
+            const decision = button.dataset.attendanceDecision;
+            if (!action || !id || !decision) return;
+            button.disabled = true;
+            try {
+                const endpoint = action === 'correction'
+                    ? `/api/v1/attendance/corrections/${id}/approve`
+                    : `/api/v1/attendance/leaves/${id}/review`;
+                await attendanceRequest(endpoint, 'POST', { decision });
+                toast(`${action === 'correction' ? 'Correction' : 'Leave request'} ${decision}.`);
+                window.setTimeout(() => window.location.reload(), 500);
+            } catch (error) {
+                toast(error.message);
+                button.disabled = false;
+            }
+        }));
 
         document.querySelectorAll('[data-attendance-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.attendanceToast)));
 
@@ -206,10 +254,90 @@
         search?.addEventListener('input', applyScreenFilters);
         filters.forEach((filter) => filter.addEventListener('change', applyScreenFilters));
 
+        document.querySelector('#daily-date')?.addEventListener('change', (event) => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('date', event.target.value);
+            window.location.assign(url.toString());
+        });
+
         document.querySelectorAll('[data-copy-summary]').forEach((button) => button.addEventListener('click', async () => {
             const summary = `${document.querySelector('[data-total-count]')?.textContent || 0} students · ${['Present', 'Absent', 'Leave'].map((status) => `${document.querySelector(`[data-summary-count="${status}"]`)?.textContent || 0} ${status.toLowerCase()}`).join(' · ')}`;
             try { await navigator.clipboard.writeText(summary); } catch (error) { /* Clipboard access is optional. */ }
             toast('Attendance summary copied');
         }));
+
+        const staffRows = [...document.querySelectorAll('[data-staff-row]')];
+        const staffStatusMap = { Present: 'PRESENT', Late: 'LATE', Absent: 'ABSENT', Leave: 'ON_LEAVE' };
+        const setStaffStatus = (row, status) => {
+            row.dataset.status = status;
+            row.querySelectorAll('[data-staff-status]').forEach((button) => {
+                const active = button.dataset.staffStatus === status;
+                button.classList.toggle('is-active', active);
+                button.classList.toggle(`is-${button.dataset.staffStatus}`, active);
+                button.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+        };
+        staffRows.forEach((row) => row.querySelectorAll('[data-staff-status]').forEach((button) => button.addEventListener('click', () => setStaffStatus(row, button.dataset.staffStatus))));
+        document.querySelector('[data-mark-all-staff-present]')?.addEventListener('click', () => {
+            staffRows.forEach((row) => setStaffStatus(row, 'Present'));
+            toast('All staff members marked present');
+        });
+        document.querySelector('[data-save-staff-attendance]')?.addEventListener('click', async (event) => {
+            const button = event.currentTarget;
+            if (!staffRows.length) { toast('No active staff members are available.'); return; }
+            button.disabled = true;
+            try {
+                await attendanceRequest('/api/v1/attendance/employees/bulk', 'POST', {
+                    date: document.querySelector('#staff-date')?.value,
+                    records: staffRows.map((row) => ({
+                        employee_id: Number(row.dataset.employeeId),
+                        status: staffStatusMap[row.dataset.status] || 'NOT_MARKED',
+                        arrival_time: row.querySelector('[data-staff-arrival]')?.value || null,
+                        departure_time: row.querySelector('[data-staff-departure]')?.value || null,
+                        remarks: row.querySelector('[data-staff-remark]')?.value || null,
+                    })),
+                });
+                toast('Staff attendance saved.');
+                window.setTimeout(() => window.location.reload(), 500);
+            } catch (error) {
+                toast(error.message);
+            } finally {
+                button.disabled = false;
+            }
+        });
+        document.querySelector('#staff-date')?.addEventListener('change', (event) => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('date', event.target.value);
+            window.location.assign(url.toString());
+        });
+
+        const leaveModal = document.querySelector('[data-leave-modal]');
+        const leaveForm = document.querySelector('[data-leave-form]');
+        const closeLeaveModal = () => leaveModal?.setAttribute('hidden', 'hidden');
+        document.querySelector('[data-open-leave-modal]')?.addEventListener('click', () => leaveModal?.removeAttribute('hidden'));
+        document.querySelectorAll('[data-close-leave-modal]').forEach((button) => button.addEventListener('click', closeLeaveModal));
+        leaveForm?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const applicant = form.elements.applicant.value.split(':');
+            const submit = form.querySelector('[type="submit"]');
+            if (applicant.length !== 2 || !applicant[1]) { toast('Choose an applicant.'); return; }
+            if (form.elements.ends_on.value < form.elements.starts_on.value) { toast('The end date must be on or after the start date.'); return; }
+            submit.disabled = true;
+            try {
+                await attendanceRequest('/api/v1/attendance/leaves', 'POST', {
+                    [`${applicant[0]}_id`]: Number(applicant[1]),
+                    starts_on: form.elements.starts_on.value,
+                    ends_on: form.elements.ends_on.value,
+                    leave_type: form.elements.leave_type.value,
+                    reason: form.elements.reason.value,
+                });
+                toast('Leave request submitted for approval.');
+                window.setTimeout(() => window.location.reload(), 500);
+            } catch (error) {
+                toast(error.message);
+                submit.disabled = false;
+            }
+        });
     })();
 </script>

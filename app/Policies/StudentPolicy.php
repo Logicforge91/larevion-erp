@@ -5,24 +5,19 @@ namespace App\Policies;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
-use App\Services\GuardianService;
 use App\Services\PermissionService;
 
 class StudentPolicy
 {
-    public function __construct(private readonly PermissionService $permissions, private readonly GuardianService $guardians) {}
+    public function __construct(private readonly PermissionService $permissions) {}
 
     public function viewAny(User $user, School $school): bool
     {
-        return $user->role === 'parent' || $this->permissions->allows($user, 'students.view');
+        return $this->permissions->allows($user, 'students.view');
     }
 
     public function view(User $user, Student $student): bool
     {
-        if ($user->role === 'parent') {
-            return $this->guardians->canAccess($user, $student);
-        }
-
         return $this->permissions->allowsResource($user, 'students.view', $student, 'branch');
     }
 

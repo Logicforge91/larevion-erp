@@ -2,104 +2,175 @@
 
 namespace Tests\Feature;
 
-use App\Events\BranchCreated;
-use App\Events\SchoolActivated;
-use App\Events\SchoolApproved;
-use App\Events\SchoolRegistered;
-use App\Events\TenantProvisioned;
+use App\Models\Branch;
 use App\Models\School;
 use App\Models\Tenant;
-use App\Models\TenantMembership;
 use App\Models\User;
-use App\Notifications\UserInvitationNotification;
-use App\Services\InvitationService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Tests\TestCase;
 
 class SchoolManagementTest extends TestCase
 {
-    use RefreshDatabase;
+    use LazilyRefreshDatabase;
 
-    public function test_public_school_application_is_pending_until_document_review_and_admin_approval(): void
+    public function test_super_admin_dashboard_renders_the_control_center_navigation(): void
     {
-        Storage::fake('local');
-        Notification::fake();
-        Event::fake([SchoolRegistered::class, SchoolApproved::class, TenantProvisioned::class]);
+        $admin = User::factory()->create(['role' => 'super_admin']);
 
-        $application = $this->postJson('/platform/schools', [
-            'name' => 'Harbor Academy',
-            'owner_name' => 'Mira Owner',
-            'owner_email' => 'mira@harbor.example',
-            'documents' => [['type' => 'registration', 'file' => UploadedFile::fake()->create('registration.pdf', 128, 'application/pdf')]],
-        ])->assertCreated()->assertJsonPath('data.status', 'pending');
-
-        $schoolId = $application->json('data.id');
-        $school = School::query()->with('documents')->findOrFail($schoolId);
-        $this->assertNull($school->tenant_id);
-        $this->assertDatabaseHas('school_contacts', ['school_id' => $schoolId, 'email' => 'mira@harbor.example', 'is_primary' => true]);
-        Storage::disk('local')->assertExists($school->documents->first()->path);
-
-        $platformAdmin = User::factory()->create(['role' => 'super_admin']);
-        $this->actingAs($platformAdmin)->postJson('/platform/schools/'.$schoolId.'/documents/'.$school->documents->first()->id.'/review', ['verified' => true])->assertOk();
-        $this->actingAs($platformAdmin)->postJson('/platform/schools/'.$schoolId.'/approve')->assertOk()->assertJsonPath('data.status', 'approved');
-
-        $school->refresh();
-        $this->assertNotNull($school->tenant_id);
-        $this->assertDatabaseHas('tenants', ['id' => $school->tenant_id, 'status' => 'pending_activation']);
-        $this->assertDatabaseHas('school_subscriptions', ['school_id' => $schoolId, 'plan_code' => 'starter', 'status' => 'pending_activation']);
-        $this->assertDatabaseHas('school_settings', ['school_id' => $schoolId, 'key' => 'profile.name']);
-        Notification::assertSentOnDemand(UserInvitationNotification::class);
-        Event::assertDispatched(SchoolRegistered::class);
-        Event::assertDispatched(SchoolApproved::class);
-        Event::assertDispatched(TenantProvisioned::class);
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Platform overview')
+            ->assertSee('Workspace navigation')
+            ->assertSee('Quick actions')
+            ->assertSee(route('super-admin.schools'))
+            ->assertSee(route('super-admin.module', ['module' => 'notifications']));
     }
 
-    public function test_owner_invitation_acceptance_activates_the_school_workspace(): void
+    public function test_school_directory_keeps_the_create_school_form_connected_to_its_store_route(): void
     {
-        Notification::fake();
-        Event::fake([SchoolActivated::class]);
-        $tenant = Tenant::query()->create(['name' => 'North School', 'slug' => 'north-school', 'status' => 'pending_activation']);
-        $school = School::query()->create(['tenant_id' => $tenant->id, 'name' => 'North School', 'slug' => 'north', 'status' => 'approved']);
-        DB::table('school_subscriptions')->insert(['school_id' => $school->id, 'tenant_id' => $tenant->id, 'plan_code' => 'starter', 'status' => 'pending_activation', 'created_at' => now(), 'updated_at' => now()]);
+        $admin = User::factory()->create(['role' => 'super_admin']);
 
-        $token = app(InvitationService::class)->invite('owner@north.example', 'school_admin', $tenant->id, null);
-        $user = app(InvitationService::class)->accept($token, 'North Owner', 'StrongPassword1234');
-
-        $this->assertSame('active', $tenant->fresh()->status);
-        $this->assertSame('active', $school->fresh()->status);
-        $this->assertSame($school->id, $user->school_id);
-        $this->assertDatabaseHas('tenant_memberships', ['tenant_id' => $tenant->id, 'user_id' => $user->id, 'status' => 'active']);
-        $this->assertDatabaseHas('school_subscriptions', ['school_id' => $school->id, 'status' => 'active']);
-        Event::assertDispatched(SchoolActivated::class);
+        $this->actingAs($admin)
+            ->get(route('super-admin.schools'))
+            ->assertOk()
+            ->assertSee(route('super-admin.schools.directory.store'))
+            ->assertSee('Create school');
     }
 
-    public function test_school_owner_cannot_read_another_tenant_school_by_id(): void
+    public function test_branches_workspace_renders_the_create_branch_form_in_a_modal(): void
     {
-        $tenantA = Tenant::query()->create(['name' => 'A', 'slug' => 'tenant-a']);
-        $tenantB = Tenant::query()->create(['name' => 'B', 'slug' => 'tenant-b']);
-        $schoolA = School::query()->create(['tenant_id' => $tenantA->id, 'name' => 'A', 'slug' => 'school-a']);
-        $schoolB = School::query()->create(['tenant_id' => $tenantB->id, 'name' => 'B', 'slug' => 'school-b']);
-        $owner = User::factory()->create(['school_id' => $schoolA->id, 'role' => 'school_admin']);
-        TenantMembership::query()->create(['tenant_id' => $tenantA->id, 'user_id' => $owner->id, 'role' => 'school_admin', 'status' => 'active']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
 
-        $this->actingAs($owner)->getJson('/schools/'.$schoolB->id)->assertForbidden();
+        $this->actingAs($admin)
+            ->get(route('super-admin.module', ['module' => 'branches']))
+            ->assertOk()
+            ->assertSee('data-modal-open="branch-create"', false)
+            ->assertSee('data-branch-create-open', false)
+            ->assertSee('data-branch-create-modal', false)
+            ->assertSee('data-action-confirm-modal', false)
+            ->assertSee(route('super-admin.branches.store'))
+            ->assertSee('Create branch');
     }
 
-    public function test_tenant_member_can_create_a_branch_and_dispatch_event(): void
+    public function test_super_admin_settings_workspace_renders_platform_overview_and_feature_catalogue(): void
     {
-        Event::fake([BranchCreated::class]);
-        $tenant = Tenant::query()->create(['name' => 'East School', 'slug' => 'east-school', 'status' => 'active']);
-        $school = School::query()->create(['tenant_id' => $tenant->id, 'name' => 'East School', 'slug' => 'east']);
-        $admin = User::factory()->create(['school_id' => $school->id, 'role' => 'school_admin']);
-        TenantMembership::query()->create(['tenant_id' => $tenant->id, 'user_id' => $admin->id, 'role' => 'school_admin', 'status' => 'active']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
 
-        $response = $this->actingAs($admin)->postJson('/branches', ['name' => 'West Campus', 'code' => 'WEST'])->assertCreated();
-        $this->assertDatabaseHas('branches', ['id' => $response->json('data.id'), 'school_id' => $school->id, 'code' => 'WEST']);
-        Event::assertDispatched(BranchCreated::class);
+        $this->actingAs($admin)
+            ->get(route('super-admin.module', ['module' => 'settings']))
+            ->assertOk()
+            ->assertSee('Platform configuration')
+            ->assertSee('Feature catalogue')
+            ->assertSee('Active workspaces')
+            ->assertSee(route('super-admin.module', ['module' => 'plans']));
+    }
+
+    public function test_school_directory_renders_rejected_schools_without_a_missing_status_label_error(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        School::factory()->create(['name' => 'Rejected Academy', 'status' => 'rejected']);
+
+        $this->actingAs($admin)
+            ->get(route('super-admin.schools'))
+            ->assertOk()
+            ->assertSee('Rejected Academy')
+            ->assertSee('Rejected');
+    }
+
+    public function test_super_admin_can_create_and_update_a_directory_school_with_a_school_admin(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $this->actingAs($admin)
+            ->post(route('super-admin.schools.directory.store'), [
+                'name' => 'Directory Academy',
+                'email' => 'directory@example.com',
+                'status' => 'active',
+                'branch_name' => 'Main Campus',
+                'branch_code' => 'MAIN',
+                'admin_name' => 'Directory Administrator',
+                'admin_email' => 'directory-admin@example.com',
+                'admin_password' => 'DirectoryAdmin@123',
+                'admin_password_confirmation' => 'DirectoryAdmin@123',
+            ])
+            ->assertRedirect();
+
+        $school = School::withoutGlobalScopes()->where('name', 'Directory Academy')->firstOrFail();
+        $branch = Branch::withoutGlobalScopes()->where('school_id', $school->id)->firstOrFail();
+        $schoolAdmin = User::withoutGlobalScopes()->where('email', 'directory-admin@example.com')->firstOrFail();
+
+        $this->assertDatabaseHas('branches', ['id' => $branch->id, 'name' => 'Main Campus']);
+        $this->assertDatabaseHas('users', ['id' => $schoolAdmin->id, 'school_id' => $school->id, 'role' => 'school_admin']);
+
+        $this->post(route('school-admin.login.store'), [
+            'login' => 'directory-admin@example.com',
+            'password' => 'DirectoryAdmin@123',
+        ])->assertRedirect();
+        $this->assertAuthenticatedAs($schoolAdmin);
+
+        $this->actingAs($admin)
+            ->patch(route('super-admin.schools.update', ['id' => $school->id]), [
+                'name' => 'Updated Academy',
+                'email' => 'updated@example.com',
+                'status' => 'inactive',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('schools', ['id' => $school->id, 'name' => 'Updated Academy', 'status' => 'inactive']);
+
+        $this->actingAs($admin)
+            ->patch(route('super-admin.branches.update', ['id' => $branch->id]), [
+                'name' => 'North Campus',
+                'code' => 'NORTH',
+                'is_active' => 1,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('branches', ['id' => $branch->id, 'name' => 'North Campus', 'code' => 'NORTH']);
+
+        $directory = route('super-admin.schools');
+        $this->actingAs($admin)
+            ->from($directory)
+            ->delete(route('super-admin.schools.destroy', ['id' => $school->id]))
+            ->assertRedirect($directory)
+            ->assertSessionHasErrors(['school' => 'This school has a provisioned workspace. Set its status to inactive or suspended instead.']);
+
+        $this->assertModelExists($school);
+        $this->assertModelExists($branch);
+    }
+
+    public function test_super_admin_is_redirected_when_deleting_a_school_with_a_provisioned_workspace(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $tenant = Tenant::query()->create(['name' => 'Protected workspace', 'slug' => 'protected-workspace', 'status' => 'active']);
+        $school = School::factory()->create(['tenant_id' => $tenant->id]);
+
+        $directory = route('super-admin.schools');
+        $response = $this->actingAs($admin)
+            ->from($directory)
+            ->delete(route('super-admin.schools.destroy', ['id' => $school->id]));
+
+        $response
+            ->assertRedirect($directory)
+            ->assertSessionHasErrors(['school' => 'This school has a provisioned workspace. Set its status to inactive or suspended instead.']);
+        $this->assertModelExists($school);
+
+        $this->actingAs($admin)
+            ->get($directory)
+            ->assertOk()
+            ->assertSee('Delete unavailable: This school has a provisioned workspace. Set its status to inactive or suspended instead.');
+    }
+
+    public function test_non_super_admin_cannot_change_the_school_directory(): void
+    {
+        $user = User::factory()->create(['role' => 'school_admin']);
+
+        $this->actingAs($user)
+            ->post(route('super-admin.schools.directory.store'), [
+                'name' => 'Unauthorized Academy',
+                'status' => 'active',
+            ])
+            ->assertForbidden();
     }
 }

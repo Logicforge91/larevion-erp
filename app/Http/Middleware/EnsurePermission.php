@@ -28,8 +28,22 @@ class EnsurePermission
         $user = $request->user();
         abort_unless($user, 401);
         foreach ($permissions as $permission) {
-            if ($request->route()?->getName() === 'api.students.index') {
+            $routeName = (string) $request->route()?->getName();
+            $routeUri = (string) $request->route()?->uri();
+            if ($routeName === 'api.students.index' || $routeUri === 'api/v1/students') {
                 abort_unless(app(PermissionService::class)->allowsAnyScope($user, $permission), 403, 'Permission denied.');
+
+                continue;
+            }
+            if ((str_starts_with($routeName, 'api.students.') || str_starts_with($routeUri, 'api/v1/students/')) && $request->route('id')) {
+                $student = Student::query()->findOrFail($request->route('id'));
+                abort_unless(app(PermissionService::class)->allowsResource($user, $permission, $student, 'branch'), 403, 'Permission denied for this resource.');
+
+                continue;
+            }
+            if ((str_starts_with($routeName, 'api.admissions.') || str_starts_with($routeUri, 'api/v1/admissions/')) && $request->route('id')) {
+                $application = AdmissionApplication::query()->findOrFail($request->route('id'));
+                abort_unless(app(PermissionService::class)->allowsResource($user, $permission, $application, 'branch'), 403, 'Permission denied for this resource.');
 
                 continue;
             }

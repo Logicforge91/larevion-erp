@@ -1,11 +1,57 @@
 <?php
 
+use App\Http\Controllers\SchoolManagementController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\TenantDirectoryController;
 use App\Http\Controllers\VendorController;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/super-admin/schools', '/schools')->name('super-admin.schools');
+Route::get('/super-admin/schools', [SchoolManagementController::class, 'index'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->name('super-admin.schools');
+Route::post('/super-admin/schools', [SuperAdminController::class, 'storeSchool'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->name('super-admin.schools.store');
+Route::post('/super-admin/schools/directory', [SuperAdminController::class, 'storeDirectorySchool'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->name('super-admin.schools.directory.store');
+Route::post('/super-admin/schools/import', [SuperAdminController::class, 'importSchools'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->name('super-admin.schools.import');
+Route::patch('/super-admin/schools/{id}', [SuperAdminController::class, 'updateSchool'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->whereNumber('id')
+    ->name('super-admin.schools.update');
+Route::delete('/super-admin/schools/{id}', [SuperAdminController::class, 'destroySchool'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->whereNumber('id')
+    ->name('super-admin.schools.destroy');
+Route::post('/super-admin/schools/bulk', [SuperAdminController::class, 'bulkSchoolAction'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->name('super-admin.schools.bulk');
+Route::post('/super-admin/schools/{id}/approve', [SuperAdminController::class, 'approveSchool'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->whereNumber('id')
+    ->name('super-admin.schools.approve');
+Route::post('/super-admin/schools/{id}/reject', [SuperAdminController::class, 'rejectSchool'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->whereNumber('id')
+    ->name('super-admin.schools.reject');
+Route::post('/super-admin/schools/{id}/documents/{document}/review', [SuperAdminController::class, 'reviewSchoolDocument'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->whereNumber(['id', 'document'])
+    ->name('super-admin.schools.documents.review');
+Route::post('/super-admin/plans', [SuperAdminController::class, 'storePlan'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->name('super-admin.plans.store');
+Route::patch('/super-admin/plans/{plan}', [SuperAdminController::class, 'updatePlan'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->whereNumber('plan')
+    ->name('super-admin.plans.update');
+Route::delete('/super-admin/plans/{plan}', [SuperAdminController::class, 'destroyPlan'])
+    ->middleware(['auth', 'role:super_admin'])
+    ->whereNumber('plan')
+    ->name('super-admin.plans.destroy');
 Route::post('/super-admin/vendor-school-assignments/{assignment}/approve', [VendorController::class, 'approveSchoolAssignment'])
     ->middleware(['auth', 'role:super_admin'])
     ->name('super-admin.vendor-school-assignments.approve');
@@ -14,6 +60,20 @@ Route::post('/super-admin/vendor-school-assignments/{assignment}/reject', [Vendo
     ->name('super-admin.vendor-school-assignments.reject');
 
 Route::middleware(['auth', 'role:super_admin'])->group(function (): void {
+    Route::post('/super-admin/branches', [SuperAdminController::class, 'storeBranch'])->name('super-admin.branches.store');
+    Route::patch('/super-admin/branches/{id}', [SuperAdminController::class, 'updateBranch'])->whereNumber('id')->name('super-admin.branches.update');
+    Route::delete('/super-admin/branches/{id}', [SuperAdminController::class, 'destroyBranch'])->whereNumber('id')->name('super-admin.branches.destroy');
+    Route::patch('/super-admin/users/{id}/status', [SuperAdminController::class, 'updateUserStatus'])->whereNumber('id')->name('super-admin.users.status');
+    Route::post('/super-admin/subscriptions/{id}/cancel', [SuperAdminController::class, 'cancelSubscription'])->whereNumber('id')->name('super-admin.subscriptions.cancel');
+    Route::post('/super-admin/coupons', [SuperAdminController::class, 'storeCoupon'])->name('super-admin.coupons.store');
+    Route::patch('/super-admin/coupons/{id}', [SuperAdminController::class, 'updateCoupon'])->whereNumber('id')->name('super-admin.coupons.update');
+    Route::delete('/super-admin/coupons/{id}', [SuperAdminController::class, 'destroyCoupon'])->whereNumber('id')->name('super-admin.coupons.destroy');
+    Route::post('/super-admin/categories', [SuperAdminController::class, 'storeCategory'])->name('super-admin.categories.store');
+    Route::patch('/super-admin/categories/{id}', [SuperAdminController::class, 'updateCategory'])->whereNumber('id')->name('super-admin.categories.update');
+    Route::delete('/super-admin/categories/{id}', [SuperAdminController::class, 'destroyCategory'])->whereNumber('id')->name('super-admin.categories.destroy');
+    Route::post('/super-admin/commissions', [SuperAdminController::class, 'storeCommission'])->name('super-admin.commissions.store');
+    Route::patch('/super-admin/commissions/{id}', [SuperAdminController::class, 'updateCommission'])->whereNumber('id')->name('super-admin.commissions.update');
+    Route::delete('/super-admin/commissions/{id}', [SuperAdminController::class, 'destroyCommission'])->whereNumber('id')->name('super-admin.commissions.destroy');
     Route::post('/super-admin/tenants', [TenantDirectoryController::class, 'store'])->name('super-admin.tenants.store');
     Route::patch('/super-admin/tenants/{tenant}', [TenantDirectoryController::class, 'update'])->name('super-admin.tenants.update');
     Route::post('/super-admin/tenants/{tenant}/domains/{domain}/verify', [TenantDirectoryController::class, 'verifyDomain'])->whereNumber(['tenant', 'domain'])->name('super-admin.tenants.domains.verify');

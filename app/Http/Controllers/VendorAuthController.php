@@ -60,7 +60,7 @@ class VendorAuthController extends Controller
                 'slug' => $slug,
                 'email' => $data['email'],
                 'phone' => $data['phone'] ?? null,
-                'status' => 'active',
+                'status' => 'pending',
             ]);
 
             return $user;

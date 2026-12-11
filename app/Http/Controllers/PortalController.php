@@ -5,26 +5,42 @@ namespace App\Http\Controllers;
 use App\Models\AcademicClass;
 use App\Models\AcademicHoliday;
 use App\Models\AcademicSection;
+use App\Models\AdmissionApplication;
 use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\Exam;
 use App\Models\Lesson;
+use App\Models\LessonPlan;
 use App\Models\ReportCard;
+use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentResult;
+use App\Models\SubjectAllocation;
 use App\Models\Timetable;
+use App\Models\User;
+use App\Services\AdmissionManagementService;
+use App\Services\SchoolAdmin\AuditService;
+use App\Support\AdmissionFormConfiguration;
 use App\Support\SchoolWorkspace;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class PortalController extends Controller
 {
-    public function __construct(private readonly SchoolWorkspace $workspace) {}
+    public function __construct(
+        private readonly SchoolWorkspace $workspace,
+        private readonly AdmissionFormConfiguration $admissionFormConfiguration,
+    ) {}
 
     public function parent(): View
     {
@@ -38,9 +54,72 @@ class PortalController extends Controller
         return $this->render('parent', $screen);
     }
 
+    public function storeParentApplication(Request $request, AdmissionManagementService $admissions, AuditService $audit): RedirectResponse
+    {
+        $actor = $request->user();
+        abort_unless($actor instanceof User && $actor->role === 'parent', 403);
+
+        $linkedStudents = $this->linkedStudents('parent');
+        $selectedStudent = $this->selectedStudent($linkedStudents);
+        $school = $selectedStudent?->school ?: $this->workspace->current();
+        abort_unless($school->exists, 422, 'Select an active school before submitting an application.');
+
+        $request->merge([
+            'class_name' => $request->input('class'),
+            'form_data' => $this->applicationFormData($request, $school),
+        ]);
+        $rules = $this->admissionFormConfiguration->applicationRules($school);
+        $rules['class_name'][] = Rule::exists('academic_classes', 'name')
+            ->where('school_id', $school->getKey())
+            ->where('is_active', true);
+        foreach ($this->applicationDocumentFields($school) as $field) {
+            $rules[$field['name']] = [
+                $field['required'] ? 'required' : 'nullable',
+                'file',
+                'mimes:pdf,jpg,jpeg,png',
+                'max:10240',
+            ];
+        }
+
+        $data = $request->validate($rules);
+        $data['branch_id'] = $school->branches()->where('is_active', true)->value('id');
+        $data['academic_year_id'] = $school->academicYears()->where('is_current', true)->value('id');
+        $data['guardian_user_id'] = $actor->getKey();
+        $data['metadata'] = [
+            'submitted_from' => 'parent_portal',
+            'linked_student_id' => $selectedStudent?->getKey(),
+        ];
+        $data['guardians'] = [[
+            'name' => $data['guardian_name'] ?? $actor->name,
+            'relationship' => data_get($data, 'form_data.relationship', 'Parent'),
+            'phone' => $data['guardian_phone'] ?? $selectedStudent?->guardian_phone,
+            'email' => $data['guardian_email'] ?? $actor->email,
+            'address' => data_get($data, 'form_data.address'),
+            'is_primary' => true,
+        ]];
+        $data['documents'] = collect($this->applicationDocumentFields($school))
+            ->map(fn (array $field): ?array => $request->file($field['name']) instanceof UploadedFile
+                ? ['type' => $field['name'], 'file' => $request->file($field['name'])]
+                : null)
+            ->filter()
+            ->values()
+            ->all();
+        unset($data['admission_date']);
+
+        $application = $admissions->createApplication($school, $data, $actor);
+        $application = $admissions->submit($school, $application->getKey(), $actor);
+        $audit->record($school, 'admission_application.parent_submitted', AdmissionApplication::class, $application->getKey(), [
+            'application_number' => $application->application_number,
+        ]);
+
+        return redirect()
+            ->route('parent.screen', ['screen' => 'applications'])
+            ->with('status', 'Application submitted for school review.');
+    }
+
     public static function parentScreens(): array
     {
-        return ['child-profile', 'attendance', 'fees', 'examination', 'homework', 'transport', 'leave', 'communication', 'marketplace', 'profile'];
+        return ['child-profile', 'applications', 'attendance', 'fees', 'examination', 'homework', 'transport', 'leave', 'communication', 'marketplace', 'profile'];
     }
 
     public function student(): View
@@ -106,7 +185,7 @@ class PortalController extends Controller
         $requiresStudent = in_array($role, ['parent', 'student'], true);
         $linkedStudents = $requiresStudent ? $this->linkedStudents($role) : collect();
         $student = $requiresStudent ? $this->selectedStudent($linkedStudents) : null;
-        $parentData = $requiresStudent ? $this->parentData($student) : [];
+        $parentData = $requiresStudent ? $this->parentData($student, $linkedStudents) : [];
         $studentData = $role === 'student' ? $this->studentData($student) : [];
         $portalData = $role === 'student' ? array_replace($parentData, $studentData) : $parentData;
         $portal = $this->portal($role, $student, $portalData);
@@ -172,11 +251,13 @@ class PortalController extends Controller
             return ['title' => ucfirst($role).' Portal', 'description' => ''];
         }
 
-        return match ($role) {
+        $portal = match ($role) {
             'student' => $this->studentScreenMeta()[$screen] ?? null,
             'teacher' => $this->teacherScreenMeta()[$screen] ?? null,
             default => $this->parentScreensMeta()[$screen] ?? null,
         };
+
+        return $portal;
     }
 
     private function studentScreenMeta(): array
@@ -217,6 +298,7 @@ class PortalController extends Controller
     {
         return [
             'child-profile' => ['title' => 'Child profile', 'description' => 'Academic and school information for the selected child.', 'icon' => 'student'],
+            'applications' => ['title' => 'Applications', 'description' => 'Submit a class application and follow every review update.', 'icon' => 'report'],
             'attendance' => ['title' => 'Attendance', 'description' => 'Review the monthly calendar and absence history.', 'icon' => 'chart'],
             'fees' => ['title' => 'Fees', 'description' => 'View pending invoices, payments and receipts.', 'icon' => 'calculator'],
             'examination' => ['title' => 'Examination', 'description' => 'Keep up with schedules, marks and report cards.', 'icon' => 'graduation'],
@@ -229,8 +311,9 @@ class PortalController extends Controller
         ];
     }
 
-    private function parentData(?Student $student): array
+    private function parentData(?Student $student, ?Collection $linkedStudents = null): array
     {
+        $linkedStudents ??= collect();
         $attendance = $student?->attendanceRecords()->whereBetween('attendance_date', [now()->startOfMonth(), now()->endOfMonth()])->get() ?? collect();
         $invoices = $student?->feeInvoices()->with('transactions')->latest('due_date')->get() ?? collect();
         $school = $student?->school ?: $this->workspace->current();
@@ -242,6 +325,7 @@ class PortalController extends Controller
 
         return [
             'student' => $this->studentRecord($student, $school),
+            'applications' => auth()->user()?->role === 'parent' ? $this->parentApplicationsData($school, $linkedStudents, $student) : [],
             'attendance' => [
                 'month' => now()->format('F Y'), 'present' => (string) $present, 'absent' => (string) $absent, 'leave' => (string) $leave,
                 'percentage' => $totalAttendance ? round(($present / $totalAttendance) * 100).'%' : '—',
@@ -276,6 +360,167 @@ class PortalController extends Controller
         ];
     }
 
+    private function parentApplicationsData(School $school, Collection $linkedStudents, ?Student $selectedStudent): array
+    {
+        $applications = collect();
+        $userId = auth()->id();
+        $studentIds = $linkedStudents->pluck('id')->filter()->values();
+
+        if ($school->exists && $userId) {
+            $applications = $school->admissionApplications()
+                ->with(['statusHistory.actor'])
+                ->where(function (Builder $query) use ($userId, $studentIds): void {
+                    $query->where('guardian_user_id', $userId);
+                    if ($studentIds->isNotEmpty()) {
+                        $query->orWhereIn('student_id', $studentIds->all());
+                    }
+                })
+                ->latest()
+                ->get()
+                ->map(fn (AdmissionApplication $application): array => [
+                    'number' => $application->application_number,
+                    'name' => trim($application->first_name.' '.($application->last_name ?? '')),
+                    'class' => $application->class_name ?: '—',
+                    'section' => data_get($application->form_data, 'section', data_get($application->metadata, 'section', '—')),
+                    'submittedAt' => $application->submitted_at?->format('d M Y H:i') ?: 'Draft',
+                    'status' => $this->applicationStatusLabel($application->status),
+                    'tone' => $this->applicationStatusTone($application->status),
+                    'timeline' => $this->applicationTimeline($application),
+                ])
+                ->values();
+        }
+
+        return [
+            'school' => $school->name ?: 'School workspace',
+            'academicYear' => $school->exists ? ($school->academicYears()->where('is_current', true)->value('name') ?: 'No academic year configured') : 'No academic year configured',
+            'selectedStudentId' => $selectedStudent?->getKey(),
+            'selectedStudent' => $this->studentRecord($selectedStudent, $school),
+            'defaults' => [
+                'first_name' => $selectedStudent?->first_name,
+                'last_name' => $selectedStudent?->last_name,
+                'date_of_birth' => $selectedStudent?->date_of_birth?->format('Y-m-d'),
+                'gender' => $selectedStudent?->gender,
+                'admission_date' => now()->toDateString(),
+                'guardian_name' => $selectedStudent?->guardian_name ?: auth()->user()?->name,
+                'guardian_phone' => $selectedStudent?->guardian_phone,
+                'guardian_email' => $selectedStudent?->guardian_email ?: auth()->user()?->email,
+                'relationship' => 'Parent',
+            ],
+            'formSections' => $this->applicationFormSections($school),
+            'applications' => $applications->all(),
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function applicationFormSections(School $school): array
+    {
+        $classOptions = $school->exists
+            ? $school->academicClasses()->where('is_active', true)->orderBy('name')->pluck('name')->all()
+            : [];
+        $sectionOptions = $school->exists
+            ? $school->academicClasses()->where('is_active', true)->with('sections:id,academic_class_id,name')->get()->flatMap(fn (AcademicClass $class) => $class->sections->pluck('name'))->filter()->unique()->sort()->values()->all()
+            : [];
+
+        return collect($this->admissionFormConfiguration->sections($school))->map(function (array $section) use ($classOptions, $sectionOptions): array {
+            $section['fields'] = collect($section['fields'])->map(function (array $field) use ($classOptions, $sectionOptions): array {
+                if ($field['name'] === 'class') {
+                    $field['options'] = $classOptions;
+                }
+                if ($field['name'] === 'section') {
+                    $field['options'] = $sectionOptions;
+                }
+
+                return $field;
+            })->all();
+
+            return $section;
+        })->all();
+    }
+
+    /**
+     * @return array<int, array{name: string, required: bool, type: string}>
+     */
+    private function applicationDocumentFields(School $school): array
+    {
+        return collect($this->admissionFormConfiguration->sections($school))
+            ->flatMap(fn (array $section): array => $section['fields'])
+            ->filter(fn (array $field): bool => ($field['type'] ?? null) === 'file' && ($field['visible'] ?? false))
+            ->map(fn (array $field): array => [
+                'name' => $field['name'],
+                'required' => (bool) ($field['required'] ?? false),
+                'type' => $field['type'],
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function applicationFormData(Request $request, School $school): array
+    {
+        $builtIn = ['first_name', 'last_name', 'date_of_birth', 'gender', 'blood_group', 'admission_date', 'class', 'class_name', 'guardian_name', 'guardian_phone', 'guardian_email'];
+
+        return collect($this->admissionFormConfiguration->sections($school))
+            ->flatMap(fn (array $section): array => $section['fields'])
+            ->filter(fn (array $field): bool => ($field['type'] ?? null) !== 'file' && ! in_array($field['name'], $builtIn, true))
+            ->mapWithKeys(fn (array $field): array => [$field['name'] => $request->input($field['name'])])
+            ->filter(fn ($value): bool => $value !== null && $value !== '')
+            ->all();
+    }
+
+    /**
+     * @return array<int, array{date: string, title: string, copy: string}>
+     */
+    private function applicationTimeline(AdmissionApplication $application): array
+    {
+        if ($application->statusHistory->isEmpty()) {
+            return collect(data_get($application->metadata, 'timeline', []))->map(fn (array $event): array => [
+                'date' => $event['date'] ?? '—',
+                'title' => $event['title'] ?? 'Application update',
+                'copy' => $event['copy'] ?? '',
+            ])->all();
+        }
+
+        return $application->statusHistory
+            ->sortBy('created_at')
+            ->map(fn ($event): array => [
+                'date' => $event->created_at?->format('d M Y H:i') ?: '—',
+                'title' => $this->applicationStatusTitle($event->to_status),
+                'copy' => $event->note ?: 'Status updated to '.$this->applicationStatusLabel($event->to_status).'.',
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function applicationStatusLabel(?string $status): string
+    {
+        return ucfirst(str_replace('_', ' ', $status ?: 'unknown'));
+    }
+
+    private function applicationStatusTitle(?string $status): string
+    {
+        return match ($status) {
+            'draft' => 'Application draft created',
+            'submitted' => 'Application submitted',
+            'under_review' => 'Application under review',
+            'approved' => 'Application approved',
+            'waitlisted' => 'Application waitlisted',
+            'rejected' => 'Application rejected',
+            'cancelled' => 'Application cancelled',
+            default => 'Application status updated',
+        };
+    }
+
+    private function applicationStatusTone(?string $status): string
+    {
+        return match ($status) {
+            'approved' => 'approved',
+            'rejected', 'cancelled' => 'danger',
+            'submitted', 'under_review', 'waitlisted' => 'pending',
+            default => 'information',
+        };
+    }
+
     private function screenData(string $role, string $screen, ?Student $student, array $parentData = []): array
     {
         if ($screen === 'dashboard') {
@@ -289,7 +534,7 @@ class PortalController extends Controller
             return $parentData[$screen] ?? [];
         }
 
-        return $role === 'student' ? $parentData[$screen] ?? [] : $this->teacherData()[$screen] ?? [];
+        return $role === 'student' ? $parentData[$screen] ?? [] : $this->teacherData(auth()->user(), $this->workspace->current())[$screen] ?? [];
     }
 
     private function studentData(?Student $student): array
@@ -642,14 +887,107 @@ class PortalController extends Controller
         };
     }
 
-    private function teacherData(): array
+    private function teacherData(?User $user, $school): array
     {
-        return [
+        $empty = [
             'my-classes' => ['classes' => []], 'student-list' => ['students' => []], 'attendance' => ['selectedClass' => '', 'date' => now()->format('d F Y'), 'summary' => $this->attendanceSummary(), 'students' => []],
-            'homework' => ['assignments' => []], 'lesson-planning' => ['plans' => [], 'syllabus' => []], 'timetable' => ['days' => [], 'slots' => []],
+            'homework' => ['assignments' => [], 'contexts' => []], 'lesson-planning' => ['plans' => [], 'syllabus' => [], 'contexts' => []], 'timetable' => ['days' => [], 'slots' => []],
             'marks-entry' => ['assessment' => '', 'class' => '', 'subjects' => [], 'students' => [], 'max' => 0], 'leave' => ['balance' => '—', 'requests' => []],
-            'communication' => ['messages' => [], 'notices' => []], 'payslips' => ['payslips' => []], 'profile' => ['details' => $this->teacherProfileDetails(), 'access' => 'Your employee record is managed by HR.'],
+            'communication' => ['messages' => [], 'notices' => []], 'payslips' => ['payslips' => []], 'profile' => ['details' => $this->teacherProfileDetails($user), 'access' => 'Your employee record is managed by HR.'],
         ];
+        if (! $user || ! $school?->exists) {
+            return $empty;
+        }
+
+        try {
+            $allocations = SubjectAllocation::query()
+                ->where('school_id', $school->getKey())
+                ->where('teacher_id', $user->getKey())
+                ->with(['academicClass', 'subject'])
+                ->get();
+            $classTeacherSections = AcademicSection::query()
+                ->where('school_id', $school->getKey())
+                ->where('class_teacher_id', $user->getKey())
+                ->with('academicClass')
+                ->get();
+            $classIds = $allocations->pluck('academic_class_id')->merge($classTeacherSections->pluck('academic_class_id'))->unique()->values();
+            $classes = AcademicClass::query()->where('school_id', $school->getKey())->whereIn('id', $classIds)->with('sections:id,academic_class_id,name')->get()->keyBy('id');
+            $classNames = $classes->pluck('name')->filter()->unique()->values();
+            $students = $school->students()->whereIn('class_name', $classNames)->orderBy('class_name')->orderBy('first_name')->get();
+            $studentCounts = $students->groupBy('class_name')->map->count();
+            $curriculums = Curriculum::query()
+                ->where('school_id', $school->getKey())
+                ->whereIn('academic_class_id', $classIds)
+                ->with(['academicClass', 'subject', 'topics'])
+                ->get();
+            $syllabus = $curriculums->map(function (Curriculum $curriculum): array {
+                $units = $curriculum->topics->count();
+                $completed = $curriculum->topics->where('status', 'completed')->count();
+
+                return [
+                    'name' => ($curriculum->academicClass?->name ?: 'Class').' · '.($curriculum->subject?->name ?: $curriculum->name),
+                    'completed' => $completed.' of '.$units.' units completed',
+                    'progress' => $units > 0 ? (int) round(($completed / $units) * 100) : 0,
+                ];
+            })->values()->all();
+            $classCards = $classes->map(function (AcademicClass $class) use ($allocations, $classTeacherSections, $studentCounts, $curriculums): array {
+                $classAllocations = $allocations->where('academic_class_id', $class->getKey());
+                $classCurriculum = $curriculums->where('academic_class_id', $class->getKey());
+                $units = $classCurriculum->sum(fn (Curriculum $curriculum): int => $curriculum->topics->count());
+                $completed = $classCurriculum->sum(fn (Curriculum $curriculum): int => $curriculum->topics->where('status', 'completed')->count());
+                $sections = $classTeacherSections->where('academic_class_id', $class->getKey());
+
+                return [
+                    'subject' => $classAllocations->pluck('subject.name')->filter()->join(', ') ?: ($sections->isNotEmpty() ? 'Class teacher' : 'Assigned class'),
+                    'name' => $class->name,
+                    'students' => ($studentCounts->get($class->name, 0)).' students',
+                    'room' => $sections->pluck('room')->filter()->join(', ') ?: 'Room to be assigned',
+                    'progress' => $units > 0 ? (int) round(($completed / $units) * 100).'%' : 'Not started',
+                    'tone' => ['purple', 'blue', 'green', 'orange'][$class->getKey() % 4],
+                ];
+            })->values()->all();
+            $assignments = Assignment::query()->where('school_id', $school->getKey())->where(function (Builder $query) use ($user): void {
+                $query->where('teacher_id', $user->getKey())->orWhere('created_by', $user->getKey());
+            })->with('academicClass')->withCount('submissions')->latest('id')->get();
+            $plans = LessonPlan::query()->where('school_id', $school->getKey())->where('teacher_id', $user->getKey())->with(['academicClass', 'subject'])->whereBetween('plan_date', [now()->startOfWeek(), now()->endOfWeek()])->orderBy('plan_date')->get();
+            $qualifications = $user->teacherQualifications()->latest('completed_year')->latest('id')->get();
+            $employmentRecords = $user->employmentRecords()->with('department')->latest('started_on')->latest('id')->get();
+            $contexts = $allocations->map(fn (SubjectAllocation $allocation): array => [
+                'class_id' => $allocation->academic_class_id,
+                'class' => $allocation->academicClass?->name ?: 'Assigned class',
+                'academic_year_id' => $allocation->academicClass?->academic_year_id,
+                'subject_id' => $allocation->subject_id,
+                'subject' => $allocation->subject?->name ?: 'Subject',
+            ])->values()->all();
+
+            return [
+                'my-classes' => ['classes' => $classCards],
+                'student-list' => ['students' => $students->map(fn (Student $student): array => ['initials' => $this->initials($student->full_name), 'name' => $student->full_name, 'class' => $student->class_name, 'roll' => $student->roll_number ?: '—', 'attendance' => '—', 'status' => ucfirst($student->status ?: 'active'), 'tone' => $student->status === 'inactive' ? 'danger' : 'approved'])->all()],
+                'attendance' => ['selectedClass' => $classNames->first() ?: '', 'date' => now()->format('d F Y'), 'summary' => $this->attendanceSummary(), 'students' => $students->map(fn (Student $student): array => ['name' => $student->full_name, 'roll' => $student->roll_number ?: '—', 'status' => 'Present', 'tone' => 'green'])->all()],
+                'homework' => ['assignments' => $assignments->map(fn (Assignment $assignment): array => ['id' => $assignment->id, 'title' => $assignment->title, 'class' => $assignment->academicClass?->name ?: 'Assigned class', 'due' => $assignment->due_at?->format('d M Y, h:i A') ?: '—', 'submitted' => (string) $assignment->submissions_count, 'status' => ucfirst($assignment->status), 'tone' => $assignment->status === 'published' ? 'blue' : 'orange'])->all(), 'contexts' => $contexts],
+                'lesson-planning' => ['plans' => $plans->map(fn (LessonPlan $plan): array => ['date' => $plan->plan_date?->format('d M') ?: '—', 'lesson' => $plan->title, 'class' => $plan->academicClass?->name ?: 'Assigned class', 'progress' => ucfirst($plan->status), 'tone' => $plan->status === 'completed' ? 'green' : 'blue'])->all(), 'syllabus' => $syllabus, 'contexts' => $contexts],
+                'profile' => [
+                    'details' => $this->teacherProfileDetails($user),
+                    'qualifications' => $qualifications->map(fn (TeacherQualification $qualification): array => [
+                        'qualification' => $qualification->qualification,
+                        'institution' => $qualification->institution ?: 'Institution not recorded',
+                        'specialization' => $qualification->specialization,
+                        'completed_year' => $qualification->completed_year ?: '—',
+                        'document' => $qualification->document_name,
+                    ])->values()->all(),
+                    'employment' => $employmentRecords->map(fn (TeacherEmploymentRecord $record): array => [
+                        'job_title' => $record->job_title,
+                        'department' => $record->department?->name ?: 'Department not recorded',
+                        'started_on' => $record->started_on?->format('d M Y') ?: '—',
+                        'ended_on' => $record->ended_on?->format('d M Y') ?: 'Present',
+                        'status' => ucfirst($record->status),
+                    ])->values()->all(),
+                    'access' => 'Your employee record is managed by HR.',
+                ],
+            ] + $empty;
+        } catch (Throwable) {
+            return $empty;
+        }
     }
 
     private function portal(string $role, ?Student $student, array $parentData): array
@@ -663,15 +1001,20 @@ class PortalController extends Controller
         $studentInitials = $this->initials($studentName);
         $schoolName = $school->name ?: 'School workspace';
 
-        return match ($role) {
+        $portal = match ($role) {
             'parent' => $this->portalConfig('Parent Portal', 'Family space', $name, $initials, 'purple', 'Stay connected with the selected child.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->parentStats($parentData), $this->parentNav(), $schoolName),
             'student' => $this->portalConfig('Student Portal', 'Learner space', $studentName, $studentInitials, 'blue', 'Your classes, learning and school updates in one place.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->studentStats($parentData), $this->studentNav(), $schoolName),
-            'teacher' => $this->portalConfig('Teacher Portal', 'Teaching space', $name, $initials, 'green', 'Plan lessons, support learners and stay on top of today.', ['name' => $name, 'class' => '—', 'initials' => $initials], $this->teacherStats(), $this->teacherNav(), $schoolName),
+            'teacher' => $this->portalConfig('Teacher Portal', 'Teaching space', $name, $initials, 'green', 'Plan lessons, support learners and stay on top of today.', ['name' => $name, 'class' => 'Assigned classes', 'initials' => $initials], $this->teacherStats($school, $user), $this->teacherNav(), $schoolName),
             'principal' => $this->portalConfig('Principal Portal', 'Leadership space', $name, $initials, 'purple', 'Monitor school performance, attendance and outcomes.', ['name' => $name, 'class' => 'School leadership', 'initials' => $initials], $this->leadershipStats($school), $this->genericNav('principal'), $schoolName),
             'accountant' => $this->portalConfig('Accountant Portal', 'Finance space', $name, $initials, 'orange', 'Manage collections, invoices and financial reporting.', ['name' => $name, 'class' => 'Finance team', 'initials' => $initials], $this->accountantStats($school), $this->genericNav('accountant'), $schoolName),
             'hr' => $this->portalConfig('HR Portal', 'People space', $name, $initials, 'blue', 'Manage employee records, leave and payroll workflows.', ['name' => $name, 'class' => 'People operations', 'initials' => $initials], $this->hrStats($school), $this->genericNav('hr'), $schoolName),
             default => [],
         };
+        if ($role === 'teacher') {
+            $portal['classes'] = $this->teacherTodayClasses($school, $user);
+        }
+
+        return $portal;
     }
 
     private function portalConfig(string $label, string $eyebrow, string $name, string $initials, string $accent, string $copy, array $child, array $stats, array $nav, string $school): array
@@ -692,10 +1035,10 @@ class PortalController extends Controller
                 ['label' => 'Library', 'hint' => 'Books and reservations', 'icon' => 'book', 'tone' => 'green'],
             ],
             'Teacher Portal' => [
-                ['label' => 'Attendance', 'hint' => 'Mark class attendance', 'icon' => 'check', 'tone' => 'green'],
-                ['label' => 'Homework', 'hint' => 'Review submissions', 'icon' => 'book', 'tone' => 'blue'],
-                ['label' => 'Timetable', 'hint' => 'View teaching schedule', 'icon' => 'calendar', 'tone' => 'purple'],
-                ['label' => 'Marks entry', 'hint' => 'Enter and verify marks', 'icon' => 'report', 'tone' => 'orange'],
+                ['label' => 'Attendance', 'hint' => 'Mark class attendance', 'icon' => 'check', 'tone' => 'green', 'href' => route('teacher.screen', ['screen' => 'attendance'])],
+                ['label' => 'Homework', 'hint' => 'Review submissions', 'icon' => 'book', 'tone' => 'blue', 'href' => route('teacher.screen', ['screen' => 'homework'])],
+                ['label' => 'Timetable', 'hint' => 'View teaching schedule', 'icon' => 'calendar', 'tone' => 'purple', 'href' => route('teacher.screen', ['screen' => 'timetable'])],
+                ['label' => 'Marks entry', 'hint' => 'Enter and verify marks', 'icon' => 'report', 'tone' => 'orange', 'href' => route('teacher.screen', ['screen' => 'marks-entry'])],
             ],
             'Principal Portal' => [
                 ['label' => 'Academics', 'hint' => 'Review school setup', 'icon' => 'graduation', 'tone' => 'purple'],
@@ -799,9 +1142,48 @@ class PortalController extends Controller
         return [['value' => $data['attendance']['percentage'], 'label' => 'Attendance', 'hint' => 'Current month', 'icon' => 'chart', 'tone' => 'purple'], ['value' => (string) collect($data['homework']['assignments'] ?? [])->where('status', 'Pending')->count(), 'label' => 'Homework', 'hint' => 'Assignments to complete', 'icon' => 'book', 'tone' => 'blue'], ['value' => '—', 'label' => 'Latest grade', 'hint' => 'No results recorded', 'icon' => 'graduation', 'tone' => 'green']];
     }
 
-    private function teacherStats(): array
+    private function teacherTodayClasses($school, ?User $user): array
     {
-        return [['value' => '0', 'label' => 'Classes today', 'hint' => 'No timetable records', 'icon' => 'calendar', 'tone' => 'purple'], ['value' => '0', 'label' => 'Students', 'hint' => 'No assigned students', 'icon' => 'users', 'tone' => 'blue'], ['value' => '0', 'label' => 'Pending tasks', 'hint' => 'No pending tasks', 'icon' => 'report', 'tone' => 'orange'], ['value' => '0', 'label' => 'New messages', 'hint' => 'No unread messages', 'icon' => 'bell', 'tone' => 'green']];
+        if (! $user || ! $school?->exists) {
+            return [];
+        }
+
+        try {
+            return TimetableEntry::query()
+                ->where('school_id', $school->getKey())
+                ->where('teacher_id', $user->getKey())
+                ->where('day_of_week', now()->dayOfWeekIso)
+                ->whereHas('timetable', fn (Builder $query): Builder => $query->where('status', 'published'))
+                ->with(['period', 'subject', 'academicClass', 'classroom'])
+                ->get()
+                ->sortBy('period.period_number')
+                ->map(fn (TimetableEntry $entry): array => ['time' => $entry->period ? substr((string) $entry->period->starts_at, 0, 5).' – '.substr((string) $entry->period->ends_at, 0, 5) : '—', 'subject' => $entry->subject?->name ?: ($entry->entry_type === 'break' ? 'Break' : 'Class'), 'teacher' => $entry->academicClass?->name ?: 'Assigned class', 'room' => $entry->classroom?->name ?: 'Room to be assigned', 'tone' => ['purple', 'blue', 'green', 'orange'][$entry->academic_class_id % 4], 'icon' => $entry->entry_type === 'break' ? 'clock' : 'school'])->values()->all();
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    private function teacherStats($school, ?User $user): array
+    {
+        if (! $user || ! $school?->exists) {
+            return [['value' => '0', 'label' => 'Classes today', 'hint' => 'No timetable records', 'icon' => 'calendar', 'tone' => 'purple'], ['value' => '0', 'label' => 'Students', 'hint' => 'No assigned students', 'icon' => 'users', 'tone' => 'blue'], ['value' => '0', 'label' => 'Pending tasks', 'hint' => 'No pending tasks', 'icon' => 'report', 'tone' => 'orange'], ['value' => '0', 'label' => 'New messages', 'hint' => 'No unread messages', 'icon' => 'bell', 'tone' => 'green']];
+        }
+
+        try {
+            $allocations = SubjectAllocation::query()->where('school_id', $school->getKey())->where('teacher_id', $user->getKey())->get();
+            $classTeacherClassIds = AcademicSection::query()->where('school_id', $school->getKey())->where('class_teacher_id', $user->getKey())->pluck('academic_class_id');
+            $classIds = $allocations->pluck('academic_class_id')->merge($classTeacherClassIds)->unique()->values();
+            $classNames = AcademicClass::query()->where('school_id', $school->getKey())->whereIn('id', $classIds)->pluck('name')->unique();
+            $students = $school->students()->whereIn('class_name', $classNames)->count();
+            $classesToday = TimetableEntry::query()->where('school_id', $school->getKey())->where('teacher_id', $user->getKey())->where('day_of_week', now()->dayOfWeekIso)->whereHas('timetable', fn (Builder $query): Builder => $query->where('status', 'published'))->count();
+            $pending = Assignment::query()->where('school_id', $school->getKey())->where(function (Builder $query) use ($user): void {
+                $query->where('teacher_id', $user->getKey())->orWhere('created_by', $user->getKey());
+            })->whereIn('status', ['draft', 'published'])->count() + LessonPlan::query()->where('school_id', $school->getKey())->where('teacher_id', $user->getKey())->whereIn('status', ['draft', 'published'])->count();
+
+            return [['value' => (string) $classesToday, 'label' => 'Classes today', 'hint' => 'Published timetable', 'icon' => 'calendar', 'tone' => 'purple'], ['value' => (string) $students, 'label' => 'Students', 'hint' => 'Assigned class rosters', 'icon' => 'users', 'tone' => 'blue'], ['value' => (string) $pending, 'label' => 'Pending tasks', 'hint' => 'Homework and lesson plans', 'icon' => 'report', 'tone' => 'orange'], ['value' => '0', 'label' => 'New messages', 'hint' => 'No unread messages', 'icon' => 'bell', 'tone' => 'green']];
+        } catch (Throwable) {
+            return [['value' => '0', 'label' => 'Classes today', 'hint' => 'No timetable records', 'icon' => 'calendar', 'tone' => 'purple'], ['value' => '0', 'label' => 'Students', 'hint' => 'No assigned students', 'icon' => 'users', 'tone' => 'blue'], ['value' => '0', 'label' => 'Pending tasks', 'hint' => 'No pending tasks', 'icon' => 'report', 'tone' => 'orange'], ['value' => '0', 'label' => 'New messages', 'hint' => 'No unread messages', 'icon' => 'bell', 'tone' => 'green']];
+        }
     }
 
     private function parentNav(): array
@@ -811,7 +1193,12 @@ class PortalController extends Controller
             $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->parentScreensMeta()[$screen]['icon'], 'screen' => $screen];
         }
 
-        return ['nav' => [['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'], ['label' => 'Activity', 'icon' => 'chart', 'screen' => 'attendance'], ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'communication'], ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile']], 'screenNav' => $screenNav];
+        return [
+            'nav' => [['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'], ['label' => 'Activity', 'icon' => 'chart', 'screen' => 'attendance'], ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'communication'], ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile']],
+            'screenNav' => $screenNav,
+            'quickRoute' => route('parent.screen', ['screen' => 'applications', 'create' => 1]),
+            'quickLabel' => 'Start application',
+        ];
     }
 
     private function studentNav(): array
@@ -853,11 +1240,12 @@ class PortalController extends Controller
         return [['label' => 'Full name', 'value' => $user?->name ?: '—'], ['label' => 'Email address', 'value' => $user?->email ?: '—']];
     }
 
-    private function teacherProfileDetails(): array
+    private function teacherProfileDetails(?User $user = null): array
     {
-        $user = auth()->user();
+        $user ??= auth()->user();
+        $profile = $user?->relationLoaded('teacherProfile') ? $user->teacherProfile : $user?->teacherProfile()->first();
 
-        return [['label' => 'Full name', 'value' => $user?->name ?: '—'], ['label' => 'Work email', 'value' => $user?->email ?: '—'], ['label' => 'Role', 'value' => $user?->role ? ucfirst($user->role) : '—']];
+        return [['label' => 'Full name', 'value' => $user?->name ?: '—'], ['label' => 'Work email', 'value' => $user?->email ?: '—'], ['label' => 'Role', 'value' => $user?->role ? ucfirst($user->role) : '—'], ['label' => 'Designation', 'value' => $profile?->designation ?: '—'], ['label' => 'Employee number', 'value' => $profile?->employee_number ?: '—'], ['label' => 'Joined on', 'value' => $profile?->joined_on?->format('d M Y') ?: '—']];
     }
 
     private function zeroSummary(string $label, string $icon): array

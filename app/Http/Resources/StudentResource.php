@@ -40,6 +40,7 @@ class StudentResource extends JsonResource
                     'authorized_for_portal' => $link->authorized_for_portal,
                 ])),
             'enrollments' => $this->whenLoaded('enrollments', fn () => $this->enrollments->map(fn ($enrollment): array => $enrollment->only(['id', 'branch_id', 'academic_year_id', 'class_name', 'section', 'roll_number', 'starts_on', 'ends_on', 'status']))),
+            'promotions' => $this->whenLoaded('promotions', fn () => $this->promotions->map(fn ($promotion): array => $promotion->only(['id', 'from_academic_year_id', 'to_academic_year_id', 'from_class_name', 'to_class_name', 'from_section', 'to_section', 'decision', 'promoted_at']))),
             'addresses' => $this->whenLoaded('addresses', fn () => $this->addresses->map(fn ($address): array => $address->only(['id', 'type', 'line_1', 'line_2', 'city', 'region', 'postal_code', 'country', 'is_primary']))),
         ];
     }

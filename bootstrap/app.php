@@ -2,25 +2,33 @@
 
 use App\Http\Middleware\AuthenticateAccessToken;
 use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\EnsureModulePermission;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\EnsureSchoolAccess;
 use App\Http\Middleware\EnsureSubscriptionFeature;
 use App\Http\Middleware\EnsureTenantMembershipMiddleware;
 use App\Http\Middleware\EnsureVendorAccess;
 use App\Http\Middleware\ResolveTenantMiddleware;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        apiPrefix: '',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->appendToGroup('web', EnsureActiveAccount::class);
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, AuthenticateAccessToken::class);
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnsureSchoolAccess::class);
         $middleware->alias([
             'vendor.access' => EnsureVendorAccess::class,
             'role' => EnsureRole::class,
@@ -28,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.member' => EnsureTenantMembershipMiddleware::class,
             'auth.token' => AuthenticateAccessToken::class,
             'permission' => EnsurePermission::class,
+            'module.permission' => EnsureModulePermission::class,
             'subscription.feature' => EnsureSubscriptionFeature::class,
             'subscription.limit' => EnsureSubscriptionFeature::class,
         ]);

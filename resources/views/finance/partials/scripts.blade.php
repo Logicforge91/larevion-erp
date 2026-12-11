@@ -16,13 +16,20 @@
         const classFilter = document.querySelector('[data-finance-class-filter]');
         const statusFilter = document.querySelector('[data-finance-status-filter]');
         const rows = [...document.querySelectorAll('[data-finance-row]')];
+        const visibleCount = document.querySelector('[data-finance-visible-count]');
+        const footerCount = document.querySelector('[data-finance-footer-count]');
         const applyFilters = () => {
             const term = search?.value.trim().toLowerCase() || '';
-            const className = classFilter?.value || '';
-            const status = statusFilter?.value || '';
+            const className = classFilter?.value.trim().toLowerCase() || '';
+            const status = statusFilter?.value.trim().toLowerCase() || '';
+            let visible = 0;
             rows.forEach((row) => {
-                row.hidden = Boolean((term && !row.dataset.search?.includes(term)) || (className && row.dataset.class !== className) || (status && row.dataset.status !== status));
+                const show = (!term || row.dataset.search?.includes(term)) && (!className || row.dataset.class?.trim().toLowerCase() === className) && (!status || row.dataset.status?.trim().toLowerCase() === status);
+                row.hidden = !show;
+                if (show) visible += 1;
             });
+            if (visibleCount) visibleCount.textContent = visible;
+            if (footerCount) footerCount.textContent = visible;
         };
         search?.addEventListener('input', applyFilters);
         classFilter?.addEventListener('change', applyFilters);

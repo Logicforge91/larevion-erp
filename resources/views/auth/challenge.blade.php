@@ -4,24 +4,23 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#F8FAFC">
-    <title>Verify sign-in · Larevion ERP</title>
-    @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-        @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/css/auth.css'])
-    @else
-        <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}{!! file_get_contents(resource_path('css/auth.css')) !!}</style>
+    <title>Verify sign-in · {{ config('app.name', 'Larevion') }}</title>
+    @if ($hasViteAssets)
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
 </head>
 <body class="account-auth">
     @include('school-admin.partials.icons')
+    @php($challengeLoginRoute = data_get(config('portals.modules.'.session('auth.pending_module')), 'login_route', 'login'))
     <main class="auth-standalone-card">
-        <a class="auth-back-link" href="{{ route('login') }}">← Back to sign in</a>
+        <a class="auth-back-link" href="{{ route($challengeLoginRoute, [], false) }}">← Back to sign in</a>
         <span class="auth-kicker">Additional verification</span>
         <h1>Verify it’s you</h1>
         <p>Enter the six-digit code sent to your registered email. You can use a recovery code if you cannot access your email.</p>
         @if ($errors->any())
             <div class="auth-alert" role="alert">{{ $errors->first() }}</div>
         @endif
-        <form class="auth-form" method="POST" action="{{ route('auth.challenge.otp') }}">
+        <form class="auth-form" method="POST" action="{{ route('auth.challenge.otp', [], false) }}">
             @csrf
             <label for="code">Email verification code</label>
             <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
@@ -29,7 +28,7 @@
         </form>
         <details class="auth-recovery">
             <summary>Use a recovery code</summary>
-            <form class="auth-form" method="POST" action="{{ route('auth.challenge.recovery') }}">
+            <form class="auth-form" method="POST" action="{{ route('auth.challenge.recovery', [], false) }}">
                 @csrf
                 <label for="recovery-code">Unused recovery code</label>
                 <input id="recovery-code" name="recovery_code" autocomplete="one-time-code" required>

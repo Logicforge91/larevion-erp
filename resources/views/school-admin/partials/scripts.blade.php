@@ -6,19 +6,46 @@
         const collapseButton = document.querySelector('#schoolAdminCollapse');
         const openButton = document.querySelector('#schoolAdminOpen');
         const closeButton = document.querySelector('#schoolAdminClose');
-        const setSidebarOpen = (open) => { sidebar.classList.toggle('is-open', open); overlay.classList.toggle('is-visible', open); openButton.setAttribute('aria-expanded', String(open)); };
+        const setSidebarOpen = (open) => {
+            sidebar?.classList.toggle('is-open', open);
+            overlay?.classList.toggle('is-visible', open);
+            openButton?.setAttribute('aria-expanded', String(open));
+        };
 
-        openButton.addEventListener('click', () => setSidebarOpen(true));
-        closeButton.addEventListener('click', () => setSidebarOpen(false));
-        overlay.addEventListener('click', () => setSidebarOpen(false));
+        openButton?.addEventListener('click', () => setSidebarOpen(true));
+        closeButton?.addEventListener('click', () => setSidebarOpen(false));
+        overlay?.addEventListener('click', () => setSidebarOpen(false));
 
-        const setCollapsed = (collapsed) => { body.classList.toggle('sidebar-collapsed', collapsed); collapseButton.setAttribute('aria-expanded', String(!collapsed)); localStorage.setItem('school-admin-sidebar', collapsed ? 'collapsed' : 'expanded'); };
-        setCollapsed(localStorage.getItem('school-admin-sidebar') === 'collapsed');
-        collapseButton.addEventListener('click', () => setCollapsed(!body.classList.contains('sidebar-collapsed')));
+        document.querySelector('[data-workspace-switcher]')?.addEventListener('click', () => {
+            document.querySelector('.header-switcher--school')?.click();
+        });
+
+        const setCollapsed = (collapsed) => {
+            body?.classList.toggle('sidebar-collapsed', collapsed);
+            collapseButton?.setAttribute('aria-expanded', String(!collapsed));
+
+            try {
+                localStorage.setItem('school-admin-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch {
+                // Storage can be unavailable in private browsing or restrictive environments.
+            }
+        };
+
+        let savedSidebarState = null;
+        try {
+            savedSidebarState = localStorage.getItem('school-admin-sidebar');
+        } catch {
+            savedSidebarState = null;
+        }
+        setCollapsed(savedSidebarState === 'collapsed');
+        collapseButton?.addEventListener('click', () => setCollapsed(!body?.classList.contains('sidebar-collapsed')));
 
         document.querySelectorAll('[data-submenu-toggle]').forEach((button) => button.addEventListener('click', () => {
             const item = button.closest('[data-nav-item]');
             const submenu = document.querySelector(`#${button.getAttribute('aria-controls')}`);
+            if (!item || !submenu) {
+                return;
+            }
             const expanded = button.getAttribute('aria-expanded') === 'true';
             button.setAttribute('aria-expanded', String(!expanded));
             submenu.classList.toggle('is-open', !expanded);
@@ -31,10 +58,15 @@
             setSidebarOpen(false);
         }));
 
-        document.querySelector('#schoolAdminTheme').addEventListener('click', () => {
+        document.querySelector('#schoolAdminTheme')?.addEventListener('click', () => {
             const dark = document.documentElement.dataset.theme !== 'dark';
             document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-            localStorage.setItem('larevion-theme', dark ? 'dark' : 'light');
+
+            try {
+                localStorage.setItem('larevion-theme', dark ? 'dark' : 'light');
+            } catch {
+                // Storage can be unavailable in private browsing or restrictive environments.
+            }
         });
 
         const closeHeaderMenus = () => document.querySelectorAll('.header-menu.is-open').forEach((menu) => {
@@ -45,6 +77,9 @@
         document.querySelectorAll('[data-header-menu-toggle]').forEach((button) => button.addEventListener('click', (event) => {
             event.stopPropagation();
             const menu = button.closest('.header-menu');
+            if (!menu) {
+                return;
+            }
             const open = menu.classList.toggle('is-open');
             document.querySelectorAll('.header-menu.is-open').forEach((other) => {
                 if (other !== menu) {
@@ -66,7 +101,7 @@
                 const target = document.activeElement;
                 if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
                     event.preventDefault();
-                    document.querySelector('.search-box input').focus();
+                    document.querySelector('.search-box input')?.focus();
                 }
             }
             if (event.key === 'Escape') { setSidebarOpen(false); closeHeaderMenus(); }

@@ -2,14 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Inventory;
 use App\Models\InventoryAdjustment;
+use App\Models\MarketplaceCommission;
+use App\Models\OrderItem;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Models\Scopes\TenantScope;
 use App\Models\Vendor;
-use App\Models\VendorOrderItem;
 use App\Models\VendorProduct;
 use App\Models\VendorProductSchoolMapping;
 use App\Models\VendorSchoolAssignment;
+use App\Services\MarketplaceOrderService;
+use App\Services\PlatformAuditService;
 use App\Support\Money;
 use App\Support\VendorNavigation;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +24,7 @@ use Illuminate\View\View;
 
 class VendorController extends Controller
 {
-    public function __construct(private readonly VendorNavigation $navigation) {}
+    public function __construct(private readonly VendorNavigation $navigation, private readonly MarketplaceOrderService $orders) {}
 
     public static function screens(): array
     {
@@ -53,8 +58,18 @@ class VendorController extends Controller
         DB::transaction(function () use ($vendor, $data, $request): void {
             $product = $vendor->products()->create($data + [
                 'cost' => $data['cost'] ?? 0,
-                'status' => 'active',
+                'status' => 'pending',
+                'approval_status' => 'pending',
                 'is_school_eligible' => true,
+            ]);
+
+            Inventory::query()->create([
+                'vendor_id' => $vendor->id,
+                'vendor_product_id' => $product->id,
+                'warehouse_code' => 'default',
+                'quantity_on_hand' => $product->stock_quantity,
+                'quantity_reserved' => 0,
+                'reorder_level' => $product->low_stock_threshold,
             ]);
 
             if ($product->stock_quantity > 0) {
@@ -88,7 +103,27 @@ class VendorController extends Controller
             $after = $before + $data['quantity_change'];
             abort_if($after < 0, 422, 'Stock cannot be reduced below zero.');
 
+            $inventory = Inventory::query()
+                ->where('vendor_id', $vendor->id)
+                ->where('vendor_product_id', $product->id)
+                ->whereNull('product_variant_id')
+                ->where('warehouse_code', 'default')
+                ->lockForUpdate()
+                ->first();
+            if (! $inventory) {
+                $inventory = Inventory::query()->create([
+                    'vendor_id' => $vendor->id,
+                    'vendor_product_id' => $product->id,
+                    'warehouse_code' => 'default',
+                    'quantity_on_hand' => $before,
+                    'quantity_reserved' => 0,
+                    'reorder_level' => $product->low_stock_threshold,
+                ]);
+            }
+            abort_if($inventory->quantity_on_hand + $data['quantity_change'] < $inventory->quantity_reserved, 422, 'Stock cannot be reduced below the currently reserved quantity.');
+
             $product->update(['stock_quantity' => $after]);
+            $inventory->update(['quantity_on_hand' => $inventory->quantity_on_hand + $data['quantity_change']]);
             InventoryAdjustment::query()->create([
                 'vendor_id' => $vendor->id,
                 'vendor_product_id' => $product->id,
@@ -107,7 +142,7 @@ class VendorController extends Controller
     {
         $vendor = $request->attributes->get('vendor');
         $data = $request->validate(['school_id' => ['required', 'integer', 'exists:schools,id']]);
-        $school = School::withoutGlobalScope(TenantScope::class)->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
+        $school = School::query()->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
         $assignment = VendorSchoolAssignment::query()->firstOrCreate(
             ['vendor_id' => $vendor->getKey(), 'school_id' => $school->getKey()],
             ['status' => 'pending'],
@@ -132,7 +167,7 @@ class VendorController extends Controller
         ]);
 
         $product = $vendor->products()->whereKey($data['vendor_product_id'])->firstOrFail();
-        $school = School::withoutGlobalScope(TenantScope::class)->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
+        $school = School::query()->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
         abort_unless($vendor->schoolAssignments()->where('school_id', $school->getKey())->where('status', 'active')->exists(), 422, 'The vendor must have an approved school assignment before mapping products.');
 
         if (! empty($data['branch_id'])) {
@@ -146,7 +181,7 @@ class VendorController extends Controller
             ->values()
             ->all();
 
-        VendorProductSchoolMapping::query()->updateOrCreate(
+        VendorProductSchoolMapping::withoutGlobalScope(TenantScope::class)->updateOrCreate(
             [
                 'vendor_product_id' => $product->getKey(),
                 'school_id' => $school->getKey(),
@@ -163,45 +198,35 @@ class VendorController extends Controller
         return back()->with('status', 'Product added to the school catalogue.');
     }
 
-    public function approveSchoolAssignment(Request $request, VendorSchoolAssignment $assignment): RedirectResponse
+    public function approveSchoolAssignment(Request $request, string $assignment, PlatformAuditService $audit): RedirectResponse
     {
         abort_unless($request->user()?->role === 'super_admin', 403);
+        $assignment = VendorSchoolAssignment::withoutGlobalScope(TenantScope::class)->findOrFail($assignment);
         abort_unless($assignment->status === 'pending', 422, 'Only pending school assignments can be approved.');
         $assignment->update(['status' => 'active', 'approved_by' => $request->user()->getKey(), 'approved_at' => now()]);
+        $audit->record($request, 'platform.vendor_school_assignment.approved', $assignment);
 
         return back()->with('status', 'Vendor school assignment approved.');
     }
 
-    public function rejectSchoolAssignment(Request $request, VendorSchoolAssignment $assignment): RedirectResponse
+    public function rejectSchoolAssignment(Request $request, string $assignment, PlatformAuditService $audit): RedirectResponse
     {
         abort_unless($request->user()?->role === 'super_admin', 403);
+        $assignment = VendorSchoolAssignment::withoutGlobalScope(TenantScope::class)->findOrFail($assignment);
         abort_unless($assignment->status === 'pending', 422, 'Only pending school assignments can be rejected.');
         $assignment->update(['status' => 'rejected', 'approved_by' => $request->user()->getKey(), 'approved_at' => null]);
+        $audit->record($request, 'platform.vendor_school_assignment.rejected', $assignment);
 
         return back()->with('status', 'Vendor school assignment rejected.');
     }
 
-    public function updateOrderItem(Request $request, VendorOrderItem $item): RedirectResponse
+    public function updateOrderItem(Request $request, int $item): RedirectResponse
     {
         $vendor = $request->attributes->get('vendor');
-        abort_unless((int) $item->vendor_id === (int) $vendor->id, 404);
         $data = $request->validate(['status' => ['required', 'in:processing,shipped,delivered,cancelled']]);
-        $transitions = [
-            'new' => ['processing', 'cancelled'],
-            'processing' => ['shipped', 'cancelled'],
-            'shipped' => ['delivered', 'cancelled'],
-        ];
-        abort_unless(in_array($data['status'], $transitions[$item->status] ?? [], true), 422, 'This fulfillment status transition is not allowed.');
-
-        $item->update([
-            'status' => $data['status'],
-            'fulfilled_at' => $data['status'] === 'delivered' ? now() : $item->fulfilled_at,
-        ]);
-        $statuses = $item->order->items()->pluck('status');
-        $orderStatus = $statuses->every(fn (string $status): bool => $status === 'cancelled')
-            ? 'cancelled'
-            : ($statuses->every(fn (string $status): bool => in_array($status, ['delivered', 'cancelled'], true)) ? 'delivered' : ($statuses->contains('shipped') ? 'shipped' : 'processing'));
-        $item->order->update(['status' => $orderStatus]);
+        $orderItem = OrderItem::query()->with('vendorOrder')->findOrFail($item);
+        abort_unless((int) $orderItem->vendor_id === (int) $vendor->id, 404);
+        $this->orders->updateVendorOrder($vendor, $orderItem->vendorOrder, $data['status']);
 
         return back()->with('status', 'Order status updated.');
     }
@@ -242,7 +267,7 @@ class VendorController extends Controller
         $config = $this->catalog()[$module];
 
         return view('vendor.index', [
-            'vendor' => ['name' => $vendor->business_name, 'initials' => collect(explode(' ', $vendor->business_name))->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode(''), 'schools' => $vendor->schoolAssignments()->where('status', 'active')->count(), 'products' => $vendor->products()->count()],
+            'vendor' => ['name' => $vendor->business_name, 'initials' => collect(explode(' ', $vendor->business_name))->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode(''), 'schools' => $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->count(), 'products' => $vendor->products()->count()],
             'module' => $module,
             'screen' => $screen,
             'moduleConfig' => $config,
@@ -252,8 +277,8 @@ class VendorController extends Controller
             'rows' => $this->rows($vendor, $module, $screen),
             'fields' => $this->fields($module, $screen, $vendor),
             'products' => $vendor->products()->orderBy('name')->get(['id', 'name', 'sku', 'stock_quantity']),
-            'availableSchools' => School::query()->whereIn('status', ['active', 'approved'])->whereDoesntHave('vendorAssignments', fn ($query) => $query->where('vendor_id', $vendor->getKey()))->orderBy('name')->get(['id', 'name']),
-            'catalogueSchools' => $vendor->schoolAssignments()->where('status', 'active')->with('school:id,name')->get(),
+            'availableSchools' => School::withoutGlobalScope(TenantScope::class)->whereIn('status', ['active', 'approved'])->whereDoesntHave('vendorAssignments', fn ($query) => $query->withoutGlobalScope(TenantScope::class)->where('vendor_id', $vendor->getKey()))->orderBy('name')->get(['id', 'name']),
+            'catalogueSchools' => $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)->select(['id', 'name'])])->get(),
             'detailBlocks' => $this->detailBlocks($vendor),
             'sidebarGroups' => $this->navigation->visibleGroups(),
             'activeSidebarKey' => $module,
@@ -309,14 +334,19 @@ class VendorController extends Controller
 
     private function stats(Vendor $vendor, string $module): array
     {
-        $orderItems = $vendor->orderItems();
+        $orderItems = OrderItem::query()->where('vendor_id', $vendor->id);
         $values = match ($module) {
             'dashboard', 'orders' => [
                 $orderItems->count(), $orderItems->where('status', 'processing')->count(), $orderItems->where('status', 'delivered')->count(), $orderItems->where('status', 'cancelled')->count(),
             ],
             'products' => [$vendor->products()->where('status', 'active')->count(), $vendor->products()->count(), $vendor->products()->whereColumn('stock_quantity', '<=', 'low_stock_threshold')->count(), $vendor->products()->distinct('category')->count('category')],
             'inventory' => [$vendor->products()->sum('stock_quantity'), $vendor->products()->whereColumn('stock_quantity', '<=', 'low_stock_threshold')->count(), 0, $vendor->inventoryAdjustments()->count()],
-            'finance' => [$orderItems->sum('vendor_amount'), $orderItems->sum('commission_amount'), $orderItems->where('status', 'delivered')->sum('vendor_amount'), 0],
+            'finance' => [
+                MarketplaceCommission::query()->where('vendor_id', $vendor->id)->sum('vendor_net_minor') / 100,
+                MarketplaceCommission::query()->where('vendor_id', $vendor->id)->sum('commission_minor') / 100,
+                MarketplaceCommission::query()->where('vendor_id', $vendor->id)->whereHas('vendorOrder', fn ($query) => $query->where('status', 'delivered'))->sum('vendor_net_minor') / 100,
+                0,
+            ],
             default => [$vendor->products()->count(), $orderItems->count(), $orderItems->where('status', 'new')->count(), $orderItems->where('status', 'delivered')->count()],
         };
         $labels = match ($module) {
@@ -376,7 +406,12 @@ class VendorController extends Controller
         }
 
         if ($module === 'orders' || $module === 'finance' || $module === 'dashboard') {
-            $query = $vendor->orderItems()->with(['order.school', 'product'])->latest();
+            $query = OrderItem::query()->where('vendor_id', $vendor->id)->with([
+                'vendorOrder.order' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+                'vendorOrder.order.school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+                'product',
+                'commission',
+            ])->latest();
             $status = match ($screen) {
                 'new-orders' => 'new',
                 'processing' => 'processing',
@@ -389,20 +424,26 @@ class VendorController extends Controller
                 $query->where('status', $status);
             }
 
-            return $query->limit(10)->get()->map(fn (VendorOrderItem $item): array => [
-                'id' => $item->id,
-                'name' => $item->order->order_number,
-                'detail' => $item->product->name.' × '.$item->quantity,
-                'owner' => $module === 'finance' ? '₹'.number_format((float) ($item->unit_price * $item->quantity), 2) : $item->order->school->name,
-                'updated' => $module === 'finance' ? '₹'.number_format((float) $item->commission_amount, 2) : '₹'.number_format((float) ($item->unit_price * $item->quantity), 2),
-                'status' => $module === 'finance' ? '₹'.number_format((float) $item->vendor_amount, 2) : ucfirst($item->status),
-                'availableStatuses' => match ($item->status) {
-                    'new' => ['processing', 'cancelled'],
-                    'processing' => ['shipped', 'cancelled'],
-                    'shipped' => ['delivered', 'cancelled'],
-                    default => [],
-                },
-            ])->all();
+            return $query->limit(10)->get()->map(function (OrderItem $item) use ($module): array {
+                $order = $item->vendorOrder->order;
+                $total = $item->total_minor / 100;
+                $commission = $item->commission->first();
+
+                return [
+                    'id' => $item->id,
+                    'name' => $order->order_number,
+                    'detail' => $item->product->name.' × '.$item->quantity,
+                    'owner' => $module === 'finance' ? '₹'.number_format($total, 2) : $order->school->name,
+                    'updated' => $module === 'finance' ? '₹'.number_format(($commission?->commission_minor ?? 0) / 100, 2) : '₹'.number_format($total, 2),
+                    'status' => $module === 'finance' ? '₹'.number_format(($commission?->vendor_net_minor ?? 0) / 100, 2) : ucfirst($item->status),
+                    'availableStatuses' => match ($item->status) {
+                        'new' => ['processing', 'cancelled'],
+                        'processing' => ['shipped', 'cancelled'],
+                        'shipped' => ['delivered', 'cancelled'],
+                        default => [],
+                    },
+                ];
+            })->all();
         }
 
         if ($module === 'settings' && $screen === 'business-profile') {
@@ -410,12 +451,12 @@ class VendorController extends Controller
         }
 
         if ($module === 'schools' && $screen === 'assigned-schools') {
-            $mappingCounts = $vendor->productSchoolMappings()
+            $mappingCounts = $vendor->productSchoolMappings()->withoutGlobalScope(TenantScope::class)
                 ->selectRaw('school_id, COUNT(*) as mapping_count')
                 ->groupBy('school_id')
                 ->pluck('mapping_count', 'school_id');
 
-            return $vendor->schoolAssignments()->with('school')->latest()->get()->map(fn (VendorSchoolAssignment $assignment): array => [
+            return $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->get()->map(fn (VendorSchoolAssignment $assignment): array => [
                 'name' => $assignment->school->name,
                 'detail' => ucfirst($assignment->status),
                 'owner' => (string) ($mappingCounts[$assignment->school_id] ?? 0),
@@ -425,7 +466,11 @@ class VendorController extends Controller
         }
 
         if ($module === 'schools' && $screen === 'school-catalogues') {
-            return $vendor->productSchoolMappings()->with(['product', 'school', 'branch'])->latest()->get()->map(fn (VendorProductSchoolMapping $mapping): array => [
+            return $vendor->productSchoolMappings()->withoutGlobalScope(TenantScope::class)->with([
+                'product',
+                'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+                'branch' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
+            ])->latest()->get()->map(fn (VendorProductSchoolMapping $mapping): array => [
                 'name' => $mapping->product->name,
                 'detail' => $mapping->school->name,
                 'owner' => $mapping->branch?->name ?: 'All branches',

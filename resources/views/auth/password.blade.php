@@ -4,17 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#F8FAFC">
-    <title>{{ $mode === 'forgot' ? 'Reset your password' : 'Choose a new password' }} · Larevion ERP</title>
-    @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-        @vite(['resources/css/app.css', 'resources/css/erp-identity.css', 'resources/css/auth.css'])
-    @else
-        <style>{!! file_get_contents(resource_path('css/app.css')) !!}{!! file_get_contents(resource_path('css/erp-identity.css')) !!}{!! file_get_contents(resource_path('css/auth.css')) !!}</style>
+    <title>{{ $mode === 'forgot' ? 'Reset your password' : 'Choose a new password' }} · {{ config('app.name', 'Larevion') }}</title>
+    @if ($hasViteAssets)
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
 </head>
 <body class="account-auth">
     @include('school-admin.partials.icons')
     <main class="auth-standalone-card">
-        <a class="auth-back-link" href="{{ route('login') }}">← Back to sign in</a>
+        <a class="auth-back-link" href="{{ route('login', [], false) }}">← Back to sign in</a>
         <span class="auth-kicker">Account security</span>
         <h1>{{ $mode === 'forgot' ? 'Reset your password' : 'Choose a new password' }}</h1>
         <p>{{ $mode === 'forgot' ? 'Enter the email address on your account. If it matches, we’ll send a secure reset link.' : 'Create a new password with at least 12 characters.' }}</p>
@@ -25,14 +23,14 @@
             <div class="auth-alert" role="alert">{{ $errors->first() }}</div>
         @endif
         @if ($mode === 'forgot')
-            <form class="auth-form" method="POST" action="{{ route('password.email') }}">
+            <form class="auth-form" method="POST" action="{{ route('password.email', [], false) }}">
                 @csrf
                 <label for="email">Email address</label>
                 <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required autofocus>
                 <button class="ui-button ui-button--primary" type="submit">Send reset link</button>
             </form>
         @else
-            <form class="auth-form" method="POST" action="{{ route('password.update') }}">
+            <form class="auth-form" method="POST" action="{{ route('password.update', [], false) }}">
                 @csrf
                 <input type="hidden" name="token" value="{{ $token }}">
                 <label for="email">Email address</label>

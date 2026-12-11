@@ -17,7 +17,7 @@ class FeePaymentRequest extends FormRequest
         return [
             'receipt_number' => ['required', 'string', 'max:50'],
             'amount' => ['required', 'numeric', 'gt:0'],
-            'payment_method' => ['required', Rule::in(['cash', 'card', 'bank_transfer', 'online', 'upi'])],
+            'payment_method' => ['required', Rule::in(['cash', 'cheque', 'card', 'bank_transfer', 'online', 'upi'])],
             'reference' => ['nullable', 'string', 'max:120'],
             'paid_at' => ['nullable', 'date'],
         ];
