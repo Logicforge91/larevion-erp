@@ -67,7 +67,8 @@
                 button.dataset.academicDelete = 'true';
                 button.textContent = 'Delete';
                 button.addEventListener('click', async () => {
-                    if (!window.confirm(`Delete this ${label}? This cannot be undone.`)) return;
+                    const confirmed = await window.LarevionUI.confirm({ heading: `Delete this ${label}?`, message: 'This action cannot be undone.', action: 'Delete', danger: true });
+                    if (!confirmed) return;
                     try {
                         await request(`${path}/${record.id}`, 'DELETE');
                         window.location.reload();
@@ -81,52 +82,40 @@
             });
         };
 
-        document.querySelectorAll('[data-academic-toast="Class editing enabled"]').forEach((button) => button.addEventListener('click', () => {
+        document.querySelectorAll('[data-academic-toast="Class editing enabled"]').forEach((button) => button.addEventListener('click', async () => {
             const record = academicData.classes?.[rowIndex(button)];
             if (!record) return;
-            const name = window.prompt('Class name', record.name);
-            if (name === null) return;
-            const code = window.prompt('Class code', record.code);
-            if (code === null) return;
-            const capacity = window.prompt('Student capacity', record.capacity);
-            if (capacity === null) return;
-            editAcademicRecord(button, `/api/v1/classes/${record.id}`, { name, code, capacity: Number(capacity) }, 'Class updated.');
+            const values = await window.LarevionUI.form({ heading: 'Edit class', fields: [{ name: 'name', label: 'Class name', value: record.name }, { name: 'code', label: 'Class code', value: record.code }, { name: 'capacity', label: 'Student capacity', value: record.capacity, type: 'number', min: 1 }] });
+            if (!values) return;
+            editAcademicRecord(button, `/api/v1/classes/${record.id}`, { ...values, capacity: Number(values.capacity) }, 'Class updated.');
         }));
-        document.querySelectorAll('[data-academic-toast="Subject editing enabled"]').forEach((button) => button.addEventListener('click', () => {
+        document.querySelectorAll('[data-academic-toast="Subject editing enabled"]').forEach((button) => button.addEventListener('click', async () => {
             const record = academicData.subjects?.[rowIndex(button)];
             if (!record) return;
-            const name = window.prompt('Subject name', record.name);
-            if (name === null) return;
-            const code = window.prompt('Subject code', record.code);
-            if (code === null) return;
-            const maximumMarks = window.prompt('Maximum marks', record.marks);
-            if (maximumMarks === null) return;
-            editAcademicRecord(button, `/api/v1/subjects/${record.id}`, { name, code, maximum_marks: Number(maximumMarks) }, 'Subject updated.');
+            const values = await window.LarevionUI.form({ heading: 'Edit subject', fields: [{ name: 'name', label: 'Subject name', value: record.name }, { name: 'code', label: 'Subject code', value: record.code }, { name: 'maximum_marks', label: 'Maximum marks', value: record.marks, type: 'number', min: 1 }] });
+            if (!values) return;
+            editAcademicRecord(button, `/api/v1/subjects/${record.id}`, { ...values, maximum_marks: Number(values.maximum_marks) }, 'Subject updated.');
         }));
-        document.querySelectorAll('[data-academic-toast="Section options opened"]').forEach((button) => button.addEventListener('click', () => {
+        document.querySelectorAll('[data-academic-toast="Section options opened"]').forEach((button) => button.addEventListener('click', async () => {
             const record = academicData.sections?.[rowIndex(button)];
             if (!record) return;
-            const name = window.prompt('Section name', record.name);
-            if (name === null) return;
-            const room = window.prompt('Room', record.room === 'Not assigned' ? '' : record.room);
-            if (room === null) return;
-            const capacity = window.prompt('Section capacity', record.capacity);
-            if (capacity === null) return;
-            editAcademicRecord(button, `/api/v1/sections/${record.id}`, { name, room, capacity: Number(capacity) }, 'Section updated.');
+            const values = await window.LarevionUI.form({ heading: 'Edit section', fields: [{ name: 'name', label: 'Section name', value: record.name }, { name: 'room', label: 'Room', value: record.room === 'Not assigned' ? '' : record.room, required: false }, { name: 'capacity', label: 'Section capacity', value: record.capacity, type: 'number', min: 1 }] });
+            if (!values) return;
+            editAcademicRecord(button, `/api/v1/sections/${record.id}`, { ...values, capacity: Number(values.capacity) }, 'Section updated.');
         }));
-        document.querySelectorAll('[data-academic-toast="Allocation editing enabled"]').forEach((button) => button.addEventListener('click', () => {
+        document.querySelectorAll('[data-academic-toast="Allocation editing enabled"]').forEach((button) => button.addEventListener('click', async () => {
             const record = academicData.allocations?.[rowIndex(button)];
             if (!record) return;
-            const periods = window.prompt('Periods per week', record.periods.replace(/[^0-9]/g, ''));
-            if (periods === null) return;
-            editAcademicRecord(button, `/api/v1/teacher-allocations/${record.id}`, { periods_per_week: Number(periods) }, 'Allocation updated.');
+            const values = await window.LarevionUI.form({ heading: 'Edit allocation', fields: [{ name: 'periods_per_week', label: 'Periods per week', value: record.periods.replace(/[^0-9]/g, ''), type: 'number', min: 1 }] });
+            if (!values) return;
+            editAcademicRecord(button, `/api/v1/teacher-allocations/${record.id}`, { periods_per_week: Number(values.periods_per_week) }, 'Allocation updated.');
         }));
-        document.querySelectorAll('[data-academic-toast="Event options opened"]').forEach((button) => button.addEventListener('click', () => {
+        document.querySelectorAll('[data-academic-toast="Event options opened"]').forEach((button) => button.addEventListener('click', async () => {
             const record = academicData.calendarEvents?.[eventIndex(button)];
             if (!record) return;
-            const name = window.prompt('Event name', record.title);
-            if (name === null) return;
-            editAcademicRecord(button, `/api/v1/holidays/${record.id}`, { name }, 'Calendar event updated.');
+            const values = await window.LarevionUI.form({ heading: 'Edit calendar event', fields: [{ name: 'name', label: 'Event name', value: record.title }] });
+            if (!values) return;
+            editAcademicRecord(button, `/api/v1/holidays/${record.id}`, values, 'Calendar event updated.');
         }));
         if (academicData.screen === 'classes') addAcademicDelete('table[data-academic-table] tbody tr[data-academic-row]', academicData.classes, '/api/v1/classes', 'class');
         if (academicData.screen === 'sections') addAcademicDelete('table[data-academic-table] tbody tr[data-academic-row]', academicData.sections, '/api/v1/sections', 'section');
@@ -141,7 +130,8 @@
             button.className = 'academic-row-action academic-row-action--danger';
             button.textContent = 'Delete';
             button.addEventListener('click', async () => {
-                if (!window.confirm('Delete this calendar event? This cannot be undone.')) return;
+                const confirmed = await window.LarevionUI.confirm({ heading: 'Delete this calendar event?', message: 'This action cannot be undone.', action: 'Delete', danger: true });
+                if (!confirmed) return;
                 try {
                     await request(`/api/v1/holidays/${record.id}`, 'DELETE');
                     window.location.reload();
@@ -228,7 +218,8 @@
         }));
 
         document.querySelectorAll('[data-academic-close]').forEach((button) => button.addEventListener('click', async () => {
-            if (!window.confirm('Close this academic year? Closed years cannot be reactivated.')) return;
+            const confirmed = await window.LarevionUI.confirm({ heading: 'Close this academic year?', message: 'Closed academic years cannot be reactivated.', action: 'Close year', danger: true });
+            if (!confirmed) return;
             button.disabled = true;
             try {
                 await request(`/api/v1/academic-years/${button.dataset.academicClose}/close`, 'POST');

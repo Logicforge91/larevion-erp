@@ -124,7 +124,7 @@
             if (!bulkForm.hidden) bulkForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
         bulkAction?.addEventListener('change', () => { if (bulkStatus) bulkStatus.hidden = bulkAction.value === 'delete'; });
-        bulkForm?.addEventListener('submit', (event) => {
+        bulkForm?.addEventListener('submit', async (event) => {
             const selected = rowChecks.filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.value);
             if (!selected.length) {
                 event.preventDefault();
@@ -140,7 +140,14 @@
                     return input;
                 }));
             }
-            if (bulkAction?.value === 'delete' && !window.confirm('Delete the selected records? This cannot be undone.')) event.preventDefault();
+            if (bulkAction?.value === 'delete' && bulkForm.dataset.confirmed !== 'true') {
+                event.preventDefault();
+                const confirmed = await window.LarevionUI.confirm({ heading: `Delete ${selected.length} selected records?`, message: 'This action cannot be undone.', action: 'Delete records', danger: true });
+                if (confirmed) {
+                    bulkForm.dataset.confirmed = 'true';
+                    bulkForm.requestSubmit();
+                }
+            }
         });
         list?.querySelector('[data-operations-filter]')?.addEventListener('click', (event) => {
             const button = event.currentTarget;
