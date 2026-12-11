@@ -37,7 +37,7 @@ class SchoolAdminController extends Controller
         $academicYear = $school->exists ? $school->academicYears()->where('is_current', true)->value('name') : null;
         $branches = $school->exists ? $school->branches()->where('is_active', true)->count() : 0;
         $attendanceRate = $attendanceTotal > 0 ? round(($present / $attendanceTotal) * 100, 1) : 0;
-        $staffTotal = $school->exists ? $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->count() : 0;
+        $staffTotal = $school->exists ? $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->count() : 0;
         $staffPresent = $school->exists
             ? EmployeeAttendance::query()->where('school_id', $school->getKey())->whereHas('session', fn ($query) => $query->whereDate('session_date', today()))->whereIn('status', ['present', 'late'])->distinct('employee_id')->count('employee_id')
             : 0;

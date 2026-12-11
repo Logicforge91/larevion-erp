@@ -92,6 +92,6 @@ class SubscriptionController extends Controller
 
     private function authorizeManager(Request $request, Tenant $tenant): void
     {
-        abort_unless($request->user()->role === 'super_admin' || $tenant->memberships()->where('user_id', $request->user()->id)->whereIn('role', ['school_admin', 'owner'])->where('status', 'active')->exists(), 403, 'Only a school owner can manage the subscription.');
+        abort_unless($request->user()->role === 'super_admin' || $tenant->memberships()->where('user_id', $request->user()->id)->whereIn('role', ['school_admin', 'school_owner', 'owner'])->where('status', 'active')->exists(), 403, 'Only a school owner can manage the subscription.');
     }
 }

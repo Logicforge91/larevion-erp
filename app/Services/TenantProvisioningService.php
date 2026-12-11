@@ -171,7 +171,7 @@ class TenantProvisioningService
 
     private function ensureDefaultRoles(Tenant $tenant): void
     {
-        $roleSlugs = ['school_admin', 'principal', 'teacher', 'accountant', 'hr', 'student', 'parent'];
+        $roleSlugs = ['school_admin', 'school_owner', 'principal', 'teacher', 'accountant', 'hr', 'librarian', 'transport_manager', 'student', 'parent'];
         $globalRoles = DB::table('roles')->whereNull('tenant_id')->whereIn('slug', $roleSlugs)->get();
 
         foreach ($globalRoles as $globalRole) {

@@ -171,7 +171,7 @@ class OperationsController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', Rule::in(['teacher', 'principal', 'accountant', 'hr'])],
+            'role' => ['required', Rule::in(['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager'])],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $school->getKey())],
             'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
             'return_to' => ['nullable', Rule::in(['settings', 'hr'])],
@@ -622,7 +622,7 @@ class OperationsController extends Controller
                     'updated' => optional($enquiry->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst(str_replace('_', ' ', $enquiry->status)),
                 ])->all(),
-                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->with('department:id,name')->latest()->limit(100)->get()->map(fn (User $user): array => [
+                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->with('department:id,name')->latest()->limit(100)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
                     'name' => $user->name,
                     'detail' => $user->email,
@@ -633,7 +633,7 @@ class OperationsController extends Controller
                         && ! auth()->user()->is($user)
                         && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
                 ])->all(),
-                $module === 'hr' && $screen === 'departments' => $school->departments()->withCount(['users' => fn ($query) => $query->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])])->orderBy('name')->limit(100)->get()->map(fn (Department $department): array => [
+                $module === 'hr' && $screen === 'departments' => $school->departments()->withCount(['users' => fn ($query) => $query->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])])->orderBy('name')->limit(100)->get()->map(fn (Department $department): array => [
                     'id' => $department->id,
                     'name' => $department->name,
                     'detail' => $department->code,
@@ -642,7 +642,7 @@ class OperationsController extends Controller
                     'status' => $department->is_active ? 'Active' : 'Inactive',
                     'description' => $department->description,
                 ])->all(),
-                $module === 'settings' && $screen === 'users' => $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'school_admin'])->orderBy('name')->limit(200)->get()->map(fn (User $user): array => [
+                $module === 'settings' && $screen === 'users' => $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->orderBy('name')->limit(200)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
                     'name' => $user->name,
                     'detail' => $user->email,
@@ -818,7 +818,7 @@ class OperationsController extends Controller
     private function authorizeUserManagement(Request $request, string $permission): void
     {
         abort_unless($request->user(), 401);
-        abort_unless(in_array($request->user()->role, ['school_admin', 'super_admin'], true), 403);
+        abort_unless(in_array($request->user()->role, ['school_admin', 'school_owner', 'super_admin'], true), 403);
         abort_unless(app(PermissionService::class)->allows($request->user(), $permission), 403, 'Permission denied.');
     }
 }
