@@ -18,7 +18,7 @@ class AdmissionApplication extends Model
     protected $fillable = [
         'school_id', 'branch_id', 'academic_year_id', 'application_number', 'first_name', 'last_name',
         'date_of_birth', 'gender', 'class_name', 'guardian_name', 'guardian_phone', 'guardian_email',
-        'status', 'payment_status', 'submitted_at', 'cancelled_at', 'documents', 'metadata', 'form_data',
+        'status', 'payment_status', 'submitted_at', 'cancelled_at', 'documents', 'metadata', 'form_data', 'guardian_user_id',
         'admission_fee_amount', 'admission_fee_paid', 'admission_fee_refunded', 'student_id', 'required_document_types',
     ];
 
@@ -35,6 +35,11 @@ class AdmissionApplication extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public function guardianUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'guardian_user_id');
     }
 
     public function guardians(): HasMany

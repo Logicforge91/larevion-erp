@@ -45,7 +45,7 @@ Route::prefix('api/v1')->group(function (): void {
             Route::post('/change-password', [AuthController::class, 'changePassword']);
             Route::post('/mfa/enable', [AuthController::class, 'enableMfa']);
             Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:3,1');
-            Route::post('/invitations', [AuthController::class, 'invite']);
+            Route::post('/invitations', [AuthController::class, 'invite'])->middleware(['tenant.resolve', 'tenant.member']);
             Route::post('/switch-tenant', [AuthController::class, 'switchTenant'])->name('api.auth.switch-tenant');
         });
     });

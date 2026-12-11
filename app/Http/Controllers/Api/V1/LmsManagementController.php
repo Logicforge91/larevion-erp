@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Quiz;
 use App\Models\School;
 use App\Services\CourseService;
 use App\Services\LearningProgressService;
@@ -171,7 +170,7 @@ class LmsManagementController extends Controller
 
     public function showQuiz(Request $request, int $id, QuizService $quizzes): JsonResponse
     {
-        $quiz = Quiz::query()->where('school_id', $this->school($request)->getKey())->findOrFail($id);
+        $quiz = $quizzes->findForViewer($this->school($request), $request->user(), $id);
 
         return response()->json(['data' => $quizzes->presentQuiz($quiz, $request->user())]);
     }

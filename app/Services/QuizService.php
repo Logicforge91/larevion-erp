@@ -27,8 +27,9 @@ class QuizService
     public function paginateForViewer(School $school, User $viewer, array $filters): LengthAwarePaginator
     {
         $query = Quiz::query()->where('school_id', $school->getKey())->with('course:id,title,code')->withCount('questions');
-        if (in_array($viewer->role, ['student', 'parent'], true)) {
+        if ($this->isLearner($viewer)) {
             $query->where('status', 'published');
+            $this->scopeToAccessibleCourses($query, $school, $viewer);
         } else {
             $query->when($filters['status'] ?? null, fn (Builder $builder, string $status): Builder => $builder->where('status', $status));
         }
@@ -37,6 +38,17 @@ class QuizService
             ->when($filters['course_id'] ?? null, fn (Builder $builder, int $courseId): Builder => $builder->where('course_id', $courseId))
             ->when($filters['search'] ?? null, fn (Builder $builder, string $search): Builder => $builder->where('title', 'like', '%'.$search.'%'))
             ->orderByDesc('published_at')->orderByDesc('id')->paginate($filters['per_page'] ?? 25);
+    }
+
+    public function findForViewer(School $school, User $viewer, int $quizId): Quiz
+    {
+        $query = Quiz::query()->where('school_id', $school->getKey())->with('course:id,title,code');
+        if ($this->isLearner($viewer)) {
+            $query->where('status', 'published');
+            $this->scopeToAccessibleCourses($query, $school, $viewer);
+        }
+
+        return $query->findOrFail($quizId);
     }
 
     /** @param array<string, mixed> $payload */
@@ -143,10 +155,9 @@ class QuizService
     public function startAttempt(School $school, User $actor, int $quizId): QuizAttempt
     {
         $student = $this->courseService->studentForActor($school, $actor);
-        $quiz = Quiz::query()->where('school_id', $school->getKey())->findOrFail($quizId);
-        abort_unless($quiz->status === 'published', 409, 'Only published quizzes can be attempted.');
+        $quiz = $this->findForViewer($school, $actor, $quizId);
         if ($quiz->course_id) {
-            $course = Course::query()->findOrFail($quiz->course_id);
+            $course = Course::query()->where('school_id', $school->getKey())->findOrFail($quiz->course_id);
             $this->courseService->ensureEnrolled($school, $course, $student);
         }
         $existing = $quiz->attempts()->where('student_id', $student->getKey())->where('status', 'in_progress')->latest('id')->first();
@@ -252,7 +263,7 @@ class QuizService
     /** @return array<int, array<string, mixed>> */
     public function attemptsForViewer(School $school, User $viewer, int $quizId): array
     {
-        $quiz = Quiz::query()->where('school_id', $school->getKey())->findOrFail($quizId);
+        $quiz = $this->findForViewer($school, $viewer, $quizId);
         $query = QuizAttempt::query()->where('quiz_id', $quiz->getKey())->with(['quiz.questions.options', 'answers.question', 'answers.selectedOption']);
         if ($viewer->role === 'student') {
             $student = $this->courseService->studentForActor($school, $viewer);
@@ -319,8 +330,11 @@ class QuizService
 
     private function canRevealAnswers(Quiz $quiz, User $viewer, ?QuizAttempt $attempt): bool
     {
-        if (in_array($viewer->role, ['super_admin', 'school_admin', 'principal', 'teacher'], true)) {
+        if (in_array($viewer->role, ['super_admin', 'school_admin', 'principal'], true)) {
             return true;
+        }
+        if ($viewer->role === 'teacher') {
+            return (int) $quiz->created_by === (int) $viewer->getKey();
         }
         if ($viewer->role !== 'student' || ! $attempt || ! in_array($attempt->status, ['submitted', 'evaluated'], true) || ! $quiz->show_correct_answers) {
             return false;
@@ -330,6 +344,29 @@ class QuizService
         }
 
         return $quiz->evaluation_policy !== 'manual' || $attempt->status === 'evaluated';
+    }
+
+    private function isLearner(User $viewer): bool
+    {
+        return in_array($viewer->role, ['student', 'parent'], true);
+    }
+
+    private function scopeToAccessibleCourses(Builder $query, School $school, User $viewer): void
+    {
+        $studentIds = $this->courseService->studentIdsForViewer($school, $viewer);
+        if ($studentIds === []) {
+            $query->whereKey(0);
+
+            return;
+        }
+
+        $query->whereNotNull('course_id')->whereHas('course', function (Builder $courseQuery) use ($studentIds): void {
+            $courseQuery
+                ->where('status', 'published')
+                ->whereHas('enrollments', fn (Builder $enrollmentQuery): Builder => $enrollmentQuery
+                    ->whereIn('student_id', $studentIds)
+                    ->whereIn('status', ['active', 'completed']));
+        });
     }
 
     /** @param array<string, mixed> $answerData @return array<int, int> */

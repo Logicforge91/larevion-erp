@@ -16,6 +16,10 @@
         closeButton?.addEventListener('click', () => setSidebarOpen(false));
         overlay?.addEventListener('click', () => setSidebarOpen(false));
 
+        document.querySelector('[data-workspace-switcher]')?.addEventListener('click', () => {
+            document.querySelector('.header-switcher--school')?.click();
+        });
+
         const setCollapsed = (collapsed) => {
             body?.classList.toggle('sidebar-collapsed', collapsed);
             collapseButton?.setAttribute('aria-expanded', String(!collapsed));

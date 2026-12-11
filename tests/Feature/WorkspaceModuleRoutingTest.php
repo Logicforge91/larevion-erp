@@ -30,6 +30,18 @@ class WorkspaceModuleRoutingTest extends TestCase
         }
     }
 
+    public function test_versioned_report_card_pdf_route_has_the_name_used_by_portals(): void
+    {
+        $route = $this->app['router']->getRoutes()->getByName('api.v1.examinations.student-report-card-pdf');
+
+        $this->assertNotNull($route);
+        $this->assertSame('api/v1/students/{id}/report-cards/{reportCard}/pdf', $route->uri());
+        $this->assertSame(
+            '/api/v1/students/12/report-cards/34/pdf',
+            route('api.v1.examinations.student-report-card-pdf', ['id' => 12, 'reportCard' => 34], false),
+        );
+    }
+
     public function test_workspace_module_routes_require_module_permission_middleware(): void
     {
         $workspaceModuleRoutes = collect($this->app['router']->getRoutes()->getRoutes())
