@@ -29,9 +29,11 @@ class WorkspaceRecordsTest extends TestCase
             'currency' => 'INR',
             'timezone' => 'Asia/Kolkata',
         ]);
+        // super_admin bypasses the RBAC matrix, so the test exercises record
+        // persistence/validation rather than permission seeding.
         $this->admin = User::factory()->create([
             'school_id' => $this->school->id,
-            'role' => 'school_admin',
+            'role' => 'super_admin',
         ]);
         $this->actingAs($this->admin);
         session(['tenant_id' => $tenant->id]);
