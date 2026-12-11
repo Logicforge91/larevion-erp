@@ -85,13 +85,12 @@ body {
     overflow-x: hidden;
     background: var(--ui-canvas);
     color: var(--ui-ink);
-    font-family: var(--ui-font);
+    font-family: "Instrument Sans", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 15px;
     line-height: 1.55;
     text-rendering: optimizeLegibility;
 }
 
-body,
 button,
 input,
 select,
@@ -144,6 +143,15 @@ a {
 img,
 svg {
     display: block;
+}
+
+/* Keep the inline symbol sprite out of the document flow. */
+.icon-sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
 }
 
 img {
@@ -6214,6 +6222,191 @@ kbd {
 .document-center__id-card { display: grid; gap: 7px; min-height: 140px; padding: 17px; color: var(--ui-ink); border: 1px solid var(--ui-line); border-left: 5px solid var(--ui-primary); border-radius: 10px; background: var(--ui-surface); box-shadow: var(--ui-shadow-sm); }
 .document-center__id-card span { font-size: 19px; font-weight: 800; }
 .document-center__id-card small { color: var(--ui-muted); }
+
+/* Larevion 2026 public school website */
+.public-school-site--2026 {
+    --school-primary: #5a52f5;
+    --school-secondary: #0b1630;
+    --school-ink: #17233d;
+    --school-muted: #71809a;
+    --school-canvas: #f5f8fc;
+    --school-line: #e4eaf3;
+    color: var(--school-ink);
+    background: var(--school-canvas);
+}
+
+.public-school-site--2026 .public-school-announcement {
+    display: flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 7px 18px;
+    color: #dbe6ff;
+    background: var(--school-secondary);
+    font-size: 10px;
+    font-weight: 650;
+}
+
+.public-school-site--2026 .public-school-announcement span:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #fff;
+    font-weight: 850;
+}
+
+.public-school-site--2026 .public-school-announcement span:first-child i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #63e6c8;
+    box-shadow: 0 0 0 4px rgba(99, 230, 200, .12);
+}
+
+.public-school-site--2026 .public-school-announcement a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #fff;
+    font-weight: 850;
+}
+
+.public-school-site--2026 .public-school-announcement a:hover { color: #8ff1dd; }
+
+.public-school-site--2026 .public-school-header {
+    width: min(100% - 64px, 1280px);
+    min-height: 84px;
+    margin: 0 auto;
+    padding: 0;
+    border-bottom: 1px solid var(--school-line);
+    background: transparent;
+}
+
+.public-school-site--2026 .public-school-brand--2026 { gap: 11px; }
+.public-school-site--2026 .public-school-brand--2026 > span:first-child,
+.public-school-site--2026 .public-school-brand--2026 > img {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    background: var(--school-secondary);
+}
+
+.public-school-site--2026 .public-school-brand__copy { display: grid; gap: 3px; min-width: 0; }
+.public-school-site--2026 .public-school-brand__copy strong { max-width: 230px; color: var(--school-ink); font-size: 14px; letter-spacing: -.03em; }
+.public-school-site--2026 .public-school-brand__copy small { color: var(--school-muted); font-size: 8px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.public-school-site--2026 .public-school-nav--2026 { gap: 30px; margin-left: auto; }
+.public-school-site--2026 .public-school-nav--2026 a { color: var(--school-muted); font-size: 10px; transition: color .18s ease; }
+.public-school-site--2026 .public-school-nav--2026 a:hover { color: var(--school-primary); }
+.public-school-site--2026 .public-school-header__actions--2026 { gap: 10px; }
+.public-school-site--2026 .public-school-button { min-height: 43px; padding: 0 16px; border-radius: 10px; font-size: 10px; transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease; }
+.public-school-site--2026 .public-school-button--primary { background: var(--school-primary); box-shadow: 0 9px 20px color-mix(in srgb, var(--school-primary) 20%, transparent); }
+.public-school-site--2026 .public-school-button--primary:hover { background: color-mix(in srgb, var(--school-primary) 84%, #000); box-shadow: 0 13px 25px color-mix(in srgb, var(--school-primary) 28%, transparent); transform: translateY(-2px); }
+.public-school-site--2026 .public-school-button--quiet { color: var(--school-ink); border-color: var(--school-line); background: rgba(255,255,255,.72); }
+.public-school-site--2026 .public-school-button--quiet:hover { color: var(--school-primary); border-color: color-mix(in srgb, var(--school-primary) 30%, var(--school-line)); background: #fff; transform: translateY(-2px); }
+.public-school-site--2026 .public-school-button--light { color: var(--school-secondary); background: #fff; box-shadow: 0 9px 22px rgba(0,0,0,.13); }
+.public-school-site--2026 .public-school-button--light:hover { color: var(--school-primary); background: #fff; transform: translateY(-2px); }
+
+.public-school-site--2026 .public-school-hero {
+    width: min(100% - 64px, 1280px);
+    min-height: 610px;
+    grid-template-columns: minmax(0, .86fr) minmax(480px, 1.14fr);
+    gap: 54px;
+    margin: 0 auto;
+    padding: 60px 0 76px;
+    background: transparent;
+}
+
+.public-school-site--2026 .public-school-hero__copy { max-width: 610px; padding: 0; }
+.public-school-site--2026 .public-school-eyebrow--2026 { color: var(--school-primary); font-size: 9px; letter-spacing: .14em; }
+.public-school-site--2026 .public-school-eyebrow--2026 > i { width: 7px; height: 7px; border-radius: 50%; background: #63d8c1; box-shadow: 0 0 0 5px rgba(99,216,193,.13); }
+.public-school-site--2026 .public-school-eyebrow--light { color: #83eed8; }
+.public-school-site--2026 .public-school-hero h1 { max-width: 650px; margin: 21px 0 20px; color: var(--school-ink); font-size: clamp(47px, 5.2vw, 76px); font-weight: 800; letter-spacing: -.082em; line-height: .98; }
+.public-school-site--2026 .public-school-hero h1 em,
+.public-school-site--2026 h2 em { color: var(--school-primary); font-style: normal; }
+.public-school-site--2026 .public-school-hero p { max-width: 500px; color: var(--school-muted); font-size: 14px; line-height: 1.8; }
+.public-school-site--2026 .public-school-hero__actions { gap: 11px; margin-top: 29px; }
+.public-school-site--2026 .public-school-hero__promise { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 28px; color: var(--school-muted); font-size: 10px; font-weight: 750; }
+.public-school-site--2026 .public-school-hero__promise span { display: inline-flex; align-items: center; gap: 6px; }
+.public-school-site--2026 .public-school-hero__promise .icon { color: #16a88b; }
+
+.public-school-site--2026 .public-school-hero__visual { min-height: 478px; }
+.public-school-site--2026 .public-school-hero__sun { position: absolute; top: 5%; right: 6%; width: min(30vw, 320px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff8dc, #f9c75c 62%, #ef996e); opacity: .82; }
+.public-school-site--2026 .public-school-hero__ring { position: absolute; border: 1px solid color-mix(in srgb, var(--school-primary) 20%, transparent); border-radius: 48%; }
+.public-school-site--2026 .public-school-hero__ring--one { inset: 4% -2% 5% 1%; transform: rotate(18deg); }
+.public-school-site--2026 .public-school-hero__ring--two { inset: 11% 4% -1% -3%; border-color: rgba(38,205,184,.22); transform: rotate(-17deg); }
+.public-school-site--2026 .public-school-hero-card--2026 { position: absolute; z-index: 1; top: 9%; right: 9%; left: 4%; display: grid; min-height: 350px; align-content: start; gap: 10px; padding: 19px; color: var(--school-ink); border: 1px solid rgba(255,255,255,.8); border-radius: 21px; background: rgba(255,255,255,.84); box-shadow: 0 30px 80px rgba(23,35,61,.16), 0 0 0 8px rgba(255,255,255,.28); transform: rotate(1deg); }
+.public-school-site--2026 .public-school-hero-card__top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--school-line); color: var(--school-muted); font-size: 8px; font-weight: 850; letter-spacing: .11em; }
+.public-school-site--2026 .public-school-hero-card__top i { display: inline-flex; align-items: center; gap: 5px; color: #148d79; font-size: 8px; font-style: normal; letter-spacing: 0; }
+.public-school-site--2026 .public-school-hero-card__top i b { width: 5px; height: 5px; border-radius: 50%; background: #42c8a9; box-shadow: 0 0 0 4px rgba(66,200,169,.12); }
+.public-school-site--2026 .public-school-hero-card__mark { display: grid; width: 68px; height: 68px; margin-top: 26px; place-items: center; overflow: hidden; color: #fff; border-radius: 20px; background: var(--school-secondary); font-size: 18px; font-weight: 850; box-shadow: 0 10px 20px rgba(11,22,48,.15); }
+.public-school-site--2026 .public-school-hero-card__mark img { width: 100%; height: 100%; object-fit: contain; padding: 10px; background: #fff; }
+.public-school-site--2026 .public-school-hero-card--2026 > strong { max-width: 80%; font-size: 22px; letter-spacing: -.05em; }
+.public-school-site--2026 .public-school-hero-card--2026 > span { max-width: 290px; color: var(--school-muted); font-size: 11px; line-height: 1.6; }
+.public-school-site--2026 .public-school-hero-card__footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--school-line); color: var(--school-muted); font-size: 9px; }
+.public-school-site--2026 .public-school-hero-card__footer b { color: var(--school-primary); font-weight: 850; }
+.public-school-site--2026 .public-school-float { position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; color: var(--school-ink); border: 1px solid var(--school-line); border-radius: 11px; background: #fff; box-shadow: 0 12px 28px rgba(23,35,61,.12); font-size: 9px; font-weight: 750; }
+.public-school-site--2026 .public-school-float > i { display: grid; width: 27px; height: 27px; place-items: center; color: var(--school-primary); border-radius: 8px; background: color-mix(in srgb, var(--school-primary) 11%, #fff); }
+.public-school-site--2026 .public-school-float span { display: grid; gap: 3px; }
+.public-school-site--2026 .public-school-float small { color: var(--school-muted); font-size: 8px; font-weight: 600; }
+.public-school-site--2026 .public-school-float--one { top: 4%; right: -3%; }
+.public-school-site--2026 .public-school-float--two { bottom: 7%; left: -3%; }
+.public-school-site--2026 .public-school-float--two > i { color: #128c78; background: #e8faf6; }
+
+.public-school-site--2026 .public-school-proof { display: grid; width: min(100% - 64px, 1280px); grid-template-columns: repeat(4, 1fr); margin: 0 auto 74px; border: 1px solid var(--school-line); border-radius: 15px; background: rgba(255,255,255,.77); box-shadow: 0 10px 30px rgba(23,35,61,.035); }
+.public-school-site--2026 .public-school-proof > div { display: grid; gap: 6px; min-height: 93px; align-content: center; padding: 15px 21px; border-right: 1px solid var(--school-line); }
+.public-school-site--2026 .public-school-proof > div:last-child { border-right: 0; }
+.public-school-site--2026 .public-school-proof strong { color: var(--school-ink); font-size: 22px; letter-spacing: -.05em; }
+.public-school-site--2026 .public-school-proof span { color: var(--school-muted); font-size: 9px; font-weight: 700; line-height: 1.4; }
+
+.public-school-site--2026 .public-school-section--2026 { max-width: 1280px; padding-top: 95px; padding-bottom: 95px; }
+.public-school-site--2026 .public-school-section-heading--split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, .72fr); align-items: end; gap: 50px; margin-bottom: 35px; }
+.public-school-site--2026 .public-school-section-heading h2 { margin: 10px 0 0; color: var(--school-ink); font-size: clamp(32px, 4vw, 52px); letter-spacing: -.07em; line-height: 1.02; }
+.public-school-site--2026 .public-school-section-heading--split > p { max-width: 430px; margin: 0 0 2px; color: var(--school-muted); font-size: 12px; line-height: 1.8; }
+.public-school-site--2026 .public-school-feature-grid--2026 { gap: 15px; }
+.public-school-site--2026 .public-school-feature-grid--2026 article { min-height: 247px; padding: 26px; border: 1px solid var(--school-line); border-radius: 15px; background: #fff; box-shadow: 0 7px 20px rgba(23,35,61,.035); }
+.public-school-site--2026 .public-school-feature-icon { width: 44px; height: 44px; margin-bottom: 25px; border-radius: 13px; }
+.public-school-site--2026 .public-school-card-kicker { display: block; margin-bottom: 10px; color: var(--school-primary); font-size: 8px; font-weight: 900; letter-spacing: .14em; }
+.public-school-site--2026 .public-school-feature-grid h3 { margin: 0 0 9px; color: var(--school-ink); font-size: 18px; letter-spacing: -.04em; }
+.public-school-site--2026 .public-school-feature-grid p { color: var(--school-muted); font-size: 11px; line-height: 1.7; }
+
+.public-school-site--2026 .public-school-section--learning { max-width: 1280px; padding-top: 0; padding-bottom: 95px; }
+.public-school-site--2026 .public-school-learning-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, .72fr); align-items: center; gap: 50px; overflow: hidden; padding: 55px 60px; border-radius: 20px; background: var(--school-secondary); box-shadow: 0 22px 50px rgba(11,22,48,.12); }
+.public-school-site--2026 .public-school-learning-panel__copy h2 { margin: 10px 0 13px; color: #fff; font-size: clamp(33px, 4vw, 50px); letter-spacing: -.07em; line-height: .99; }
+.public-school-site--2026 .public-school-learning-panel__copy h2 em { color: #72dfca; }
+.public-school-site--2026 .public-school-learning-panel__copy p { max-width: 470px; margin: 0 0 24px; color: #aebbd3; font-size: 12px; line-height: 1.75; }
+.public-school-site--2026 .public-school-learning-board { position: relative; min-height: 230px; padding: 26px; overflow: hidden; border: 1px solid rgba(255,255,255,.16); border-radius: 17px; background: linear-gradient(145deg, rgba(90,82,245,.4), rgba(38,205,184,.2)); transform: rotate(2deg); }
+.public-school-site--2026 .public-school-learning-board::after { position: absolute; right: -24%; bottom: -47%; width: 240px; height: 240px; border: 1px solid rgba(255,255,255,.22); border-radius: 50%; box-shadow: 0 0 0 25px rgba(255,255,255,.05), 0 0 0 50px rgba(255,255,255,.04); content: ''; }
+.public-school-site--2026 .public-school-learning-board > span { color: #aab7d1; font-size: 8px; font-weight: 850; letter-spacing: .14em; }
+.public-school-site--2026 .public-school-learning-board > strong { display: block; margin-top: 27px; color: #fff; font-size: 30px; letter-spacing: -.06em; line-height: 1.08; }
+.public-school-site--2026 .public-school-learning-board > div { display: flex; align-items: end; gap: 6px; margin-top: 22px; }
+.public-school-site--2026 .public-school-learning-board > div i { display: block; width: 18px; height: 30px; border-radius: 4px 4px 0 0; background: #76e3d0; opacity: .9; }
+.public-school-site--2026 .public-school-learning-board > div i:nth-child(2) { height: 45px; background: #b8b3ff; }.public-school-site--2026 .public-school-learning-board > div i:nth-child(3) { height: 35px; }.public-school-site--2026 .public-school-learning-board > div i:nth-child(4) { height: 62px; background: #f5bd8f; }.public-school-site--2026 .public-school-learning-board > div i:nth-child(5) { height: 53px; }
+
+.public-school-site--2026 .public-school-branch-grid--2026 { gap: 15px; }
+.public-school-site--2026 .public-school-branch-grid--2026 article { min-height: 190px; padding: 22px; border-color: var(--school-line); border-radius: 15px; background: #fff; box-shadow: 0 7px 20px rgba(23,35,61,.035); }
+.public-school-site--2026 .public-school-branch-card__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }.public-school-site--2026 .public-school-branch-card__top > .icon { color: var(--school-primary); }
+.public-school-site--2026 .public-school-branch-code { margin: 0; color: var(--school-primary); background: color-mix(in srgb, var(--school-primary) 10%, #fff); }
+.public-school-site--2026 .public-school-branch-grid h3 { margin-bottom: 8px; font-size: 17px; letter-spacing: -.03em; }.public-school-site--2026 .public-school-branch-grid p { font-size: 11px; line-height: 1.6; }.public-school-site--2026 .public-school-branch-grid article a { align-items: center; gap: 6px; margin-top: 17px; color: var(--school-primary); font-size: 10px; }.public-school-site--2026 .public-school-empty--2026 { min-height: 150px; border-color: var(--school-line); background: #fff; }
+
+.public-school-site--2026 .public-school-admissions { display: grid; width: min(100% - 64px, 1280px); grid-template-columns: minmax(0, 1fr) minmax(220px, .8fr) auto; align-items: center; gap: 35px; margin: 0 auto 95px; padding: 43px 48px; border-radius: 19px; background: var(--school-primary); box-shadow: 0 20px 45px color-mix(in srgb, var(--school-primary) 22%, transparent); }
+.public-school-site--2026 .public-school-admissions h2 { margin: 10px 0 8px; color: #fff; font-size: clamp(27px, 3vw, 39px); letter-spacing: -.065em; line-height: 1.02; }.public-school-site--2026 .public-school-admissions h2 em { color: #d5d2ff; }.public-school-site--2026 .public-school-admissions p { margin: 0; color: #e0defe; font-size: 11px; line-height: 1.55; }
+.public-school-site--2026 .public-school-admissions__steps { display: grid; gap: 12px; color: #fff; font-size: 10px; font-weight: 700; }.public-school-site--2026 .public-school-admissions__steps span { display: inline-flex; align-items: center; gap: 10px; }.public-school-site--2026 .public-school-admissions__steps b { display: grid; width: 24px; height: 24px; place-items: center; color: #d9d6ff; border: 1px solid rgba(255,255,255,.28); border-radius: 8px; font-size: 8px; }
+.public-school-site--2026 .public-school-admissions > .public-school-button { white-space: nowrap; }
+.public-school-site--2026 .public-school-contact--2026 { display: flex; align-items: center; justify-content: space-between; gap: 50px; padding: 90px max(18px, calc((100vw - 1280px) / 2)); background: #e9f7f4; }.public-school-site--2026 .public-school-contact--2026 h2 { margin: 10px 0 10px; color: var(--school-ink); font-size: clamp(33px, 4vw, 52px); letter-spacing: -.07em; line-height: 1.02; }.public-school-site--2026 .public-school-contact--2026 h2 em { color: #14947e; }.public-school-site--2026 .public-school-contact--2026 p { max-width: 430px; margin: 0; color: var(--school-muted); font-size: 12px; line-height: 1.75; }.public-school-site--2026 .public-school-contact__details--2026 { display: grid; gap: 14px; min-width: min(100%, 360px); }.public-school-site--2026 .public-school-contact__details--2026 a, .public-school-site--2026 .public-school-contact__details--2026 span { display: inline-flex; align-items: center; gap: 9px; color: var(--school-ink); font-size: 11px; line-height: 1.45; }.public-school-site--2026 .public-school-contact__details--2026 a:hover { color: var(--school-primary); }.public-school-site--2026 .public-school-contact__details--2026 .icon { color: #14947e; }.public-school-site--2026 .public-school-contact__details--2026 .public-school-contact__cta { width: max-content; margin-top: 7px; color: var(--school-primary); font-weight: 850; }
+.public-school-site--2026 .public-school-footer--2026 { min-height: 77px; padding: 18px max(18px, calc((100vw - 1280px) / 2)); color: var(--school-muted); border-top: 1px solid var(--school-line); background: #fff; font-size: 9px; }.public-school-site--2026 .public-school-footer--2026 > a:first-child { display: inline-flex; align-items: center; gap: 9px; color: var(--school-ink); }.public-school-site--2026 .public-school-footer--2026 > a:last-child { display: inline-flex; align-items: center; gap: 5px; color: var(--school-primary); font-weight: 800; }.public-school-site--2026 .public-school-footer--2026 > a:first-child > span:last-child { display: grid; gap: 2px; }.public-school-site--2026 .public-school-footer--2026 > a:first-child small { color: var(--school-muted); font-size: 7px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }.public-school-site--2026 .public-school-footer__mark { display: grid; width: 29px; height: 29px; place-items: center; color: #fff; border-radius: 9px; background: var(--school-secondary); font-size: 8px; font-weight: 850; }
+
+/* Public admissions form */
+.public-school-enquiry-page { min-height: 100vh; }.public-school-site--2026 .public-school-enquiry-header { margin-bottom: 0; }.public-school-enquiry-layout { display: grid; width: min(100% - 64px, 1060px); grid-template-columns: minmax(0, .82fr) minmax(440px, 1fr); align-items: start; gap: 80px; margin: 0 auto; padding: 80px 0 100px; }.public-school-enquiry-intro { position: sticky; top: 35px; padding-top: 22px; }.public-school-enquiry-intro h1 { max-width: 460px; margin: 18px 0 16px; color: var(--school-ink); font-size: clamp(38px, 4.5vw, 60px); letter-spacing: -.075em; line-height: .99; }.public-school-enquiry-intro h1 em { color: var(--school-primary); font-style: normal; }.public-school-enquiry-intro > p { max-width: 410px; margin: 0; color: var(--school-muted); font-size: 13px; line-height: 1.8; }.public-school-enquiry-points { display: grid; gap: 12px; margin-top: 30px; color: var(--school-muted); font-size: 10px; font-weight: 750; }.public-school-enquiry-points span { display: inline-flex; align-items: center; gap: 8px; }.public-school-enquiry-points .icon { color: #14947e; }.public-school-enquiry-card { padding: 33px; border: 1px solid var(--school-line); border-radius: 18px; background: #fff; box-shadow: 0 20px 50px rgba(23,35,61,.08); }.public-school-enquiry-card__heading { margin-bottom: 25px; }.public-school-enquiry-card__heading h2 { margin: 8px 0 7px; color: var(--school-ink); font-size: 25px; letter-spacing: -.05em; }.public-school-enquiry-card__heading p { margin: 0; color: var(--school-muted); font-size: 10px; }.public-school-enquiry-form { display: grid; gap: 16px; }.public-school-enquiry-form label { display: grid; gap: 7px; color: var(--school-ink); font-size: 10px; font-weight: 800; }.public-school-enquiry-form input:not([type='checkbox']), .public-school-enquiry-form select, .public-school-enquiry-form textarea { width: 100%; min-height: 43px; padding: 10px 12px; color: var(--school-ink); border: 1px solid var(--school-line); border-radius: 9px; outline: 0; background: #fbfcfe; font: inherit; font-size: 11px; resize: vertical; }.public-school-enquiry-form textarea { min-height: 98px; }.public-school-enquiry-form input:focus, .public-school-enquiry-form select:focus, .public-school-enquiry-form textarea:focus { border-color: var(--school-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--school-primary) 12%, transparent); }.public-school-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }.public-school-form-hint { margin: -8px 0 0; color: var(--school-muted); font-size: 9px; }.public-school-checkbox { display: flex !important; grid-template-columns: auto 1fr; grid-template-rows: auto; align-items: start; gap: 8px !important; color: var(--school-muted) !important; font-size: 9px !important; font-weight: 600 !important; line-height: 1.5; }.public-school-checkbox input { width: 15px; height: 15px; margin: 0; accent-color: var(--school-primary); }.public-school-form-success, .public-school-form-error { display: flex; align-items: center; gap: 9px; margin-bottom: 18px; padding: 12px; border-radius: 9px; font-size: 10px; line-height: 1.4; }.public-school-form-success { color: #117968; background: #e9faf5; }.public-school-form-success .icon { width: 17px; }.public-school-form-error { color: #a33a3a; background: #fff0f0; }.public-school-honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+@media (max-width: 980px) {
+    .public-school-site--2026 .public-school-header, .public-school-site--2026 .public-school-hero, .public-school-site--2026 .public-school-proof, .public-school-site--2026 .public-school-admissions { width: min(100% - 40px, 920px); }
+    .public-school-site--2026 .public-school-header { flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; }.public-school-site--2026 .public-school-nav--2026 { order: 3; width: 100%; margin-left: 0; justify-content: space-between; }.public-school-site--2026 .public-school-hero { grid-template-columns: 1fr; gap: 10px; padding-top: 58px; }.public-school-site--2026 .public-school-hero__copy { max-width: 650px; }.public-school-site--2026 .public-school-hero__visual { width: min(100%, 620px); margin: 0 auto; }.public-school-site--2026 .public-school-section--2026, .public-school-site--2026 .public-school-section--learning { padding-right: max(20px, calc((100vw - 920px) / 2)); padding-left: max(20px, calc((100vw - 920px) / 2)); }.public-school-site--2026 .public-school-feature-grid--2026, .public-school-site--2026 .public-school-branch-grid--2026 { grid-template-columns: repeat(2, minmax(0, 1fr)); }.public-school-site--2026 .public-school-feature-grid--2026 article:first-child { grid-column: 1 / -1; }.public-school-site--2026 .public-school-learning-panel { padding: 42px; }.public-school-site--2026 .public-school-admissions { grid-template-columns: 1fr 1fr; }.public-school-site--2026 .public-school-admissions > .public-school-button { grid-column: 2; justify-self: start; }.public-school-enquiry-layout { width: min(100% - 40px, 920px); grid-template-columns: 1fr; gap: 35px; }.public-school-enquiry-intro { position: static; }.public-school-enquiry-intro h1 { max-width: 650px; }
+}
+
+@media (max-width: 620px) {
+    .public-school-site--2026 .public-school-announcement { align-items: flex-start; flex-wrap: wrap; justify-content: flex-start; gap: 5px 13px; padding: 9px 16px; }.public-school-site--2026 .public-school-announcement span:nth-child(2) { width: 100%; order: 3; }.public-school-site--2026 .public-school-announcement a { margin-left: auto; }.public-school-site--2026 .public-school-header, .public-school-site--2026 .public-school-hero, .public-school-site--2026 .public-school-proof, .public-school-site--2026 .public-school-admissions { width: calc(100% - 32px); }.public-school-site--2026 .public-school-header { min-height: 70px; }.public-school-site--2026 .public-school-brand__copy strong { max-width: 170px; }.public-school-site--2026 .public-school-header__actions { width: 100%; justify-content: space-between; }.public-school-site--2026 .public-school-nav--2026 { gap: 14px; justify-content: flex-start; overflow-x: auto; }.public-school-site--2026 .public-school-nav--2026 a { white-space: nowrap; }.public-school-site--2026 .public-school-hero { min-height: 0; padding-top: 52px; padding-bottom: 54px; }.public-school-site--2026 .public-school-hero h1 { font-size: clamp(40px, 12vw, 56px); }.public-school-site--2026 .public-school-hero p { font-size: 13px; }.public-school-site--2026 .public-school-hero__actions { align-items: stretch; flex-direction: column; }.public-school-site--2026 .public-school-hero__actions .public-school-button { width: 100%; }.public-school-site--2026 .public-school-hero__visual { min-height: 315px; }.public-school-site--2026 .public-school-hero-card--2026 { right: 2%; left: 2%; min-height: 285px; }.public-school-site--2026 .public-school-hero-card__mark { width: 52px; height: 52px; margin-top: 15px; }.public-school-site--2026 .public-school-hero-card--2026 > strong { font-size: 18px; }.public-school-site--2026 .public-school-float { padding: 7px 8px; }.public-school-site--2026 .public-school-float--one { right: -2%; }.public-school-site--2026 .public-school-float--two { bottom: 1%; left: -2%; }.public-school-site--2026 .public-school-float b { font-size: 8px; }.public-school-site--2026 .public-school-float small { font-size: 7px; }.public-school-site--2026 .public-school-proof { grid-template-columns: repeat(2, 1fr); margin-bottom: 0; }.public-school-site--2026 .public-school-proof > div { min-height: 76px; padding: 12px; }.public-school-site--2026 .public-school-proof > div:nth-child(2) { border-right: 0; }.public-school-site--2026 .public-school-proof > div:nth-child(-n+2) { border-bottom: 1px solid var(--school-line); }.public-school-site--2026 .public-school-section--2026, .public-school-site--2026 .public-school-section--learning { width: 100%; padding: 67px 16px; }.public-school-site--2026 .public-school-section-heading--split { grid-template-columns: 1fr; gap: 17px; }.public-school-site--2026 .public-school-section-heading h2 { font-size: 40px; }.public-school-site--2026 .public-school-feature-grid--2026, .public-school-site--2026 .public-school-branch-grid--2026 { grid-template-columns: 1fr; }.public-school-site--2026 .public-school-feature-grid--2026 article:first-child { grid-column: auto; }.public-school-site--2026 .public-school-learning-panel { grid-template-columns: 1fr; gap: 32px; padding: 30px 22px; }.public-school-site--2026 .public-school-learning-board { min-height: 200px; }.public-school-site--2026 .public-school-admissions { grid-template-columns: 1fr; gap: 24px; margin-bottom: 67px; padding: 30px 22px; }.public-school-site--2026 .public-school-admissions > .public-school-button { grid-column: auto; width: 100%; }.public-school-site--2026 .public-school-contact--2026 { align-items: flex-start; flex-direction: column; gap: 30px; padding: 67px 16px; }.public-school-site--2026 .public-school-footer--2026 { align-items: flex-start; flex-direction: column; gap: 12px; }.public-school-enquiry-layout { width: calc(100% - 32px); padding: 52px 0 67px; }.public-school-enquiry-intro h1 { font-size: clamp(40px, 12vw, 56px); }.public-school-enquiry-card { padding: 22px 17px; }.public-school-form-grid { grid-template-columns: 1fr; gap: 16px; }
+}
 
 /* Public admissions enquiry */
 
