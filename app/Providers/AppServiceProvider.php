@@ -41,6 +41,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        View::share('hasViteAssets', file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')));
+
         Auth::provider('tenant_eloquent', function (Application $app, array $config): TenantUserProvider {
             return new TenantUserProvider($app['hash'], $config['model'], $app->make(TenantContext::class));
         });

@@ -210,8 +210,33 @@ class OperationsController extends Controller
             'primary_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'secondary_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'tagline' => ['nullable', 'string', 'max:120'],
+            'hero_title' => ['nullable', 'string', 'max:180'],
+            'hero_description' => ['nullable', 'string', 'max:500'],
+            'about_description' => ['nullable', 'string', 'max:1000'],
+            'admissions_open' => ['nullable', 'boolean'],
+            'admissions_note' => ['nullable', 'string', 'max:300'],
+            'testimonials' => ['nullable', 'array', 'max:3'],
+            'testimonials.*' => ['array'],
+            'testimonials.*.quote' => ['nullable', 'string', 'max:500'],
+            'testimonials.*.name' => ['nullable', 'string', 'max:120'],
+            'testimonials.*.role' => ['nullable', 'string', 'max:120'],
+            'faqs' => ['nullable', 'array', 'max:4'],
+            'faqs.*' => ['array'],
+            'faqs.*.question' => ['nullable', 'string', 'max:180'],
+            'faqs.*.answer' => ['nullable', 'string', 'max:500'],
+            'admissions_timeline' => ['nullable', 'array', 'max:4'],
+            'admissions_timeline.*' => ['array'],
+            'admissions_timeline.*.title' => ['nullable', 'string', 'max:120'],
+            'admissions_timeline.*.date' => ['nullable', 'string', 'max:80'],
+            'admissions_timeline.*.description' => ['nullable', 'string', 'max:240'],
+            'open_house_title' => ['nullable', 'string', 'max:120'],
+            'open_house_date' => ['nullable', 'date'],
+            'open_house_note' => ['nullable', 'string', 'max:240'],
         ]);
-        $brandingData = collect($data)->except('logo')->all();
+        $brandingData = collect($data)->only(['primary_color', 'secondary_color'])->all();
+        $existingSettings = is_array($school->branding?->settings) ? $school->branding->settings : [];
+        $brandingData['settings'] = $this->homepageSettings($data, $existingSettings);
         if ($request->hasFile('logo')) {
             $path = $request->file('logo')->store('school-branding/'.$school->getKey(), 'public');
             $brandingData['logo_path'] = $path;
@@ -226,6 +251,73 @@ class OperationsController extends Controller
         $audit->record($school, 'school.branding.updated', $school::class, $school->getKey());
 
         return back()->with('status', 'School branding updated successfully.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $existingSettings
+     * @return array<string, mixed>
+     */
+    private function homepageSettings(array $data, array $existingSettings): array
+    {
+        $settings = $existingSettings;
+        $simpleKeys = ['tagline', 'hero_title', 'hero_description', 'about_description', 'admissions_note'];
+
+        foreach ($simpleKeys as $key) {
+            if (array_key_exists($key, $data)) {
+                $settings[$key] = trim((string) ($data[$key] ?? ''));
+            }
+        }
+
+        if (array_key_exists('admissions_open', $data)) {
+            $settings['admissions_open'] = (bool) $data['admissions_open'];
+        }
+
+        if (array_key_exists('testimonials', $data)) {
+            $settings['testimonials'] = collect($data['testimonials'] ?? [])
+                ->filter(fn (array $testimonial): bool => trim((string) ($testimonial['quote'] ?? '')) !== '')
+                ->map(fn (array $testimonial): array => [
+                    'quote' => trim((string) ($testimonial['quote'] ?? '')),
+                    'name' => trim((string) ($testimonial['name'] ?? '')),
+                    'role' => trim((string) ($testimonial['role'] ?? '')),
+                ])
+                ->values()
+                ->all();
+        }
+
+        if (array_key_exists('faqs', $data)) {
+            $settings['faqs'] = collect($data['faqs'] ?? [])
+                ->filter(fn (array $faq): bool => trim((string) ($faq['question'] ?? '')) !== '')
+                ->map(fn (array $faq): array => [
+                    'question' => trim((string) ($faq['question'] ?? '')),
+                    'answer' => trim((string) ($faq['answer'] ?? '')),
+                ])
+                ->values()
+                ->all();
+        }
+
+        if (array_key_exists('admissions_timeline', $data)) {
+            $settings['admissions_timeline'] = collect($data['admissions_timeline'] ?? [])
+                ->filter(fn (array $timelineStep): bool => trim((string) ($timelineStep['title'] ?? '')) !== '')
+                ->map(fn (array $timelineStep): array => [
+                    'title' => trim((string) ($timelineStep['title'] ?? '')),
+                    'date' => trim((string) ($timelineStep['date'] ?? '')),
+                    'description' => trim((string) ($timelineStep['description'] ?? '')),
+                ])
+                ->values()
+                ->all();
+        }
+
+        if (array_key_exists('open_house_title', $data) || array_key_exists('open_house_date', $data) || array_key_exists('open_house_note', $data)) {
+            $openHouseTitle = trim((string) ($data['open_house_title'] ?? ''));
+            $settings['open_house'] = $openHouseTitle === '' ? [] : [
+                'title' => $openHouseTitle,
+                'date' => trim((string) ($data['open_house_date'] ?? '')),
+                'note' => trim((string) ($data['open_house_note'] ?? '')),
+            ];
+        }
+
+        return $settings;
     }
 
     public function updateSchoolSettings(Request $request, string $screen, SettingsService $settings, AuditService $audit): RedirectResponse

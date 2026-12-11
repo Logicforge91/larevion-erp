@@ -3,7 +3,7 @@
 use App\Http\Controllers\Api\V1\ExaminationManagementController;
 use Illuminate\Support\Facades\Route;
 
-$registerExaminationRoutes = static function (): void {
+$registerExaminationRoutes = static function (string $namePrefix = ''): void {
     Route::get('/exams', [ExaminationManagementController::class, 'index'])->middleware(['permission:examinations.view', 'subscription.feature:examinations']);
     Route::post('/exams', [ExaminationManagementController::class, 'store'])->middleware(['permission:examinations.create', 'subscription.feature:examinations']);
     Route::get('/exam-types', [ExaminationManagementController::class, 'examTypes'])->middleware(['permission:examinations.view', 'subscription.feature:examinations']);
@@ -21,10 +21,17 @@ $registerExaminationRoutes = static function (): void {
     Route::get('/exams/{id}/performance', [ExaminationManagementController::class, 'performance'])->whereNumber('id')->middleware(['permission:examinations.view', 'subscription.feature:examinations']);
     Route::get('/students/{id}/results', [ExaminationManagementController::class, 'studentResults'])->whereNumber('id')->middleware(['permission:examinations.view', 'subscription.feature:examinations']);
     Route::get('/students/{id}/report-cards', [ExaminationManagementController::class, 'studentReportCards'])->whereNumber('id')->middleware(['permission:examinations.view', 'subscription.feature:examinations']);
-    Route::get('/students/{id}/report-cards/{reportCard}/pdf', [ExaminationManagementController::class, 'studentReportCardPdf'])->whereNumber(['id', 'reportCard'])->middleware(['permission:examinations.view', 'subscription.feature:examinations']);
+    Route::get('/students/{id}/report-cards/{reportCard}/pdf', [ExaminationManagementController::class, 'studentReportCardPdf'])
+        ->whereNumber(['id', 'reportCard'])
+        ->middleware(['permission:examinations.view', 'subscription.feature:examinations'])
+        ->name($namePrefix.'examinations.student-report-card-pdf');
     Route::post('/revaluation-requests', [ExaminationManagementController::class, 'createRevaluationRequest'])->middleware(['permission:examinations.revaluation', 'subscription.feature:examinations']);
     Route::post('/revaluation-requests/{id}/review', [ExaminationManagementController::class, 'reviewRevaluationRequest'])->whereNumber('id')->middleware(['permission:examinations.approve', 'subscription.feature:examinations']);
 };
 
-Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerExaminationRoutes);
-Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerExaminationRoutes);
+Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(static function () use ($registerExaminationRoutes): void {
+    $registerExaminationRoutes();
+});
+Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(static function () use ($registerExaminationRoutes): void {
+    $registerExaminationRoutes('api.v1.');
+});

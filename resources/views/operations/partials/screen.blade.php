@@ -1,5 +1,5 @@
 @php($kind = $screenConfig['kind'])
-<main class="content school-admin-content operations-content" id="main-content" tabindex="-1">
+<main class="content school-admin-content operations-content operations-content--{{ $module }}" id="main-content" tabindex="-1">
     <div class="operations-page" data-operations-kind="{{ $kind }}">
         <div class="operations-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => $module]) }}">{{ $moduleConfig['label'] }}</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-{{ $moduleConfig['icon'] }}"/></svg>{{ $moduleConfig['label'] }} management</span><h1>{{ $screenConfig['title'] }}</h1><p>{{ $screenConfig['description'] }}</p></div><div class="operations-heading-actions">@if($module === 'settings' && $screen === 'users')<a class="ui-button ui-button--primary" href="#create-school-user">Add user</a>@else<button class="ui-button ui-button--primary" type="button" data-operations-action="{{ $screenConfig['action'] }}">{{ $screenConfig['action'] }}</button>@endif</div></section>
