@@ -64,7 +64,7 @@ class AcademicTest extends TestCase
     public function test_class_and_teacher_allocation_screens_have_api_connected_forms(): void
     {
         $this->seed();
-        $user = User::withoutGlobalScope(TenantScope::class)->where('email', 'test@example.com')->firstOrFail();
+        $user = User::withoutGlobalScope(TenantScope::class)->where('email', config('portals.demo_credentials.school_admin.email'))->firstOrFail();
         $this->actingAs($user);
         app(TenantContext::class)->set($user->school()->withoutGlobalScope(TenantScope::class)->firstOrFail()->tenant);
 

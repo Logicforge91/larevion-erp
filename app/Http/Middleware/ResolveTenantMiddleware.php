@@ -36,12 +36,13 @@ class ResolveTenantMiddleware
         }
         abort_unless($tenant, 404, 'Workspace not found.');
         abort_unless($tenant->status === 'active', 423, 'This workspace is not active.');
+        $context->push();
         $context->set($tenant);
         $request->attributes->set('tenant', $tenant);
         try {
             return $next($request);
         } finally {
-            $context->clear();
+            $context->restore();
         }
     }
 }

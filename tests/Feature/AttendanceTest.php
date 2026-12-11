@@ -70,7 +70,7 @@ class AttendanceTest extends TestCase
 
     public function test_student_attendance_grid_includes_student_ids_and_persists_through_the_api(): void
     {
-        $user = User::withoutGlobalScope(TenantScope::class)->where('email', 'test@example.com')->firstOrFail();
+        $user = User::withoutGlobalScope(TenantScope::class)->where('email', config('portals.demo_credentials.school_admin.email'))->firstOrFail();
         $this->actingAs($user);
         app(TenantContext::class)->set($user->school()->withoutGlobalScope(TenantScope::class)->firstOrFail()->tenant);
 

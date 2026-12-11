@@ -3,6 +3,7 @@
 namespace App\Models\Scopes;
 
 use App\Models\School;
+use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +19,13 @@ class TenantScope implements Scope
         $tenantId = app(TenantContext::class)->id();
 
         if (! $tenantId) {
+            if ($model instanceof User) {
+                $builder->whereNull($model->qualifyColumn('school_id'))
+                    ->whereIn($model->qualifyColumn('role'), ['super_admin', 'vendor']);
+
+                return;
+            }
+
             if ($model instanceof School || in_array('school_id', $model->getFillable(), true) || in_array('tenant_id', $model->getFillable(), true)) {
                 $builder->whereRaw('1 = 0');
             }

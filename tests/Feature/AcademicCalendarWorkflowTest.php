@@ -94,7 +94,9 @@ class AcademicCalendarWorkflowTest extends TestCase
 
     public function test_future_or_current_terms_prevent_closing_the_year(): void
     {
-        $school = School::factory()->create();
+        $tenant = Tenant::query()->create(['name' => 'Closing School', 'slug' => 'closing-school', 'status' => 'active']);
+        $school = School::factory()->create(['tenant_id' => $tenant->id]);
+        app(TenantContext::class)->set($tenant);
         $year = AcademicYear::query()->create(['school_id' => $school->id, 'name' => 'Future', 'starts_on' => today()->toDateString(), 'ends_on' => today()->addMonths(6)->toDateString(), 'status' => 'open']);
         $year->terms()->create(['school_id' => $school->id, 'name' => 'Term 1', 'starts_on' => today()->toDateString(), 'ends_on' => today()->addMonth()->toDateString()]);
 
