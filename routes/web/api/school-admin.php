@@ -32,6 +32,7 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
         ->middlewareFor('update', 'permission:admissions.approve')
         ->middleware('subscription.feature:admissions');
     Route::post('admission-applications/{application}/decision', [ApiAdmissionController::class, 'decide'])->middleware(['permission:admissions.approve', 'subscription.feature:admissions'])->name('api.admission-applications.decision');
+    Route::post('admission-applications/{application}/payment-arrangement', [ApiAdmissionController::class, 'approvePaymentArrangement'])->middleware(['permission:admissions.approve', 'subscription.feature:admissions'])->name('api.admission-applications.payment-arrangement');
     Route::apiResource('admission-enquiries', ApiAdmissionEnquiryController::class)
         ->parameters(['admission-enquiries' => 'enquiry'])
         ->names('api.admission-enquiries')

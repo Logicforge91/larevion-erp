@@ -15,7 +15,7 @@ class AdmissionController extends ApiController
 {
     public function index(Request $request, School $school)
     {
-        $query = $school->admissionApplications()->with(['guardians', 'applicationDocuments', 'assessments', 'approvals', 'waitingListEntry', 'statusHistory'])->select(['id', 'school_id', 'branch_id', 'academic_year_id', 'student_id', 'application_number', 'first_name', 'last_name', 'class_name', 'guardian_name', 'guardian_phone', 'guardian_email', 'status', 'payment_status', 'admission_fee_amount', 'admission_fee_paid', 'admission_fee_refunded', 'submitted_at', 'form_data', 'created_at']);
+        $query = $school->admissionApplications()->with(['guardians', 'applicationDocuments', 'assessments', 'approvals', 'waitingListEntry', 'statusHistory'])->select(['id', 'school_id', 'branch_id', 'academic_year_id', 'student_id', 'student_user_id', 'application_number', 'first_name', 'last_name', 'class_name', 'guardian_name', 'guardian_phone', 'guardian_email', 'status', 'payment_status', 'payment_arrangement_status', 'payment_arrangement_amount', 'payment_arrangement_due_date', 'payment_arrangement_notes', 'payment_arrangement_approved_by', 'payment_arrangement_approved_at', 'admission_fee_amount', 'admission_fee_paid', 'admission_fee_refunded', 'submitted_at', 'form_data', 'created_at']);
 
         foreach (['branch_id', 'academic_year_id', 'class_name', 'status', 'payment_status'] as $filter) {
             if ($request->filled($filter)) {
@@ -64,6 +64,24 @@ class AdmissionController extends ApiController
         $audit->record($school, 'admission_application.'.$data['status'], AdmissionApplication::class, $record->getKey(), ['reason' => $data['reason'] ?? null]);
 
         return new AdmissionApplicationResource($record->refresh());
+    }
+
+    public function approvePaymentArrangement(Request $request, School $school, int $application, AdmissionManagementService $admissions): AdmissionApplicationResource
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
+            'due_date' => ['required', 'date', 'after_or_equal:today'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        return new AdmissionApplicationResource($admissions->approvePaymentArrangement(
+            $school,
+            $application,
+            $request->user(),
+            (float) $data['amount'],
+            $data['due_date'],
+            $data['notes'] ?? null,
+        ));
     }
 
     private function application(School $school, int $application): AdmissionApplication
