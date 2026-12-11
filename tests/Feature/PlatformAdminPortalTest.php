@@ -81,6 +81,60 @@ class PlatformAdminPortalTest extends TestCase
         $this->assertDatabaseHas('tenants', ['name' => 'Northstar Academy', 'status' => 'pending_activation']);
     }
 
+    public function test_api_school_approval_returns_422_when_documents_are_not_verified(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $response = $this->post('/api/v1/platform/schools', [
+            'name' => 'Pending Documents Academy',
+            'owner_name' => 'Pending Owner',
+            'owner_email' => 'pending@example.com',
+            'documents' => [[
+                'type' => 'registration',
+                'file' => UploadedFile::fake()->create('registration.pdf', 20, 'application/pdf'),
+            ]],
+        ]);
+
+        $response->assertCreated();
+        $school = School::withoutGlobalScope(TenantScope::class)->where('name', 'Pending Documents Academy')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->postJson('/api/v1/platform/schools/'.$school->id.'/approve')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['documents' => 'Verify all required school documents before approval.']);
+
+        $this->assertDatabaseHas('schools', ['id' => $school->id, 'status' => 'pending']);
+        $this->assertDatabaseMissing('tenants', ['name' => 'Pending Documents Academy']);
+    }
+
+    public function test_web_school_approval_redirects_with_a_document_error(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        $response = $this->post('/api/v1/platform/schools', [
+            'name' => 'Web Approval Academy',
+            'owner_name' => 'Web Owner',
+            'owner_email' => 'web-owner@example.com',
+            'documents' => [[
+                'type' => 'registration',
+                'file' => UploadedFile::fake()->create('registration.pdf', 20, 'application/pdf'),
+            ]],
+        ]);
+
+        $response->assertCreated();
+        $school = School::withoutGlobalScope(TenantScope::class)->where('name', 'Web Approval Academy')->firstOrFail();
+        $approvalQueue = route('super-admin.module', ['module' => 'school-approvals']);
+
+        $this->actingAs($admin)
+            ->from($approvalQueue)
+            ->post(route('super-admin.schools.approve', ['id' => $school->id]))
+            ->assertRedirect($approvalQueue)
+            ->assertSessionHasErrors(['documents' => 'Verify all required school documents before approval.']);
+
+        $this->assertDatabaseHas('schools', ['id' => $school->id, 'status' => 'pending']);
+        $this->assertDatabaseMissing('tenants', ['name' => 'Web Approval Academy']);
+    }
+
     public function test_super_admin_can_activate_modules_for_a_tenant(): void
     {
         $admin = User::factory()->create(['role' => 'super_admin']);

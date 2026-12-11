@@ -37,7 +37,14 @@ class SchoolManagementController extends Controller
             // The directory renders an empty state until the database is available.
         }
 
-        $statusLabels = ['active' => 'Active', 'pending' => 'Pending', 'inactive' => 'Inactive', 'approved' => 'Approved'];
+        $statusLabels = [
+            'active' => 'Active',
+            'pending' => 'Pending',
+            'inactive' => 'Inactive',
+            'approved' => 'Approved',
+            'rejected' => 'Rejected',
+            'suspended' => 'Suspended',
+        ];
         $schoolCount = count($schools);
         $branchCount = count($branchOptions);
         $recordLabel = $schoolCount === 1 ? 'record' : 'records';

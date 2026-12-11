@@ -156,13 +156,14 @@
                             </thead>
                             <tbody>
                                 @foreach ($schools as $school)
-                                    <tr data-listing-row data-id="{{ $school['id'] }}" data-name="{{ $school['name'] }}" data-branch="{{ $school['branch'] }}" data-plan="{{ $school['plan'] }}" data-status="{{ $school['status'] }}" data-updated="{{ $school['updated'] }}" data-search="{{ strtolower($school['name'].' '.$school['branch'].' '.$school['plan'].' '.$statusLabels[$school['status']]) }}">
+                                    @php($schoolStatusLabel = $statusLabels[$school['status']] ?? ucfirst(str_replace('_', ' ', $school['status'])))
+                                    <tr data-listing-row data-id="{{ $school['id'] }}" data-name="{{ $school['name'] }}" data-branch="{{ $school['branch'] }}" data-plan="{{ $school['plan'] }}" data-status="{{ $school['status'] }}" data-updated="{{ $school['updated'] }}" data-search="{{ strtolower($school['name'].' '.$school['branch'].' '.$school['plan'].' '.$schoolStatusLabel) }}">
                                         <td class="listing-check-cell"><input type="checkbox" aria-label="Select {{ $school['name'] }}" data-row-select></td>
                                         <td class="column-name"><div class="listing-school-cell"><span class="school-avatar">{{ strtoupper(substr($school['name'], 0, 1)) }}</span><span><strong>{{ $school['name'] }}</strong><small>School #{{ str_pad($school['id'], 3, '0', STR_PAD_LEFT) }}</small></span></div></td>
                                         <td class="column-branch">{{ $school['branch'] }}</td>
                                         <td class="column-students">{{ $school['students'] }}</td>
                                         <td class="column-plan"><span class="plan-label">{{ $school['plan'] }}</span></td>
-                                        <td class="column-status"><x-ui.badge :status="$school['status']">{{ $statusLabels[$school['status']] }}</x-ui.badge></td>
+                                        <td class="column-status"><x-ui.badge :status="$school['status']">{{ $schoolStatusLabel }}</x-ui.badge></td>
                                         <td class="column-updated"><span class="muted-text">{{ $school['updated'] }}</span></td>
                                         <td><div class="listing-row-actions"><button class="listing-action" type="button" data-row-view aria-label="View {{ $school['name'] }}">View</button><button class="listing-action" type="button" data-row-edit aria-label="Edit {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-edit"/></svg></button><button class="listing-action listing-action--danger" type="button" data-delete-record aria-label="Delete {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div></td>
                                     </tr>
@@ -174,10 +175,11 @@
 
                     <div class="listing-grid-view" data-grid-view hidden>
                         @foreach ($schools as $school)
-                            <article class="listing-grid-card" data-listing-card data-id="{{ $school['id'] }}" data-name="{{ $school['name'] }}" data-branch="{{ $school['branch'] }}" data-plan="{{ $school['plan'] }}" data-status="{{ $school['status'] }}" data-updated="{{ $school['updated'] }}" data-search="{{ strtolower($school['name'].' '.$school['branch'].' '.$school['plan'].' '.$statusLabels[$school['status']]) }}">
+                            @php($schoolStatusLabel = $statusLabels[$school['status']] ?? ucfirst(str_replace('_', ' ', $school['status'])))
+                            <article class="listing-grid-card" data-listing-card data-id="{{ $school['id'] }}" data-name="{{ $school['name'] }}" data-branch="{{ $school['branch'] }}" data-plan="{{ $school['plan'] }}" data-status="{{ $school['status'] }}" data-updated="{{ $school['updated'] }}" data-search="{{ strtolower($school['name'].' '.$school['branch'].' '.$school['plan'].' '.$schoolStatusLabel) }}">
                                 <div class="listing-grid-card__top"><span class="school-avatar">{{ strtoupper(substr($school['name'], 0, 1)) }}</span><input type="checkbox" aria-label="Select {{ $school['name'] }}" data-row-select></div>
                                 <h3>{{ $school['name'] }}</h3><p>{{ $school['branch'] }} · {{ $school['students'] }} students</p>
-                                <div class="listing-grid-card__footer"><x-ui.badge :status="$school['status']">{{ $statusLabels[$school['status']] }}</x-ui.badge><span class="plan-label">{{ $school['plan'] }}</span></div>
+                                <div class="listing-grid-card__footer"><x-ui.badge :status="$school['status']">{{ $schoolStatusLabel }}</x-ui.badge><span class="plan-label">{{ $school['plan'] }}</span></div>
                                 <div class="listing-grid-card__actions"><button class="listing-action" type="button" data-row-view>View details</button><button class="listing-action" type="button" data-row-edit aria-label="Edit {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-edit"/></svg></button><button class="listing-action listing-action--danger" type="button" data-delete-record aria-label="Delete {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
                             </article>
                         @endforeach
