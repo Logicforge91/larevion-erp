@@ -438,6 +438,7 @@ class AdmissionController extends Controller
             'under_review' => 'Application under review',
             'approved' => 'Application approved',
             'waitlisted' => 'Application waitlisted',
+            'enrolled' => 'Student admitted',
             'rejected' => 'Application rejected',
             'cancelled' => 'Application cancelled',
             default => 'Application status updated',

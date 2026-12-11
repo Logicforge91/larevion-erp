@@ -29,7 +29,7 @@ class SchoolApprovalService
 
         event(new TenantProvisioned($tenant, $school));
         event(new SchoolApproved($school));
-        $this->invitations->invite($owner->email, 'school_admin', $tenant->id, $approver->id);
+        $this->invitations->invite($owner->email, 'school_owner', $tenant->id, $approver->id);
 
         return $school->load([
             'tenant',

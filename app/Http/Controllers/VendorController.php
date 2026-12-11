@@ -141,8 +141,8 @@ class VendorController extends Controller
     {
         $vendor = $request->attributes->get('vendor');
         $data = $request->validate(['school_id' => ['required', 'integer', 'exists:schools,id']]);
-        $school = School::withoutGlobalScope(TenantScope::class)->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
-        $assignment = VendorSchoolAssignment::withoutGlobalScope(TenantScope::class)->firstOrCreate(
+        $school = School::query()->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
+        $assignment = VendorSchoolAssignment::query()->firstOrCreate(
             ['vendor_id' => $vendor->getKey(), 'school_id' => $school->getKey()],
             ['status' => 'pending'],
         );
@@ -166,8 +166,8 @@ class VendorController extends Controller
         ]);
 
         $product = $vendor->products()->whereKey($data['vendor_product_id'])->firstOrFail();
-        $school = School::withoutGlobalScope(TenantScope::class)->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
-        abort_unless($vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->where('school_id', $school->getKey())->where('status', 'active')->exists(), 422, 'The vendor must have an approved school assignment before mapping products.');
+        $school = School::query()->whereKey($data['school_id'])->whereIn('status', ['active', 'approved'])->firstOrFail();
+        abort_unless($vendor->schoolAssignments()->where('school_id', $school->getKey())->where('status', 'active')->exists(), 422, 'The vendor must have an approved school assignment before mapping products.');
 
         if (! empty($data['branch_id'])) {
             abort_unless($school->branches()->withoutGlobalScope(TenantScope::class)->whereKey($data['branch_id'])->exists(), 422, 'The selected branch does not belong to this school.');

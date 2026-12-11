@@ -8,6 +8,7 @@ use App\Models\ReportCard;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Models\SubjectAllocation;
 use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
@@ -95,13 +96,13 @@ class ExaminationManagementTest extends TestCase
         $this->actingAs($workspace['principal'])->postJson('/api/v1/exams/'.$exam['id'].'/results/approve')->assertOk();
         $this->actingAs($workspace['principal'])->postJson('/api/v1/exams/'.$exam['id'].'/results/publish')->assertOk();
 
-        $this->actingAs($workspace['student'])->getJson('/api/v1/students/'.$workspace['student']->id.'/results')
+        $this->actingAs($workspace['studentUser'])->getJson('/api/v1/students/'.$workspace['student']->id.'/results')
             ->assertOk()
             ->assertJsonPath('data.0.status', 'published')
             ->assertJsonPath('data.0.grade', 'A');
 
         $reportCard = ReportCard::withoutGlobalScopes()->where('school_id', $school->id)->firstOrFail();
-        $this->actingAs($workspace['student'])->getJson('/api/v1/students/'.$workspace['student']->id.'/report-cards/'.$reportCard->id.'/pdf')
+        $this->actingAs($workspace['studentUser'])->getJson('/api/v1/students/'.$workspace['student']->id.'/report-cards/'.$reportCard->id.'/pdf')
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf');
 
@@ -155,7 +156,7 @@ class ExaminationManagementTest extends TestCase
             'question_bank_question_ids' => [$questionId],
         ])->assertCreated()->assertJsonPath('data.questions.0.prompt', 'What is 2 + 2?');
 
-        $this->actingAs($workspace['student'])->getJson('/api/v1/question-banks/'.$bank['id'])->assertForbidden();
+        $this->actingAs($workspace['studentUser'])->getJson('/api/v1/question-banks/'.$bank['id'])->assertForbidden();
         $this->assertDatabaseHas('questions', [
             'id' => $questionId,
             'question_bank_id' => $bank['id'],
@@ -164,7 +165,7 @@ class ExaminationManagementTest extends TestCase
     }
 
     /**
-     * @return array{tenant: Tenant, school: School, academicYear: AcademicYear, academicClass: AcademicClass, subject: Subject, student: Student, admin: User, teacher: User, principal: User}
+     * @return array{tenant: Tenant, school: School, academicYear: AcademicYear, academicClass: AcademicClass, subject: Subject, student: Student, studentUser: User, admin: User, teacher: User, principal: User}
      */
     private function createWorkspace(): array
     {
@@ -212,6 +213,13 @@ class ExaminationManagementTest extends TestCase
             'name' => 'Mathematics',
             'maximum_marks' => 100,
         ]);
+        SubjectAllocation::withoutGlobalScopes()->create([
+            'school_id' => $school->id,
+            'academic_class_id' => $academicClass->id,
+            'subject_id' => $subject->id,
+            'teacher_id' => $teacher->id,
+            'periods_per_week' => 5,
+        ]);
         $student = Student::query()->create([
             'school_id' => $school->id,
             'user_id' => $studentUser->id,
@@ -223,7 +231,7 @@ class ExaminationManagementTest extends TestCase
             'status' => 'active',
         ]);
 
-        return compact('tenant', 'school', 'academicYear', 'academicClass', 'subject', 'student', 'admin', 'teacher', 'principal');
+        return compact('tenant', 'school', 'academicYear', 'academicClass', 'subject', 'student', 'studentUser', 'admin', 'teacher', 'principal');
     }
 
     private function createMember(Tenant $tenant, School $school, string $role): User

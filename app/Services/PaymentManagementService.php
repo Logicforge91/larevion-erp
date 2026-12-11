@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendFeePaymentNotifications;
 use App\Models\FeeInvoice;
 use App\Models\FeeTransaction;
 use App\Models\Payment;
@@ -530,6 +531,8 @@ class PaymentManagementService
             'confirmed_by' => $data['confirmed_by'] ?? $payment->confirmed_by,
             'confirmed_at' => now(),
         ]);
+        $tenantId = DB::table('schools')->where('id', $payment->school_id)->value('tenant_id');
+        SendFeePaymentNotifications::dispatch($payment->getKey(), $tenantId ? (int) $tenantId : null)->afterCommit();
 
         return $payment->refresh()->load(['student', 'invoice', 'receipt', 'allocations', 'transactions']);
     }

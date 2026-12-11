@@ -3,12 +3,19 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicClass;
+use App\Models\AcademicYear;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionStatusHistory;
+use App\Models\Guardian;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
+use App\Models\StudentGuardian;
+use App\Models\Subscription;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
+use App\Services\AdmissionManagementService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -100,6 +107,65 @@ class ParentAdmissionApplicationTest extends TestCase
             ->assertDontSee('Private Applicant');
     }
 
+    public function test_parent_account_is_connected_when_a_parent_application_is_enrolled(): void
+    {
+        ['tenant' => $tenant, 'school' => $school, 'parent' => $parent] = $this->parentWorkspace();
+        $year = AcademicYear::query()->create([
+            'school_id' => $school->id,
+            'name' => '2026-2027',
+            'starts_on' => '2026-04-01',
+            'ends_on' => '2027-03-31',
+            'is_current' => true,
+            'status' => 'open',
+        ]);
+        AcademicClass::query()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $year->id,
+            'name' => 'Grade 4',
+            'code' => 'G4',
+            'capacity' => 30,
+            'is_active' => true,
+        ]);
+        $application = AdmissionApplication::query()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $year->id,
+            'application_number' => 'ADM-2026-000001',
+            'first_name' => 'Aarav',
+            'last_name' => 'Parent',
+            'date_of_birth' => '2017-05-12',
+            'class_name' => 'Grade 4',
+            'guardian_name' => $parent->name,
+            'guardian_email' => $parent->email,
+            'guardian_user_id' => $parent->id,
+            'status' => 'approved',
+            'payment_status' => 'paid',
+            'admission_fee_amount' => 0,
+            'admission_fee_paid' => 0,
+            'admission_fee_refunded' => 0,
+        ]);
+        $application->guardians()->create([
+            'school_id' => $school->id,
+            'name' => $parent->name,
+            'email' => $parent->email,
+            'relationship' => 'Parent',
+            'is_primary' => true,
+        ]);
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => 'school_admin']);
+        app(TenantContext::class)->set($tenant);
+
+        $result = app(AdmissionManagementService::class)->enroll($school, $application->id, $admin);
+
+        $student = $result['student'];
+        $guardian = Guardian::query()->where('school_id', $school->id)->where('user_id', $parent->id)->firstOrFail();
+        $this->assertDatabaseHas('student_guardians', [
+            'student_id' => $student->id,
+            'guardian_id' => $guardian->id,
+            'authorized_for_portal' => true,
+            'receives_financial_notices' => true,
+        ]);
+        $this->assertTrue(StudentGuardian::query()->where('student_id', $student->id)->where('guardian_id', $guardian->id)->exists());
+    }
+
     public function test_school_admin_details_use_the_application_status_history_as_the_timeline(): void
     {
         ['tenant' => $tenant, 'school' => $school] = $this->parentWorkspace();
@@ -139,6 +205,17 @@ class ParentAdmissionApplicationTest extends TestCase
             'status' => 'active',
         ]);
         $school = School::factory()->create(['tenant_id' => $tenant->id]);
+        $basicPlan = SubscriptionPlan::query()->where('code', 'basic')->firstOrFail();
+        Subscription::withoutGlobalScope(TenantScope::class)->create([
+            'tenant_id' => $tenant->id,
+            'school_id' => $school->id,
+            'subscription_plan_id' => $basicPlan->id,
+            'billing_interval' => 'monthly',
+            'status' => 'active',
+            'starts_at' => now(),
+            'current_period_start' => now(),
+            'current_period_end' => now()->addMonth(),
+        ]);
         $parent = User::factory()->create(['school_id' => $school->id, 'role' => 'parent']);
         TenantMembership::query()->create(['tenant_id' => $tenant->id, 'user_id' => $parent->id, 'role' => 'parent', 'status' => 'active']);
 

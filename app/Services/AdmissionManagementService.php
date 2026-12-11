@@ -27,6 +27,7 @@ class AdmissionManagementService
         private readonly AdmissionFormConfiguration $formConfiguration,
         private readonly TenantService $tenantService,
         private readonly StudentEnrollmentService $enrollments,
+        private readonly GuardianService $guardians,
     ) {}
 
     public function createApplication(School $school, array $attributes, User $actor): AdmissionApplication
@@ -161,7 +162,10 @@ class AdmissionManagementService
             $application = $school->admissionApplications()->lockForUpdate()->findOrFail($applicationId);
             abort_unless($application->status === 'approved', 409, 'Only approved applications can be enrolled.');
             abort_unless($application->student_id === null, 409, 'This application has already been converted into a student.');
-            abort_unless($this->moneyCents($application->admission_fee_paid) - $this->moneyCents($application->admission_fee_refunded) >= $this->moneyCents($application->admission_fee_amount), 409, 'The admission fee must be paid before enrollment.');
+            $feeSettled = $this->moneyCents($application->admission_fee_paid) - $this->moneyCents($application->admission_fee_refunded) >= $this->moneyCents($application->admission_fee_amount);
+            $arrangementApproved = $application->payment_arrangement_status === 'approved'
+                && $this->moneyCents($application->payment_arrangement_amount) >= $this->outstandingFeeCents($application);
+            abort_unless($feeSettled || $arrangementApproved, 409, 'The admission fee must be paid or covered by an approved payment arrangement before enrollment.');
             $class = $this->lockClassForApplication($school, $application);
             $this->enrollments->assertSectionAvailable($class, data_get($application->form_data, 'section'));
             if ($this->classIsFull($school, $class, data_get($application->form_data, 'section'))) {
@@ -172,6 +176,24 @@ class AdmissionManagementService
             }
 
             $primaryGuardian = $application->guardians()->where('is_primary', true)->first();
+            $studentUser = $application->student_user_id
+                ? $school->users()->whereKey($application->student_user_id)->where('role', 'student')->first()
+                : null;
+            abort_unless(! $application->student_user_id || $studentUser, 422, 'The student account is not assigned to this school.');
+            $guardianUser = $application->guardian_user_id
+                ? $school->users()->whereKey($application->guardian_user_id)->where('role', 'parent')->first()
+                : null;
+            if (! $guardianUser && filled($primaryGuardian?->email)) {
+                $guardianUser = $school->users()->where('role', 'parent')->where('email', $primaryGuardian->email)->first();
+            }
+            abort_unless(! $application->guardian_user_id || $guardianUser, 422, 'The parent account is not assigned to this school.');
+            if ($guardianUser) {
+                $guardianUser->forceFill(['is_active' => true])->save();
+                $application->forceFill(['guardian_user_id' => $guardianUser->id])->save();
+            }
+            if ($studentUser) {
+                $studentUser->forceFill(['is_active' => true])->save();
+            }
             $student = $school->students()->create([
                 'branch_id' => $application->branch_id,
                 'academic_year_id' => $application->academic_year_id,
@@ -180,25 +202,46 @@ class AdmissionManagementService
                 'last_name' => $application->last_name,
                 'date_of_birth' => $application->date_of_birth,
                 'gender' => $application->gender,
-                'admission_date' => now()->toDateString(),
+                'admission_date' => data_get($application->form_data, 'admission_date', now()->toDateString()),
                 'class_name' => $application->class_name,
                 'section' => data_get($application->form_data, 'section'),
                 'status' => 'active',
+                'user_id' => $studentUser?->id,
+                'blood_group' => data_get($application->form_data, 'blood_group'),
                 'guardian_name' => $primaryGuardian?->name ?? $application->guardian_name,
                 'guardian_phone' => $primaryGuardian?->phone ?? $application->guardian_phone,
                 'guardian_email' => $primaryGuardian?->email ?? $application->guardian_email,
                 'metadata' => ['admission_application_id' => $application->id, 'application_number' => $application->application_number],
             ]);
-            app(StudentEnrollmentService::class)->start($school, $student, $actor);
+            $this->enrollments->start($school, $student, $actor);
             $student->statusHistory()->create(['school_id' => $school->id, 'changed_by' => $actor->id, 'to_status' => 'active', 'reason' => 'Admitted from application '.$application->application_number.'.']);
             foreach ($application->guardians()->get() as $applicationGuardian) {
-                app(GuardianService::class)->attach($school, $student, [
+                $guardianData = [
                     'name' => $applicationGuardian->name,
                     'email' => $applicationGuardian->email,
                     'phone' => $applicationGuardian->phone,
                     'relationship' => $applicationGuardian->relationship,
                     'is_primary' => $applicationGuardian->is_primary,
                     'authorized_for_portal' => false,
+                ];
+                if ($guardianUser && $applicationGuardian->is_primary) {
+                    $guardianData['user_id'] = $guardianUser->id;
+                    $guardianData['authorized_for_portal'] = true;
+                    $guardianData['receives_academic_notices'] = true;
+                    $guardianData['receives_financial_notices'] = true;
+                }
+                $this->guardians->attach($school, $student, $guardianData);
+            }
+            foreach ($application->applicationDocuments()->where('status', 'verified')->get() as $applicationDocument) {
+                $student->documents()->create([
+                    'school_id' => $school->id,
+                    'uploaded_by' => $applicationDocument->reviewed_by ?? $actor->id,
+                    'type' => $applicationDocument->document_type,
+                    'disk' => $applicationDocument->disk,
+                    'path' => $applicationDocument->path,
+                    'original_name' => $applicationDocument->original_name,
+                    'mime_type' => $applicationDocument->mime_type,
+                    'size' => $applicationDocument->size,
                 ]);
             }
             $this->transition($application, 'enrolled', $actor, 'Application enrolled.');
@@ -271,6 +314,30 @@ class AdmissionManagementService
                 'processed_at' => now(),
             ]);
             $application->update(['admission_fee_paid' => $this->money($newPaid / 100), 'payment_status' => $newPaid >= $this->moneyCents($application->admission_fee_amount) ? 'paid' : 'partial']);
+
+            return $application->refresh()->load('feeTransactions');
+        });
+    }
+
+    public function approvePaymentArrangement(School $school, int $applicationId, User $approver, float $amount, string $dueDate, ?string $notes = null): AdmissionApplication
+    {
+        return DB::transaction(function () use ($school, $applicationId, $approver, $amount, $dueDate, $notes): AdmissionApplication {
+            $application = $school->admissionApplications()->lockForUpdate()->findOrFail($applicationId);
+            abort_unless($application->status === 'approved', 409, 'A payment arrangement can only be approved for an approved application.');
+            $amountCents = $this->moneyCents($amount);
+            $outstandingCents = $this->outstandingFeeCents($application);
+            abort_unless($outstandingCents > 0, 422, 'This application has no outstanding admission fee.');
+            abort_unless($amountCents >= $outstandingCents, 422, 'The approved arrangement must cover the outstanding admission fee.');
+
+            $application->forceFill([
+                'payment_status' => 'arranged',
+                'payment_arrangement_status' => 'approved',
+                'payment_arrangement_amount' => $this->money($amount),
+                'payment_arrangement_due_date' => $dueDate,
+                'payment_arrangement_notes' => $notes,
+                'payment_arrangement_approved_by' => $approver->id,
+                'payment_arrangement_approved_at' => now(),
+            ])->save();
 
             return $application->refresh()->load('feeTransactions');
         });
@@ -520,6 +587,11 @@ class AdmissionManagementService
     private function moneyCents(float|string $amount): int
     {
         return (int) round((float) $amount * 100);
+    }
+
+    private function outstandingFeeCents(AdmissionApplication $application): int
+    {
+        return max(0, $this->moneyCents($application->admission_fee_amount) - $this->moneyCents($application->admission_fee_paid) + $this->moneyCents($application->admission_fee_refunded));
     }
 
     private function money(float $amount): string

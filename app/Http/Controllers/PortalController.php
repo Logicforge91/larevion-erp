@@ -9,16 +9,21 @@ use App\Models\AdmissionApplication;
 use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\Exam;
+use App\Models\LeaveApplication;
 use App\Models\Lesson;
 use App\Models\LessonPlan;
+use App\Models\ParentMeeting;
 use App\Models\ReportCard;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\StudentAttendance;
 use App\Models\StudentResult;
 use App\Models\SubjectAllocation;
 use App\Models\Timetable;
 use App\Models\User;
+use App\Models\WorkspaceRecord;
 use App\Services\AdmissionManagementService;
+use App\Services\GuardianService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Support\AdmissionFormConfiguration;
 use App\Support\SchoolWorkspace;
@@ -40,6 +45,7 @@ class PortalController extends Controller
     public function __construct(
         private readonly SchoolWorkspace $workspace,
         private readonly AdmissionFormConfiguration $admissionFormConfiguration,
+        private readonly GuardianService $guardians,
     ) {}
 
     public function parent(): View
@@ -219,18 +225,25 @@ class PortalController extends Controller
     {
         $user = request()->user();
         abort_unless($user && $user->role === $role, 403);
-        $query = Student::query()->with(['school', 'branch', 'academicYear']);
 
         if ($role === 'student') {
-            $query->where('user_id', $user->getAuthIdentifier());
-        } else {
-            $query->whereHas('guardians', function (Builder $guardianLinkQuery) use ($user): void {
-                $guardianLinkQuery->where('authorized_for_portal', true)
-                    ->whereHas('guardian', fn (Builder $guardianQuery) => $guardianQuery->where('user_id', $user->getAuthIdentifier()));
-            });
+            return Student::query()
+                ->with(['school', 'branch', 'academicYear'])
+                ->where('user_id', $user->getAuthIdentifier())
+                ->orderBy('first_name')
+                ->orderBy('last_name')
+                ->orderBy('id')
+                ->get();
         }
 
-        return $query->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
+        $school = $this->workspace->current();
+
+        return $this->guardians->accessibleStudents($school, $user)
+            ->with(['school', 'branch', 'academicYear'])
+            ->orderBy('first_name')
+            ->orderBy('last_name')
+            ->orderBy('id')
+            ->get();
     }
 
     private function selectedStudent(Collection $linkedStudents): ?Student
@@ -314,7 +327,30 @@ class PortalController extends Controller
     private function parentData(?Student $student, ?Collection $linkedStudents = null): array
     {
         $linkedStudents ??= collect();
-        $attendance = $student?->attendanceRecords()->whereBetween('attendance_date', [now()->startOfMonth(), now()->endOfMonth()])->get() ?? collect();
+        $attendance = $student
+            ? StudentAttendance::query()
+                ->where('student_id', $student->getKey())
+                ->whereHas('session', fn ($query) => $query
+                    ->whereBetween('session_date', [now()->startOfMonth(), now()->endOfMonth()])
+                    ->where('session_type', 'student')
+                    ->whereIn('workflow_status', ['submitted', 'approved']))
+                ->with('session:id,session_date,period')
+                ->get()
+                ->map(fn (StudentAttendance $record): object => (object) [
+                    'attendance_date' => $record->session?->session_date,
+                    'period' => $record->session?->period ?: 'full-day',
+                    'status' => match (strtoupper((string) $record->status)) {
+                        'PRESENT', 'LATE' => 'present',
+                        'ABSENT' => 'absent',
+                        'ON_LEAVE' => 'leave',
+                        default => 'not-marked',
+                    },
+                    'remarks' => $record->remarks,
+                ])
+            : collect();
+        if ($student && $attendance->isEmpty()) {
+            $attendance = $student->attendanceRecords()->whereBetween('attendance_date', [now()->startOfMonth(), now()->endOfMonth()])->get();
+        }
         $invoices = $student?->feeInvoices()->with('transactions')->latest('due_date')->get() ?? collect();
         $school = $student?->school ?: $this->workspace->current();
         $present = $attendance->where('status', 'present')->count();
@@ -353,10 +389,84 @@ class PortalController extends Controller
             'examination' => $this->examinationData($student),
             'homework' => $this->homeworkData($student),
             'transport' => ['route' => '—', 'vehicle' => '—', 'driver' => '—', 'attendant' => '—', 'pickup' => '—', 'dropoff' => '—', 'status' => 'No route assigned', 'lastUpdated' => '—', 'stops' => []],
-            'leave' => ['balance' => '—', 'requests' => []],
-            'communication' => ['notices' => [], 'messages' => [], 'meeting' => ['date' => '—', 'time' => '—', 'teacher' => '—', 'status' => '—']],
+            'leave' => auth()->user()?->role === 'parent' ? $this->parentLeaveData($student) : ['balance' => '—', 'requests' => []],
+            'communication' => auth()->user()?->role === 'parent' ? $this->parentCommunicationData($student) : ['notices' => [], 'messages' => [], 'meeting' => ['date' => '—', 'time' => '—', 'teacher' => '—', 'status' => '—']],
             'marketplace' => ['products' => [], 'cartCount' => '0 items', 'cartTotal' => $currency.'0.00', 'order' => '—'],
             'profile' => ['contact' => $this->profileContact(), 'preferences' => []],
+        ];
+    }
+
+    private function parentLeaveData(?Student $student): array
+    {
+        if (! $student) {
+            return ['balance' => '—', 'requests' => []];
+        }
+
+        $requests = LeaveApplication::query()
+            ->where('school_id', $student->school_id)
+            ->where('student_id', $student->getKey())
+            ->latest('starts_on')
+            ->latest('id')
+            ->limit(25)
+            ->get();
+
+        return [
+            'balance' => '—',
+            'requests' => $requests->map(fn (LeaveApplication $request): array => [
+                'type' => Str::headline($request->leave_type),
+                'dates' => $request->starts_on->format('d M Y').' – '.$request->ends_on->format('d M Y'),
+                'reason' => $request->reason,
+                'status' => ucfirst($request->status),
+                'tone' => match ($request->status) {
+                    'approved' => 'approved',
+                    'rejected' => 'danger',
+                    default => 'warning',
+                },
+            ])->all(),
+        ];
+    }
+
+    private function parentCommunicationData(?Student $student): array
+    {
+        $notices = $student
+            ? WorkspaceRecord::query()
+                ->where('school_id', $student->school_id)
+                ->where('module', 'communication')
+                ->where('screen', 'announcements')
+                ->whereIn('status', ['active', 'approved'])
+                ->where(fn (Builder $query) => $query
+                    ->whereNull('effective_date')
+                    ->orWhereDate('effective_date', '<=', today()))
+                ->latest('effective_date')
+                ->latest('id')
+                ->limit(10)
+                ->get()
+            : collect();
+        $meeting = $student && auth()->id()
+            ? ParentMeeting::query()
+                ->where('school_id', $student->school_id)
+                ->where('student_id', $student->getKey())
+                ->where('parent_id', auth()->id())
+                ->with('teacher:id,name')
+                ->whereIn('status', ['requested', 'confirmed'])
+                ->orderBy('scheduled_at')
+                ->first()
+            : null;
+
+        return [
+            'notices' => $notices->map(fn (WorkspaceRecord $notice): array => [
+                'date' => $notice->effective_date?->format('d M Y') ?: $notice->created_at?->format('d M Y'),
+                'title' => $notice->name,
+                'copy' => $notice->notes ?: $notice->detail ?: 'School announcement',
+                'tone' => 'blue',
+            ])->all(),
+            'messages' => [],
+            'meeting' => [
+                'date' => $meeting?->scheduled_at?->format('d M Y') ?? '—',
+                'time' => $meeting?->scheduled_at?->format('h:i A') ?? '—',
+                'teacher' => $meeting?->teacher?->name ?? 'No meeting scheduled',
+                'status' => $meeting ? ucfirst($meeting->status) : '—',
+            ],
         ];
     }
 
@@ -541,10 +651,24 @@ class PortalController extends Controller
     {
         $homework = $this->studentHomework($student);
         $learningData = $this->learningData($student);
+        $selectedAssignment = collect($homework)->firstWhere('id', request()->integer('assignment_id'));
 
         return [
-            'timetable' => $this->timetableData($student), 'homework' => ['tabs' => ['Pending', 'Submitted', 'Evaluated'], 'assignments' => $homework],
-            'assignment-submission' => ['assignment' => ['subject' => '—', 'title' => 'No assignment selected', 'due' => '—', 'instructions' => 'Select an assignment from the homework list to submit work.'], 'files' => []],
+            'timetable' => $this->timetableData($student), 'homework' => ['tabs' => ['Pending', 'Submitted', 'Evaluated', 'Completed'], 'assignments' => $homework],
+            'assignment-submission' => [
+                'assignment' => $selectedAssignment ? [
+                    'id' => $selectedAssignment['id'],
+                    'subject' => $selectedAssignment['subject'],
+                    'title' => $selectedAssignment['title'],
+                    'due' => $selectedAssignment['due'],
+                    'instructions' => $selectedAssignment['instructions'],
+                    'status' => $selectedAssignment['status'],
+                    'comment' => $selectedAssignment['comment'],
+                    'materials' => $selectedAssignment['materials'],
+                    'feedback' => $selectedAssignment['feedback'],
+                ] : ['id' => null, 'subject' => '—', 'title' => 'No assignment selected', 'due' => '—', 'instructions' => 'Select an assignment from the homework list to submit work.', 'status' => 'Pending', 'comment' => '', 'materials' => [], 'feedback' => null],
+                'files' => $selectedAssignment['files'] ?? [],
+            ],
             'courses' => ['courses' => $learningData['courses']], 'study-materials' => ['filters' => ['All', 'Documents', 'Videos'], 'materials' => $learningData['materials']],
             'online-examination' => ['exam' => ['name' => 'No active examination', 'questions' => 0, 'duration' => '—', 'attempts' => 0], 'questions' => []],
             'results' => $this->resultsData($student), 'library' => ['search' => 'Search by title, author or ISBN', 'summary' => [], 'books' => [], 'issued' => []],
@@ -673,23 +797,43 @@ class PortalController extends Controller
             ->where('academic_year_id', $student->academic_year_id)
             ->where('academic_class_id', $this->classId($student))
             ->where(function (Builder $query) use ($student): void {
+                $query->whereNull('branch_id');
+                if ($student->branch_id !== null) {
+                    $query->orWhere('branch_id', $student->branch_id);
+                }
+            })
+            ->where(function (Builder $query) use ($student): void {
                 $query->whereNull('academic_section_id');
                 if ($sectionId = $this->sectionId($student)) {
                     $query->orWhere('academic_section_id', $sectionId);
                 }
             })
             ->where('status', 'published')
-            ->with(['subject', 'submissions' => fn ($query) => $query->where('student_id', $student->id)->with(['evaluation' => fn ($evaluationQuery) => $evaluationQuery->where('status', 'published')])])
+            ->with(['subject', 'attachments' => fn ($query) => $query->whereNull('submission_id'), 'submissions' => fn ($query) => $query->where('student_id', $student->id)->with(['attachments', 'evaluation' => fn ($evaluationQuery) => $evaluationQuery->where('status', 'published')])])
             ->orderBy('due_at')
             ->get()
             ->map(fn (Assignment $assignment) => [
+                'id' => $assignment->id,
                 'subject' => $assignment->subject?->name ?? 'General',
                 'title' => $assignment->title,
                 'due' => $assignment->due_at?->format('d M Y, h:i A') ?? 'No due date',
+                'instructions' => $assignment->instructions ?: ($assignment->description ?: 'Review the assignment brief and submit your completed work.'),
                 'status' => $this->assignmentStatus($assignment),
                 'tone' => $this->assignmentTone($assignment),
                 'score' => $assignment->submissions->first()?->evaluation?->marks,
                 'progress' => $assignment->submissions->isNotEmpty() ? '100%' : '0%',
+                'comment' => $assignment->submissions->first()?->content ?: '',
+                'feedback' => $assignment->submissions->first()?->evaluation?->feedback,
+                'materials' => $assignment->attachments->map(fn ($attachment): array => [
+                    'name' => $attachment->original_name,
+                    'size' => number_format(((int) $attachment->size) / 1024, 1).' KB',
+                    'status' => ucfirst((string) $attachment->processing_status),
+                ])->all(),
+                'files' => $assignment->submissions->first()?->attachments->map(fn ($attachment): array => [
+                    'name' => $attachment->original_name,
+                    'size' => number_format(((int) $attachment->size) / 1024, 1).' KB',
+                    'status' => ucfirst((string) $attachment->processing_status),
+                ])->all() ?? [],
             ])->all();
     }
 
@@ -699,12 +843,14 @@ class PortalController extends Controller
         $pending = collect($assignments)->where('status', 'Pending')->count();
         $submitted = collect($assignments)->where('status', 'Submitted')->count();
         $evaluated = collect($assignments)->where('status', 'Evaluated')->count();
+        $completed = collect($assignments)->where('status', 'Completed')->count();
 
         return [
             'summary' => [
                 ['value' => (string) $pending, 'label' => 'Pending', 'hint' => 'Due or upcoming', 'tone' => 'orange', 'icon' => 'book'],
                 ['value' => (string) $submitted, 'label' => 'Submitted', 'hint' => 'Awaiting review', 'tone' => 'blue', 'icon' => 'check'],
                 ['value' => (string) $evaluated, 'label' => 'Evaluated', 'hint' => 'Feedback available', 'tone' => 'green', 'icon' => 'chart'],
+                ['value' => (string) $completed, 'label' => 'Completed', 'hint' => 'Feedback published', 'tone' => 'purple', 'icon' => 'graduation'],
             ],
             'assignments' => $assignments,
         ];
@@ -873,17 +1019,18 @@ class PortalController extends Controller
 
     private function assignmentStatus(Assignment $assignment): string
     {
-        if ($evaluation = $assignment->submissions->first()?->evaluation) {
-            return $evaluation->status === 'published' ? 'Evaluated' : 'Submitted';
-        }
-
-        return $assignment->submissions->isNotEmpty() ? 'Submitted' : 'Pending';
+        return match ($assignment->submissions->first()?->status) {
+            'completed' => 'Completed',
+            'evaluated' => 'Evaluated',
+            'submitted', 'late' => 'Submitted',
+            default => 'Pending',
+        };
     }
 
     private function assignmentTone(Assignment $assignment): string
     {
         return match ($this->assignmentStatus($assignment)) {
-            'Evaluated' => 'green', 'Submitted' => 'blue', default => $assignment->due_at?->isPast() ? 'red' : 'orange',
+            'Completed' => 'purple', 'Evaluated' => 'green', 'Submitted' => 'blue', default => $assignment->due_at?->isPast() ? 'red' : 'orange',
         };
     }
 
@@ -1002,7 +1149,7 @@ class PortalController extends Controller
         $schoolName = $school->name ?: 'School workspace';
 
         $portal = match ($role) {
-            'parent' => $this->portalConfig('Parent Portal', 'Family space', $name, $initials, 'purple', 'Stay connected with the selected child.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->parentStats($parentData), $this->parentNav(), $schoolName),
+            'parent' => $this->portalConfig('Parent Portal', 'Family space', $name, $initials, 'purple', 'Stay connected with the selected child.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->parentStats($parentData), $this->parentNav($student), $schoolName),
             'student' => $this->portalConfig('Student Portal', 'Learner space', $studentName, $studentInitials, 'blue', 'Your classes, learning and school updates in one place.', ['name' => $studentName, 'class' => $record['class'].' · Section '.$record['section'], 'initials' => $studentInitials], $this->studentStats($parentData), $this->studentNav(), $schoolName),
             'teacher' => $this->portalConfig('Teacher Portal', 'Teaching space', $name, $initials, 'green', 'Plan lessons, support learners and stay on top of today.', ['name' => $name, 'class' => 'Assigned classes', 'initials' => $initials], $this->teacherStats($school, $user), $this->teacherNav(), $schoolName),
             'principal' => $this->portalConfig('Principal Portal', 'Leadership space', $name, $initials, 'purple', 'Monitor school performance, attendance and outcomes.', ['name' => $name, 'class' => 'School leadership', 'initials' => $initials], $this->leadershipStats($school), $this->genericNav('principal'), $schoolName),
@@ -1019,20 +1166,21 @@ class PortalController extends Controller
 
     private function portalConfig(string $label, string $eyebrow, string $name, string $initials, string $accent, string $copy, array $child, array $stats, array $nav, string $school): array
     {
+        $studentQuery = $child['id'] ?? null ? ['student_id' => $child['id']] : [];
         $quickAccess = $label === 'Parent Portal' ? [
-            ['label' => 'Fees', 'hint' => 'Invoices and receipts', 'icon' => 'calculator'],
-            ['label' => 'Results', 'hint' => 'Marks and report cards', 'icon' => 'graduation'],
-            ['label' => 'Bus', 'hint' => 'Authorized transport', 'icon' => 'branch'],
-            ['label' => 'Leave', 'hint' => 'Requests and approvals', 'icon' => 'calendar'],
-            ['label' => 'Notices', 'hint' => 'School announcements', 'icon' => 'bell'],
-            ['label' => 'Store', 'hint' => 'Approved catalogue', 'icon' => 'store'],
+            ['label' => 'Fees', 'hint' => 'Invoices and receipts', 'icon' => 'calculator', 'href' => route('parent.screen', ['screen' => 'fees', ...$studentQuery])],
+            ['label' => 'Results', 'hint' => 'Marks and report cards', 'icon' => 'graduation', 'href' => route('parent.screen', ['screen' => 'examination', ...$studentQuery])],
+            ['label' => 'Bus', 'hint' => 'Authorized transport', 'icon' => 'branch', 'href' => route('parent.screen', ['screen' => 'transport', ...$studentQuery])],
+            ['label' => 'Leave', 'hint' => 'Requests and approvals', 'icon' => 'calendar', 'href' => route('parent.screen', ['screen' => 'leave', ...$studentQuery])],
+            ['label' => 'Notices', 'hint' => 'School announcements', 'icon' => 'bell', 'href' => route('parent.screen', ['screen' => 'communication', ...$studentQuery])],
+            ['label' => 'Store', 'hint' => 'Approved catalogue', 'icon' => 'store', 'href' => route('marketplace.home')],
         ] : [];
         $learning = $nav['cards'] ?? match ($label) {
             'Student Portal' => [
-                ['label' => 'Homework', 'hint' => 'Assignments and submissions', 'icon' => 'book', 'tone' => 'blue'],
-                ['label' => 'Courses', 'hint' => 'Lessons and progress', 'icon' => 'graduation', 'tone' => 'purple'],
-                ['label' => 'Exams', 'hint' => 'Schedules and results', 'icon' => 'report', 'tone' => 'orange'],
-                ['label' => 'Library', 'hint' => 'Books and reservations', 'icon' => 'book', 'tone' => 'green'],
+                ['label' => 'Homework', 'hint' => 'Assignments and submissions', 'icon' => 'book', 'tone' => 'blue', 'href' => route('student.screen', ['screen' => 'homework'])],
+                ['label' => 'Courses', 'hint' => 'Lessons and progress', 'icon' => 'graduation', 'tone' => 'purple', 'href' => route('student.screen', ['screen' => 'courses'])],
+                ['label' => 'Exams', 'hint' => 'Schedules and results', 'icon' => 'report', 'tone' => 'orange', 'href' => route('student.screen', ['screen' => 'results'])],
+                ['label' => 'Library', 'hint' => 'Books and reservations', 'icon' => 'book', 'tone' => 'green', 'href' => route('student.screen', ['screen' => 'library'])],
             ],
             'Teacher Portal' => [
                 ['label' => 'Attendance', 'hint' => 'Mark class attendance', 'icon' => 'check', 'tone' => 'green', 'href' => route('teacher.screen', ['screen' => 'attendance'])],
@@ -1097,9 +1245,18 @@ class PortalController extends Controller
     {
         try {
             $students = $school->exists ? $school->students()->count() : 0;
-            $attendance = $school->exists ? $school->attendanceRecords()->whereDate('attendance_date', today()) : null;
+            $attendance = $school->exists
+                ? StudentAttendance::query()
+                    ->where('school_id', $school->getKey())
+                    ->whereHas('session', fn ($query) => $query->whereDate('session_date', today())->where('session_type', 'student')->whereIn('workflow_status', ['submitted', 'approved']))
+                : null;
             $attendanceTotal = $attendance?->count() ?? 0;
-            $present = $attendance?->whereIn('status', ['present', 'late'])->count() ?? 0;
+            $present = $attendance?->whereIn('status', ['PRESENT', 'LATE'])->count() ?? 0;
+            if ($school->exists && $attendanceTotal === 0) {
+                $legacyAttendance = $school->attendanceRecords()->whereDate('attendance_date', today())->whereIn('workflow_status', ['submitted', 'approved']);
+                $attendanceTotal = $legacyAttendance->count();
+                $present = $legacyAttendance->whereIn('status', ['present', 'late'])->count();
+            }
 
             return [['value' => (string) $students, 'label' => 'Students', 'hint' => 'Current school roster', 'icon' => 'student', 'tone' => 'purple'], ['value' => $attendanceTotal ? round(($present / $attendanceTotal) * 100).'%' : '—', 'label' => 'Attendance today', 'hint' => 'Recorded attendance', 'icon' => 'check', 'tone' => 'green'], ['value' => (string) ($school->exists ? $school->academicClasses()->count() : 0), 'label' => 'Classes', 'hint' => 'Academic setup', 'icon' => 'school', 'tone' => 'blue'], ['value' => (string) ($school->exists ? $school->admissionApplications()->count() : 0), 'label' => 'Applications', 'hint' => 'Admission pipeline', 'icon' => 'report', 'tone' => 'orange']];
         } catch (Throwable) {
@@ -1186,17 +1343,21 @@ class PortalController extends Controller
         }
     }
 
-    private function parentNav(): array
+    private function parentNav(?Student $student = null): array
     {
-        $screenNav = [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard']];
+        $studentQuery = $student?->getKey() ? ['student_id' => $student->getKey()] : [];
+        $screenUrl = fn (string $screen): string => $screen === 'dashboard'
+            ? route('parent.portal', $studentQuery)
+            : route('parent.screen', ['screen' => $screen, ...$studentQuery]);
+        $screenNav = [['label' => 'Dashboard', 'icon' => 'school', 'screen' => 'dashboard', 'href' => $screenUrl('dashboard')]];
         foreach (self::parentScreens() as $screen) {
-            $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->parentScreensMeta()[$screen]['icon'], 'screen' => $screen];
+            $screenNav[] = ['label' => Str::headline($screen), 'icon' => $this->parentScreensMeta()[$screen]['icon'], 'screen' => $screen, 'href' => $screenUrl($screen)];
         }
 
         return [
-            'nav' => [['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard'], ['label' => 'Activity', 'icon' => 'chart', 'screen' => 'attendance'], ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'communication'], ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile']],
+            'nav' => [['label' => 'Home', 'icon' => 'school', 'screen' => 'dashboard', 'href' => $screenUrl('dashboard')], ['label' => 'Activity', 'icon' => 'chart', 'screen' => 'attendance', 'href' => $screenUrl('attendance')], ['label' => 'Inbox', 'icon' => 'bell', 'screen' => 'communication', 'href' => $screenUrl('communication')], ['label' => 'Profile', 'icon' => 'student', 'screen' => 'profile', 'href' => $screenUrl('profile')]],
             'screenNav' => $screenNav,
-            'quickRoute' => route('parent.screen', ['screen' => 'applications', 'create' => 1]),
+            'quickRoute' => route('parent.screen', ['screen' => 'applications', 'create' => 1, ...$studentQuery]),
             'quickLabel' => 'Start application',
         ];
     }

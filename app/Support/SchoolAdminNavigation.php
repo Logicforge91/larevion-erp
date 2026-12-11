@@ -4,10 +4,23 @@ namespace App\Support;
 
 use App\Models\User;
 use App\Services\PermissionService;
+use App\Services\SubscriptionService;
 use Throwable;
 
 class SchoolAdminNavigation
 {
+    /** @var array<string, string> */
+    private const SUBSCRIPTION_FEATURES = [
+        'admission' => 'admissions',
+        'students' => 'students',
+        'attendance' => 'attendance',
+        'finance' => 'finance',
+        'examinations' => 'examinations',
+        'transport' => 'transport',
+        'payroll' => 'payroll',
+        'lms' => 'lms',
+    ];
+
     private array $modules = [
         'core', 'front-office', 'admission', 'students', 'academics', 'attendance', 'timetable',
         'examinations', 'finance', 'hr', 'library', 'transport', 'hostel', 'inventory', 'lms',
@@ -15,7 +28,11 @@ class SchoolAdminNavigation
         'reports', 'help-desk', 'settings',
     ];
 
-    public function __construct(private readonly PermissionService $permissions) {}
+    public function __construct(
+        private readonly PermissionService $permissions,
+        private readonly SubscriptionService $subscriptions,
+        private readonly TenantContext $tenantContext,
+    ) {}
 
     public function groups(): array
     {
@@ -270,16 +287,16 @@ class SchoolAdminNavigation
         }
 
         try {
-            $school = auth()->user()?->school;
-            if (! $school) {
+            $tenant = $this->tenantContext->get() ?? auth()->user()?->school?->tenant;
+            if (! $tenant) {
                 return null;
             }
 
-            $value = $school->settings()->where('key', 'subscription.modules')->value('value');
-            $value = is_string($value) ? json_decode($value, true) : $value;
-            $modules = is_array($value) ? ($value['enabled'] ?? $value) : null;
+            return array_values(array_filter($this->modules, function (string $module) use ($tenant): bool {
+                $feature = self::SUBSCRIPTION_FEATURES[$module] ?? null;
 
-            return is_array($modules) && $modules !== [] ? array_values(array_filter($modules, 'is_string')) : null;
+                return $feature === null || $this->subscriptions->featureEnabled($tenant, $feature);
+            }));
         } catch (Throwable) {
             return null;
         }

@@ -36,6 +36,8 @@ class AdmissionApplicationRequest extends FormRequest
         return app(AdmissionFormConfiguration::class)->applicationRules($school) + [
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $schoolId)],
             'academic_year_id' => ['nullable', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $schoolId)],
+            'guardian_user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'parent')],
+            'student_user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'student')],
             'guardians' => ['sometimes', 'array', 'min:1', 'max:5'],
             'guardians.*.name' => ['required', 'string', 'max:150'],
             'guardians.*.relationship' => ['nullable', 'string', 'max:80'],
