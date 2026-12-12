@@ -1,12 +1,6 @@
 <script>
     (() => {
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'student-toast is-visible';
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2600);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
 
         const search = document.querySelector('[data-student-search]');
         const filters = [...document.querySelectorAll('[data-student-filter]')];

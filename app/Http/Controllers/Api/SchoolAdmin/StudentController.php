@@ -48,7 +48,10 @@ class StudentController extends ApiController
         $student = $students->create($school, $request->validated(), $request->user());
         $audit->record($school, 'student.created', Student::class, $student->getKey(), ['admission_number' => $student->admission_number]);
 
-        return (new StudentResource($student))->response()->setStatusCode(201);
+        return (new StudentResource($student))
+            ->additional(['success' => true, 'message' => 'Student created successfully.'])
+            ->response()
+            ->setStatusCode(201);
     }
 
     public function show(Request $request, School $school, int $student, PermissionService $permissions, GuardianService $guardians): StudentResource

@@ -14,7 +14,7 @@
             'label' => 'School management',
             'items' => [
                 ['key' => 'schools', 'label' => 'All schools', 'icon' => 'school', 'href' => route('super-admin.schools')],
-                ['key' => 'create-school', 'label' => 'Add school', 'icon' => 'plus', 'href' => route('super-admin.module', ['module' => 'create-school'])],
+                ['key' => 'create-school', 'label' => 'Add school', 'icon' => 'plus', 'href' => route('super-admin.schools', ['create' => 1])],
                 ['key' => 'branches', 'label' => 'Branches', 'icon' => 'branch', 'href' => route('super-admin.module', ['module' => 'branches'])],
                 ['key' => 'tenants', 'label' => 'Tenant workspaces', 'icon' => 'settings', 'href' => route('super-admin.module', ['module' => 'tenants'])],
                 ['key' => 'school-approvals', 'label' => 'School approvals', 'icon' => 'check', 'href' => route('super-admin.module', ['module' => 'school-approvals'])],
@@ -76,7 +76,7 @@
     </div>
 
     <div class="workspace-switcher super-admin-workspace admin-workspace-card">
-        <div class="workspace-logo" style="--school-brand: #c4b5fd; --school-brand-ink: #312e81;"><svg class="icon icon-sm"><use href="#icon-shield"/></svg></div>
+        <div class="workspace-logo"><svg class="icon icon-sm"><use href="#icon-shield"/></svg></div>
         <div class="workspace-copy"><strong>Platform workspace</strong><span>Super Admin portal</span></div>
         <span class="admin-workspace-card__status" aria-label="Workspace online"></span>
     </div>

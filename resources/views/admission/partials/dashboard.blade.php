@@ -1,4 +1,4 @@
-<main class="content school-admin-content admission-content" id="main-content" tabindex="-1">
+<main class="content school-admin-content admission-content dashboard-overview" id="main-content" tabindex="-1">
     <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><strong>Admission</strong></div>
     <section class="page-heading admission-page-heading">
         <div><div class="eyebrow"><i></i> Admissions workspace</div><h1>Admission dashboard</h1><p>Track enquiries, applications, approvals and available places across {{ $school->name }}.</p></div>
@@ -15,13 +15,13 @@
         <article class="module-card admission-pipeline-card">
             <div class="module-card__heading"><div><h2>Admission pipeline</h2><p>Current academic year · {{ $academicYear }}</p></div><a class="inline-link" href="{{ route('school-admin.admissions.screen', ['screen' => 'applications']) }}">View applications</a></div>
             <div class="admission-pipeline">@foreach ($pipeline as $stage)<div><span class="admission-pipeline__icon {{ $stage['tone'] }}"><svg class="icon"><use href="#icon-{{ $stage['icon'] }}"/></svg></span><strong>{{ $stage['value'] }}</strong><small>{{ $stage['label'] }}</small><em>Live records</em></div>@endforeach</div>
-            <div class="admission-funnel">@foreach ($pipeline as $stage)<div><span style="width: {{ $stage['width'] }}%"></span><small>{{ $stage['label'] }}</small></div>@endforeach</div>
+            <div class="admission-funnel">@foreach ($pipeline as $stage)<div><span></span><small>{{ $stage['label'] }}</small></div>@endforeach</div>
         </article>
         <article class="module-card admission-vacancy-card">
             <div class="module-card__heading"><div><h2>Vacancies by class</h2><p>Places available for new admissions</p></div><a class="inline-link" href="{{ route('school-admin.admissions.screen', ['screen' => 'waiting-list']) }}">Waiting list</a></div>
             <div class="admission-vacancy-list">
                 @foreach ($vacancies as $vacancy)
-                    <div class="admission-vacancy-row"><div class="admission-vacancy-row__title"><span><strong>{{ $vacancy['class'] }}</strong><small>{{ $vacancy['section'] }} sections</small></span><b>{{ $vacancy['available'] }} open</b></div><div class="admission-vacancy-bar"><span class="{{ $vacancy['tone'] }}" style="width: {{ round(((int) $vacancy['enrolled'] / (int) $vacancy['capacity']) * 100) }}%"></span></div><small class="admission-vacancy-meta">{{ $vacancy['enrolled'] }} enrolled of {{ $vacancy['capacity'] }} seats</small></div>
+                    <div class="admission-vacancy-row"><div class="admission-vacancy-row__title"><span><strong>{{ $vacancy['class'] }}</strong><small>{{ $vacancy['section'] }} sections</small></span><b>{{ $vacancy['available'] }} open</b></div><div class="admission-vacancy-bar"><span class="{{ $vacancy['tone'] }}"></span></div><small class="admission-vacancy-meta">{{ $vacancy['enrolled'] }} enrolled of {{ $vacancy['capacity'] }} seats</small></div>
                 @endforeach
             </div>
         </article>

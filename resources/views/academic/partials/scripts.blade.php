@@ -1,13 +1,6 @@
 <script>
     (() => {
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'academic-toast is-visible';
-            node.setAttribute('role', 'status');
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 3200);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
 
         const request = async (path, method = 'GET', payload = null) => {
             const apiToken = document.querySelector('meta[name="api-token"]')?.content;
@@ -22,11 +15,7 @@
                 },
                 body: payload ? JSON.stringify(payload) : undefined,
             });
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                const errors = Object.values(result.errors ?? {}).flat().join(' ');
-                throw new Error(errors || result.message || 'The academic request failed.');
-            }
+            const result = await window.LarevionUI.readApiResponse(response, 'The academic request failed.');
             return result.data;
         };
 
@@ -53,7 +42,7 @@
                 toast(message);
                 window.setTimeout(() => window.location.reload(), 450);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 button.disabled = false;
             }
         };
@@ -73,7 +62,7 @@
                         await request(`${path}/${record.id}`, 'DELETE');
                         window.location.reload();
                     } catch (error) {
-                        toast(error.message);
+                        toast(error.message, 'error');
                     }
                 });
                 const actions = row.querySelector('.academic-row-actions');
@@ -136,7 +125,7 @@
                     await request(`/api/v1/holidays/${record.id}`, 'DELETE');
                     window.location.reload();
                 } catch (error) {
-                    toast(error.message);
+                    toast(error.message, 'error');
                 }
             });
             item.append(button);
@@ -179,7 +168,7 @@
                 toast(`${type[0].toUpperCase()}${type.slice(1)} saved.`);
                 window.location.reload();
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 submit.disabled = false;
             }
         }));
@@ -198,10 +187,10 @@
             submit.disabled = true;
             try {
                 await request('/api/v1/academic-years', 'POST', payload);
-                toast('Academic year created.');
+                toast('Academic year created.', 'success');
                 window.location.reload();
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 submit.disabled = false;
             }
         });
@@ -212,7 +201,7 @@
                 await request(`/api/v1/academic-years/${button.dataset.academicActivate}/activate`, 'POST');
                 window.location.reload();
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 button.disabled = false;
             }
         }));
@@ -225,7 +214,7 @@
                 await request(`/api/v1/academic-years/${button.dataset.academicClose}/close`, 'POST');
                 window.location.reload();
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 button.disabled = false;
             }
         }));
@@ -249,10 +238,10 @@
             submit.disabled = true;
             try {
                 await request('/api/v1/academic-terms', 'POST', Object.fromEntries(new FormData(form)));
-                toast('Academic term created.');
+                toast('Academic term created.', 'success');
                 window.location.reload();
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 submit.disabled = false;
             }
         });
@@ -279,10 +268,10 @@
             submit.disabled = true;
             try {
                 await request('/api/v1/holidays', 'POST', payload);
-                toast('Calendar event created.');
+                toast('Calendar event created.', 'success');
                 window.location.reload();
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 submit.disabled = false;
             }
         });
@@ -301,10 +290,10 @@
             submit.disabled = true;
             try {
                 await request('/api/v1/curriculums', 'POST', payload);
-                toast('Curriculum saved.');
+                toast('Curriculum saved.', 'success');
                 window.location.reload();
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 submit.disabled = false;
             }
         });

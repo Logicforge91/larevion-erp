@@ -13,6 +13,17 @@ class WorkspaceRecord extends Model
 {
     use HasFactory;
 
+    /** @var array<string, string> Status values accepted by workspace panels (value => label). */
+    public const STATUSES = [
+        'draft' => 'Draft',
+        'active' => 'Active',
+        'pending' => 'Pending',
+        'approved' => 'Approved',
+        'completed' => 'Completed',
+        'closed' => 'Closed',
+        'archived' => 'Archived',
+    ];
+
     protected $fillable = [
         'school_id',
         'created_by',

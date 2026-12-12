@@ -48,7 +48,7 @@
                     <div class="vendor-live-bars" aria-label="Live vendor metrics">
                         @foreach($stats as $stat)
                             @php($barHeight = max(12, min(100, ((int) $stat['value']) * 8)))
-                            <div><i style="height: {{ $barHeight }}%" title="{{ $stat['value'] }} {{ $stat['label'] }}"></i><small>{{ $stat['label'] }}</small></div>
+                            <div><i title="{{ $stat['value'] }} {{ $stat['label'] }}"></i><small>{{ $stat['label'] }}</small></div>
                         @endforeach
                     </div>
                 </div>

@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\WorkspaceRegistry;
 use Illuminate\View\View;
 
 class HomeController extends Controller
 {
     public function index(): View
     {
-        $modules = collect(config('portals.modules', []));
+        $modules = collect(WorkspaceRegistry::all());
         $portal = static function (string $key, string $loginRoute, ?string $registerRoute = null) use ($modules): array {
             $module = $modules->get($key, []);
 
@@ -21,8 +22,8 @@ class HomeController extends Controller
 
         return view('home', [
             'learnerPortals' => [
-                $portal('student', 'student.login', 'student.register'),
-                $portal('parent', 'parent.login', 'parent.register'),
+                $portal('student', 'student.login'),
+                $portal('parent', 'parent.login'),
             ],
             'managementPortals' => [
                 $portal('school_admin', 'school-admin.login'),

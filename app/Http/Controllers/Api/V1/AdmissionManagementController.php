@@ -128,7 +128,11 @@ class AdmissionManagementController extends Controller
     {
         $result = $admissions->enroll($this->school($request, $context), (int) $id, $request->user());
         if ($result['waitlisted']) {
-            return response()->json(['data' => new AdmissionApplicationResource($result['application']), 'message' => 'The class filled before enrollment. The application was added to the waiting list.'], 409);
+            return response()->json([
+                'success' => false,
+                'message' => 'The class filled before enrollment. The application was added to the waiting list.',
+                'data' => new AdmissionApplicationResource($result['application']),
+            ], 409);
         }
 
         return response()->json(['data' => ['application' => new AdmissionApplicationResource($result['application']), 'student' => $result['student']]], 201);

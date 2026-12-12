@@ -37,5 +37,6 @@
         </details>
         <p class="auth-footnote">Codes expire after five minutes. Sign-in challenges expire when your session ends.</p>
     </main>
+    @include('partials.workspace-toast-flash')
 </body>
 </html>

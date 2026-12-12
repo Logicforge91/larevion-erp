@@ -1,4 +1,4 @@
-<main class="content school-admin-content examination-content" id="main-content" tabindex="-1">
+<main class="content school-admin-content examination-content dashboard-overview" id="main-content" tabindex="-1">
     <div class="exam-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.examinations.index') }}">Examinations</a><span>/</span><strong>Exam dashboard</strong></div>
     <section class="page-heading examination-page-heading"><div><div class="eyebrow"><i></i> Examination management</div><h1>Exam dashboard</h1><p>Plan assessments, validate marks and publish results from one workspace.</p></div><div class="heading-actions"><a class="btn btn-quiet" href="{{ route('school-admin.examinations.screen', ['screen' => 'performance']) }}"><svg class="icon icon-sm"><use href="#icon-chart"/></svg> Performance report</a><a class="btn btn-primary" href="{{ route('school-admin.examinations.screen', ['screen' => 'create']) }}"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Create examination</a></div></section>
 

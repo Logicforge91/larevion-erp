@@ -1,13 +1,6 @@
 <script>
     (() => {
-        const toast = (message, tone = 'information') => {
-            const node = document.createElement('div');
-            node.className = `admission-toast admission-toast--${tone}`;
-            node.textContent = message;
-            document.body.appendChild(node);
-            requestAnimationFrame(() => node.classList.add('is-visible'));
-            window.setTimeout(() => { node.classList.remove('is-visible'); window.setTimeout(() => node.remove(), 220); }, 2800);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
 
         const filterCards = document.querySelectorAll('.admission-list-card');
         filterCards.forEach((card) => {

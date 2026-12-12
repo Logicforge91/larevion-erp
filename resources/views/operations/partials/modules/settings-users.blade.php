@@ -5,7 +5,7 @@
         <div class="operations-field-grid">
             <label class="operations-field"><span>Full name</span><input name="name" value="{{ old('name') }}" required autocomplete="name">@error('name')<small class="field-error">{{ $message }}</small>@enderror</label>
             <label class="operations-field"><span>Email address</span><input type="email" name="email" value="{{ old('email') }}" required autocomplete="email">@error('email')<small class="field-error">{{ $message }}</small>@enderror</label>
-            <label class="operations-field"><span>Role</span><select name="role" required><option value="">Select a role</option>@foreach(['teacher' => 'Teacher', 'principal' => 'Principal', 'accountant' => 'Accountant', 'hr' => 'HR'] as $role => $label)<option value="{{ $role }}" @selected(old('role') === $role)>{{ $label }}</option>@endforeach</select>@error('role')<small class="field-error">{{ $message }}</small>@enderror</label>
+            <label class="operations-field"><span>Role</span><select name="role" required><option value="">Select a role</option>@foreach($staffRoles as $role => $label)<option value="{{ $role }}" @selected(old('role') === $role)>{{ $label }}</option>@endforeach</select>@error('role')<small class="field-error">{{ $message }}</small>@enderror</label>
             <label class="operations-field"><span>Initial password</span><input type="password" name="password" required autocomplete="new-password">@error('password')<small class="field-error">{{ $message }}</small>@enderror</label>
             <label class="operations-field"><span>Confirm password</span><input type="password" name="password_confirmation" required autocomplete="new-password"></label>
         </div>

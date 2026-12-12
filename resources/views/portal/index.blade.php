@@ -7,12 +7,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="api-token" content="{{ session('api_token') }}">
         <title>{{ $screen === 'dashboard' ? $portal['portalLabel'] : $screenMeta['title'] }} — {{ $portal['portalLabel'] }}</title>
-        <script>
-            (() => { try { const saved = localStorage.getItem('larevion-theme'); document.documentElement.dataset.theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (error) { document.documentElement.dataset.theme = 'light'; } })();
-        </script>
-        @if ($hasViteAssets)
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
-        @endif
+        @include('partials.workspace-head', ['preferSystemTheme' => true])
     </head>
     <body class="portal-app portal-app--{{ $role }} portal-app--screen-{{ $screen }}">
         <a class="skip-link" href="#portal-main-content">Skip to main content</a>
@@ -41,6 +36,10 @@
             </div>
         </div>
         @include('portal.partials.bottom-nav')
+        @if ($screen === 'dashboard')
+            @include('partials.role-dashboard-dialog', ['details' => $dashboard['details'] ?? []])
+        @endif
         @include('portal.partials.scripts')
+        @include('partials.workspace-toast-flash')
     </body>
 </html>

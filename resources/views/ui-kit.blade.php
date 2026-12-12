@@ -14,21 +14,7 @@
         <meta name="theme-color" content="#0F172A">
         <title>{{ config('app.name', 'Larevion') }} — UI kit</title>
 
-        <script>
-            (() => {
-                try {
-                    const savedTheme = localStorage.getItem('larevion-theme');
-                    const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-                    document.documentElement.dataset.theme = savedTheme || preferredTheme;
-                } catch (error) {
-                    document.documentElement.dataset.theme = 'light';
-                }
-            })();
-        </script>
-
-        @if ($hasViteAssets)
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
-        @endif
+        @include('partials.workspace-head', ['preferSystemTheme' => true])
     </head>
     <body class="ui-kit-page">
         <a class="skip-link" href="#ui-kit-main">Skip to component library</a>
@@ -56,7 +42,7 @@
                 </a>
                 <div class="ui-kit-header__actions">
                     <x-ui.badge status="information">Design system</x-ui.badge>
-                    <button class="ui-icon-button" id="uiThemeToggle" type="button" aria-label="Toggle color mode">
+                    <button class="ui-icon-button" data-theme-toggle type="button" aria-label="Toggle color mode">
                         <svg class="ui-icon ui-theme-icon--sun"><use href="#icon-sun"/></svg>
                         <svg class="ui-icon ui-theme-icon--moon"><use href="#icon-moon"/></svg>
                     </button>
@@ -125,7 +111,7 @@
                     <div class="ui-kit-section__heading"><div><p class="ui-eyebrow">Content</p><h2 id="cards-title">Cards and status badges</h2></div><span>Summary, statistics, profile and information</span></div>
                     <div class="ui-card-grid">
                         <x-ui.card title="Active schools" subtitle="Network summary" variant="stat"><strong class="ui-stat-value">18</strong><span class="ui-stat-trend">+2 this term</span></x-ui.card>
-                        <x-ui.card title="Portal health" subtitle="Statistics"><div class="ui-progress"><span style="width: 94%"></span></div><strong class="ui-card-metric">94%</strong><span class="ui-muted">All services operational</span></x-ui.card>
+                        <x-ui.card title="Portal health" subtitle="Statistics"><div class="ui-progress"><span></span></div><strong class="ui-card-metric">94%</strong><span class="ui-muted">All services operational</span></x-ui.card>
                         <x-ui.card title="Alex Silva" subtitle="Profile" variant="profile"><div class="ui-profile"><div class="ui-avatar">AS</div><div><strong>Super administrator</strong><span>alex@larevion.edu</span></div></div></x-ui.card>
                         <x-ui.card title="Information" subtitle="School branding is admin-only"><p class="ui-muted">Changes are checked for contrast before they reach a login screen.</p><x-ui.badge status="approved">Approved</x-ui.badge></x-ui.card>
                     </div>
@@ -169,7 +155,7 @@
                     <div class="ui-kit-section__heading"><div><p class="ui-eyebrow">Planning and insight</p><h2 id="calendar-title">Calendar, charts and empty states</h2></div><span>Day, week, month, bar, line, pie and donut</span></div>
                     <div class="ui-planning-grid">
                         <div class="ui-card ui-calendar-card"><div class="ui-card__header"><div><h3>Academic calendar</h3><p>Switch between day, week and month views</p></div><div class="ui-calendar-switch"><button class="is-active" type="button" data-calendar-view="month">Month</button><button type="button" data-calendar-view="week">Week</button><button type="button" data-calendar-view="day">Day</button></div></div><div class="ui-calendar" data-calendar><div class="ui-calendar__title"><button type="button">‹</button><strong data-calendar-label>October 2026</strong><button type="button">›</button></div><div class="ui-calendar__grid ui-calendar__grid--month" data-calendar-grid><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>@for($day = 1; $day <= 31; $day++)<button type="button" class="{{ $day === 20 ? 'is-today' : '' }}">{{ $day }}</button>@endfor</div></div></div>
-                        <div class="ui-card ui-chart-card"><div class="ui-card__header"><div><h3>Attendance insights</h3><p>Bar, line, pie and donut patterns</p></div><x-ui.badge status="information">Component example</x-ui.badge></div><div class="ui-chart-tabs"><button class="is-active" type="button" data-chart-view="bar">Bar</button><button type="button" data-chart-view="line">Line</button><button type="button" data-chart-view="pie">Pie</button><button type="button" data-chart-view="donut">Donut</button></div><div class="ui-chart ui-chart--bar" data-chart><div class="ui-chart__bars"><i style="height: 54%"><span>Mon</span></i><i style="height: 72%"><span>Tue</span></i><i style="height: 64%"><span>Wed</span></i><i style="height: 86%"><span>Thu</span></i><i style="height: 78%"><span>Fri</span></i></div><svg class="ui-chart__line" viewBox="0 0 400 150" preserveAspectRatio="none"><polyline points="0,112 80,75 160,92 240,48 320,62 400,30"/></svg><div class="ui-pie"><span>78%<small>example</small></span></div><div class="ui-donut"><span>78%<small>example</small></span></div></div></div>
+                        <div class="ui-card ui-chart-card"><div class="ui-card__header"><div><h3>Attendance insights</h3><p>Bar, line, pie and donut patterns</p></div><x-ui.badge status="information">Component example</x-ui.badge></div><div class="ui-chart-tabs"><button class="is-active" type="button" data-chart-view="bar">Bar</button><button type="button" data-chart-view="line">Line</button><button type="button" data-chart-view="pie">Pie</button><button type="button" data-chart-view="donut">Donut</button></div><div class="ui-chart ui-chart--bar" data-chart><div class="ui-chart__bars"><i><span>Mon</span></i><i><span>Tue</span></i><i><span>Wed</span></i><i><span>Thu</span></i><i><span>Fri</span></i></div><svg class="ui-chart__line" viewBox="0 0 400 150" preserveAspectRatio="none"><polyline points="0,112 80,75 160,92 240,48 320,62 400,30"/></svg><div class="ui-pie"><span>78%<small>example</small></span></div><div class="ui-donut"><span>78%<small>example</small></span></div></div></div>
                     </div>
                     <div class="ui-card ui-empty-card"><div class="ui-empty-state"><div class="ui-empty-state__icon"><svg class="ui-icon"><use href="#icon-calendar"/></svg></div><h3>No timetable published</h3><p>Publish a timetable to help teachers, students and families plan the week.</p><x-ui.button variant="primary" icon="plus">Create timetable</x-ui.button></div></div>
                 </section>
@@ -183,17 +169,9 @@
 
         <div class="ui-modal" id="demoModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="demoModalTitle"><div class="ui-modal__backdrop" data-modal-close></div><div class="ui-modal__dialog"><div class="ui-modal__header"><div><p class="ui-eyebrow">Confirmation</p><h2 id="demoModalTitle">Archive this record?</h2></div><button class="ui-icon-button" type="button" data-modal-close aria-label="Close modal">×</button></div><p class="ui-muted">The record will leave active views but can be restored by an administrator.</p><div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-modal-close>Cancel</button><button class="ui-button ui-button--danger" type="button" data-modal-close data-toast="success">Archive record</button></div></div></div>
         <aside class="ui-drawer" id="demoDrawer" aria-hidden="true" aria-labelledby="demoDrawerTitle"><div class="ui-drawer__backdrop" data-drawer-close></div><div class="ui-drawer__panel"><div class="ui-modal__header"><div><p class="ui-eyebrow">Quick edit</p><h2 id="demoDrawerTitle">Northbridge Academy</h2></div><button class="ui-icon-button" type="button" data-drawer-close aria-label="Close drawer">×</button></div><div class="ui-drawer__body"><x-ui.input label="School name" name="drawer_school" value="Northbridge Academy" /><x-ui.input label="Primary contact" name="drawer_contact" value="principal@northbridge.edu" type="email" /><label class="ui-field"><span class="ui-field__label">Status</span><select class="ui-field__input"><option>Active</option><option>Pending</option></select></label></div><div class="ui-drawer__footer"><button class="ui-button ui-button--outline" type="button" data-drawer-close>Cancel</button><button class="ui-button ui-button--primary" type="button" data-drawer-close data-toast="success">Save changes</button></div></div></aside>
-        <div class="ui-toast-stack" data-toast-stack aria-live="polite" aria-atomic="true"></div>
 
         <script>
             (() => {
-                const root = document.documentElement;
-                const themeToggle = document.getElementById('uiThemeToggle');
-                const setTheme = (theme) => {
-                    root.dataset.theme = theme;
-                    try { localStorage.setItem('larevion-theme', theme); } catch (error) { /* storage optional */ }
-                };
-                themeToggle?.addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
 
                 const closeOnEscape = (event) => {
                     if (event.key !== 'Escape') return;
@@ -240,8 +218,15 @@
                     stepper.querySelector('[data-step-next]')?.addEventListener('click', () => { current = Math.min(steps.length - 1, current + 1); render(); });
                 });
 
-                const toastStack = document.querySelector('[data-toast-stack]');
-                const showToast = (type) => { const labels = { success: 'Changes saved successfully.', error: 'Something went wrong. Try again.', warning: 'This action needs your attention.', information: 'Your export is being prepared.' }; const toast = document.createElement('div'); toast.className = `ui-toast ui-toast--${type}`; toast.innerHTML = `<strong>${type[0].toUpperCase() + type.slice(1)}</strong><span>${labels[type]}</span><button aria-label="Dismiss">×</button>`; toast.querySelector('button').addEventListener('click', () => toast.remove()); toastStack.appendChild(toast); window.setTimeout(() => toast.remove(), 4500); };
+                const showToast = (type) => {
+                    const examples = {
+                        success: 'Preview: Student created successfully.',
+                        error: 'Preview: The student record could not be saved.',
+                        warning: 'Preview: Review the missing contact details.',
+                        information: 'Preview: Your report is being prepared.',
+                    };
+                    window.LarevionUI?.toast(examples[type], type);
+                };
                 document.querySelectorAll('[data-toast]').forEach((button) => button.addEventListener('click', () => showToast(button.dataset.toast)));
 
                 const table = document.querySelector('[data-ui-table]');
@@ -270,5 +255,6 @@
                 document.querySelectorAll('[data-chart-view]').forEach((button) => button.addEventListener('click', () => { document.querySelectorAll('[data-chart-view]').forEach((item) => item.classList.remove('is-active')); button.classList.add('is-active'); document.querySelector('[data-chart]').className = `ui-chart ui-chart--${button.dataset.chartView}`; }));
             })();
         </script>
+        @include('partials.workspace-toast-flash')
     </body>
 </html>
