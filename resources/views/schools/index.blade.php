@@ -50,8 +50,10 @@
             <symbol id="icon-sidebar" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M14 9h3M14 12h3M14 15h3"/></symbol>
         </svg>
 
+        @php($showCreateForm = request()->query('create') === '1')
+
         <div class="app-shell">
-            @include('super-admin.partials.sidebar', ['activeSidebarKey' => 'schools'])
+            @include('super-admin.partials.sidebar', ['activeSidebarKey' => $showCreateForm ? 'create-school' : 'schools'])
             <div class="overlay" id="superAdminOverlay"></div>
             <div class="main-panel">
             @include('super-admin.partials.header')
@@ -210,7 +212,7 @@
             </div>
         </div>
 
-        <div class="ui-modal" data-create-modal aria-hidden="true">
+        <div @class(['ui-modal', 'is-open' => $showCreateForm]) data-create-modal aria-hidden="{{ $showCreateForm ? 'false' : 'true' }}">
             <div class="ui-modal__backdrop" data-create-close></div>
             <div class="ui-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="create-title">
                 <div class="ui-modal__header"><div><p class="eyebrow">Quick create</p><h2 id="create-title">Add a school</h2></div><button class="ui-button ui-button--icon" type="button" data-create-close aria-label="Close form"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>

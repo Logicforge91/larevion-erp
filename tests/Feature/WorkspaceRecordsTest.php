@@ -43,6 +43,27 @@ class WorkspaceRecordsTest extends TestCase
         app(TenantContext::class)->set($tenant);
     }
 
+    public function test_super_admin_add_school_link_opens_the_directory_form(): void
+    {
+        $directoryUrl = route('super-admin.schools');
+
+        $this->get($directoryUrl)
+            ->assertOk()
+            ->assertSee('href="'.$directoryUrl.'?create=1"', false)
+            ->assertSee('data-create-modal aria-hidden="true"', false);
+
+        $this->get($directoryUrl.'?create=1')
+            ->assertOk()
+            ->assertSee('data-create-modal aria-hidden="false"', false)
+            ->assertSee('action="'.route('super-admin.schools.directory.store').'"', false);
+    }
+
+    public function test_legacy_super_admin_create_school_page_redirects_to_quick_create(): void
+    {
+        $this->get(route('super-admin.module', ['module' => 'create-school']))
+            ->assertRedirect(route('super-admin.schools').'?create=1');
+    }
+
     public function test_admin_can_create_update_and_delete_a_workspace_record(): void
     {
         $this->post(route('school-admin.workspace.records.store', ['module' => 'library', 'screen' => 'catalogue']), [

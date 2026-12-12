@@ -22,7 +22,6 @@
                             <p>Keep schools, subscriptions and platform operations moving from one calm control center.</p>
                         </div>
                         <div class="heading-actions">
-                            <button type="button" class="btn btn-primary" data-rd-open="rd-school-dialog"><svg class="icon icon-sm"><use href="#icon-plus"/></svg>Register school</button>
                             <a class="btn btn-quiet" href="{{ route('super-admin.schools') }}"><svg class="icon icon-sm"><use href="#icon-school"/></svg>View schools</a>
                         </div>
                     </section>
@@ -103,31 +102,6 @@
                 </main>
             </div>
         </div>
-        <dialog class="rd-dialog" id="rd-school-dialog" aria-labelledby="rd-school-title">
-            <form class="rd-dialog__panel rd-form" method="post" enctype="multipart/form-data" action="{{ route('super-admin.schools.store') }}">
-                @csrf
-                <div class="rd-dialog__head">
-                    <div><span class="rd-dialog__eyebrow">Platform</span><h2 id="rd-school-title">Register new school</h2></div>
-                    <button type="button" class="rd-dialog__close" data-rd-close aria-label="Close"><svg class="icon icon-sm"><use href="#icon-close" /></svg></button>
-                </div>
-                <div class="rd-form__grid">
-                    <label><span>School name</span><input name="name" required maxlength="180" placeholder="School legal name"></label>
-                    <label><span>Phone</span><input name="phone" maxlength="40" placeholder="School phone"></label>
-                </div>
-                <label><span>Address</span><input name="address" maxlength="2000" placeholder="School address"></label>
-                <div class="rd-form__grid">
-                    <label><span>Owner name</span><input name="owner_name" required maxlength="150" placeholder="Owner / proprietor"></label>
-                    <label><span>Owner email</span><input name="owner_email" type="email" required maxlength="255" placeholder="owner@school.edu"></label>
-                </div>
-                <label><span>Owner phone</span><input name="owner_phone" maxlength="40" placeholder="Owner phone (optional)"></label>
-                <label><span>Registration documents (PDF/JPG/PNG, up to 10 files)</span><input name="documents[]" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple required></label>
-                <div class="rd-dialog__actions">
-                    <button type="button" class="portal-outline-button" data-rd-close>Cancel</button>
-                    <button type="submit" class="btn btn-primary"><svg class="icon icon-sm"><use href="#icon-plus" /></svg>Submit for approval</button>
-                </div>
-                <p class="rd-form__hint">The school enters the approvals queue — it goes live after your team verifies the documents.</p>
-            </form>
-        </dialog>
         @include('partials.role-dashboard-dialog', ['details' => $ticketDetails])
         @include('super-admin.partials.scripts')
         <script>

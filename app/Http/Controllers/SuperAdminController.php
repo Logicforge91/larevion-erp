@@ -529,8 +529,12 @@ class SuperAdminController extends Controller
         return back()->with('status', 'Subscription plan deleted.');
     }
 
-    public function show(Request $request, string $module, TenantRepository $tenants): View
+    public function show(Request $request, string $module, TenantRepository $tenants): View|RedirectResponse
     {
+        if ($module === 'create-school') {
+            return redirect()->route('super-admin.schools', ['create' => 1]);
+        }
+
         $school = $module === 'school-details' && $request->filled('school_id')
             ? School::withoutGlobalScope(TenantScope::class)
                 ->with(['branches' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
