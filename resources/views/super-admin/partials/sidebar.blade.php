@@ -76,7 +76,7 @@
     </div>
 
     <div class="workspace-switcher super-admin-workspace admin-workspace-card">
-        <div class="workspace-logo" style="--school-brand: #c4b5fd; --school-brand-ink: #312e81;"><svg class="icon icon-sm"><use href="#icon-shield"/></svg></div>
+        <div class="workspace-logo"><svg class="icon icon-sm"><use href="#icon-shield"/></svg></div>
         <div class="workspace-copy"><strong>Platform workspace</strong><span>Super Admin portal</span></div>
         <span class="admin-workspace-card__status" aria-label="Workspace online"></span>
     </div>

@@ -20,8 +20,11 @@ class SchoolAdminController extends Controller
         private readonly RoleDashboardService $roleDashboards,
     ) {}
 
-    public function index(): View
+    public function index(?string $workspaceRole = null): View
     {
+        $role = auth()->user()?->role ?: 'school_admin';
+        abort_unless($workspaceRole === null || $workspaceRole === $role, 403);
+
         $school = $this->workspace->current();
         $branchId = $this->workspace->selectedBranchId($school);
         $selectedAcademicYear = $this->workspace->academicYear($school);
@@ -126,7 +129,6 @@ class SchoolAdminController extends Controller
             $attentionItems[] = ['count' => 1, 'title' => 'Academic year is not configured', 'description' => 'Set the current year before publishing schedules and reports.', 'tone' => 'red', 'url' => route('school-admin.academics.screen', ['screen' => 'academic-year'])];
         }
 
-        $role = auth()->user()?->role ?: 'school_admin';
         $roleDashboard = $this->roleDashboard($role, $school->getKey(), [
             'students' => $studentTotal,
             'staff' => $staffTotal,

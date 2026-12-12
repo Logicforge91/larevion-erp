@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Platform\SubscriptionController;
+use App\Http\Controllers\Platform\SubscriptionPlanController;
 use App\Http\Controllers\SchoolManagementController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\TenantDirectoryController;
@@ -41,14 +43,14 @@ Route::post('/super-admin/schools/{id}/documents/{document}/review', [SuperAdmin
     ->middleware(['auth', 'role:super_admin'])
     ->whereNumber(['id', 'document'])
     ->name('super-admin.schools.documents.review');
-Route::post('/super-admin/plans', [SuperAdminController::class, 'storePlan'])
+Route::post('/super-admin/plans', [SubscriptionPlanController::class, 'store'])
     ->middleware(['auth', 'role:super_admin'])
     ->name('super-admin.plans.store');
-Route::patch('/super-admin/plans/{plan}', [SuperAdminController::class, 'updatePlan'])
+Route::patch('/super-admin/plans/{plan}', [SubscriptionPlanController::class, 'update'])
     ->middleware(['auth', 'role:super_admin'])
     ->whereNumber('plan')
     ->name('super-admin.plans.update');
-Route::delete('/super-admin/plans/{plan}', [SuperAdminController::class, 'destroyPlan'])
+Route::delete('/super-admin/plans/{plan}', [SubscriptionPlanController::class, 'destroy'])
     ->middleware(['auth', 'role:super_admin'])
     ->whereNumber('plan')
     ->name('super-admin.plans.destroy');
@@ -65,7 +67,8 @@ Route::middleware(['auth', 'role:super_admin'])->group(function (): void {
     Route::delete('/super-admin/branches/{id}', [SuperAdminController::class, 'destroyBranch'])->whereNumber('id')->name('super-admin.branches.destroy');
     Route::post('/super-admin/users', [SuperAdminController::class, 'storeUser'])->name('super-admin.users.store');
     Route::patch('/super-admin/users/{id}/status', [SuperAdminController::class, 'updateUserStatus'])->whereNumber('id')->name('super-admin.users.status');
-    Route::post('/super-admin/subscriptions/{id}/cancel', [SuperAdminController::class, 'cancelSubscription'])->whereNumber('id')->name('super-admin.subscriptions.cancel');
+    Route::post('/super-admin/subscriptions/{id}/cancel', [SubscriptionController::class, 'cancel'])->whereNumber('id')->name('super-admin.subscriptions.cancel');
+    Route::patch('/super-admin/subscriptions/{id}/plan', [SubscriptionController::class, 'changePlan'])->whereNumber('id')->name('super-admin.subscriptions.plan.update');
     Route::post('/super-admin/coupons', [SuperAdminController::class, 'storeCoupon'])->name('super-admin.coupons.store');
     Route::patch('/super-admin/coupons/{id}', [SuperAdminController::class, 'updateCoupon'])->whereNumber('id')->name('super-admin.coupons.update');
     Route::delete('/super-admin/coupons/{id}', [SuperAdminController::class, 'destroyCoupon'])->whereNumber('id')->name('super-admin.coupons.destroy');

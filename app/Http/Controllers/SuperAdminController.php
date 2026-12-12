@@ -32,10 +32,9 @@ use App\Services\PlatformAuditService;
 use App\Services\RoleService;
 use App\Services\SchoolApprovalService;
 use App\Services\SchoolOnboardingService;
-use App\Services\SubscriptionService;
 use App\Services\TenantProvisioningService;
-use App\Support\Money;
 use App\Support\SchoolWorkspace;
+use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +69,7 @@ class SuperAdminController extends Controller
 
     public function storeDirectorySchool(Request $request, TenantProvisioningService $provisioning, PlatformAuditService $audit): RedirectResponse
     {
-        $data = $request->validate([
+        $data = $request->validateWithBag('createSchool', [
             'name' => ['required', 'string', 'max:180'],
             'slug' => ['nullable', 'string', 'max:100', 'alpha_dash'],
             'address' => ['nullable', 'string', 'max:2000'],
@@ -220,36 +219,73 @@ class SuperAdminController extends Controller
         $request->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'max:5120']]);
         $file = $request->file('file');
         $handle = fopen($file->getRealPath(), 'rb');
-        abort_unless($handle !== false, 422, 'The import file could not be read.');
-        $headers = fgetcsv($handle);
-        abort_unless(is_array($headers), 422, 'The CSV file must contain a header row.');
-        $headers = array_map(fn ($header): string => Str::snake(trim((string) $header)), $headers);
-        abort_unless(in_array('name', $headers, true), 422, 'The CSV file must contain a name column.');
+        if ($handle === false) {
+            throw ValidationException::withMessages(['file' => 'The import file could not be read.']);
+        }
 
-        $created = 0;
-        DB::transaction(function () use ($handle, $headers, &$created): void {
-            while (($values = fgetcsv($handle)) !== false) {
-                if (count(array_filter($values, fn ($value): bool => trim((string) $value) !== '')) === 0) {
-                    continue;
-                }
-                $row = array_combine($headers, array_pad(array_slice($values, 0, count($headers)), count($headers), null));
-                validator($row, [
-                    'name' => ['required', 'string', 'max:180'],
-                    'email' => ['nullable', 'email', 'max:255'],
-                    'status' => ['nullable', Rule::in(['active', 'inactive', 'suspended'])],
-                ])->validate();
-                School::withoutGlobalScope(TenantScope::class)->create([
-                    'name' => trim($row['name']),
-                    'slug' => $this->schoolSlug(trim($row['slug'] ?? $row['name'])),
-                    'address' => $row['address'] ?? null,
-                    'phone' => $row['phone'] ?? null,
-                    'email' => $row['email'] ?? null,
-                    'status' => $row['status'] ?: 'active',
-                ]);
-                $created++;
+        try {
+            if (fread($handle, 3) !== "\xEF\xBB\xBF") {
+                rewind($handle);
             }
-        });
-        fclose($handle);
+            $headers = fgetcsv($handle, escape: '');
+            if (! is_array($headers)) {
+                throw ValidationException::withMessages(['file' => 'The CSV file must contain a header row.']);
+            }
+            $headers = array_map(fn ($header): string => Str::snake(trim((string) $header)), $headers);
+            if (! in_array('name', $headers, true) || in_array('', $headers, true) || count(array_unique($headers)) !== count($headers)) {
+                throw ValidationException::withMessages(['file' => 'The CSV needs unique, non-empty column names, including a name column.']);
+            }
+
+            $created = DB::transaction(function () use ($handle, $headers): int {
+                $created = 0;
+                $rowNumber = 1;
+                while (($values = fgetcsv($handle, escape: '')) !== false) {
+                    $rowNumber++;
+                    $values = array_map(function (?string $value): ?string {
+                        $value = trim((string) $value);
+
+                        return $value === '' ? null : $value;
+                    }, $values);
+                    if (array_filter($values, fn (?string $value): bool => $value !== null) === []) {
+                        continue;
+                    }
+                    if (count($values) > count($headers)) {
+                        throw ValidationException::withMessages(['file' => "CSV row {$rowNumber} has more values than the header."]);
+                    }
+
+                    $row = array_combine($headers, array_pad($values, count($headers), null));
+                    $validator = validator($row, [
+                        'name' => ['required', 'string', 'max:180'],
+                        'slug' => ['nullable', 'string', 'max:100'],
+                        'address' => ['nullable', 'string', 'max:2000'],
+                        'phone' => ['nullable', 'string', 'max:40'],
+                        'email' => ['nullable', 'email', 'max:255'],
+                        'status' => ['nullable', Rule::in(['active', 'inactive', 'suspended'])],
+                    ]);
+                    if ($validator->fails()) {
+                        throw ValidationException::withMessages(['file' => array_map(
+                            fn (string $error): string => "CSV row {$rowNumber}: {$error}",
+                            $validator->errors()->all(),
+                        )]);
+                    }
+
+                    $data = $validator->validated();
+                    School::withoutGlobalScope(TenantScope::class)->create([
+                        ...$data,
+                        'slug' => $this->schoolSlug($data['slug'] ?? $data['name']),
+                        'status' => $data['status'] ?? 'active',
+                    ]);
+                    $created++;
+                }
+                if ($created === 0) {
+                    throw ValidationException::withMessages(['file' => 'The CSV file has no school records to import.']);
+                }
+
+                return $created;
+            });
+        } finally {
+            fclose($handle);
+        }
         $audit->record($request, 'platform.school.imported', null, ['count' => $created]);
 
         return back()->with('status', "{$created} school".($created === 1 ? '' : 's').' imported.');
@@ -311,12 +347,7 @@ class SuperAdminController extends Controller
 
     public function storeUser(Request $request, RoleService $roles, PlatformAuditService $audit): RedirectResponse
     {
-        $managedRoles = collect(config('portals.invitation_roles', []))
-            ->map(fn (string $module): ?string => config('portals.modules.'.$module.'.role'))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        $managedRoles = WorkspaceRegistry::invitableRoles();
         $schoolRoles = array_values(array_diff($managedRoles, ['super_admin']));
 
         $data = $request->validate([
@@ -380,15 +411,6 @@ class SuperAdminController extends Controller
         ]);
 
         return back()->with('status', "User {$user->name} created and connected to ".($school?->name ?: 'the platform').'.');
-    }
-
-    public function cancelSubscription(Request $request, int $id, SubscriptionService $subscriptions, PlatformAuditService $audit): RedirectResponse
-    {
-        $subscription = Subscription::withoutGlobalScope(TenantScope::class)->findOrFail($id);
-        $subscription = $subscriptions->cancel($subscription);
-        $audit->record($request, 'platform.subscription.cancel_scheduled', $subscription);
-
-        return back()->with('status', 'Subscription cancellation scheduled for the end of the current period.');
     }
 
     public function storeCoupon(Request $request, PlatformAuditService $audit): RedirectResponse
@@ -504,31 +526,6 @@ class SuperAdminController extends Controller
         return back()->with('status', $verified ? 'School document verified.' : 'School document rejected.');
     }
 
-    public function storePlan(Request $request, SubscriptionService $subscriptions, PlatformAuditService $audit): RedirectResponse
-    {
-        $plan = $subscriptions->createPlan($this->validatedPlan($request));
-        $audit->record($request, 'platform.subscription_plan.created', $plan);
-
-        return back()->with('status', "Plan {$plan->name} created.");
-    }
-
-    public function updatePlan(Request $request, SubscriptionPlan $plan, SubscriptionService $subscriptions, PlatformAuditService $audit): RedirectResponse
-    {
-        $plan = $subscriptions->updatePlan($plan, $this->validatedPlan($request, $plan));
-        $audit->record($request, 'platform.subscription_plan.updated', $plan);
-
-        return back()->with('status', "Plan {$plan->name} updated.");
-    }
-
-    public function destroyPlan(Request $request, SubscriptionPlan $plan, PlatformAuditService $audit): RedirectResponse
-    {
-        abort_if($plan->subscriptions()->exists(), 409, 'Plans with subscriptions cannot be deleted. Deactivate the plan instead.');
-        $plan->delete();
-        $audit->record($request, 'platform.subscription_plan.deleted', $plan);
-
-        return back()->with('status', 'Subscription plan deleted.');
-    }
-
     public function show(Request $request, string $module, TenantRepository $tenants): View|RedirectResponse
     {
         if ($module === 'create-school') {
@@ -555,7 +552,6 @@ class SuperAdminController extends Controller
             }
         }
         $pages = [
-            'create-school' => ['eyebrow' => 'School Management', 'title' => 'Create school', 'description' => 'Register a new school, configure its first branch and invite the initial administrator.', 'action' => 'Add school'],
             'school-details' => ['eyebrow' => 'School Management', 'title' => $school->name ?: 'School details', 'description' => 'Review the school profile, branches, users, subscription and recent activity.', 'action' => 'Edit school'],
             'branches' => ['eyebrow' => 'School Management', 'title' => 'Branches', 'description' => 'Review school branches, contacts, status and tenant assignments.', 'action' => 'Add branch'],
             'school-approvals' => ['eyebrow' => 'School Management', 'title' => 'School approvals', 'description' => 'Review registration requests and validate submitted documents before approval.', 'action' => null],
@@ -592,8 +588,9 @@ class SuperAdminController extends Controller
             : collect();
         $tenantRows = collect();
         $tenantFilters = [];
+        $subscriptionFilters = [];
         $plans = collect();
-        $registrationPlans = SubscriptionPlan::query()->where('is_active', true)->orderBy('monthly_price')->get(['id', 'name', 'monthly_price', 'currency']);
+        $activePlanOptions = collect();
         $moduleRows = collect();
         $schoolOptions = collect();
         $vendorOptions = collect();
@@ -630,11 +627,30 @@ class SuperAdminController extends Controller
             $moduleRows = Branch::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(100)->get();
             $schoolOptions = School::withoutGlobalScope(TenantScope::class)->orderBy('name')->get(['id', 'name']);
         } elseif ($module === 'subscriptions') {
+            $activePlanOptions = SubscriptionPlan::query()->where('is_active', true)->orderBy('monthly_price')->orderBy('id')->get(['id', 'name']);
+            $subscriptionFilters = $request->validate([
+                'search' => ['nullable', 'string', 'max:100'],
+                'status' => ['nullable', Rule::in(['trialing', 'active', 'grace_period', 'past_due', 'canceled', 'pending_activation'])],
+            ]);
+            $search = $subscriptionFilters['search'] ?? null;
+            $status = $subscriptionFilters['status'] ?? null;
             $moduleRows = Subscription::withoutGlobalScope(TenantScope::class)->with([
                 'plan',
+                'pendingPlan',
                 'tenant',
                 'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
-            ])->latest()->limit(100)->get();
+            ])->when($status, fn ($query) => $query->where('status', $status))
+                ->when(filled($search), function ($query) use ($search): void {
+                    $pattern = '%'.$search.'%';
+                    $query->where(function ($query) use ($pattern): void {
+                        $query->whereHas('school', fn ($schoolQuery) => $schoolQuery->withoutGlobalScope(TenantScope::class)->whereLike('name', $pattern))
+                            ->orWhereHas('tenant', fn ($tenantQuery) => $tenantQuery->whereLike('slug', $pattern))
+                            ->orWhereHas('plan', fn ($planQuery) => $planQuery->whereLike('name', $pattern));
+                    });
+                })
+                ->latest('id')
+                ->paginate(25)
+                ->appends($subscriptionFilters);
         } elseif ($module === 'invoices') {
             $moduleRows = SubscriptionInvoice::query()->with([
                 'subscription' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)->with(['plan', 'tenant', 'school' => fn ($schoolQuery) => $schoolQuery->withoutGlobalScope(TenantScope::class)]),
@@ -720,8 +736,9 @@ class SuperAdminController extends Controller
             'tenantRows' => $tenantRows,
             'tenantFilters' => $tenantFilters,
             'plans' => $plans,
-            'registrationPlans' => $registrationPlans,
+            'activePlanOptions' => $activePlanOptions,
             'moduleRows' => $moduleRows,
+            'subscriptionFilters' => $subscriptionFilters,
             'schoolOptions' => $schoolOptions,
             'vendorOptions' => $vendorOptions,
             'schoolApprovals' => $schoolApprovals,
@@ -793,41 +810,6 @@ class SuperAdminController extends Controller
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
         ]);
-    }
-
-    /** @return array<string, mixed> */
-    private function validatedPlan(Request $request, ?SubscriptionPlan $plan = null): array
-    {
-        $data = $request->validate([
-            'code' => ['required', 'string', 'max:60', 'alpha_dash', Rule::unique('subscription_plans', 'code')->ignore($plan?->id)],
-            'name' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'monthly_price' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
-            'annual_price' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
-            'currency' => ['required', 'string', 'size:3'],
-            'trial_days' => ['required', 'integer', 'min:0', 'max:365'],
-            'is_active' => ['sometimes', 'boolean'],
-            'features' => ['sometimes', 'array'],
-            'features.*' => ['string', 'max:100'],
-            'limits' => ['sometimes', 'array'],
-            'limits.*' => ['nullable', 'integer', 'min:0'],
-        ]);
-        $featureKeys = FeatureFlag::query()->where('is_active', true)->pluck('key')->all();
-        $selectedFeatures = collect($data['features'] ?? [])->filter()->values()->all();
-        validator(['features' => $selectedFeatures], ['features.*' => [Rule::in($featureKeys)]])->validate();
-        $limits = collect($data['limits'] ?? [])->filter(fn ($quantity): bool => $quantity !== null && $quantity !== '')->map(fn ($quantity, $metric): array => [
-            'metric' => $metric,
-            'quantity' => (int) $quantity,
-        ])->values()->all();
-
-        return [
-            ...$data,
-            'monthly_price' => Money::toMinor($data['monthly_price']),
-            'annual_price' => Money::toMinor($data['annual_price']),
-            'currency' => strtoupper($data['currency']),
-            'features' => collect($selectedFeatures)->map(fn (string $feature): array => ['feature' => $feature, 'enabled' => true])->all(),
-            'limits' => $limits,
-        ];
     }
 
     /** @return array<int, string> */

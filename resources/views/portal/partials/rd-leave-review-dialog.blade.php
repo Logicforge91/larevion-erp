@@ -6,7 +6,7 @@
         </div>
         <div class="rd-form__error" data-rd-error hidden></div>
         <input type="hidden" name="id" data-rd-set-from="rdLeaveId">
-        <p class="rd-form__hint" style="margin:0">Applicant: <strong data-rd-review-who></strong></p>
+        <p class="rd-form__hint">Applicant: <strong data-rd-review-who></strong></p>
         <label><span>Decision</span>
             <select name="decision" required>
                 <option value="approved">Approve leave</option>

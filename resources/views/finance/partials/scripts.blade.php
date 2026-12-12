@@ -1,12 +1,6 @@
 <script>
     (() => {
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'finance-toast is-visible';
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2800);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
 
         document.querySelectorAll('[data-finance-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.financeToast)));
         document.querySelectorAll('[data-finance-print]').forEach((button) => button.addEventListener('click', () => window.print()));
@@ -29,11 +23,7 @@
                     ...(options.headers ?? {}),
                 },
             });
-            const payload = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                const validationErrors = Object.values(payload.errors ?? {}).flat().join(' ');
-                throw new Error(validationErrors || payload.message || 'The finance request failed.');
-            }
+            const payload = await window.LarevionUI.readApiResponse(response, 'The finance request failed.');
 
             return payload.data ?? payload;
         };
@@ -73,7 +63,7 @@
                 try {
                     await apiRequest(`/fee-invoices/${button.dataset.invoiceId}/payments`, { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
                     closeModal(modal);
-                    toast('Payment recorded successfully.');
+                    toast('Payment recorded successfully.', 'success');
                     window.setTimeout(() => window.location.reload(), 650);
                 } catch (requestError) {
                     error.textContent = requestError.message;
@@ -104,7 +94,7 @@
             try {
                 const values = Object.fromEntries(new FormData(categoryForm));
                 await apiRequest('/fee-categories', { method: 'POST', body: JSON.stringify({ ...values, is_active: true }) });
-                toast('Fee category saved successfully.');
+                toast('Fee category saved successfully.', 'success');
                 window.setTimeout(() => window.location.reload(), 650);
             } catch (requestError) {
                 error.textContent = requestError.message;
@@ -123,7 +113,6 @@
                 const invoice = await apiRequest(`/fee-invoices/${button.dataset.invoiceId}`);
                 const details = modal.querySelector('[data-finance-invoice-state]');
                 details.textContent = `${invoice.student?.name ?? 'Student'}\nDue ${invoice.due_date ?? '—'}\nTotal ${invoice.total} · Paid ${invoice.amount_paid} · Outstanding ${invoice.outstanding}\nStatus ${invoice.status_label}`;
-                details.style.whiteSpace = 'pre-line';
             } catch (requestError) {
                 modal.querySelector('[data-finance-invoice-state]').textContent = requestError.message;
             }

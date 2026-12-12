@@ -3,13 +3,7 @@
         const root = document.querySelector('.timetable-content');
         if (!root) return;
 
-        const toast = (message) => {
-            const region = document.querySelector('[data-timetable-toast-region]');
-            if (!region) return;
-            region.textContent = message;
-            region.classList.add('is-visible');
-            window.setTimeout(() => region.classList.remove('is-visible'), 3500);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
 
         const request = async (path, payload) => {
             const apiToken = document.querySelector('meta[name="api-token"]')?.content;
@@ -24,11 +18,7 @@
                 },
                 body: JSON.stringify(payload ?? {}),
             });
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                const errors = Object.values(result.errors ?? {}).flat().join(' ');
-                throw new Error(errors || result.message || 'The timetable request failed.');
-            }
+            const result = await window.LarevionUI.readApiResponse(response, 'The timetable request failed.');
             return result.data;
         };
 
@@ -46,7 +36,7 @@
                 await request('/api/v1/timetables/generate', data);
                 window.location.reload();
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 button.disabled = false;
             }
         });
@@ -58,10 +48,10 @@
             button.disabled = true;
             try {
                 await request(`/api/v1/timetables/${timetableId}/publish`);
-                toast('Timetable validated and published.');
+                toast('Timetable validated and published.', 'success');
                 window.location.reload();
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 button.disabled = false;
             }
         });
@@ -89,10 +79,10 @@
             payload.substitute_teacher_id = Number(payload.substitute_teacher_id);
             try {
                 await request('/api/v1/teacher-substitutions', payload);
-                toast('Substitute assigned successfully.');
+                toast('Substitute assigned successfully.', 'success');
                 window.location.reload();
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
             }
         });
 

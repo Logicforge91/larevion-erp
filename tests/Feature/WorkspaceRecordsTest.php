@@ -3,11 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\School;
+use App\Models\Subscription;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkspaceRecord;
+use App\Services\RoleDashboardService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class WorkspaceRecordsTest extends TestCase
@@ -43,6 +48,155 @@ class WorkspaceRecordsTest extends TestCase
         app(TenantContext::class)->set($tenant);
     }
 
+    public function test_super_admin_can_import_a_csv_with_a_bom_and_optional_columns(): void
+    {
+        $file = UploadedFile::fake()->createWithContent('schools.csv', "\xEF\xBB\xBF\"Name\",Phone\nImported School,0\n");
+
+        $this->from(route('super-admin.schools'))
+            ->post(route('super-admin.schools.import'), ['file' => $file])
+            ->assertRedirect(route('super-admin.schools'))
+            ->assertSessionHas('status', '1 school imported.');
+
+        $this->assertDatabaseHas('schools', ['name' => 'Imported School', 'phone' => '0', 'status' => 'active']);
+    }
+
+    public function test_school_csv_import_reports_the_invalid_row_and_rolls_back(): void
+    {
+        $file = UploadedFile::fake()->createWithContent('schools.csv', "Name,Email\nValid School,valid@example.test\nInvalid School,bad-address\n");
+
+        $this->from(route('super-admin.schools'))
+            ->post(route('super-admin.schools.import'), ['file' => $file])
+            ->assertRedirect(route('super-admin.schools'))
+            ->assertSessionHasErrors(['file' => 'CSV row 3: The email field must be a valid email address.']);
+
+        $this->assertDatabaseMissing('schools', ['name' => 'Valid School']);
+        $this->assertDatabaseMissing('schools', ['name' => 'Invalid School']);
+    }
+
+    public function test_super_admin_web_plan_form_stores_prices_in_minor_units(): void
+    {
+        $plansUrl = route('super-admin.module', ['module' => 'plans']);
+
+        $this->from($plansUrl)->post(route('super-admin.plans.store'), [
+            'code' => 'workspace-monthly',
+            'name' => 'Workspace Monthly',
+            'monthly_price' => '125.50',
+            'annual_price' => '1200.00',
+            'currency' => 'usd',
+            'trial_days' => 14,
+            'is_active' => true,
+        ])->assertRedirect($plansUrl)->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('subscription_plans', [
+            'code' => 'workspace-monthly',
+            'monthly_price' => 12550,
+            'annual_price' => 120000,
+            'currency' => 'USD',
+        ]);
+    }
+
+    public function test_super_admin_can_schedule_a_school_subscription_plan_change(): void
+    {
+        $currentPlan = SubscriptionPlan::query()->create(['code' => 'current-test', 'name' => 'Current']);
+        $nextPlan = SubscriptionPlan::query()->create(['code' => 'next-test', 'name' => 'Next', 'is_active' => true]);
+        $subscription = Subscription::query()->create([
+            'tenant_id' => $this->school->tenant_id,
+            'school_id' => $this->school->id,
+            'subscription_plan_id' => $currentPlan->id,
+            'billing_interval' => 'monthly',
+            'status' => 'active',
+        ]);
+
+        $this->from(route('super-admin.module', ['module' => 'subscriptions']))
+            ->patch(route('super-admin.subscriptions.plan.update', ['id' => $subscription->id]), [
+                'plan_id' => $nextPlan->id,
+                'billing_interval' => 'annual',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('subscriptions', [
+            'id' => $subscription->id,
+            'subscription_plan_id' => $currentPlan->id,
+            'pending_plan_id' => $nextPlan->id,
+            'pending_billing_interval' => 'annual',
+        ]);
+    }
+
+    public function test_super_admin_can_search_and_paginate_school_subscriptions(): void
+    {
+        $plan = SubscriptionPlan::query()->create(['code' => 'search-test', 'name' => 'Searchable Plan']);
+        $attributes = [
+            'tenant_id' => $this->school->tenant_id,
+            'school_id' => $this->school->id,
+            'subscription_plan_id' => $plan->id,
+            'billing_interval' => 'monthly',
+        ];
+        foreach (range(1, 26) as $number) {
+            Subscription::query()->create([...$attributes, 'status' => 'active']);
+        }
+        Subscription::query()->create([...$attributes, 'status' => 'canceled']);
+
+        $response = $this->get(route('super-admin.module', [
+            'module' => 'subscriptions', 'search' => 'Searchable Plan', 'status' => 'active', 'page' => 2,
+        ]));
+
+        $response->assertOk()->assertSee('26 matching subscriptions');
+        $subscriptions = $response->viewData('moduleRows');
+        $this->assertSame(26, $subscriptions->total());
+        $this->assertSame(2, $subscriptions->currentPage());
+        $this->assertCount(1, $subscriptions);
+        $this->assertSame('active', $subscriptions->items()[0]->status);
+    }
+
+    public function test_super_admin_dashboard_counts_new_schools_with_cached_billing_stats(): void
+    {
+        $this->get(route('dashboard'))->assertOk()->assertViewHas('schoolCount', 1);
+
+        School::factory()->create(['tenant_id' => $this->school->tenant_id, 'status' => 'active']);
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertViewHas('schoolCount', 2)
+            ->assertViewHas('activeSchools', 2);
+    }
+
+    public function test_principal_dashboard_counts_sections_for_its_school(): void
+    {
+        $class = $this->school->academicClasses()->create(['name' => 'Grade 1', 'code' => 'G1']);
+        $class->sections()->create(['school_id' => $this->school->id, 'name' => 'A']);
+        $class->sections()->create(['school_id' => $this->school->id, 'name' => 'B']);
+        $this->school->academicClasses()->create(['name' => 'Grade 2', 'code' => 'G2']);
+
+        DB::enableQueryLog();
+        try {
+            $dashboard = app(RoleDashboardService::class)->portalDashboard('principal', $this->school, null, null, [], []);
+            $sectionQueries = collect(DB::getQueryLog())
+                ->filter(fn (array $entry): bool => str_contains($entry['query'], 'academic_sections'));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertSame(['Grade 1' => 2, 'Grade 2' => 0], array_column($dashboard['classes'], 'sections', 'name'));
+        $this->assertCount(1, $sectionQueries);
+    }
+
+    public function test_workspace_exposes_all_flash_tones_to_the_global_toast_service(): void
+    {
+        $this->withSession([
+            'status' => 'School created.',
+            'error' => 'Could not save <record>.',
+            'warning' => 'Check the school status.',
+            'info' => 'Your report is ready.',
+        ])->get(route('super-admin.schools'))
+            ->assertOk()
+            ->assertSee('data-flash-toast="success">School created.', false)
+            ->assertSee('data-flash-toast="error">Could not save &lt;record&gt;.', false)
+            ->assertSee('data-flash-toast="warning">Check the school status.', false)
+            ->assertSee('data-flash-toast="info">Your report is ready.', false);
+    }
+
     public function test_super_admin_add_school_link_opens_the_directory_form(): void
     {
         $directoryUrl = route('super-admin.schools');
@@ -56,6 +210,32 @@ class WorkspaceRecordsTest extends TestCase
             ->assertOk()
             ->assertSee('data-create-modal aria-hidden="false"', false)
             ->assertSee('action="'.route('super-admin.schools.directory.store').'"', false);
+    }
+
+    public function test_quick_create_reopens_with_validation_errors_without_flashing_passwords(): void
+    {
+        $directoryUrl = route('super-admin.schools');
+
+        $response = $this->from($directoryUrl)->post(route('super-admin.schools.directory.store'), [
+            'name' => 'Hillview School',
+            'status' => 'active',
+            'admin_name' => 'School Administrator',
+            'admin_email' => 'admin@example.test',
+            'admin_password' => 'short',
+            'admin_password_confirmation' => 'short',
+        ]);
+
+        $response->assertRedirect($directoryUrl)
+            ->assertSessionHasErrorsIn('createSchool', ['admin_password'])
+            ->assertSessionMissingInput('admin_password')
+            ->assertSessionMissingInput('admin_password_confirmation');
+
+        $sessionCookie = $response->getCookie(config('session.cookie'));
+
+        $this->withCookie($sessionCookie->getName(), $sessionCookie->getValue())
+            ->get($directoryUrl)->assertOk()
+            ->assertSee('data-create-modal aria-hidden="false"', false)
+            ->assertSee('value="Hillview School"', false);
     }
 
     public function test_legacy_super_admin_create_school_page_redirects_to_quick_create(): void

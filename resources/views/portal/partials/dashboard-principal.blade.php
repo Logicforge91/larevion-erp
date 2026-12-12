@@ -29,7 +29,7 @@
                     @foreach ($dashboard['trend'] as $point)
                         <div class="rd-bars__col">
                             <strong>{{ $point['rate'] ? round($point['rate']).'%' : '—' }}</strong>
-                            <span class="rd-bars__bar" style="height: {{ max(4, $point['height']) }}px"></span>
+                            <span class="rd-bars__bar"></span>
                             <small>{{ $point['label'] }}</small>
                         </div>
                     @endforeach

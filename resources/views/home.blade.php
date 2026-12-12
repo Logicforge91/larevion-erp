@@ -198,5 +198,6 @@
         <span>© {{ $currentYear }} {{ config('app.name', 'Larevion') }}</span>
         <nav aria-label="Footer navigation"><a href="{{ route('school.public', [], false) }}">School website</a><a href="{{ route('platform.owner.home', [], false) }}">Platform owner</a></nav>
     </footer>
+    @include('partials.workspace-toast-flash')
 </body>
 </html>

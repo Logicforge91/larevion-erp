@@ -332,12 +332,16 @@ class StudentManagementController extends Controller
         try {
             $import = $imports->read($data['file']);
         } catch (\RuntimeException $exception) {
-            abort(422, $exception->getMessage());
+            throw ValidationException::withMessages(['file' => $exception->getMessage()]);
         }
         $headers = $import['headers'];
         $requiredHeaders = ['first_name', 'last_name', 'date_of_birth', 'class_name', 'academic_year_id', 'branch_id'];
         $allowedHeaders = ['first_name', 'last_name', 'date_of_birth', 'gender', 'blood_group', 'admission_date', 'class_name', 'section', 'academic_year_id', 'branch_id', 'guardian_name', 'guardian_phone', 'guardian_email'];
-        abort_unless(array_diff($requiredHeaders, $headers) === [] && array_diff($headers, $allowedHeaders) === [], 422, 'The import columns must include: '.implode(', ', $requiredHeaders).'. Optional columns are: '.implode(', ', array_diff($allowedHeaders, $requiredHeaders)).'.');
+        if (array_diff($requiredHeaders, $headers) !== [] || array_diff($headers, $allowedHeaders) !== []) {
+            throw ValidationException::withMessages([
+                'file' => 'The import columns must include: '.implode(', ', $requiredHeaders).'. Optional columns are: '.implode(', ', array_diff($allowedHeaders, $requiredHeaders)).'.',
+            ]);
+        }
         $created = 0;
         $errors = [];
         foreach ($import['rows'] as $index => $item) {

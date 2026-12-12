@@ -5,9 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0F172A">
     <title>Documents & credentials — {{ $school->name }} · {{ config('app.name', 'Larevion') }}</title>
-    @if ($hasViteAssets)
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @endif
+    @include('partials.workspace-head', ['preferSystemTheme' => true])
 </head>
 <body class="erp-2026 school-admin-portal operations-module operations-module--certificates">
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -127,5 +125,6 @@
         </div>
     </div>
     @include('school-admin.partials.scripts')
+    @include('partials.workspace-toast-flash')
 </body>
 </html>

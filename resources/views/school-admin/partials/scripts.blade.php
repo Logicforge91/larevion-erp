@@ -58,16 +58,6 @@
             setSidebarOpen(false);
         }));
 
-        document.querySelector('#schoolAdminTheme')?.addEventListener('click', () => {
-            const dark = document.documentElement.dataset.theme !== 'dark';
-            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-
-            try {
-                localStorage.setItem('larevion-theme', dark ? 'dark' : 'light');
-            } catch {
-                // Storage can be unavailable in private browsing or restrictive environments.
-            }
-        });
 
         const closeHeaderMenus = () => document.querySelectorAll('.header-menu.is-open').forEach((menu) => {
             menu.classList.remove('is-open');

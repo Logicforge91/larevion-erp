@@ -255,9 +255,10 @@ class MarketplaceController extends Controller
 
     private function cartData(Cart $cart): array
     {
-        $cart->load(['items.product.vendor', 'items.variant']);
+        $cart->load(['items.product', 'items.vendor', 'items.variant']);
+        $totalMinor = $cart->items->sum(fn ($item): int => $item->unit_price_minor * $item->quantity);
 
-        return ['id' => $cart->getKey(), 'currency' => $cart->currency, 'items' => $cart->items->map(fn ($item): array => ['id' => $item->getKey(), 'vendor_id' => $item->vendor_id, 'vendor' => $item->vendor?->business_name, 'product_id' => $item->vendor_product_id, 'product' => $item->product?->name, 'variant' => $item->variant?->name, 'quantity' => $item->quantity, 'unit_price' => Money::fromMinor($item->unit_price_minor), 'total' => Money::fromMinor($item->unit_price_minor * $item->quantity)])->all(), 'total_minor' => $cart->items->sum(fn ($item): int => $item->unit_price_minor * $item->quantity), 'total' => Money::fromMinor((int) $cart->items->sum(fn ($item): int => $item->unit_price_minor * $item->quantity))];
+        return ['id' => $cart->getKey(), 'currency' => $cart->currency, 'items' => $cart->items->map(fn ($item): array => ['id' => $item->getKey(), 'vendor_id' => $item->vendor_id, 'vendor' => $item->vendor?->business_name, 'product_id' => $item->vendor_product_id, 'product' => $item->product?->name, 'variant' => $item->variant?->name, 'quantity' => $item->quantity, 'unit_price' => Money::fromMinor($item->unit_price_minor), 'total' => Money::fromMinor($item->unit_price_minor * $item->quantity)])->all(), 'total_minor' => $totalMinor, 'total' => Money::fromMinor((int) $totalMinor)];
     }
 
     private function productData(VendorProduct $product, School $school): array

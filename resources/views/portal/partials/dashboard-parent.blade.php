@@ -36,7 +36,7 @@
                 @endforelse
             </div>
             @if (! empty($dashboard['receipts']))
-                <h3 style="margin:18px 0 10px">Latest receipts</h3>
+                <h3>Latest receipts</h3>
                 <div class="rd-list">
                     @foreach (array_slice($dashboard['receipts'], 0, 3) as $receipt)
                         <div class="rd-list-item">
@@ -52,7 +52,7 @@
             <div class="portal-section-heading"><div><span class="portal-eyebrow">Stay connected</span><h2>Latest activity</h2></div><a class="portal-text-button" href="{{ route('parent.screen', ['screen' => 'communication', 'student_id' => $selectedStudentId]) }}">Notices <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a></div>
             @include('portal.partials.rd-activity', ['activity' => $dashboard['activity'] ?? [], 'emptyTitle' => 'No activity recorded', 'emptyCopy' => 'Notices, leave decisions and payments will appear here.'])
             @if (! empty($dashboard['meeting']))
-                <div class="rd-empty-note" style="margin-top:14px">
+                <div class="rd-empty-note">
                     <strong>Next teacher meeting</strong>
                     <span>{{ $dashboard['meeting']['teacher'] ?? '—' }} · {{ $dashboard['meeting']['date'] ?? '—' }} at {{ $dashboard['meeting']['time'] ?? '—' }} ({{ $dashboard['meeting']['status'] ?? '—' }})</span>
                 </div>

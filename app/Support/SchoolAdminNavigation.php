@@ -36,9 +36,13 @@ class SchoolAdminNavigation
 
     public function groups(): array
     {
+        $role = auth()->user()?->role;
+        $dashboardRoute = in_array($role, ['school_owner', 'librarian', 'transport_manager'], true)
+            ? (WorkspaceRegistry::forRole($role)['home_route'] ?? 'school-admin.dashboard')
+            : 'school-admin.dashboard';
         $item = fn (string $label, string $section, string $permission, string $module): array => [
             'label' => $label,
-            'href' => route('school-admin.dashboard', ['section' => $section]),
+            'href' => route($dashboardRoute, ['section' => $section]),
             'permission' => $permission,
             'module' => $module,
         ];
@@ -106,7 +110,7 @@ class SchoolAdminNavigation
         };
 
         return [
-            $group('Dashboard', 'dashboard', 'grid', 'dashboard.view', 'core', [$item('Overview', 'overview', 'dashboard.view', 'core'), $item('Quick actions', 'quick-actions', 'dashboard.view', 'core')]),
+            $group('Dashboard', 'dashboard', 'grid', 'dashboard.view', 'core', [$item('Overview', 'overview', 'dashboard.view', 'core'), $item('Quick actions', 'quick-actions', 'dashboard.view', 'core')], route($dashboardRoute)),
             $group('Front Office', 'front-office', 'briefcase', 'front-office.view', 'front-office', [
                 $operationsItem('Enquiries', 'front-office', 'enquiries'), $operationsItem('Visitors', 'front-office', 'visitors'),
                 $operationsItem('Complaints', 'front-office', 'complaints'), $operationsItem('Appointments', 'front-office', 'appointments'),

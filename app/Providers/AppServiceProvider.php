@@ -30,7 +30,6 @@ use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -123,9 +122,12 @@ class AppServiceProvider extends ServiceProvider
         View::composer(['school-admin.partials.header', 'school-admin.partials.sidebar'], SchoolAdminShellComposer::class);
         View::composer(['school-admin.partials.header', 'portal.partials.header'], function ($view): void {
             $user = auth()->user();
-            $memberships = $user
-                ? Cache::remember('tenant-memberships:'.$user->getKey(), 60, fn () => $user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->whereHas('tenant', fn ($query) => $query->where('status', 'active'))->with('tenant:id,name,slug,status')->get())
-                : collect();
+            $memberships = $user?->tenantMemberships()
+                ->withoutGlobalScope(TenantScope::class)
+                ->where('status', 'active')
+                ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
+                ->with('tenant:id,name,slug,status')
+                ->get() ?? collect();
             $view->with('tenantMemberships', $memberships);
             $view->with('selectedTenantId', session('tenant_id') ?? app(TenantContext::class)->id() ?? $user?->school?->tenant_id);
         });

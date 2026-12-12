@@ -98,15 +98,7 @@
         const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content
             || document.querySelector('input[name="_token"]')?.value || '';
         const apiToken = () => document.querySelector('meta[name="api-token"]')?.content || '';
-        const toast = (message, type = 'success') => {
-            if (window.LarevionUI?.toast) { window.LarevionUI.toast(message, type); return; }
-            const node = document.createElement('div');
-            node.className = 'rd-flash';
-            node.setAttribute('role', 'status');
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 4000);
-        };
+        const toast = (message, type = 'success') => window.LarevionUI?.toast(message, type);
 
         document.querySelectorAll('form[data-rd-ajax]').forEach((form) => {
             form.addEventListener('submit', async (event) => {

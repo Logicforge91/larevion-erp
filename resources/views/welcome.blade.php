@@ -2,12 +2,10 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0F172A"><title>Platform overview — {{ config('app.name', 'Larevion') }}</title>
-        <script>(() => { try { document.documentElement.dataset.theme = localStorage.getItem('larevion-theme') || 'light'; } catch (error) { document.documentElement.dataset.theme = 'light'; } })();</script>
-        @if ($hasViteAssets)
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
-        @endif
+        @include('partials.workspace-head', ['extraEntries' => ['resources/js/super-admin.js']])
     </head>
     <body class="management-page super-admin-portal super-admin-dashboard-page">
+        <a class="skip-link" href="#main-content">Skip to main content</a>
         @include('school-admin.partials.icons')
         <div class="app-shell">
             @include('super-admin.partials.sidebar', ['activeSidebarKey' => 'dashboard'])
@@ -15,6 +13,7 @@
             <div class="main-panel">
                 @include('super-admin.partials.header')
                 <main class="management-content" id="main-content" tabindex="-1">
+                    @include('super-admin.partials.feedback')
                     <section class="page-heading super-admin-heading">
                         <div>
                             <div class="eyebrow"><i></i> Platform workspace</div>
@@ -26,19 +25,16 @@
                         </div>
                     </section>
 
-                    <section class="metrics super-admin-metrics" aria-label="Platform overview metrics">
+                    <section class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3 mb-4" aria-label="Platform overview metrics">
                         @foreach ([
-                            ['value' => $schoolCount, 'label' => 'Total schools', 'icon' => 'school', 'tone' => 'blue'],
-                            ['value' => $activeSchools, 'label' => 'Active schools', 'icon' => 'shield', 'tone' => 'green'],
-                            ['value' => number_format($studentCount), 'label' => 'Total students', 'icon' => 'graduation', 'tone' => 'purple'],
-                            ['value' => $activeVendors, 'label' => 'Active vendors', 'icon' => 'store', 'tone' => 'orange'],
-                            ['value' => $schoolCurrency.' '.number_format($monthlyRevenue, 2), 'label' => 'Monthly revenue', 'icon' => 'chart', 'tone' => 'teal'],
-                            ['value' => $pendingApprovals, 'label' => 'Pending approvals', 'icon' => 'clock', 'tone' => 'red'],
+                            ['value' => $schoolCount, 'label' => 'Total schools', 'icon' => 'buildings', 'tone' => 'primary'],
+                            ['value' => $activeSchools, 'label' => 'Active schools', 'icon' => 'shield-check', 'tone' => 'success'],
+                            ['value' => number_format($studentCount), 'label' => 'Total students', 'icon' => 'mortarboard', 'tone' => 'primary'],
+                            ['value' => $activeVendors, 'label' => 'Active vendors', 'icon' => 'shop', 'tone' => 'warning'],
+                            ['value' => $schoolCurrency.' '.number_format($monthlyRevenue, 2), 'label' => 'Monthly revenue', 'icon' => 'graph-up', 'tone' => 'info'],
+                            ['value' => $pendingApprovals, 'label' => 'Pending approvals', 'icon' => 'clock', 'tone' => 'warning'],
                         ] as $metric)
-                            <div class="metric">
-                                <div class="metric-icon {{ $metric['tone'] }}"><svg class="icon"><use href="#icon-{{ $metric['icon'] }}"/></svg></div>
-                                <div class="metric-copy"><strong>{{ $metric['value'] }}</strong><span>{{ $metric['label'] }}</span></div>
-                            </div>
+                            <x-ui.bootstrap-stat :label="$metric['label']" :value="$metric['value']" :icon="$metric['icon']" :tone="$metric['tone']" />
                         @endforeach
                     </section>
 
@@ -56,21 +52,37 @@
                         <div class="panel revenue-panel">
                             <div class="panel-heading"><div><h2>Platform revenue trend</h2><p class="panel-subtitle">Live financial records</p></div><a href="{{ route('super-admin.module', ['module' => 'transactions']) }}">View transactions</a></div>
                             @if ($hasRevenueData)
-                                <div class="ui-chart"><div class="ui-chart__bars">@foreach ($revenueTrend as $point)<i style="height: {{ $point['height'] }}%"><span>{{ $point['label'] }}</span></i>@endforeach</div></div>
+                                <div class="d-grid gap-2 mb-3" aria-label="Collected subscription revenue by month">
+                                    @php($peakRevenue = max(array_column($revenueTrend, 'amountMinor')))
+                                    @foreach ($revenueTrend as $point)
+                                        @php($shareOfPeak = $peakRevenue > 0 ? round(100 * $point['amountMinor'] / $peakRevenue) : 0)
+                                        <div>
+                                            <div class="d-flex justify-content-between gap-2 small mb-1">
+                                                <span>{{ $point['label'] }}</span>
+                                                <strong>{{ $schoolCurrency }} {{ number_format($point['amount'], 2) }}</strong>
+                                            </div>
+                                            <div class="progress" role="img" aria-label="{{ $point['label'] }} revenue is {{ $shareOfPeak }} percent of the highest month shown">
+                                                <div class="progress-bar" style="width: {{ $shareOfPeak }}%"></div>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
                                 <div class="revenue-summary"><span><i></i>Collected subscription revenue</span><strong>{{ $schoolCurrency }} {{ number_format((float) $monthlyRevenue, 2) }} <small>this month</small></strong></div>
                             @else
-                                <div class="listing-empty"><strong>No revenue data available</strong><span>Revenue trends will appear after transactions are recorded.</span><a class="ui-button ui-button--outline" href="{{ route('super-admin.module', ['module' => 'transactions']) }}">Open transactions</a></div>
+                                <x-ui.bootstrap-empty title="No revenue data available" description="Revenue trends will appear after transactions are recorded." icon="graph-up">
+                                    <a class="btn btn-outline-secondary btn-sm" href="{{ route('super-admin.module', ['module' => 'transactions']) }}">Open transactions</a>
+                                </x-ui.bootstrap-empty>
                             @endif
                         </div>
                         <div class="panel subscription-panel">
                             <div class="panel-heading"><div><h2>School status</h2><p class="panel-subtitle">Current school records</p></div><a href="{{ route('super-admin.schools') }}">View all</a></div>
-                            <div class="subscription-summary"><div class="subscription-donut" style="background: conic-gradient(var(--ui-green) 0deg {{ $activeDegrees }}deg, var(--ui-orange) {{ $activeDegrees }}deg 360deg);"><span><strong>{{ $schoolCount }}</strong><small>Total schools</small></span></div><div class="subscription-legend"><div><span class="legend-dot active"></span><span>Active</span><strong>{{ $activeSchools }}</strong></div><div><span class="legend-dot trial"></span><span>Other</span><strong>{{ max(0, $schoolCount - $activeSchools) }}</strong></div></div></div>
+                            <div class="subscription-summary"><div class="subscription-donut"><span><strong>{{ $schoolCount }}</strong><small>Total schools</small></span></div><div class="subscription-legend"><div><span class="legend-dot active"></span><span>Active</span><strong>{{ $activeSchools }}</strong></div><div><span class="legend-dot trial"></span><span>Other</span><strong>{{ max(0, $schoolCount - $activeSchools) }}</strong></div></div></div>
                         </div>
                     </section>
 
                     <section class="portals" aria-labelledby="portals-title"><div class="section-heading"><div><h2 id="portals-title">Role-based portals</h2><p>Open a focused workspace for each supported role.</p></div></div><div class="portal-grid">@foreach ($portals as $portal)<x-portal-card :portal="$portal" />@endforeach</div></section>
 
-                    <section class="bottom-grid rd-dashboard--platform" style="margin-bottom:20px">
+                    <section class="bottom-grid rd-dashboard--platform">
                         <div class="panel"><div class="panel-heading"><div><h2>Support queue</h2><p class="panel-subtitle">{{ $platformDashboard['openTickets'] }} open tickets</p></div><a href="{{ route('super-admin.module', ['module' => 'support-tickets']) }}">Open support</a></div>
                             <div class="rd-list">
                                 @forelse ($platformDashboard['recentTickets'] as $ticket)
@@ -104,20 +116,6 @@
         </div>
         @include('partials.role-dashboard-dialog', ['details' => $ticketDetails])
         @include('super-admin.partials.scripts')
-        <script>
-            (() => {
-                const root = document.documentElement;
-                const button = document.querySelector('[data-theme-toggle]');
-                const setTheme = (theme) => {
-                    root.dataset.theme = theme;
-                    localStorage.setItem('larevion-theme', theme);
-                    const icon = document.querySelector('[data-theme-icon]');
-                    if (icon) icon.textContent = theme === 'dark' ? '☀' : '☾';
-                };
-
-                button?.addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
-                setTheme(root.dataset.theme === 'dark' ? 'dark' : 'light');
-            })();
-        </script>
+        @include('partials.workspace-toast-flash')
     </body>
 </html>

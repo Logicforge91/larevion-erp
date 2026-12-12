@@ -10,6 +10,7 @@ use App\Models\Vendor;
 use App\Services\RoleDashboardService;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
+use App\Support\WorkspaceRegistry;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -36,8 +37,11 @@ class DashboardController extends Controller
         $hasRevenueData = false;
 
         try {
+            $schoolQuery = School::withoutGlobalScope(TenantScope::class);
+            $schoolCount = (clone $schoolQuery)->count();
+            $activeSchools = (clone $schoolQuery)->whereIn('status', ['active', 'approved'])->count();
+
             $stats = Cache::remember('platform-dashboard-stats:'.now()->format('Y-m'), 60, function (): array {
-                $schoolQuery = School::withoutGlobalScope(TenantScope::class);
                 $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
                 $revenueExpressions = [];
                 $revenueBindings = [];
@@ -54,8 +58,6 @@ class DashboardController extends Controller
                     ->first();
 
                 return [
-                    'schoolCount' => (clone $schoolQuery)->count(),
-                    'activeSchools' => (clone $schoolQuery)->whereIn('status', ['active', 'approved'])->count(),
                     'studentCount' => Student::withoutGlobalScope(TenantScope::class)->whereNotNull('school_id')->count(),
                     'pendingApprovals' => SchoolApproval::withoutGlobalScope(TenantScope::class)->whereIn('status', ['pending', 'submitted', 'under_review'])->count(),
                     'activeVendors' => Vendor::query()->where('status', 'active')->count(),
@@ -63,13 +65,10 @@ class DashboardController extends Controller
                 ];
             });
 
-            $schoolCount = (int) $stats['schoolCount'];
-            $activeSchools = (int) $stats['activeSchools'];
             $studentCount = (int) $stats['studentCount'];
             $pendingApprovals = (int) $stats['pendingApprovals'];
             $activeVendors = (int) $stats['activeVendors'];
 
-            $schoolQuery = School::withoutGlobalScope(TenantScope::class);
             $recentSchools = (clone $schoolQuery)
                 ->withCount(['students' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
                 ->latest('id')
@@ -128,7 +127,7 @@ class DashboardController extends Controller
 
     private function portals(): array
     {
-        $rolePortals = collect(config('portals.modules', []))->map(function (array $module, string $key): array {
+        $rolePortals = collect(WorkspaceRegistry::all())->map(function (array $module, string $key): array {
             return [
                 'key' => $key,
                 'icon' => $module['icon'],

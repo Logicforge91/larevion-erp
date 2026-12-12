@@ -30,10 +30,10 @@
                 @forelse ($dashboard['courses'] ?? [] as $course)
                     <div class="rd-list-item">
                         <span class="portal-stat-icon portal-stat-icon--{{ $course['tone'] }}"><svg class="icon icon-sm"><use href="#icon-graduation" /></svg></span>
-                        <span style="flex:1">
+                        <span>
                             <strong>{{ $course['title'] }}</strong>
                             <small>{{ $course['completedLessons'] }} of {{ $course['lessons'] }} lessons complete</small>
-                            <span class="rd-progress" style="margin-top:8px"><span style="width:{{ $course['progress'] }}%"></span></span>
+                            <span class="rd-progress"><span></span></span>
                         </span>
                         <strong>{{ $course['progress'] }}%</strong>
                     </div>

@@ -27,11 +27,11 @@
             <div class="rd-list">
                 <div class="rd-list-item">
                     <span><strong>Collection rate {{ $dashboard['collectionRate'] ?? 0 }}%</strong><small>Share of billed fees already collected</small>
-                        <span class="rd-progress" style="margin-top:8px"><span style="width:{{ $dashboard['collectionRate'] ?? 0 }}%"></span></span>
+                        <span class="rd-progress"><span></span></span>
                     </span>
                 </div>
             </div>
-            <h3 style="margin:18px 0 10px">Recent payments</h3>
+            <h3>Recent payments</h3>
             @include('portal.partials.rd-activity', ['activity' => $dashboard['activity'] ?? [], 'emptyTitle' => 'No payments recorded yet', 'emptyCopy' => 'Fee payments will appear here once recorded against an invoice.'])
         </article>
 

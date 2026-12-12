@@ -7,7 +7,7 @@
     </div>
 
     <button class="workspace-switcher" type="button" data-workspace-switcher aria-label="Switch school workspace">
-        <div class="workspace-logo" style="--school-brand: #bfdbfe; --school-brand-ink: #1e3a8a;">@if($sidebarLogo)<img src="{{ $sidebarLogo }}" alt="{{ $school->name }} logo">@else{{ $sidebarSchoolInitials }}@endif</div>
+        <div class="workspace-logo">@if($sidebarLogo)<img src="{{ $sidebarLogo }}" alt="{{ $school->name }} logo">@else{{ $sidebarSchoolInitials }}@endif</div>
         <div class="workspace-copy"><strong>{{ $school->name }}</strong><span>School Admin · {{ $school->branches_count }} branches</span></div>
         <svg class="icon icon-sm"><use href="#icon-chevron"/></svg>
     </button>

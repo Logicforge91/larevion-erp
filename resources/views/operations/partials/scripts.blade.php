@@ -1,13 +1,6 @@
 <script>
     (() => {
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'operations-toast';
-            node.setAttribute('role', 'status');
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2600);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
 
         document.querySelectorAll('[data-operations-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.operationsToast)));
         document.querySelector('[data-operations-print]')?.addEventListener('click', () => window.print());
@@ -174,7 +167,7 @@
                 }
                 const result = await response.json().catch(() => ({}));
                 throw new Error(Object.values(result.errors ?? {}).flat().join(' ') || result.message || 'Import failed.');
-            }).catch((error) => toast(error.message)).finally(() => { event.target.value = ''; });
+            }).catch((error) => toast(error.message, 'error')).finally(() => { event.target.value = ''; });
         });
         list?.querySelector('[data-operations-export]')?.addEventListener('click', () => {
             if (!filteredRows.length) { toast('There are no records to export.'); return; }
@@ -250,13 +243,7 @@
         const settingsRoot = document.querySelector('[data-settings-center]');
         if (!reportRoot && !settingsRoot) return;
 
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'operations-toast';
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2600);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
 
         const setBusy = (button, busy, label) => {
             if (!button) return;
@@ -359,7 +346,6 @@
             settingsRoot.querySelectorAll('[data-unsaved-field], [data-settings-toggle]').forEach((field) => field.addEventListener('change', markDirty));
             settingsRoot.querySelectorAll('[data-unsaved-field]').forEach((field) => field.addEventListener('input', markDirty));
             window.addEventListener('beforeunload', (event) => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
-            const finishSave = (button, message) => { setBusy(button, true, 'Saving…'); window.setTimeout(() => { dirty = false; setBusy(button, false); toast(message); }, 550); };
             settingsRoot.querySelector('[data-settings-save]')?.addEventListener('click', (event) => {
                 const target = saveForm?.getAttribute('action')
                     ? saveForm

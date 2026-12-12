@@ -3,14 +3,7 @@
         const workspace = document.querySelector('[data-examination-workspace]');
         if (!workspace) return;
 
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'exam-toast is-visible';
-            node.setAttribute('role', 'status');
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 3200);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
 
         const request = async (path, method = 'GET', payload = null) => {
             const apiToken = document.querySelector('meta[name="api-token"]')?.content;
@@ -25,11 +18,7 @@
                 },
                 body: payload ? JSON.stringify(payload) : undefined,
             });
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                const errors = Object.values(result.errors ?? {}).flat().join(' ');
-                throw new Error(errors || result.message || 'The examination request failed.');
-            }
+            const result = await window.LarevionUI.readApiResponse(response, 'The examination request failed.');
             return result.data;
         };
 
@@ -76,10 +65,10 @@
             setBusy(submit, true);
             try {
                 await request('/api/v1/exams', 'POST', payload);
-                toast('Examination saved.');
+                toast('Examination saved.', 'success');
                 window.setTimeout(() => { window.location.href = workspace.dataset.afterCreateUrl || '/workspace/modules/examinations'; }, 350);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 setBusy(submit, false);
             }
         });
@@ -186,10 +175,10 @@
             setBusy(button, true);
             try {
                 await saveMarks();
-                toast('Marks draft saved.');
+                toast('Marks draft saved.', 'success');
                 window.setTimeout(() => window.location.reload(), 350);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 setBusy(button, false);
             }
         }));
@@ -197,10 +186,10 @@
             setBusy(button, true);
             try {
                 await saveMarks(true);
-                toast('Marks submitted for verification.');
+                toast('Marks submitted for verification.', 'success');
                 window.setTimeout(() => window.location.reload(), 350);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 setBusy(button, false);
             }
         }));
@@ -231,10 +220,10 @@
             setBusy(button, true);
             try {
                 await verifySelection('verified', checkboxes);
-                toast('Selected mark batches verified.');
+                toast('Selected mark batches verified.', 'success');
                 window.setTimeout(() => window.location.reload(), 350);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 setBusy(button, false);
             }
         }));
@@ -243,10 +232,10 @@
             setBusy(button, true);
             try {
                 await verifySelection('rejected', checkboxes);
-                toast('Selected mark batches rejected.');
+                toast('Selected mark batches rejected.', 'success');
                 window.setTimeout(() => window.location.reload(), 350);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 setBusy(button, false);
             }
         }));
@@ -254,10 +243,10 @@
             setBusy(button, true);
             try {
                 await request(`/api/v1/exams/${button.dataset.examId}/marks/verify`, 'POST', { exam_subject_id: Number(button.dataset.examSubjectId), status: 'verified' });
-                toast('Mark batch verified.');
+                toast('Mark batch verified.', 'success');
                 window.setTimeout(() => window.location.reload(), 350);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 setBusy(button, false);
             }
         }));
@@ -281,7 +270,7 @@
                 toast(action === 'preview' ? 'Result preview loaded.' : action === 'approval' ? 'Approval completed.' : 'Results published.');
                 if (action !== 'preview') window.setTimeout(() => window.location.reload(), 350);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 setBusy(button, false);
             }
         }));

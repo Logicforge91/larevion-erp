@@ -33,9 +33,9 @@
         <div class="panel">
             <div class="panel-heading"><div><h2>Today’s attendance</h2><p class="panel-subtitle">Across all branches</p></div><a href="{{ route('school-admin.attendance.student') }}">Details</a></div>
             <div class="admin-progress-list">
-                <div><div><span>Students present</span><strong>{{ $attendanceSummary['present'] }} / {{ $attendanceSummary['total'] }}</strong></div><div class="admin-progress"><span style="width:{{ $attendanceSummary['rate'] }}%"></span></div></div>
-                <div><div><span>Staff present</span><strong>{{ $attendanceSummary['staffPresent'] }} / {{ $attendanceSummary['staffTotal'] }}</strong></div><div class="admin-progress admin-progress--green"><span style="width:{{ $attendanceSummary['staffRate'] }}%"></span></div></div>
-                <div><div><span>Leave requests</span><strong>{{ $attendanceSummary['leaveRequests'] }}</strong></div><div class="admin-progress admin-progress--orange"><span style="width:0%"></span></div></div>
+                <div><div><span>Students present</span><strong>{{ $attendanceSummary['present'] }} / {{ $attendanceSummary['total'] }}</strong></div><div class="admin-progress"><span></span></div></div>
+                <div><div><span>Staff present</span><strong>{{ $attendanceSummary['staffPresent'] }} / {{ $attendanceSummary['staffTotal'] }}</strong></div><div class="admin-progress admin-progress--green"><span></span></div></div>
+                <div><div><span>Leave requests</span><strong>{{ $attendanceSummary['leaveRequests'] }}</strong></div><div class="admin-progress admin-progress--orange"><span></span></div></div>
                 <div><div><span>Fees collected</span><strong>{{ $roleDashboardData['finance']['collected'] ?? '—' }}</strong></div><div><span>Fees outstanding</span><strong>{{ $roleDashboardData['finance']['outstanding'] ?? '—' }}</strong></div></div>
             </div>
         </div>
@@ -47,7 +47,7 @@
                 <div><strong>{{ $admissionSummary['approved'] }}</strong><span>Approved</span></div>
                 <div><strong>{{ $admissionSummary['awaitingDocuments'] }}</strong><span>Awaiting docs</span></div>
             </div>
-            <div class="rd-list" style="margin-top:14px">
+            <div class="rd-list">
                 @forelse ($roleDashboardData['activity'] ?? [] as $item)
                     <div class="rd-list-item">
                         <span><strong>{{ $item['title'] }}</strong><small>{{ $item['copy'] }}</small></span>
@@ -81,7 +81,7 @@
                     <div class="empty-state"><strong>Nothing needs attention</strong><span>Approvals and alerts will appear here.</span></div>
                 @endforelse
             </div>
-            <div class="rd-list" style="margin-top:14px">
+            <div class="rd-list">
                 @forelse ($roleDashboardData['notices'] ?? [] as $notice)
                     <div class="rd-list-item">
                         <span><strong>{{ $notice['title'] }}</strong><small>{{ $notice['copy'] }}</small></span>

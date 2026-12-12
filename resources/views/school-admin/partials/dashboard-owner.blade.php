@@ -1,7 +1,7 @@
 <main class="content rd-dashboard rd-dashboard--school_owner" id="main-content" tabindex="-1" data-role-dashboard="school_owner">
     <section class="rd-hero">
         <div>
-            <span class="portal-eyebrow" style="color:#e9a426">Institution governance</span>
+            <span class="portal-eyebrow">Institution governance</span>
             <h1>School owner overview</h1>
             <p>Branches, enrolment and finances for {{ $school->name }} — verified school records only.</p>
         </div>
@@ -40,10 +40,10 @@
                 <div class="rd-list-item"><span><strong>Outstanding</strong><small>Open invoice balances</small></span><span class="rd-chip">{{ $roleDashboardData['finance']['outstanding'] ?? '—' }}</span></div>
                 <div class="rd-list-item"><span><strong>Students</strong><small>Current roster</small></span><span class="rd-chip">{{ number_format($admissionSummary['total'] ?? 0) }} applications</span></div>
             </div>
-            <div class="panel-heading" style="margin-top:18px"><div><h2>Today’s attendance</h2><p class="panel-subtitle">Across all branches</p></div></div>
+            <div class="panel-heading"><div><h2>Today’s attendance</h2><p class="panel-subtitle">Across all branches</p></div></div>
             <div class="admin-progress-list">
-                <div><div><span>Students present</span><strong>{{ $attendanceSummary['present'] }} / {{ $attendanceSummary['total'] }}</strong></div><div class="admin-progress"><span style="width:{{ $attendanceSummary['rate'] }}%"></span></div></div>
-                <div><div><span>Staff present</span><strong>{{ $attendanceSummary['staffPresent'] }} / {{ $attendanceSummary['staffTotal'] }}</strong></div><div class="admin-progress admin-progress--green"><span style="width:{{ $attendanceSummary['staffRate'] }}%"></span></div></div>
+                <div><div><span>Students present</span><strong>{{ $attendanceSummary['present'] }} / {{ $attendanceSummary['total'] }}</strong></div><div class="admin-progress"><span></span></div></div>
+                <div><div><span>Staff present</span><strong>{{ $attendanceSummary['staffPresent'] }} / {{ $attendanceSummary['staffTotal'] }}</strong></div><div class="admin-progress admin-progress--green"><span></span></div></div>
             </div>
         </div>
     </section>

@@ -9054,3 +9054,105 @@ dialog.rd-dialog::backdrop { background: rgb(15 23 42 / 55%); backdrop-filter: b
     .rd-hero { padding: 18px; }
 }
 
+/* Super Admin workspace */
+.super-admin-portal {
+    --platform-accent: #6254df;
+    background: var(--ui-canvas);
+}
+
+.super-admin-portal .admin-sidebar {
+    background: #171a30;
+    border-inline-end: 1px solid #ffffff18;
+}
+
+.super-admin-portal .sidebar-nav-scroll {
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #ffffff36 transparent;
+}
+
+.super-admin-portal .admin-nav-link {
+    min-height: 40px;
+}
+
+.super-admin-portal .admin-nav-link.active {
+    color: #fff;
+    background: #393564;
+    border-color: #ffffff26;
+    box-shadow: inset 3px 0 #afa5ff;
+}
+
+.super-admin-portal .admin-topbar {
+    background: var(--ui-surface);
+    box-shadow: 0 1px 2px #141a3010;
+    backdrop-filter: none;
+}
+
+.super-admin-portal .management-content {
+    padding-inline: clamp(14px, 2.6vw, 36px);
+}
+
+.super-admin-dashboard-page .super-admin-heading {
+    min-height: auto;
+    padding: clamp(20px, 3vw, 36px);
+    border: 1px solid var(--ui-line);
+    border-radius: 16px;
+    background: linear-gradient(116deg, color-mix(in srgb, var(--platform-accent) 12%, var(--ui-surface)), var(--ui-surface) 66%);
+    box-shadow: none;
+}
+
+.super-admin-dashboard-page .super-admin-heading::after {
+    content: none;
+}
+
+.super-admin-dashboard-page .super-admin-heading :is(.eyebrow, p) {
+    color: var(--ui-muted);
+}
+
+.super-admin-dashboard-page .super-admin-heading :is(h1, .btn-quiet) {
+    color: var(--ui-ink);
+}
+
+.super-admin-dashboard-page .super-admin-heading .btn-quiet,
+.super-admin-dashboard-page .super-admin-heading .btn-quiet:hover {
+    border-color: var(--ui-line);
+    background: var(--ui-surface);
+}
+
+.super-admin-dashboard-page .super-admin-metrics .metric {
+    min-width: 0;
+    border-radius: 14px;
+    box-shadow: 0 2px 4px #141a300b;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.super-admin-portal :is(.super-admin-table-wrap, .listing-table-wrap) {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+}
+
+@media (max-width: 720px) {
+    .super-admin-portal :is(.mobile-menu, .sidebar-close) {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .super-admin-dashboard-page .super-admin-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 380px) {
+    .super-admin-dashboard-page .super-admin-metrics {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .super-admin-portal :is(.admin-sidebar, .main-panel, .admin-nav-link, .metric) {
+        transition: none;
+    }
+}

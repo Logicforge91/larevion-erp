@@ -5,12 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0F172A">
         <title>{{ $screenConfig['title'] }} — {{ $school->name ?: 'School' }} Marketplace</title>
-        <script>
-            (() => { try { const saved = localStorage.getItem('larevion-theme'); document.documentElement.dataset.theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (error) { document.documentElement.dataset.theme = 'light'; } })();
-        </script>
-        @if ($hasViteAssets)
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
-        @endif
+        @include('partials.workspace-head', ['preferSystemTheme' => true])
     </head>
     <body class="erp-2026 marketplace-portal marketplace-portal--{{ $screenConfig['kind'] }}">
         <a class="skip-link" href="#marketplace-main-content">Skip to main content</a>
@@ -23,5 +18,6 @@
             </div>
         </div>
         @include('marketplace.partials.scripts')
+        @include('partials.workspace-toast-flash')
     </body>
 </html>

@@ -496,7 +496,7 @@ class RoleDashboardService
             $trend = $this->attendanceTrend($school);
             $maxTrend = max(1, (int) collect($trend)->max('rate'));
 
-            $classes = $school->academicClasses()->orderBy('name')->limit(12)->get();
+            $classes = $school->academicClasses()->withCount('sections')->orderBy('name')->limit(12)->get();
             $studentsByClass = $school->students()
                 ->selectRaw('class_name, COUNT(*) as aggregate_count')
                 ->groupBy('class_name')
@@ -510,18 +510,19 @@ class RoleDashboardService
                     'rows' => $this->rows([
                         'Class' => $class->name,
                         'Students enrolled' => $count,
-                        'Sections' => $class->sections->count(),
+                        'Sections' => $class->sections_count,
                         'Status' => ($class->is_active ?? true) ? 'Active' : 'Inactive',
                     ]),
                 ];
 
-                return ['name' => $class->name, 'students' => $count, 'sections' => $class->sections->count(), 'detailId' => $id];
+                return ['name' => $class->name, 'students' => $count, 'sections' => $class->sections_count, 'detailId' => $id];
             })->values()->all();
 
             $details = $details ?? [];
+            $studentCount = $school->students()->count();
             $metrics = [
-                $this->metric('student', 'purple', number_format($school->students()->count()), 'Students', 'Current school roster', $details, 'metric-students', [
-                    'Students' => $school->students()->count(),
+                $this->metric('student', 'purple', number_format($studentCount), 'Students', 'Current school roster', $details, 'metric-students', [
+                    'Students' => $studentCount,
                     'Classes' => $classes->count(),
                     'Branches' => $school->branches()->where('is_active', true)->count(),
                 ]),
