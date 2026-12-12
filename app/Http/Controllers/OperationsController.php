@@ -7,10 +7,12 @@ use App\Models\AttendanceRecord;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\FeeInvoice;
+use App\Models\LeaveApplication;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
+use App\Models\TeacherProfile;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -75,6 +77,7 @@ class OperationsController extends Controller
 
     /** Maximum entries per homepage content group, shared by form and public page. */
     private const HOMEPAGE_LIMITS = ['testimonials' => 3, 'faqs' => 4, 'admissions_timeline' => 4];
+
     public function __construct(private readonly SchoolAdminNavigation $navigation, private readonly SchoolWorkspace $workspace) {}
 
     public static function modules(): array
@@ -661,7 +664,7 @@ class OperationsController extends Controller
     {
         $catalog = [
             'front-office' => ['label' => 'Front Office', 'icon' => 'briefcase', 'default' => 'enquiries', 'screens' => ['enquiries' => 'Enquiries', 'visitors' => 'Visitors', 'appointments' => 'Appointments', 'complaints' => 'Complaints', 'correspondence' => 'Correspondence', 'pickup-authorization' => ['Pickup authorization', 'workflow']]],
-            'hr' => ['label' => 'HR', 'icon' => 'users', 'default' => 'employee-list', 'screens' => ['employee-list' => 'Employee list', 'create-employee' => ['Create employee', 'form'], 'employee-profile' => ['Employee profile', 'detail'], 'departments' => 'Departments', 'designations' => 'Designations', 'recruitment' => ['Recruitment', 'workflow'], 'leave' => 'Leave', 'offboarding' => ['Offboarding', 'workflow']]],
+            'hr' => ['label' => 'HR', 'icon' => 'users', 'default' => 'employee-list', 'screens' => ['employee-list' => 'Employee list', 'create-employee' => ['Create employee', 'form'], 'employee-profile' => ['Employee profile', 'detail'], 'departments' => 'Departments', 'designations' => 'Designations', 'onboarding' => 'Onboarding', 'recruitment' => ['Recruitment', 'workflow'], 'leave' => 'Leave requests', 'offboarding' => 'Offboarding']],
             'payroll' => ['label' => 'Payroll', 'icon' => 'calculator', 'default' => 'salary-structure', 'screens' => ['salary-structure' => 'Salary structure', 'payroll-run' => ['Payroll run', 'workflow'], 'deductions' => 'Deductions', 'approvals' => 'Approvals', 'payslip' => ['Payslip', 'detail'], 'payment-history' => 'Payment history']],
             'library' => ['label' => 'Library', 'icon' => 'book', 'default' => 'catalogue', 'screens' => ['catalogue' => 'Book catalogue', 'add-book' => ['Add book', 'form'], 'book-copies' => 'Book copies', 'issue' => ['Issue', 'form'], 'return' => ['Return', 'workflow'], 'reservation' => 'Reservation', 'overdue' => 'Overdue', 'stock-verification' => ['Stock verification', 'workflow']]],
             'transport' => ['label' => 'Transport', 'icon' => 'branch', 'default' => 'vehicles', 'screens' => ['vehicles' => 'Vehicle list', 'drivers' => 'Driver list', 'route-builder' => ['Route builder', 'workflow'], 'stops' => 'Stops', 'allocation' => 'Allocation', 'authorized-tracking' => ['Authorized tracking', 'detail'], 'maintenance' => 'Maintenance']],
@@ -739,6 +742,22 @@ class OperationsController extends Controller
                     'updated' => optional($department->updated_at)->format('d M Y') ?: '—',
                     'status' => $department->is_active ? 'Active' : 'Inactive',
                     'description' => $department->description,
+                ])->all(),
+                $module === 'hr' && $screen === 'designations' => TeacherProfile::query()->where('school_id', $school->getKey())->whereNotNull('designation')->with(['teacher:id,name,email,department_id', 'teacher.department:id,name'])->orderBy('designation')->limit(100)->get()->map(fn (TeacherProfile $profile): array => [
+                    'id' => $profile->id,
+                    'name' => $profile->designation,
+                    'detail' => $profile->employee_number ?: ($profile->teacher?->email ?? 'No reference'),
+                    'owner' => $profile->teacher?->department?->name ?: 'Current scope',
+                    'updated' => optional($profile->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($profile->status ?: 'active'),
+                ])->all(),
+                $module === 'hr' && $screen === 'leave' => LeaveApplication::query()->where('school_id', $school->getKey())->whereNotNull('employee_id')->with(['employee:id,name,email,department_id', 'employee.department:id,name'])->latest('starts_on')->limit(100)->get()->map(fn (LeaveApplication $leave): array => [
+                    'id' => $leave->id,
+                    'name' => $leave->employee?->name ?? 'Former employee',
+                    'detail' => ucfirst(str_replace('_', ' ', $leave->leave_type)),
+                    'owner' => $leave->employee?->department?->name ?: 'Current scope',
+                    'updated' => $leave->starts_on?->format('d M Y') ?: '—',
+                    'status' => ucfirst($leave->status),
                 ])->all(),
                 $module === 'settings' && $screen === 'users' => $school->users()->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->orderBy('name')->limit(200)->get()->map(fn (User $user): array => [
                     'id' => $user->id,

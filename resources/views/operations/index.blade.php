@@ -12,7 +12,11 @@
         <a class="skip-link" href="#main-content">Skip to main content</a>
         @include('school-admin.partials.icons')
         <div class="app-shell">
-            @include('school-admin.partials.sidebar')
+            @if(auth()->user()?->role === 'hr')
+                @include('operations.partials.hr-sidebar')
+            @else
+                @include('school-admin.partials.sidebar')
+            @endif
             <div class="overlay" id="schoolAdminOverlay"></div>
             <div class="main-panel">
                 @include('school-admin.partials.header')

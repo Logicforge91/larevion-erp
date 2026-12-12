@@ -1,4 +1,4 @@
-<main class="content school-admin-content admission-content figma-listing-page" id="main-content" tabindex="-1">
+<main class="content school-admin-content admission-content figma-listing-page figma-desktop-screen" id="main-content" tabindex="-1">
     <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><strong>Admissions</strong></div>
     <section class="page-heading admission-page-heading">
         <div><h1>Admissions</h1><p>Manage admissions within your authorized workspace.</p></div>
@@ -35,3 +35,8 @@
     </section>
     <aside class="figma-scope-notice">Access is scoped to your assigned school, campus and permissions.</aside>
 </main>
+<section class="figma-mobile-screen" aria-label="Admissions queue">
+    <header><a href="{{ route('school-admin.dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
+    <div class="figma-mobile-content"><p class="figma-mobile-crumb">school admin / Mobile</p><h1>Admissions queue</h1><p class="figma-mobile-subtitle">Authorized sample workspace</p><label class="figma-mobile-search"><span class="sr-only">Search records</span><input type="search" placeholder="Search records" data-mobile-record-search></label><div class="figma-mobile-records">@foreach(array_slice($applications, 0, 3) as $application)<article data-mobile-record data-search="{{ strtolower($application['number'].' '.$application['name'].' '.$application['class']) }}"><strong>{{ $application['number'] }} · {{ $application['class'] }}</strong><span>View authorized details</span><a href="{{ route('school-admin.admissions.details', ['application' => $application['number']]) }}">View</a></article>@endforeach</div><a class="figma-mobile-primary" href="{{ count($applications) ? route('school-admin.admissions.details', ['application' => $applications[0]['number']]) : route('school-admin.admissions.index') }}">Review application</a><a class="figma-mobile-reference" href="#main-content">Desktop reference</a></div>
+    <nav><a class="is-active" href="{{ route('school-admin.dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
+</section>

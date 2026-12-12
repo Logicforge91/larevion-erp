@@ -179,7 +179,7 @@ class SchoolAdminNavigation
             ], route('school-admin.finance.index')),
             $group('HR & Payroll', 'hr', 'users', 'hr.view', 'hr', [
                 $operationsItem('Employees', 'hr', 'employee-list'), $operationsItem('Create employee', 'hr', 'create-employee'), $operationsItem('Employee profile', 'hr', 'employee-profile'),
-                $operationsItem('Departments', 'hr', 'departments'), $operationsItem('Designations', 'hr', 'designations'), $operationsItem('Leave', 'hr', 'leave'), $operationsItem('Recruitment', 'hr', 'recruitment'), $operationsItem('Offboarding', 'hr', 'offboarding'),
+                $operationsItem('Departments', 'hr', 'departments'), $operationsItem('Designations', 'hr', 'designations'), $operationsItem('Onboarding', 'hr', 'onboarding'), $operationsItem('Leave', 'hr', 'leave'), $operationsItem('Recruitment', 'hr', 'recruitment'), $operationsItem('Offboarding', 'hr', 'offboarding'),
                 $operationsItem('Salary structure', 'payroll', 'salary-structure', 'payroll.view'), $operationsItem('Payroll run', 'payroll', 'payroll-run', 'payroll.view'), $operationsItem('Deductions', 'payroll', 'deductions', 'payroll.view'), $operationsItem('Approvals', 'payroll', 'approvals', 'payroll.view'), $operationsItem('Payslip', 'payroll', 'payslip', 'payroll.view'), $operationsItem('Payment history', 'payroll', 'payment-history', 'payroll.view'),
             ], route('school-admin.operations.index', ['module' => 'hr'])),
             $group('Library', 'library', 'book', 'library.view', 'library', [

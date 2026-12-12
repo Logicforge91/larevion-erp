@@ -9167,6 +9167,84 @@ textarea:focus {
 .rd-dashboard--school_admin .rd-hero { border-top: 5px solid var(--ui-primary, #0b7a66); background: linear-gradient(120deg, #def3ec, #fff 55%); }
 .school-admin-mobile-dashboard,
 .school-admin-figma-dashboard { display: none; }
+.figma-mobile-screen { display: none; }
+.hr-figma-dashboard { color: #172b44; }
+.portal-app--hr.portal-app--screen-dashboard { --portal-sidebar-width: 248px; background: #f5f7fb; }
+.portal-app--hr.portal-app--screen-dashboard .hr-figma-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; width: 248px; padding: 17px 11px; border-right: 1px solid #dfe6ef; background: #fff; }
+.hr-figma-sidebar__close { display: none; }
+.portal-app--hr.portal-app--screen-dashboard .portal-header { min-height: 68px; background: #fff; border-bottom: 1px solid #dfe6ef; }
+.portal-app--hr.portal-app--screen-dashboard .portal-content { padding: 24px 32px; }
+.portal-app--principal.portal-app--screen-dashboard { --portal-sidebar-width: 248px; background: #f5f7fb; }
+.portal-app--principal.portal-app--screen-dashboard .principal-figma-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; width: 248px; padding: 17px 11px; border-right: 1px solid #dfe6ef; background: #fff; }
+.portal-app--principal.portal-app--screen-dashboard .portal-content { padding: 24px 32px; }
+@media (max-width: 720px) { .portal-app--principal.portal-app--screen-dashboard .principal-figma-sidebar { transform: translateX(-100%); transition: transform .2s ease; overflow-y: auto; } .portal-app--principal.portal-app--screen-dashboard .principal-figma-sidebar.is-open { transform: translateX(0); } }
+.hr-legacy-dashboard { display: none; }
+.hr-figma-dashboard__breadcrumb { margin-bottom: 16px; color: #5e7188; font-size: 12px; }
+.hr-figma-dashboard__heading { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; }
+.hr-figma-dashboard__heading h1 { margin: 0; font-size: 30px; }
+.hr-figma-dashboard__heading p, .hr-figma-dashboard__panel p { margin: 4px 0 0; color: #5e7188; font-size: 14px; }
+.hr-figma-dashboard__heading a { padding: 13px 36px; border-radius: 8px; background: #e8effb; color: #2455a4; font-weight: 700; text-decoration: none; }
+.hr-figma-dashboard__metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 22px; }
+.hr-figma-dashboard__metrics article, .hr-figma-dashboard__panel { padding: 16px; border: 1px solid #dfe6ef; border-radius: 12px; background: #fff; }
+.hr-figma-dashboard__metrics article { display: grid; gap: 7px; min-height: 116px; }
+.hr-figma-dashboard__metrics span { color: #5e7188; font-size: 14px; }
+.hr-figma-dashboard__metrics strong { font-size: 30px; }
+.hr-figma-dashboard__metrics small { color: #147d4f; }
+.hr-figma-dashboard__grid { display: grid; grid-template-columns: 1.85fr 1fr; gap: 16px; margin-bottom: 22px; }
+.hr-figma-dashboard__panel h2 { margin: 0; font-size: 19px; }
+.hr-figma-dashboard__chart { display: flex; align-items: end; justify-content: space-around; height: 235px; }
+.hr-figma-dashboard__chart div { display: grid; justify-items: center; gap: 10px; color: #5e7188; }
+.hr-figma-dashboard__chart div span { width: 32px; border-radius: 4px; background: #e8effb; }
+.hr-figma-dashboard__chart div:nth-child(11) span { background: #2455a4; }
+.hr-figma-dashboard__task, .hr-figma-dashboard__activity > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; }
+.hr-figma-dashboard__task span { display: grid; gap: 4px; }
+.hr-figma-dashboard__task small, .hr-figma-dashboard__activity span { color: #5e7188; font-size: 12px; }
+.hr-figma-dashboard__task b, .hr-figma-dashboard__activity b { padding: 8px 24px; border-radius: 8px; background: #fff3d6; color: #9a6700; font-size: 13px; }
+.hr-figma-dashboard__activity b { background: #e8f5ee; color: #147d4f; }
+@media (max-width: 720px) { .hr-figma-dashboard__metrics { grid-template-columns: repeat(2, 1fr); } .hr-figma-dashboard__grid { grid-template-columns: 1fr; } .hr-figma-dashboard__chart div span { width: 14px; } .portal-app--hr.portal-app--screen-dashboard .hr-figma-sidebar { transform: translateX(-100%); transition: transform .2s ease; overflow-y: auto; } .portal-app--hr.portal-app--screen-dashboard .hr-figma-sidebar.is-open { transform: translateX(0); } .hr-figma-sidebar__close { display: block; position: absolute; top: 15px; right: 12px; border: 0; background: transparent; color: #172b44; font-size: 24px; } }
+
+@media (min-width: 721px) {
+    .school-admin-portal .hr-figma-sidebar { width: 248px; padding: 17px 11px; border-right: 1px solid #dfe6ef; background: #fff; }
+    .hr-figma-brand { display: flex; align-items: center; gap: 11px; }
+    .hr-figma-brand span { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 8px; background: #2455a4; color: #fff; font-size: 20px; font-weight: 700; }
+    .hr-figma-brand strong { color: #172b44; font-size: 22px; }
+    .hr-figma-sidebar > p { margin: 20px 8px 42px; color: #5e7188; font-size: 14px; font-weight: 700; }
+    .hr-figma-sidebar > small { display: block; margin: 0 3px 8px; color: #5e7188; font-size: 11px; font-weight: 700; }
+    .hr-figma-sidebar nav { display: grid; gap: 4px; }
+    .hr-figma-sidebar nav a { display: flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 7px; color: #5e7188; font-size: 13px; text-decoration: none; }
+    .hr-figma-sidebar nav a.active { background: #e8effb; color: #2455a4; font-weight: 700; }
+}
+
+@media (max-width: 600px) {
+    .school-admin-portal:has(.figma-mobile-screen) { background: #f5f7fb; }
+    .school-admin-portal:has(.figma-mobile-screen) :is(.sidebar, .topbar, .overlay, .figma-desktop-screen) { display: none !important; }
+    .school-admin-portal:has(.figma-mobile-screen) :is(.app-shell, .main-panel) { display: block; min-width: 0; width: 100%; }
+    .figma-mobile-screen { display: block; min-height: 844px; padding-bottom: 74px; background: #f5f7fb; color: #172b44; font-family: Inter, sans-serif; }
+    .figma-mobile-screen > header { display: flex; align-items: center; justify-content: space-between; height: 66px; padding: 0 20px; border-bottom: 1px solid #dfe6ef; background: #fff; }
+    .figma-mobile-screen > header a { color: #172b44; font-size: 21px; font-weight: 700; text-decoration: none; }
+    .figma-mobile-screen > header button { padding: 0; border: 0; background: none; color: #2455a4; font-size: 13px; font-weight: 700; }
+    .figma-mobile-content { padding: 18px 20px 0; }
+    .figma-mobile-crumb { margin: 0 0 5px; color: #5e7188; font-size: 12px; }
+    .figma-mobile-content h1 { margin: 0; color: #172b44; font-size: 25px; line-height: 1.4; }
+    .figma-mobile-subtitle { margin: 3px 0 20px; color: #5e7188; font-size: 13px; }
+    .figma-mobile-search { display: block; height: 46px; margin-bottom: 17px; }
+    .figma-mobile-search input { width: 100%; height: 46px; padding: 0 13px; border: 1px solid #dfe6ef; border-radius: 8px; background: #fff; color: #172b44; font: inherit; font-size: 14px; outline: none; }
+    .figma-mobile-search input:focus { border-color: #2455a4; box-shadow: 0 0 0 2px rgb(36 85 164 / 12%); }
+    .figma-mobile-records { display: grid; gap: 12px; }
+    .figma-mobile-records article { position: relative; display: grid; align-content: center; height: 78px; padding: 0 64px 0 13px; border: 1px solid #dfe6ef; border-radius: 10px; background: #fff; }
+    .figma-mobile-records strong { overflow: hidden; color: #172b44; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+    .figma-mobile-records span { margin-top: 12px; color: #5e7188; font-size: 12px; }
+    .figma-mobile-records a { position: absolute; top: 14px; right: 13px; color: #2455a4; font-size: 13px; font-weight: 700; text-decoration: none; }
+    .figma-mobile-primary { display: flex; align-items: center; justify-content: center; width: 100%; height: 42px; margin-top: 167px; border: 0; border-radius: 8px; background: #2455a4; color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; }
+    .figma-mobile-reference { display: inline-block; margin-top: 14px; color: #2455a4; font-size: 12px; font-weight: 700; text-decoration: none; }
+    .figma-mobile-details { display: grid; height: 370px; padding: 0 13px; border: 1px solid #dfe6ef; border-radius: 10px; background: #fff; }
+    .figma-mobile-details strong { display: flex; align-items: center; border-bottom: 1px solid #dfe6ef; color: #172b44; font-size: 15px; }
+    .figma-mobile-details strong:last-child { border-bottom: 0; }
+    .figma-mobile-details + .figma-mobile-primary { margin-top: 115px; }
+    .figma-mobile-screen > nav { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; height: 74px; border-top: 1px solid #dfe6ef; background: #fff; text-align: center; }
+    .figma-mobile-screen > nav :is(a, span) { color: #5e7188; font-size: 13px; text-decoration: none; }
+    .figma-mobile-screen > nav .is-active { color: #2455a4; font-weight: 700; }
+}
 
 @media (min-width: 721px) {
     .school-admin-portal {

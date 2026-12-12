@@ -1,4 +1,10 @@
 <script>
+    document.querySelectorAll('[data-mobile-record-search]').forEach((input) => input.addEventListener('input', () => {
+        const query = input.value.trim().toLowerCase();
+        input.closest('.figma-mobile-content')?.querySelectorAll('[data-mobile-record]').forEach((record) => {
+            record.hidden = Boolean(query) && !record.dataset.search.includes(query);
+        });
+    }));
     (() => {
         const body = document.body;
         const sidebar = document.querySelector('#schoolAdminSidebar');
