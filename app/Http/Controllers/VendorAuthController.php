@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\Vendor;
+use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,14 +17,12 @@ class VendorAuthController extends Controller
 {
     public function registerForm(): View
     {
-        $modules = config('portals.modules', []);
+        $modules = WorkspaceRegistry::all();
 
         return view('auth.index', [
             'mode' => 'register',
             'modules' => $modules,
-            'registrationModules' => collect($modules)
-                ->only(array_merge(config('portals.invitation_roles', []), ['vendor']))
-                ->all(),
+            'registrationModules' => WorkspaceRegistry::publicRegistrationWorkspaces(),
             'module' => 'vendor',
             'selectedModule' => $modules['vendor'] ?? null,
         ]);

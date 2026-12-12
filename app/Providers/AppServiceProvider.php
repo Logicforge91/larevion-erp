@@ -20,6 +20,7 @@ use App\Policies\StudentPolicy;
 use App\Policies\TenantPolicy;
 use App\Support\TenantContext;
 use App\Support\TenantUserProvider;
+use App\View\Composers\SchoolAdminShellComposer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
@@ -118,11 +119,15 @@ class AppServiceProvider extends ServiceProvider
         });
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(Student::class, StudentPolicy::class);
+        View::composer(['school-admin.partials.header', 'school-admin.partials.sidebar'], SchoolAdminShellComposer::class);
         View::composer(['school-admin.partials.header', 'portal.partials.header'], function ($view): void {
             $user = auth()->user();
-            $memberships = $user
-                ? $user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->whereHas('tenant', fn ($query) => $query->where('status', 'active'))->with('tenant:id,name,slug,status')->get()
-                : collect();
+            $memberships = $user?->tenantMemberships()
+                ->withoutGlobalScope(TenantScope::class)
+                ->where('status', 'active')
+                ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
+                ->with('tenant:id,name,slug,status')
+                ->get() ?? collect();
             $view->with('tenantMemberships', $memberships);
             $view->with('selectedTenantId', session('tenant_id') ?? app(TenantContext::class)->id() ?? $user?->school?->tenant_id);
         });

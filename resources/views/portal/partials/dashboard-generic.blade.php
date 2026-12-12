@@ -1,4 +1,4 @@
-<main class="portal-content" id="portal-main-content" tabindex="-1">
+<main class="portal-content rd-dashboard" id="portal-main-content" tabindex="-1">
     <div class="portal-breadcrumb"><span>{{ $portal['portalLabel'] }}</span><i>/</i><strong>Home</strong></div>
     <section class="portal-welcome-row"><div><span class="portal-eyebrow">{{ $portal['eyebrow'] }}</span><h1>{{ $portal['greeting'] }}, {{ $portal['name'] }}</h1><p>{{ $portal['welcomeCopy'] }}</p></div><button class="portal-primary-button" type="button" data-portal-toast="Workspace action opened"><svg class="icon icon-sm"><use href="#icon-plus"/></svg>Quick action</button></section>
     <section class="portal-teacher-identity"><span class="portal-teacher-identity__avatar">{{ $portal['initials'] }}</span><span><small>Current workspace</small><strong>{{ $portal['child']['class'] }}</strong></span><span class="portal-identity-status"><i></i>Authorized access</span></section>

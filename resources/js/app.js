@@ -1,3 +1,9 @@
+import '../css/bootstrap-workspace.css';
+import '../css/workspace-feedback.css';
+import './components/workspace-theme';
+import { showToast, toastResponse } from './workspace-toasts';
+import { readApiResponse } from './api-errors';
+
 const createFeedbackLayer = () => {
     const layer = document.createElement('div');
     layer.className = 'ui-feedback-layer';
@@ -34,7 +40,6 @@ const createFeedbackLayer = () => {
                 </form>
             </section>
         </div>
-        <div class="ui-toast-region" data-toast-region aria-live="polite" aria-atomic="true"></div>
     `;
     document.body.append(layer);
 
@@ -161,30 +166,25 @@ const createFeedbackLayer = () => {
             document.body.classList.add('modal-open');
             formFields.querySelector('input, textarea')?.focus();
         }),
-        toast: (message, type = 'error') => {
-            const toast = document.createElement('div');
-            toast.className = `ui-toast ui-toast--${type}`;
-            toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
-            const mark = document.createElement('span');
-            const copy = document.createElement('span');
-            const dismiss = document.createElement('button');
-            mark.className = 'ui-toast__mark';
-            mark.setAttribute('aria-hidden', 'true');
-            copy.textContent = message;
-            dismiss.type = 'button';
-            dismiss.setAttribute('aria-label', 'Dismiss notification');
-            dismiss.textContent = '×';
-            toast.append(mark, copy, dismiss);
-            layer.querySelector('[data-toast-region]').append(toast);
-            const remove = () => toast.remove();
-            dismiss.addEventListener('click', remove);
-            window.setTimeout(remove, 5000);
-        },
+        toast: showToast,
+        toastResponse,
+        readApiResponse,
     };
 };
 
 const feedback = createFeedbackLayer();
 window.LarevionUI = feedback;
+
+const displayedFlashes = new Set();
+document.querySelectorAll('[data-flash-toast]').forEach((notice) => {
+    const message = notice.dataset.flashMessage || notice.textContent.trim();
+    const type = notice.dataset.flashToast;
+    const key = JSON.stringify([type, message]);
+    if (message && !displayedFlashes.has(key)) {
+        displayedFlashes.add(key);
+        feedback.toast(message, type);
+    }
+});
 
 document.querySelectorAll('form[data-confirm]').forEach((form) => {
     if (form.closest('.super-admin-module-page')) {
@@ -206,9 +206,46 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
 
         if (confirmed) {
             form.dataset.confirmed = 'true';
-            form.requestSubmit();
+            form.requestSubmit(event.submitter || undefined);
         }
     });
+});
+
+const submittingForms = new Map();
+window.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || event.defaultPrevented) {
+        return;
+    }
+
+    const method = event.submitter?.getAttribute('formmethod') || form.method;
+    if (method.toLowerCase() !== 'post') {
+        return;
+    }
+    if (submittingForms.has(form)) {
+        event.preventDefault();
+        return;
+    }
+
+    const buttons = Array.from(form.elements).filter((element) =>
+        /^(submit|image)$/.test(element.type) && !element.disabled
+    );
+    submittingForms.set(form, buttons);
+    form.setAttribute('aria-busy', 'true');
+    // Disable after native form data is collected, including the submitter's name and value.
+    window.setTimeout(() => {
+        if (submittingForms.has(form)) {
+            buttons.forEach((button) => { button.disabled = true; });
+        }
+    }, 0);
+});
+
+window.addEventListener('pageshow', () => {
+    submittingForms.forEach((buttons, form) => {
+        buttons.forEach((button) => { button.disabled = false; });
+        form.removeAttribute('aria-busy');
+    });
+    submittingForms.clear();
 });
 
 document.querySelectorAll('form[data-tenant-switch]').forEach((form) => {
@@ -230,14 +267,14 @@ document.querySelectorAll('form[data-tenant-switch]').forEach((form) => {
                 headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
                 body: JSON.stringify({ tenant_id: Number(tenantId) }),
             });
-            if (!response.ok) {
-                throw new Error('Workspace switch was denied. Check your active membership.');
+            if (await feedback.toastResponse(response, { error: 'Workspace switch was denied. Check your active membership.' })) {
+                window.location.reload();
+                return;
             }
-            window.location.reload();
         } catch (error) {
-            feedback.toast(error.message);
-            button.disabled = false;
+            feedback.toast('Could not reach the server. Try switching workspaces again.', 'error');
         }
+        button.disabled = false;
     });
 });
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\WorkspaceRegistry;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,11 +19,7 @@ class EnsureActiveAccount
     {
         $user = $request->user();
         if ($user && ! $user->is_active) {
-            $loginRoute = data_get(
-                collect(config('portals.modules', []))->first(fn (array $module): bool => ($module['role'] ?? null) === $user->role),
-                'login_route',
-                'login',
-            );
+            $loginRoute = WorkspaceRegistry::forRole($user->role)['login_route'] ?? 'login';
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

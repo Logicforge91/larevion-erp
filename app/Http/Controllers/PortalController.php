@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Models\WorkspaceRecord;
 use App\Services\AdmissionManagementService;
 use App\Services\GuardianService;
+use App\Services\RoleDashboardService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Support\AdmissionFormConfiguration;
 use App\Support\SchoolWorkspace;
@@ -46,6 +47,7 @@ class PortalController extends Controller
         private readonly SchoolWorkspace $workspace,
         private readonly AdmissionFormConfiguration $admissionFormConfiguration,
         private readonly GuardianService $guardians,
+        private readonly RoleDashboardService $roleDashboards,
     ) {}
 
     public function parent(): View
@@ -197,9 +199,15 @@ class PortalController extends Controller
         $portal = $this->portal($role, $student, $portalData);
         abort_unless($portal !== [], 404);
 
+        $dashboard = $screen === 'dashboard'
+            ? $this->roleDashboards->portalDashboard($role, $student?->school ?: $this->workspace->current(), auth()->user(), $student, $portal, $portalData)
+            : [];
+
         return view('portal.index', [
             'role' => $role,
             'screen' => $screen,
+            'currentUserName' => auth()->user()?->name ?? '',
+            'dashboard' => $dashboard,
             'portal' => $portal,
             'parentScreen' => $screen === 'dashboard' ? null : $this->parentScreensMeta()[$screen] ?? null,
             'parentScreens' => $this->parentScreensMeta(),

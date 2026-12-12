@@ -7,6 +7,7 @@ use App\Models\LeaveApplication;
 use App\Models\StudentAttendance;
 use App\Models\TimetableEntry;
 use App\Models\WorkspaceRecord;
+use App\Services\RoleDashboardService;
 use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\View\View;
@@ -16,10 +17,14 @@ class SchoolAdminController extends Controller
     public function __construct(
         private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
+        private readonly RoleDashboardService $roleDashboards,
     ) {}
 
-    public function index(): View
+    public function index(?string $workspaceRole = null): View
     {
+        $role = auth()->user()?->role ?: 'school_admin';
+        abort_unless($workspaceRole === null || $workspaceRole === $role, 403);
+
         $school = $this->workspace->current();
         $branchId = $this->workspace->selectedBranchId($school);
         $selectedAcademicYear = $this->workspace->academicYear($school);
@@ -38,25 +43,37 @@ class SchoolAdminController extends Controller
                 ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
                 ->whereHas('session', fn ($query) => $query->whereDate('session_date', today())->where('session_type', 'student')->whereIn('workflow_status', ['submitted', 'approved']))
             : null;
-        $attendanceTotal = $todayAttendance?->count() ?? 0;
-        $present = $todayAttendance?->whereIn('status', ['PRESENT', 'LATE'])->count() ?? 0;
+        $attendanceAggregate = $todayAttendance
+            ? (clone $todayAttendance)
+                ->selectRaw("COUNT(*) AS aggregate_total, COALESCE(SUM(CASE WHEN status IN ('PRESENT', 'LATE') THEN 1 ELSE 0 END), 0) AS aggregate_present")
+                ->first()
+            : null;
+        $attendanceTotal = (int) ($attendanceAggregate->aggregate_total ?? 0);
+        $present = (int) ($attendanceAggregate->aggregate_present ?? 0);
         if ($school->exists && $attendanceTotal === 0) {
-            $legacyAttendance = $school->attendanceRecords()
+            $legacyAggregate = $school->attendanceRecords()
                 ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
                 ->when($selectedAcademicYear, fn ($query) => $query->where('academic_year_id', $selectedAcademicYear->getKey()))
                 ->whereDate('attendance_date', today())
-                ->whereIn('workflow_status', ['submitted', 'approved']);
-            $attendanceTotal = $legacyAttendance->count();
-            $present = $legacyAttendance->whereIn('status', ['present', 'late'])->count();
+                ->whereIn('workflow_status', ['submitted', 'approved'])
+                ->selectRaw("COUNT(*) AS aggregate_total, COALESCE(SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END), 0) AS aggregate_present")
+                ->first();
+            $attendanceTotal = (int) ($legacyAggregate->aggregate_total ?? 0);
+            $present = (int) ($legacyAggregate->aggregate_present ?? 0);
         }
         $applications = $school->exists
             ? $school->admissionApplications()
                 ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
                 ->when($selectedAcademicYear, fn ($query) => $query->where('academic_year_id', $selectedAcademicYear->getKey()))
             : null;
-        $applicationTotal = $applications?->count() ?? 0;
-        $underReview = $applications?->whereIn('status', ['submitted', 'under_review'])->count() ?? 0;
-        $approved = $applications?->where('status', 'approved')->count() ?? 0;
+        $applicationAggregate = $applications
+            ? (clone $applications)
+                ->selectRaw("COUNT(*) AS aggregate_total, COALESCE(SUM(CASE WHEN status IN ('submitted', 'under_review') THEN 1 ELSE 0 END), 0) AS aggregate_review, COALESCE(SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END), 0) AS aggregate_approved")
+                ->first()
+            : null;
+        $applicationTotal = (int) ($applicationAggregate->aggregate_total ?? 0);
+        $underReview = (int) ($applicationAggregate->aggregate_review ?? 0);
+        $approved = (int) ($applicationAggregate->aggregate_approved ?? 0);
         $academicYear = $selectedAcademicYear?->name;
         $branches = $school->exists ? $school->branches()->where('is_active', true)->count() : 0;
         $attendanceRate = $attendanceTotal > 0 ? round(($present / $attendanceTotal) * 100, 1) : 0;
@@ -74,6 +91,7 @@ class SchoolAdminController extends Controller
                 ->when($selectedAcademicYear, fn ($query) => $query->whereHas('timetable', fn ($timetableQuery) => $timetableQuery->where('academic_year_id', $selectedAcademicYear->getKey())))
                 ->whereIn('day_of_week', collect(range(0, 6))->map(fn (int $offset): int => (($currentDay - 1 + $offset) % 7) + 1)->all())
                 ->with(['period', 'subject', 'academicClass', 'section', 'teacher'])
+                ->limit(250)
                 ->get()
                 ->filter(function (TimetableEntry $entry) use ($currentDay, $now): bool {
                     $daysAhead = ((int) $entry->day_of_week - $currentDay + 7) % 7;
@@ -111,7 +129,6 @@ class SchoolAdminController extends Controller
             $attentionItems[] = ['count' => 1, 'title' => 'Academic year is not configured', 'description' => 'Set the current year before publishing schedules and reports.', 'tone' => 'red', 'url' => route('school-admin.academics.screen', ['screen' => 'academic-year'])];
         }
 
-        $role = auth()->user()?->role ?: 'school_admin';
         $roleDashboard = $this->roleDashboard($role, $school->getKey(), [
             'students' => $studentTotal,
             'staff' => $staffTotal,
@@ -148,6 +165,16 @@ class SchoolAdminController extends Controller
             'dashboardProfile' => $roleDashboard['profile'],
             'quickActions' => $roleDashboard['quickActions'],
             'roleActivity' => $roleDashboard['activity'],
+            'currentUserName' => auth()->user()?->name ?? '',
+            'dashboardView' => view()->exists('school-admin.partials.dashboard-'.$role)
+                ? 'school-admin.partials.dashboard-'.$role
+                : 'school-admin.partials.dashboard-school-admin',
+            'roleDashboardData' => $this->roleDashboards->workspaceDashboard($role, $school, [
+                'students' => $studentTotal,
+                'staff' => $staffTotal,
+                'branches' => $branches,
+                'applications' => $applicationTotal,
+            ]),
         ]);
     }
 

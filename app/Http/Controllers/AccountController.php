@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\School;
 use App\Models\Scopes\TenantScope;
-use App\Models\TenantMembership;
 use App\Models\User;
 use App\Services\AuthenticationAuditService;
 use App\Services\AuthService;
@@ -12,6 +10,7 @@ use App\Services\LoginAction;
 use App\Services\MfaService;
 use App\Services\OtpService;
 use App\Services\PasswordResetService;
+use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,14 +26,14 @@ class AccountController extends Controller
     public function loginForm(Request $request, ?string $module = null): View
     {
         $module ??= $request->route('module');
-        $modules = config('portals.modules', []);
+        $modules = WorkspaceRegistry::all();
         $selectedModule = $module ? ($modules[$module] ?? null) : null;
         abort_unless($module === null || is_array($selectedModule), 404);
 
         return view('auth.index', [
             'mode' => 'login',
             'modules' => $modules,
-            'registrationModules' => $this->registrationModules($modules),
+            'registrationModules' => WorkspaceRegistry::publicRegistrationWorkspaces(),
             'module' => $module,
             'selectedModule' => $selectedModule,
         ]);
@@ -43,80 +42,28 @@ class AccountController extends Controller
     public function registerForm(Request $request, ?string $module = null): View
     {
         $module ??= $request->route('module');
-        $modules = config('portals.modules', []);
-        $selectedModule = $module ? ($modules[$module] ?? null) : null;
-        abort_unless($module === null || is_array($selectedModule), 404);
+        abort_unless($module === null, 403, 'Ask your administrator for an invitation to this workspace.');
+
+        $modules = WorkspaceRegistry::all();
 
         return view('auth.index', [
             'mode' => 'register',
             'modules' => $modules,
-            'registrationModules' => $this->registrationModules($modules),
+            'registrationModules' => WorkspaceRegistry::publicRegistrationWorkspaces(),
             'module' => $module,
-            'selectedModule' => $selectedModule,
+            'selectedModule' => null,
         ]);
     }
 
-    public function register(Request $request, ?string $module = null): RedirectResponse
+    public function register(): never
     {
-        $module ??= $request->route('module');
-        $registrationModules = collect(config('portals.modules', []))
-            ->only(config('portals.invitation_roles', []))
-            ->all();
-        $allowedModules = $module ? [$module] : array_keys($registrationModules);
-        $selectedModuleKey = $module ?? $request->input('module');
-        $moduleDefinition = is_string($selectedModuleKey) ? config('portals.modules.'.$selectedModuleKey) : null;
-        $selectedRole = is_array($moduleDefinition) ? ($moduleDefinition['role'] ?? null) : null;
-        $schoolScopedRoles = ['school_admin', 'school_owner', 'principal', 'teacher', 'student', 'parent', 'accountant', 'hr', 'librarian', 'transport_manager'];
-        $data = $request->validate([
-            'module' => ['required', Rule::in($allowedModules)],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
-            'name' => ['required', 'string', 'max:150'],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
-            'school_slug' => [
-                Rule::requiredIf(in_array($selectedRole, $schoolScopedRoles, true)),
-                'nullable',
-                'string',
-                'max:150',
-                Rule::exists('schools', 'slug')->where(fn ($query) => $query->where('status', 'active')),
-            ],
-        ]);
-
-        $selectedModule = config('portals.modules.'.$data['module']);
-        $selectedRole = is_array($selectedModule) ? ($selectedModule['role'] ?? null) : null;
-        $school = filled($data['school_slug'] ?? null)
-            ? School::withoutGlobalScope(TenantScope::class)->where('slug', $data['school_slug'])->where('status', 'active')->firstOrFail()
-            : null;
-
-        $user = DB::transaction(function () use ($data, $selectedRole, $school): User {
-            $user = User::query()->create([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => $data['password'],
-                'school_id' => $school?->getKey(),
-                'role' => $selectedRole,
-                'is_active' => true,
-            ]);
-
-            if ($school) {
-                TenantMembership::withoutGlobalScope(TenantScope::class)->create([
-                    'tenant_id' => $school->tenant_id,
-                    'user_id' => $user->getKey(),
-                    'role' => $selectedRole,
-                    'status' => 'active',
-                ]);
-            }
-
-            return $user;
-        });
-        $user->sendEmailVerificationNotification();
-
-        return redirect()->route($selectedModule['login_route'])->with('status', 'Your account was created. Verify your email before signing in.');
+        abort(403, 'Ask your administrator for an invitation to this workspace.');
     }
 
     public function authenticate(Request $request, LoginAction $loginAction, AuthService $auth, OtpService $otp, ?string $module = null): RedirectResponse
     {
         $module ??= $request->route('module');
-        $loginModules = config('portals.modules', []);
+        $loginModules = WorkspaceRegistry::all();
         $allowedModules = $module ? [$module] : array_merge(['auto'], array_keys($loginModules));
         $credentials = $request->validate([
             'login' => ['required_without:email', 'string', 'max:255'],
@@ -126,7 +73,7 @@ class AccountController extends Controller
             'module' => [$module ? 'nullable' : 'required', Rule::in($allowedModules)],
         ]);
         $selectedModuleKey = $module ?? $credentials['module'];
-        $selectedModule = config('portals.modules.'.$selectedModuleKey);
+        $selectedModule = $loginModules[$selectedModuleKey] ?? null;
         $login = $credentials['login'] ?? $credentials['email'];
         try {
             $user = $loginAction->verifyCredentials($request, $login, $credentials['password'], $credentials['school_slug'] ?? null);
@@ -136,6 +83,13 @@ class AccountController extends Controller
 
         if ($user->school_id && blank($credentials['school_slug'] ?? null)) {
             throw ValidationException::withMessages(['school_slug' => 'Enter your school workspace slug to continue.']);
+        }
+
+        $sharedSchoolLogin = $request->routeIs('school-admin.login.store')
+            && in_array($user->role, ['school_owner', 'librarian', 'transport_manager'], true);
+        if ($sharedSchoolLogin) {
+            $selectedModuleKey = $user->role;
+            $selectedModule = $loginModules[$selectedModuleKey] ?? null;
         }
 
         if ($selectedModuleKey !== 'auto' && (! is_array($selectedModule) || $user->role !== $selectedModule['role'])) {
@@ -269,7 +223,7 @@ class AccountController extends Controller
     {
         $pendingModule = $request->session()->get('auth.pending_module');
         if (is_string($pendingModule) && $pendingModule !== 'auto') {
-            $pendingRole = data_get(config('portals.modules.'.$pendingModule), 'role');
+            $pendingRole = WorkspaceRegistry::find($pendingModule)['role'] ?? null;
             abort_unless($pendingRole && $user->role === $pendingRole, 403, 'This account does not have access to the selected workspace.');
         }
         $request->session()->forget('auth.pending_module');
@@ -321,10 +275,9 @@ class AccountController extends Controller
         }
 
         $allowedPrefixes = [];
-        foreach (config('portals.modules', []) as $module) {
-            if (($module['role'] ?? null) === $role && filled($module['path'] ?? null)) {
-                $allowedPrefixes[] = '/'.trim($module['path'], '/');
-            }
+        $workspacePath = WorkspaceRegistry::forRole($role)['path'] ?? null;
+        if (filled($workspacePath)) {
+            $allowedPrefixes[] = '/'.trim($workspacePath, '/');
         }
         if ($role !== 'student') {
             $allowedPrefixes[] = '/marketplace';
@@ -345,34 +298,11 @@ class AccountController extends Controller
 
     private function destinationForRole(string $role): string
     {
-        foreach (config('portals.modules', []) as $module) {
-            if (($module['role'] ?? null) === $role) {
-                return route($module['route'], [], false);
-            }
-        }
-
-        return route('platform.home', [], false);
+        return route(WorkspaceRegistry::forRole($role)['home_route'] ?? 'platform.home', [], false);
     }
 
     private function loginRouteForRole(?string $role): string
     {
-        foreach (config('portals.modules', []) as $module) {
-            if (($module['role'] ?? null) === $role && filled($module['login_route'] ?? null)) {
-                return (string) $module['login_route'];
-            }
-        }
-
-        return 'login';
-    }
-
-    /**
-     * @param  array<string, array<string, mixed>>  $modules
-     * @return array<string, array<string, mixed>>
-     */
-    private function registrationModules(array $modules): array
-    {
-        return collect($modules)
-            ->only(array_merge(config('portals.invitation_roles', []), ['vendor']))
-            ->all();
+        return WorkspaceRegistry::forRole($role)['login_route'] ?? 'login';
     }
 }

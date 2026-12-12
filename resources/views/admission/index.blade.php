@@ -5,12 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0F172A">
         <title>Admissions — {{ $school->name }} · {{ config('app.name', 'Larevion') }}</title>
-        <script>
-            (() => { try { const saved = localStorage.getItem('larevion-theme'); document.documentElement.dataset.theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (error) { document.documentElement.dataset.theme = 'light'; } })();
-        </script>
-        @if ($hasViteAssets)
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
-        @endif
+        @include('partials.workspace-head', ['preferSystemTheme' => true])
     </head>
     <body class="erp-2026 school-admin-portal admission-module">
         <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -25,5 +20,6 @@
         </div>
         @include('school-admin.partials.scripts')
         @include('admission.partials.scripts')
+        @include('partials.workspace-toast-flash')
     </body>
 </html>

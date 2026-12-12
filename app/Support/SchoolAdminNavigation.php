@@ -36,9 +36,13 @@ class SchoolAdminNavigation
 
     public function groups(): array
     {
+        $role = auth()->user()?->role;
+        $dashboardRoute = in_array($role, ['school_owner', 'librarian', 'transport_manager'], true)
+            ? (WorkspaceRegistry::forRole($role)['home_route'] ?? 'school-admin.dashboard')
+            : 'school-admin.dashboard';
         $item = fn (string $label, string $section, string $permission, string $module): array => [
             'label' => $label,
-            'href' => route('school-admin.dashboard', ['section' => $section]),
+            'href' => route($dashboardRoute, ['section' => $section]),
             'permission' => $permission,
             'module' => $module,
         ];
@@ -106,7 +110,7 @@ class SchoolAdminNavigation
         };
 
         return [
-            $group('Dashboard', 'dashboard', 'grid', 'dashboard.view', 'core', [$item('Overview', 'overview', 'dashboard.view', 'core'), $item('Quick actions', 'quick-actions', 'dashboard.view', 'core')]),
+            $group('Dashboard', 'dashboard', 'grid', 'dashboard.view', 'core', [$item('Overview', 'overview', 'dashboard.view', 'core'), $item('Quick actions', 'quick-actions', 'dashboard.view', 'core')], route($dashboardRoute)),
             $group('Front Office', 'front-office', 'briefcase', 'front-office.view', 'front-office', [
                 $operationsItem('Enquiries', 'front-office', 'enquiries'), $operationsItem('Visitors', 'front-office', 'visitors'),
                 $operationsItem('Complaints', 'front-office', 'complaints'), $operationsItem('Appointments', 'front-office', 'appointments'),
@@ -251,8 +255,23 @@ class SchoolAdminNavigation
 
     public function visibleGroups(array $groups): array
     {
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return [];
+        }
+
+        $requested = [];
+        foreach ($groups as $group) {
+            foreach ($group['items'] as $item) {
+                if (isset($item['permission'])) {
+                    $requested[] = $item['permission'];
+                }
+                array_push($requested, ...array_column($item['children'] ?? [], 'permission'));
+            }
+        }
+        $allowed = array_fill_keys($this->permissions->allowedNavigationPermissions($user, $requested), true);
         $enabledModules = $this->enabledModules();
-        $visible = fn (array $item): bool => $this->canView($item['permission'] ?? null)
+        $visible = fn (array $item): bool => isset($allowed[$item['permission'] ?? ''])
             && in_array($item['module'] ?? 'core', $this->modules, true)
             && ($enabledModules === null || in_array($item['module'] ?? 'core', $enabledModules, true));
 
@@ -270,16 +289,6 @@ class SchoolAdminNavigation
         }, $groups)));
     }
 
-    private function canView(?string $permission): bool
-    {
-        $user = auth()->user();
-        if (! $user instanceof User || ! $permission) {
-            return false;
-        }
-
-        return $this->permissions->allowsAnyScope($user, $permission);
-    }
-
     private function enabledModules(): ?array
     {
         if (auth()->user()?->role === 'super_admin') {
@@ -292,10 +301,12 @@ class SchoolAdminNavigation
                 return null;
             }
 
-            return array_values(array_filter($this->modules, function (string $module) use ($tenant): bool {
+            $enabledFeatures = $this->subscriptions->enabledFeatures($tenant, array_values(self::SUBSCRIPTION_FEATURES));
+
+            return array_values(array_filter($this->modules, function (string $module) use ($enabledFeatures): bool {
                 $feature = self::SUBSCRIPTION_FEATURES[$module] ?? null;
 
-                return $feature === null || $this->subscriptions->featureEnabled($tenant, $feature);
+                return $feature === null || in_array($feature, $enabledFeatures, true);
             }));
         } catch (Throwable) {
             return null;

@@ -1,12 +1,6 @@
 <script>
     (() => {
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'portal-toast';
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2400);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
         const writeStorage = (key, value) => {
             try {
                 localStorage.setItem(key, value);
@@ -23,7 +17,6 @@
         open?.addEventListener('click', () => setOpen(true));
         close?.addEventListener('click', () => setOpen(false));
         overlay?.addEventListener('click', () => setOpen(false));
-        document.querySelector('#portalTheme')?.addEventListener('click', () => { const dark = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; writeStorage('larevion-theme', dark ? 'dark' : 'light'); });
         const closeMenus = () => document.querySelectorAll('[data-header-menu].is-open').forEach((menu) => { menu.parentElement?.classList.remove('is-open'); menu.parentElement?.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); });
         document.querySelectorAll('[data-header-menu-toggle]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); const menu = document.querySelector(`#${button.getAttribute('aria-controls')}`)?.parentElement; const isOpen = menu?.classList.contains('is-open'); closeMenus(); menu?.classList.toggle('is-open', !isOpen); button.setAttribute('aria-expanded', String(!isOpen)); }));
         document.querySelectorAll('[data-language]').forEach((button) => button.addEventListener('click', () => { const url = new URL(window.location.href); url.searchParams.set('lang', button.dataset.language); window.location.assign(url.toString()); }));

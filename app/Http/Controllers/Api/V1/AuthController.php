@@ -16,6 +16,7 @@ use App\Services\PasswordResetService;
 use App\Services\PermissionService;
 use App\Services\SessionService;
 use App\Support\TenantContext;
+use App\Support\WorkspaceRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,11 +31,7 @@ class AuthController extends Controller
     public function invite(Request $request, InvitationService $invitations, PermissionService $permissions): JsonResponse
     {
         abort_unless($permissions->allows($request->user(), 'users.invite'), 403, 'Permission denied.');
-        $invitableRoles = collect(config('portals.invitation_roles', []))
-            ->map(fn (string $module): ?string => config('portals.modules.'.$module.'.role'))
-            ->filter()
-            ->values()
-            ->all();
+        $invitableRoles = WorkspaceRegistry::invitableRoles();
         $data = $request->validate(['email' => ['required', 'email'], 'role' => ['required', Rule::in($invitableRoles)]]);
         abort_if($data['role'] === 'super_admin' && $request->user()->role !== 'super_admin', 403, 'Only a platform administrator can invite a platform administrator.');
         abort_if($request->user()->role !== 'super_admin' && $data['role'] === 'school_admin', 403, 'Only a platform administrator can invite a school administrator.');

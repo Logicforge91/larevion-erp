@@ -1,33 +1,14 @@
-@php
-    $headerUser = auth()->user();
-    $selectedBranchId = request()->integer('branch_id');
-    $selectedAcademicYearId = request()->integer('academic_year_id');
-    $currentHeaderYear = collect($headerAcademicYears ?? [])->firstWhere('is_current', true);
-    $selectedHeaderBranch = $selectedBranchId ? collect($headerBranches ?? [])->firstWhere('id', $selectedBranchId) : null;
-    $selectedHeaderYear = $selectedAcademicYearId ? collect($headerAcademicYears ?? [])->firstWhere('id', $selectedAcademicYearId) : null;
-    $headerAcademicYear = $selectedHeaderYear['name'] ?? ($academicYear ?? ($currentHeaderYear['name'] ?? 'No academic year configured'));
-    $headerBranch = $branchName ?? ($selectedHeaderBranch['name'] ?? 'All branches');
-    $headerName = $headerUser?->name ?: 'Signed out';
-    $headerRole = $headerUser?->role ? ucfirst(str_replace('_', ' ', $headerUser->role)) : 'School admin';
-    $headerInitials = collect(explode(' ', $headerName))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
-    $schoolInitials = collect(explode(' ', $school->name))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
-    $headerAttentionItems = $attentionItems ?? [];
-    $hasCommunicationAccess = collect($sidebarGroups ?? [])->contains(fn (array $group): bool => collect($group['items'] ?? [])->contains(fn (array $item): bool => ($item['key'] ?? null) === 'communication'));
-    $notificationCentreUrl = $hasCommunicationAccess ? route('school-admin.operations.screen', ['module' => 'communication', 'screen' => 'delivery-history']) : route('school-admin.dashboard');
-    $contextUrl = fn (array $context): string => request()->fullUrlWithQuery($context);
-    $schoolLogo = $school->logo_path ? (str_starts_with($school->logo_path, 'http') ? $school->logo_path : asset('storage/'.$school->logo_path)) : null;
-@endphp
 <header class="topbar" data-header-shell>
     <button class="mobile-menu" id="schoolAdminOpen" type="button" aria-controls="schoolAdminSidebar" aria-expanded="false" aria-label="Open navigation"><svg class="icon"><use href="#icon-menu"/></svg></button>
     <div class="topbar-context">
         <x-tenant-switcher :tenant-memberships="$tenantMemberships" :selected-tenant-id="$selectedTenantId" />
-        <div class="header-school-logo" id="headerSchoolLogo" style="--school-brand: #bfdbfe; --school-brand-ink: #1e3a8a;">@if($schoolLogo)<img src="{{ $schoolLogo }}" alt="{{ $school->name }} logo">@else{{ $schoolInitials }}@endif</div>
+        <div class="header-school-logo" id="headerSchoolLogo">@if($schoolLogo)<img src="{{ $schoolLogo }}" alt="{{ $school->name }} logo">@else{{ $schoolInitials }}@endif</div>
         <div class="header-menu">
             <button class="header-switcher header-switcher--school" type="button" data-header-menu-toggle aria-expanded="false" aria-controls="header-schools-menu"><span class="header-switcher-copy"><small>School</small><strong>{{ $school->name }}</strong></span><svg class="icon icon-sm"><use href="#icon-chevron"/></svg></button>
             <div class="header-menu-panel" id="header-schools-menu" data-header-menu role="menu">
                 <div class="header-menu-heading"><strong>School workspace</strong><span>{{ count($headerSchools ?? []) }}</span></div>
                 @forelse ($headerSchools ?? [] as $headerSchool)
-                    <a href="{{ $contextUrl(['school_id' => $headerSchool['id'], 'branch_id' => null, 'academic_year_id' => null]) }}" role="menuitem"><span class="workspace-logo">{{ collect(explode(' ', $headerSchool['name']))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') }}</span><span><strong>{{ $headerSchool['name'] }}</strong><small>{{ $headerSchool['id'] === $school->id ? 'Current workspace' : 'Open workspace' }}</small></span></a>
+                    <a href="{{ $contextUrl(['school_id' => $headerSchool['id'], 'branch_id' => null, 'academic_year_id' => null]) }}" role="menuitem"><span class="workspace-logo">{{ $headerSchool['initials'] }}</span><span><strong>{{ $headerSchool['name'] }}</strong><small>{{ $headerSchool['id'] === $school->id ? 'Current workspace' : 'Open workspace' }}</small></span></a>
                 @empty
                     <span class="header-menu-empty">No school workspaces available.</span>
                 @endforelse
@@ -71,7 +52,7 @@
             <button class="language-selector" type="button" aria-label="Select language" data-header-menu-toggle aria-expanded="false" aria-controls="header-language-menu"><span>{{ strtoupper(app()->getLocale()) }}</span><svg class="icon icon-sm"><use href="#icon-chevron"/></svg></button>
             <div class="header-menu-panel header-menu-panel--language" id="header-language-menu" data-header-menu role="menu"><button type="button" role="menuitem" data-language="en">English <span>✓</span></button><button type="button" role="menuitem" data-language="si">සිංහල</button><button type="button" role="menuitem" data-language="ta">தமிழ்</button></div>
         </div>
-        <button class="theme-toggle" id="schoolAdminTheme" type="button" aria-label="Toggle dark mode"><svg class="icon theme-icon-sun"><use href="#icon-sun"/></svg><svg class="icon theme-icon-moon"><use href="#icon-moon"/></svg></button>
+        <button class="theme-toggle" data-theme-toggle type="button" aria-label="Toggle dark mode"><svg class="icon theme-icon-sun"><use href="#icon-sun"/></svg><svg class="icon theme-icon-moon"><use href="#icon-moon"/></svg></button>
         <div class="header-menu header-menu--user">
             <button class="top-user" type="button" data-header-menu-toggle aria-expanded="false" aria-controls="header-user-menu"><div class="avatar">{{ $headerInitials }}</div><div class="top-user-copy"><strong>{{ $headerName }}</strong><span>{{ $headerRole }}</span></div><svg class="icon icon-sm"><use href="#icon-chevron"/></svg></button>
             <div class="header-menu-panel header-menu-panel--user" id="header-user-menu" data-header-menu role="menu"><div class="header-profile-summary"><div class="avatar">{{ $headerInitials }}</div><div><strong>{{ $headerName }}</strong><small>{{ $headerRole }}</small></div></div><a href="{{ route('school-admin.operations.screen', ['module' => 'settings', 'screen' => 'profile']) }}" role="menuitem"><svg class="icon icon-sm"><use href="#icon-settings"/></svg>Profile settings</a><form method="POST" action="{{ route('account.logout') }}">@csrf<button class="header-logout" type="submit" data-logout><span>Sign out</span><svg class="icon icon-sm"><use href="#icon-arrow"/></svg></button></form></div>

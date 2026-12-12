@@ -48,15 +48,29 @@ class VendorNavigation
             return [];
         }
 
-        return array_values(array_filter(array_map(function (array $group) use ($user): ?array {
-            $permission = $this->permissionFor($group['permission']);
-            if (! $this->permissions->allows($user, $permission)) {
-                return null;
-            }
-            $items = array_values(array_filter($group['items'], fn (array $item): bool => $this->permissions->allows($user, $this->permissionFor($item['permission']))));
+        $decisions = [];
+        $canView = function (array $item) use ($user, &$decisions): bool {
+            $permission = $this->permissionFor($item['permission']);
 
-            return $items ? ['label' => $group['label'], 'items' => $items] : null;
-        }, $this->groups())));
+            return $decisions[$permission] ??= $this->permissions->allows($user, $permission);
+        };
+        $sections = [];
+
+        foreach ($this->groups() as $section) {
+            $items = [];
+            foreach (array_filter($section['items'], $canView) as $item) {
+                $children = array_values(array_filter($item['children'], $canView));
+                if ($children !== []) {
+                    $items[] = [...$item, 'href' => $children[0]['href'], 'children' => $children];
+                }
+            }
+
+            if ($items !== []) {
+                $sections[] = ['label' => $section['label'], 'items' => $items];
+            }
+        }
+
+        return $sections;
     }
 
     private function permissionFor(string $permission): string

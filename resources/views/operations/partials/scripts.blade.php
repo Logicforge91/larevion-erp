@@ -1,13 +1,6 @@
 <script>
     (() => {
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'operations-toast';
-            node.setAttribute('role', 'status');
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2600);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
 
         document.querySelectorAll('[data-operations-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.operationsToast)));
         document.querySelector('[data-operations-print]')?.addEventListener('click', () => window.print());
@@ -24,7 +17,9 @@
                 form.querySelector('input, select, textarea')?.focus();
                 return;
             }
-            toast(`${button.dataset.operationsAction} is not available on this read-only list.`);
+            const list = document.querySelector('[data-operations-list]');
+            list?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            (document.querySelector('[data-operations-search]') || list)?.focus?.();
         }));
 
         document.querySelectorAll('[data-operations-draft]').forEach((button) => button.addEventListener('click', () => {
@@ -172,7 +167,7 @@
                 }
                 const result = await response.json().catch(() => ({}));
                 throw new Error(Object.values(result.errors ?? {}).flat().join(' ') || result.message || 'Import failed.');
-            }).catch((error) => toast(error.message)).finally(() => { event.target.value = ''; });
+            }).catch((error) => toast(error.message, 'error')).finally(() => { event.target.value = ''; });
         });
         list?.querySelector('[data-operations-export]')?.addEventListener('click', () => {
             if (!filteredRows.length) { toast('There are no records to export.'); return; }
@@ -191,26 +186,42 @@
             list.querySelectorAll('[data-operations-column]').forEach((cell) => cell.classList.toggle('is-column-hidden', hidden));
             button.setAttribute('aria-expanded', String(!hidden));
         });
-        document.querySelectorAll('[data-operations-view], [data-operations-more]').forEach((button) => button.addEventListener('click', () => {
-            const row = button.closest('[data-operations-row]');
-            const values = [...(row?.querySelectorAll('td[data-operations-column]') || [])].map((cell) => cell.textContent.trim()).filter(Boolean);
-            toast(values.join(' · ') || 'No record details available.');
-        }));
-        renderPage();
-
-        document.querySelectorAll('[data-operations-workflow]').forEach((button) => button.addEventListener('click', () => {
-            const steps = [...document.querySelectorAll('[data-operations-stepper] .operations-step')];
-            const current = steps.findIndex((step) => step.classList.contains('is-current'));
-            if (current >= 0 && current < steps.length - 1) {
-                steps[current].classList.remove('is-current');
-                steps[current].classList.add('is-complete');
-                steps[current + 1].classList.add('is-current');
-                button.innerHTML = current + 2 === steps.length ? 'Complete workflow' : 'Continue to review <svg class="icon icon-sm"><use href="#icon-arrow"/></svg>';
-                toast(`${steps[current + 1].querySelector('strong').textContent} step opened`);
+        const recordDialog = document.getElementById('operations-record-dialog');
+        const openRecord = (row) => {
+            if (!row) return;
+            let record = {};
+            try { record = JSON.parse(row.dataset.recordDetail || '{}'); } catch { record = {}; }
+            const headers = [...(row.closest('table')?.querySelectorAll('thead th[data-operations-column]') || [])]
+                .map((cell) => ({ key: cell.dataset.operationsColumn, label: cell.textContent.trim() }))
+                .filter((column) => column.key in record);
+            const extraKeys = Object.keys(record).filter((key) => !headers.some((column) => column.key === key) && !['id', 'raw_status', 'can_disable', 'role_ids', 'role_slug'].includes(key));
+            const rows = [
+                ...headers.map((column) => ({ label: column.label, value: String(record[column.key] ?? '—') })),
+                ...extraKeys.map((key) => ({ label: key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()), value: String(record[key] ?? '—') })),
+            ].filter((entry) => entry.value && entry.value !== '—' || entry.label === 'Status');
+            if (recordDialog) {
+                recordDialog.querySelector('[data-record-title]').textContent = record.name || 'Record details';
+                recordDialog.querySelector('[data-record-eyebrow]').textContent = record.status || 'Record';
+                recordDialog.querySelector('[data-record-rows]').replaceChildren(...rows.map((entry) => {
+                    const wrap = document.createElement('div');
+                    const dt = document.createElement('dt');
+                    const dd = document.createElement('dd');
+                    dt.textContent = entry.label;
+                    dd.textContent = entry.value;
+                    wrap.append(dt, dd);
+                    return wrap;
+                }));
+                if (typeof recordDialog.showModal === 'function' && !recordDialog.open) recordDialog.showModal();
+                recordDialog.querySelector('[data-record-close]')?.focus();
             } else {
-                toast('Workflow completed.');
+                toast(rows.map((entry) => `${entry.label}: ${entry.value}`).join(' · ') || 'No record details available.');
             }
-        }));
+        };
+        document.querySelectorAll('[data-operations-view]').forEach((button) => button.addEventListener('click', () => openRecord(button.closest('[data-operations-row]'))));
+        document.querySelectorAll('[data-operations-more]').forEach((button) => button.addEventListener('click', () => openRecord(button.closest('[data-operations-row]'))));
+        recordDialog?.querySelectorAll('[data-record-close]').forEach((button) => button.addEventListener('click', () => recordDialog.open && recordDialog.close()));
+        recordDialog?.addEventListener('click', (event) => { if (event.target === recordDialog) recordDialog.close(); });
+        renderPage();
 
         let dirty = false;
         document.querySelectorAll('[data-unsaved-form] input, [data-unsaved-form] select, [data-unsaved-form] textarea').forEach((field) => field.addEventListener('input', () => { dirty = true; }));
@@ -232,13 +243,7 @@
         const settingsRoot = document.querySelector('[data-settings-center]');
         if (!reportRoot && !settingsRoot) return;
 
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'operations-toast';
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2600);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
 
         const setBusy = (button, busy, label) => {
             if (!button) return;
@@ -264,13 +269,18 @@
             document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && modal && !modal.hidden) closePreview(); });
 
             reportRoot.querySelectorAll('[data-report-export]').forEach((button) => button.addEventListener('click', () => {
-                const format = button.dataset.reportExport;
-                const lines = [...reportRoot.querySelectorAll('table tbody tr')].filter((row) => !row.hidden).map((row) => [...row.cells].map((cell) => `"${cell.textContent.trim().replaceAll('"', '""')}"`).join(','));
+                const format = (button.dataset.reportExport || 'CSV').toUpperCase();
+                if (format === 'PDF') {
+                    openPreview();
+                    window.setTimeout(() => window.print(), 150);
+                    return;
+                }
+                const lines = [...reportRoot.querySelectorAll('table tbody tr')].filter((row) => !row.hidden && row.cells.length > 1).map((row) => [...row.cells].map((cell) => `"${cell.textContent.trim().replaceAll('"', '""')}"`).join(','));
                 if (!lines.length) { toast('There are no report rows to export.'); return; }
                 const headers = [...reportRoot.querySelectorAll('table thead th')].map((cell) => `"${cell.textContent.trim().replaceAll('"', '""')}"`).join(',');
                 const link = document.createElement('a');
                 link.href = URL.createObjectURL(new Blob([[headers, ...lines].join('\n')], { type: 'text/csv' }));
-                link.download = `school-report-${format.toLowerCase()}.csv`;
+                link.download = 'school-report.csv';
                 link.click();
                 URL.revokeObjectURL(link.href);
             }));
@@ -289,7 +299,21 @@
                 event.preventDefault();
                 if (!filterForm.reportValidity()) return;
                 updateFilterCount();
-                toast('Report preview refreshed with current filters');
+                const from = reportRoot.querySelector('[data-report-filter="date_from"]')?.value;
+                const to = reportRoot.querySelector('[data-report-filter="date_to"]')?.value;
+                const fromTime = from ? new Date(`${from}T00:00:00`).getTime() : null;
+                const toTime = to ? new Date(`${to}T23:59:59`).getTime() : null;
+                let visible = 0;
+                reportRoot.querySelectorAll('table tbody tr').forEach((row) => {
+                    if (row.cells.length <= 1) { row.hidden = false; return; }
+                    const runTime = Date.parse(row.cells[3]?.textContent.trim().replace(/^(\d{2}) ([A-Za-z]{3}) (\d{4})$/, '$2 $1, $3') || '');
+                    const matches = Number.isNaN(runTime) || ((fromTime === null || runTime >= fromTime) && (toTime === null || runTime <= toTime));
+                    row.hidden = !matches;
+                    if (matches) visible += 1;
+                });
+                const matchNote = filterForm.closest('section')?.parentElement?.querySelector('.operations-report-table-card .module-card__heading p');
+                if (matchNote) matchNote.textContent = `${visible} reports match the current scope.`;
+                toast(`Report filtered — ${visible} row${visible === 1 ? '' : 's'} shown`);
             });
             reportRoot.querySelectorAll('[data-report-reset]').forEach((button) => button.addEventListener('click', () => {
                 filterForm?.reset();
@@ -300,7 +324,6 @@
                 if (reportEmpty) reportEmpty.hidden = true;
                 toast('Report filters reset');
             }));
-            reportRoot.querySelector('[data-report-save]')?.addEventListener('click', () => toast('Report view saved to your workspace'));
             reportRoot.querySelectorAll('[data-report-filter]').forEach((field) => field.addEventListener('change', updateFilterCount));
         }
 
@@ -323,18 +346,16 @@
             settingsRoot.querySelectorAll('[data-unsaved-field], [data-settings-toggle]').forEach((field) => field.addEventListener('change', markDirty));
             settingsRoot.querySelectorAll('[data-unsaved-field]').forEach((field) => field.addEventListener('input', markDirty));
             window.addEventListener('beforeunload', (event) => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
-            const finishSave = (button, message) => { setBusy(button, true, 'Saving…'); window.setTimeout(() => { dirty = false; setBusy(button, false); toast(message); }, 550); };
-            settingsForm?.addEventListener('submit', (event) => { event.preventDefault(); if (!settingsForm.reportValidity()) return; finishSave(settingsForm.querySelector('button[type=submit]'), 'Draft saved in this browser'); });
             settingsRoot.querySelector('[data-settings-save]')?.addEventListener('click', (event) => {
-                if (saveForm?.getAttribute('action')) {
-                    saveForm.requestSubmit();
+                const target = saveForm?.getAttribute('action')
+                    ? saveForm
+                    : settingsRoot.querySelector('form[method="POST"][action]');
+                if (target) {
+                    target.requestSubmit();
                     return;
                 }
-                toast('This settings screen does not have a save endpoint.');
+                toast('Nothing to save on this screen.');
             });
-            settingsRoot.querySelector('[data-settings-draft]')?.addEventListener('click', (event) => { dirty = false; finishSave(event.currentTarget, 'Settings saved as a draft'); });
-            settingsRoot.querySelector('[data-permission-copy]')?.addEventListener('click', () => toast('Teacher permission configuration copied'));
-            settingsRoot.querySelector('[data-permission-save]')?.addEventListener('click', (event) => finishSave(event.currentTarget, 'Permission matrix saved'));
             settingsRoot.querySelectorAll('[data-settings-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.settingsToast)));
         }
     })();

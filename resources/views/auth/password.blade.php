@@ -44,5 +44,6 @@
         @endif
         <p class="auth-footnote">Use a password you do not use for other accounts.</p>
     </main>
+    @include('partials.workspace-toast-flash')
 </body>
 </html>

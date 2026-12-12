@@ -1,12 +1,6 @@
 <script>
     (() => {
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'attendance-toast is-visible';
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2800);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
         const rows = [...document.querySelectorAll('[data-attendance-row]')];
         const workflowStatus = document.querySelector('[data-workflow-status]');
         const approvalBadge = document.querySelector('[data-approval-badge]');
@@ -32,11 +26,7 @@
                 },
                 body: payload ? JSON.stringify(payload) : undefined,
             });
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                const errors = Object.values(result.errors ?? {}).flat().join(' ');
-                throw new Error(errors || result.message || 'Attendance could not be saved.');
-            }
+            const result = await window.LarevionUI.readApiResponse(response, 'Attendance could not be saved.');
             return result.data;
         };
 
@@ -122,9 +112,9 @@
             try {
                 await saveAttendance();
                 setWorkflow('Draft');
-                toast('Attendance draft saved.');
+                toast('Attendance draft saved.', 'success');
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
             } finally {
                 saveButton.disabled = false;
             }
@@ -135,9 +125,9 @@
                 await saveAttendance();
                 await attendanceRequest(`/api/v1/attendance/sessions/${attendanceSessionId}/submit`);
                 setWorkflow('Submitted');
-                toast('Attendance submitted for approval.');
+                toast('Attendance submitted for approval.', 'success');
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
             } finally {
                 submitButton.disabled = false;
             }
@@ -151,9 +141,9 @@
             try {
                 await attendanceRequest(`/api/v1/attendance/sessions/${attendanceSessionId}/approve`);
                 setWorkflow('Approved');
-                toast('Attendance approved.');
+                toast('Attendance approved.', 'success');
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
             } finally {
                 approveButton.disabled = false;
             }
@@ -245,7 +235,7 @@
                 toast(`${action === 'correction' ? 'Correction' : 'Leave request'} ${decision}.`);
                 window.setTimeout(() => window.location.reload(), 500);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 button.disabled = false;
             }
         }));
@@ -317,10 +307,10 @@
                         remarks: row.querySelector('[data-staff-remark]')?.value || null,
                     })),
                 });
-                toast('Staff attendance saved.');
+                toast('Staff attendance saved.', 'success');
                 window.setTimeout(() => window.location.reload(), 500);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
             } finally {
                 button.disabled = false;
             }
@@ -352,10 +342,10 @@
                     leave_type: form.elements.leave_type.value,
                     reason: form.elements.reason.value,
                 });
-                toast('Leave request submitted for approval.');
+                toast('Leave request submitted for approval.', 'success');
                 window.setTimeout(() => window.location.reload(), 500);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 submit.disabled = false;
             }
         });

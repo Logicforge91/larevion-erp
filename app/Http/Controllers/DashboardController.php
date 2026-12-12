@@ -7,15 +7,21 @@ use App\Models\SchoolApproval;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\Vendor;
+use App\Services\RoleDashboardService;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
+use App\Support\WorkspaceRegistry;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Throwable;
 
 class DashboardController extends Controller
 {
-    public function __construct(private readonly SchoolWorkspace $workspace) {}
+    public function __construct(
+        private readonly SchoolWorkspace $workspace,
+        private readonly RoleDashboardService $roleDashboards,
+    ) {}
 
     public function index(): View
     {
@@ -32,32 +38,48 @@ class DashboardController extends Controller
 
         try {
             $schoolQuery = School::withoutGlobalScope(TenantScope::class);
-            $schoolCount = (clone $schoolQuery)->count();
-            $activeSchools = (clone $schoolQuery)->whereIn('status', ['active', 'approved'])->count();
-            $studentCount = Student::withoutGlobalScope(TenantScope::class)->whereNotNull('school_id')->count();
+            $counts = (clone $schoolQuery)->toBase()
+                ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN status IN (?, ?) THEN 1 END) AS active', ['active', 'approved'])
+                ->first();
+            $schoolCount = (int) ($counts->total ?? 0);
+            $activeSchools = (int) ($counts->active ?? 0);
+
+            $stats = Cache::remember('platform-dashboard-stats:'.now()->format('Y-m'), 60, function (): array {
+                $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
+                $revenueExpressions = [];
+                $revenueBindings = [];
+                foreach ($months as $index => $month) {
+                    $revenueExpressions[] = "COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? THEN amount ELSE 0 END), 0) AS month_{$index}";
+                    $revenueBindings[] = $month->toDateTimeString();
+                    $revenueBindings[] = $month->copy()->addMonth()->toDateTimeString();
+                }
+                $revenue = DB::table('subscription_payments')
+                    ->where('status', 'succeeded')
+                    ->where('created_at', '>=', $months->first())
+                    ->where('created_at', '<', $months->last()->copy()->addMonth())
+                    ->selectRaw(implode(', ', $revenueExpressions), $revenueBindings)
+                    ->first();
+
+                return [
+                    'studentCount' => Student::withoutGlobalScope(TenantScope::class)->whereNotNull('school_id')->count(),
+                    'pendingApprovals' => SchoolApproval::withoutGlobalScope(TenantScope::class)->whereIn('status', ['pending', 'submitted', 'under_review'])->count(),
+                    'activeVendors' => Vendor::query()->where('status', 'active')->count(),
+                    'monthlyAmounts' => $months->keys()->map(fn (int $index): int => (int) ($revenue->{'month_'.$index} ?? 0))->all(),
+                ];
+            });
+
+            $studentCount = (int) $stats['studentCount'];
+            $pendingApprovals = (int) $stats['pendingApprovals'];
+            $activeVendors = (int) $stats['activeVendors'];
+
             $recentSchools = (clone $schoolQuery)
                 ->withCount(['students' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
                 ->latest('id')
                 ->limit(5)
                 ->get();
-            $pendingApprovals = SchoolApproval::withoutGlobalScope(TenantScope::class)->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
-            $activeVendors = Vendor::query()->where('status', 'active')->count();
 
             $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
-            $revenueExpressions = [];
-            $revenueBindings = [];
-            foreach ($months as $index => $month) {
-                $revenueExpressions[] = "COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? THEN amount ELSE 0 END), 0) AS month_{$index}";
-                $revenueBindings[] = $month->toDateTimeString();
-                $revenueBindings[] = $month->copy()->addMonth()->toDateTimeString();
-            }
-            $revenue = DB::table('subscription_payments')
-                ->where('status', 'succeeded')
-                ->where('created_at', '>=', $months->first())
-                ->where('created_at', '<', $months->last()->copy()->addMonth())
-                ->selectRaw(implode(', ', $revenueExpressions), $revenueBindings)
-                ->first();
-            $monthlyAmounts = $months->keys()->map(fn (int $index): int => (int) ($revenue->{'month_'.$index} ?? 0));
+            $monthlyAmounts = collect($stats['monthlyAmounts']);
             $maxRevenueMinor = max(1, (int) $monthlyAmounts->max());
             $revenueTrend = $months->values()->map(function ($month, int $index) use ($monthlyAmounts, $maxRevenueMinor): array {
                 $amountMinor = $monthlyAmounts->get($index, 0);
@@ -78,8 +100,16 @@ class DashboardController extends Controller
         $statusTotal = max(1, $schoolCount);
         $activeDegrees = (int) round(($activeSchools / $statusTotal) * 360);
 
+        $platformDashboard = $this->roleDashboards->platformDashboard();
+
         return view('welcome', [
             'school' => $school,
+            'schoolCurrency' => match (strtoupper((string) ($school->currency ?? 'INR'))) {
+                'USD' => '$',
+                'EUR' => '€',
+                'GBP' => '£',
+                default => '₹',
+            },
             'schoolCount' => $schoolCount,
             'activeSchools' => $activeSchools,
             'studentCount' => $studentCount,
@@ -91,12 +121,16 @@ class DashboardController extends Controller
             'activeDegrees' => $activeDegrees,
             'recentSchools' => $recentSchools,
             'portals' => $this->portals(),
+            'platformDashboard' => $platformDashboard,
+            'ticketDetails' => collect($platformDashboard['recentTickets'])
+                ->mapWithKeys(fn (array $ticket): array => [$ticket['detailId'] => ['title' => $ticket['subject'], 'eyebrow' => 'Support ticket', 'rows' => $ticket['rows']]])
+                ->all(),
         ]);
     }
 
     private function portals(): array
     {
-        $rolePortals = collect(config('portals.modules', []))->map(function (array $module, string $key): array {
+        $rolePortals = collect(WorkspaceRegistry::all())->map(function (array $module, string $key): array {
             return [
                 'key' => $key,
                 'icon' => $module['icon'],

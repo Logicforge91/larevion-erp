@@ -97,12 +97,18 @@
                         </label>
                     @else
                         <input type="hidden" name="module" value="{{ $selectedModuleKey }}">
-                        <div class="account-auth-context"><span>Role</span><span><strong>{{ $selectedModule['label'] ?? 'Workspace' }}</strong></span></div>
                     @endif
                     @if ($demoCredentials)
                         <div class="account-auth-demo" role="note"><strong>Demo credentials</strong><span>Email: <code>{{ $demoCredentials['email'] }}</code></span><span>Password: <code>{{ $demoCredentials['password'] }}</code></span></div>
                     @endif
-                    <label class="account-auth-school-field" data-school-field>School workspace <span data-school-required-label>{{ $requiresSchoolIdentification ? '(required)' : '(optional)' }}</span><input type="text" name="school_slug" value="{{ old('school_slug') }}" placeholder="e.g. greenwood-academy" autocomplete="organization" data-school-input @if ($requiresSchoolIdentification) required @endif><small class="account-auth-field-hint" data-school-hint>Use the school workspace slug supplied by your school administrator.</small>@error('school_slug')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
+                    <details data-school-field @if ($requiresSchoolIdentification || old('school_slug') || $errors->has('school_slug')) open @endif>
+                        <summary>School workspace <span data-school-required-label>{{ $requiresSchoolIdentification ? '(required)' : '(optional)' }}</span></summary>
+                        <label class="account-auth-school-field">School workspace slug
+                            <input type="text" name="school_slug" value="{{ old('school_slug') }}" placeholder="e.g. greenwood-academy" autocomplete="organization" data-school-input @if ($requiresSchoolIdentification) required @endif>
+                            <small class="account-auth-field-hint">Use the slug supplied by your school administrator.</small>
+                            @error('school_slug')<small class="account-auth-field-error">{{ $message }}</small>@enderror
+                        </label>
+                    </details>
                     <label>Email address or username<input type="text" name="login" value="{{ old('login', $demoCredentials['email'] ?? '') }}" required autocomplete="username" autofocus>@error('login')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                     <label>Password<input type="password" name="password" value="{{ $demoCredentials['password'] ?? '' }}" required autocomplete="current-password">@error('password')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                     <label><span><input type="checkbox" name="remember" value="1"> Keep me signed in</span><a class="account-auth-link" href="{{ route('password.request', [], false) }}">Forgot password?</a></label>
@@ -124,7 +130,9 @@
                 <button class="ui-button ui-button--primary" type="submit">{{ $isLogin ? 'Sign in' : 'Create account' }}</button>
             </form>
 
-            <div class="account-auth-meta"><a class="account-auth-link" href="{{ $isLogin ? $registerUrl : $loginUrl }}">{{ $isLogin ? 'Create an account' : 'Already registered? Sign in' }}</a></div>
+            @if (! $isLogin || ! $selectedModule || $isVendorModule)
+                <div class="account-auth-meta"><a class="account-auth-link" href="{{ $isLogin ? $registerUrl : $loginUrl }}">{{ $isLogin ? 'Create a vendor account' : 'Already registered? Sign in' }}</a></div>
+            @endif
         @endif
     </main>
     </div>
@@ -136,8 +144,8 @@
             const termsField = document.querySelector('[data-terms-field]');
             const roleSelect = document.querySelector('[data-auth-role-select]');
             const schoolInput = document.querySelector('[data-school-input]');
+            const schoolField = document.querySelector('[data-school-field]');
             const schoolRequiredLabel = document.querySelector('[data-school-required-label]');
-            const schoolHint = document.querySelector('[data-school-hint]');
             const isVendor = form?.dataset.vendorRegistration === 'true';
             const syncSchoolRequirement = () => {
                 if (!schoolInput) {
@@ -145,18 +153,21 @@
                 }
 
                 const selectedOption = roleSelect?.selectedOptions[0];
-                const requiresSchool = selectedOption?.dataset.requiresSchool === 'true' || @json($requiresSchoolIdentification);
+                const requiresSchool = selectedOption ? selectedOption.dataset.requiresSchool === 'true' : @json($requiresSchoolIdentification);
                 schoolInput.required = requiresSchool;
+                if (requiresSchool && schoolField) {
+                    schoolField.open = true;
+                }
                 if (schoolRequiredLabel) {
                     schoolRequiredLabel.textContent = requiresSchool ? '(required)' : '(optional)';
                 }
-                if (schoolHint) {
-                    schoolHint.textContent = requiresSchool
-                        ? 'Use the school workspace slug supplied by your school administrator.'
-                        : 'Platform and vendor accounts can leave this blank.';
-                }
             };
             roleSelect?.addEventListener('change', syncSchoolRequirement);
+            schoolInput?.addEventListener('invalid', () => {
+                if (schoolField) {
+                    schoolField.open = true;
+                }
+            });
             syncSchoolRequirement();
             if (vendorFields) {
                 vendorFields.hidden = !isVendor;
@@ -169,5 +180,6 @@
             }
         })();
     </script>
+    @include('partials.workspace-toast-flash')
 </body>
 </html>

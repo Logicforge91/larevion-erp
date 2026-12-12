@@ -25,13 +25,7 @@
             ...(apiToken() ? { Authorization: 'Bearer ' + apiToken() } : {}),
         });
         const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#039;' })[character]);
-        const toast = (message) => {
-            const node = document.createElement('div');
-            node.className = 'portal-toast';
-            node.textContent = message;
-            document.body.appendChild(node);
-            window.setTimeout(() => node.remove(), 2600);
-        };
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
         open?.addEventListener('click', () => {
             if (panel) panel.hidden = false;
             form?.querySelector('select, input')?.focus();
@@ -69,10 +63,10 @@
                     });
                     const result = await response.json().catch(() => ({}));
                     if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Unable to save evaluation.');
-                    toast('Evaluation saved.');
+                    toast('Evaluation saved.', 'success');
                     await openReview(assignment.id, assignment.title);
                 } catch (error) {
-                    toast(error.message);
+                    toast(error.message, 'error');
                     submit.disabled = false;
                 }
             }));
@@ -102,10 +96,10 @@
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Unable to publish homework.');
-                toast('Homework published and notifications queued.');
+                toast('Homework published and notifications queued.', 'success');
                 window.setTimeout(() => window.location.reload(), 450);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 button.disabled = false;
             }
         }));
@@ -133,10 +127,10 @@
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Unable to save homework.');
-                toast('Homework draft saved.');
+                toast('Homework draft saved.', 'success');
                 window.setTimeout(() => window.location.reload(), 450);
             } catch (error) {
-                toast(error.message);
+                toast(error.message, 'error');
                 submit.disabled = false;
             }
         });
