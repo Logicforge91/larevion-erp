@@ -48,7 +48,12 @@ class VendorNavigation
             return [];
         }
 
-        $canView = fn (array $item): bool => $this->permissions->allows($user, $this->permissionFor($item['permission']));
+        $decisions = [];
+        $canView = function (array $item) use ($user, &$decisions): bool {
+            $permission = $this->permissionFor($item['permission']);
+
+            return $decisions[$permission] ??= $this->permissions->allows($user, $permission);
+        };
         $sections = [];
 
         foreach ($this->groups() as $section) {

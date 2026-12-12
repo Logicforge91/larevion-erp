@@ -255,8 +255,23 @@ class SchoolAdminNavigation
 
     public function visibleGroups(array $groups): array
     {
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return [];
+        }
+
+        $requested = [];
+        foreach ($groups as $group) {
+            foreach ($group['items'] as $item) {
+                if (isset($item['permission'])) {
+                    $requested[] = $item['permission'];
+                }
+                array_push($requested, ...array_column($item['children'] ?? [], 'permission'));
+            }
+        }
+        $allowed = array_fill_keys($this->permissions->allowedNavigationPermissions($user, $requested), true);
         $enabledModules = $this->enabledModules();
-        $visible = fn (array $item): bool => $this->canView($item['permission'] ?? null)
+        $visible = fn (array $item): bool => isset($allowed[$item['permission'] ?? ''])
             && in_array($item['module'] ?? 'core', $this->modules, true)
             && ($enabledModules === null || in_array($item['module'] ?? 'core', $enabledModules, true));
 
@@ -274,16 +289,6 @@ class SchoolAdminNavigation
         }, $groups)));
     }
 
-    private function canView(?string $permission): bool
-    {
-        $user = auth()->user();
-        if (! $user instanceof User || ! $permission) {
-            return false;
-        }
-
-        return $this->permissions->allowsAnyScope($user, $permission);
-    }
-
     private function enabledModules(): ?array
     {
         if (auth()->user()?->role === 'super_admin') {
@@ -296,10 +301,12 @@ class SchoolAdminNavigation
                 return null;
             }
 
-            return array_values(array_filter($this->modules, function (string $module) use ($tenant): bool {
+            $enabledFeatures = $this->subscriptions->enabledFeatures($tenant, array_values(self::SUBSCRIPTION_FEATURES));
+
+            return array_values(array_filter($this->modules, function (string $module) use ($enabledFeatures): bool {
                 $feature = self::SUBSCRIPTION_FEATURES[$module] ?? null;
 
-                return $feature === null || $this->subscriptions->featureEnabled($tenant, $feature);
+                return $feature === null || in_array($feature, $enabledFeatures, true);
             }));
         } catch (Throwable) {
             return null;

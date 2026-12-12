@@ -1,3 +1,4 @@
+import '../css/super-admin-icons.css';
 import Modal from 'bootstrap/js/dist/modal';
 
 
