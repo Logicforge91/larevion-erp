@@ -3,13 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $mode === 'login' ? 'Sign in' : 'Create account' }} · {{ config('app.name', 'Larevion') }}</title>
+    <title>{{ $mode === 'login' ? 'Sign in' : 'Create account' }} · SchoolOS</title>
     @if ($hasViteAssets)
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
 
 </head>
-<body class="erp-auth-2026 account-auth">
+<body class="schoolos-access-page">
     @php
         $isLogin = $mode === 'login';
         $selectedModuleKey = $module ?? request()->query('module', old('module'));
@@ -19,9 +19,6 @@
         $schoolScopedRoles = ['school_admin', 'school_owner', 'principal', 'teacher', 'student', 'parent', 'accountant', 'hr', 'librarian', 'transport_manager'];
         $requiresSchoolIdentification = $isLogin && in_array($selectedRole, $schoolScopedRoles, true);
         $requiresSchoolRegistration = ! $isLogin && in_array($selectedRole, $schoolScopedRoles, true);
-        $demoCredentials = $isLogin && $selectedModule && app()->environment(['local', 'testing'])
-            ? config('portals.demo_credentials.'.$selectedModuleKey)
-            : null;
         $intended = request()->query('intended');
         $dedicatedLoginRoute = $selectedModule['login_route'] ?? null;
         $loginAction = $isLogin && $module && $dedicatedLoginRoute
@@ -43,21 +40,11 @@
             : route('login', [], false);
     @endphp
 
-    <div class="account-auth-layout">
-    <aside class="account-auth-story" aria-label="About {{ config('app.name', 'Larevion') }}">
-        <a class="account-auth-story-brand" href="{{ route('home', [], false) }}"><span class="account-auth-story-brand__mark"><svg class="icon"><use href="#icon-school"/></svg></span><span><strong>{{ config('app.name', 'Larevion') }}</strong><small>School OS</small></span></a>
-        <div>
-            <div class="account-auth-story-copy"><span class="account-auth-story-kicker"><i></i> One connected school workspace</span><h2>Every role has a place to move work forward.</h2><p>Bring school operations, teaching, learning, families, and approved vendors into a workspace designed around the people who use it.</p></div>
-            <div class="account-auth-workspace-preview" aria-hidden="true"><div class="account-auth-workspace-preview__head"><span>Connected workspaces</span><span><i></i> Ready for your role</span></div><div class="account-auth-workspace-preview__grid"><span><i><svg class="icon icon-sm"><use href="#icon-users"/></svg></i>People & admissions</span><span><i><svg class="icon icon-sm"><use href="#icon-book"/></svg></i>Learning & academics</span><span><i><svg class="icon icon-sm"><use href="#icon-chart"/></svg></i>Finance & operations</span><span><i><svg class="icon icon-sm"><use href="#icon-store"/></svg></i>School marketplace</span></div></div>
-        </div>
-        <div class="account-auth-story-foot"><span><svg class="icon icon-sm"><use href="#icon-shield"/></svg> Role-aware access</span><span><svg class="icon icon-sm"><use href="#icon-check"/></svg> Tenant-scoped workspaces</span></div>
-    </aside>
-    <main class="account-auth-card">
-        <a class="account-auth-home" href="{{ route('home', [], false) }}">← {{ config('app.name', 'Larevion') }}</a>
-        <span class="vendor-eyebrow">{{ $isLogin ? 'Secure workspace access' : 'Workspace onboarding' }}</span>
-        <h1>{{ $selectedModule['label'] ?? ($isLogin ? 'Sign in' : 'Create your account') }}</h1>
-        <p>{{ $selectedModule ? ($isLogin ? 'Sign in to your dedicated '.$selectedModule['label'].' workspace.' : 'Create your dedicated '.$selectedModule['label'].' account.') : ($isLogin ? 'Choose your module so we can take you to the right workspace after authentication.' : 'Choose a module to create the correct account for your workspace.') }}</p>
-
+    <div class="schoolos-access">
+        @include('partials.schoolos-auth-brand')
+        <main class="schoolos-access-form">
+            <h1>{{ $isLogin ? 'Welcome back' : 'Create your account' }}</h1>
+            <p>{{ $selectedModule ? 'Continue to your '.$selectedModule['label'].' workspace.' : 'Continue to your authorized SchoolOS workspace.' }}</p>
         @if (session('status'))
             <div class="account-auth-error" role="status">{{ session('status') }}</div>
         @endif
@@ -98,9 +85,6 @@
                     @else
                         <input type="hidden" name="module" value="{{ $selectedModuleKey }}">
                     @endif
-                    @if ($demoCredentials)
-                        <div class="account-auth-demo" role="note"><strong>Demo credentials</strong><span>Email: <code>{{ $demoCredentials['email'] }}</code></span><span>Password: <code>{{ $demoCredentials['password'] }}</code></span></div>
-                    @endif
                     <details data-school-field @if ($requiresSchoolIdentification || old('school_slug') || $errors->has('school_slug')) open @endif>
                         <summary>School workspace <span data-school-required-label>{{ $requiresSchoolIdentification ? '(required)' : '(optional)' }}</span></summary>
                         <label class="account-auth-school-field">School workspace slug
@@ -109,8 +93,8 @@
                             @error('school_slug')<small class="account-auth-field-error">{{ $message }}</small>@enderror
                         </label>
                     </details>
-                    <label>Email address or username<input type="text" name="login" value="{{ old('login', $demoCredentials['email'] ?? '') }}" required autocomplete="username" autofocus>@error('login')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
-                    <label>Password<input type="password" name="password" value="{{ $demoCredentials['password'] ?? '' }}" required autocomplete="current-password">@error('password')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
+                    <label>Email address or username<input type="text" name="login" value="{{ old('login') }}" required autocomplete="username" autofocus>@error('login')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
+                    <label>Password<input type="password" name="password" required autocomplete="current-password">@error('password')<small class="account-auth-field-error">{{ $message }}</small>@enderror</label>
                     <label><span><input type="checkbox" name="remember" value="1"> Keep me signed in</span><a class="account-auth-link" href="{{ route('password.request', [], false) }}">Forgot password?</a></label>
                 @else
                     <input type="hidden" name="module" value="{{ $selectedModuleKey ?? '' }}">
@@ -134,6 +118,8 @@
                 <div class="account-auth-meta"><a class="account-auth-link" href="{{ $isLogin ? $registerUrl : $loginUrl }}">{{ $isLogin ? 'Create a vendor account' : 'Already registered? Sign in' }}</a></div>
             @endif
         @endif
+        <a class="account-auth-link" href="{{ route('website.help-center') }}">Need help?</a>
+        @include('partials.schoolos-policy-links')
     </main>
     </div>
 

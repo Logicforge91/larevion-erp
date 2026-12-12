@@ -1,8 +1,8 @@
-<main class="content rd-dashboard rd-dashboard--librarian" id="main-content" tabindex="-1" data-role-dashboard="librarian">
+<main class="content schoolos-dashboard rd-dashboard rd-dashboard--librarian" id="main-content" tabindex="-1" data-role-dashboard="librarian">
     <section class="rd-hero">
         <div>
-            <span class="portal-eyebrow">Library operations</span>
-            <h1>Library command centre</h1>
+            <span class="portal-eyebrow">Librarian / Dashboard</span>
+            <h1>Dashboard</h1>
             <p>Live catalogue, circulation and overdue follow-ups for {{ $school->name }}. Every count comes from your library records.</p>
         </div>
         <div class="rd-hero__actions">

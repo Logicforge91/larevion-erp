@@ -1,8 +1,8 @@
-<main class="content rd-dashboard rd-dashboard--transport_manager" id="main-content" tabindex="-1" data-role-dashboard="transport_manager">
+<main class="content schoolos-dashboard rd-dashboard rd-dashboard--transport_manager" id="main-content" tabindex="-1" data-role-dashboard="transport_manager">
     <section class="rd-hero">
         <div>
-            <span class="portal-eyebrow">Transport operations</span>
-            <h1>Transport control room</h1>
+            <span class="portal-eyebrow">Transport Manager / Dashboard</span>
+            <h1>Dashboard</h1>
             <p>Routes, vehicles, drivers and maintenance for {{ $school->name }} — live from your transport records.</p>
         </div>
         <div class="rd-hero__actions">

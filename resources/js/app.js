@@ -337,3 +337,18 @@ if (portalFinder) {
         });
     });
 }
+
+document.querySelectorAll('[data-schoolos-enquiry]').forEach((form) => {
+    const submit = form.querySelector('button[type="submit"]');
+    const label = submit.textContent;
+    form.addEventListener('submit', () => {
+        submit.disabled = true;
+        submit.textContent = 'Sending…';
+        form.setAttribute('aria-busy', 'true');
+    });
+    window.addEventListener('pageshow', () => {
+        submit.disabled = false;
+        submit.textContent = label;
+        form.removeAttribute('aria-busy');
+    });
+});
