@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\Guardian;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\SubjectAllocation;
@@ -33,6 +34,13 @@ class StudentController extends Controller
     public function create(): View
     {
         return $this->render('create');
+    }
+
+    public function guardianIndex(): View
+    {
+        return $this->render('guardians', [
+            'guardians' => $this->guardianRecords($this->workspace->current()),
+        ]);
     }
 
     public function store(Request $request, StudentService $students, AuditService $audit, TenantService $tenantFiles): RedirectResponse
@@ -111,7 +119,7 @@ class StudentController extends Controller
         }
 
         return $school->students()
-            ->select(['id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section', 'roll_number', 'status'])
+            ->select(['id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section', 'roll_number', 'status', 'updated_at'])
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get()
@@ -124,6 +132,7 @@ class StudentController extends Controller
                 'status' => ucfirst($student->status),
                 'tone' => $this->statusTone($student->status),
                 'roll_number' => (string) ($student->roll_number ?? '—'),
+                'updated' => $student->updated_at?->format('d M Y') ?? '—',
             ])->all();
     }
 
@@ -134,6 +143,34 @@ class StudentController extends Controller
         }
 
         return $school->academicClasses()->where('is_active', true)->orderBy('name')->pluck('name')->all();
+    }
+
+    private function guardianRecords(School $school): array
+    {
+        if (! $school->exists) {
+            return [];
+        }
+
+        return Guardian::query()
+            ->where('school_id', $school->getKey())
+            ->with(['studentLinks.student:id,first_name,last_name,class_name,section'])
+            ->orderBy('name')
+            ->get()
+            ->map(function (Guardian $guardian): array {
+                $students = $guardian->studentLinks->map(fn ($link): string => trim(($link->student?->full_name ?? '').' '.($link->relationship ? '('.ucfirst($link->relationship).')' : '')))->filter();
+                $groups = $guardian->studentLinks->map(fn ($link): string => trim(($link->student?->class_name ?? '').($link->student?->section ? '-'.$link->student->section : '')))->filter()->unique();
+
+                return [
+                    'name' => $guardian->name,
+                    'reference' => $guardian->email ?: ($guardian->phone ?: 'No contact recorded'),
+                    'group' => $groups->implode(', ') ?: 'Current scope',
+                    'students' => $students->implode(', ') ?: 'No linked students',
+                    'updated' => $guardian->updated_at?->format('d M Y') ?? '—',
+                    'status' => $guardian->user_id ? 'Active' : 'Pending',
+                    'tone' => $guardian->user_id ? 'success' : 'warning',
+                ];
+            })
+            ->all();
     }
 
     private function sectionOptions(School $school): array

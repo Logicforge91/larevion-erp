@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0F172A">
-        <title>Students — {{ $school->name }} · {{ config('app.name', 'Larevion') }}</title>
+        <title>{{ $screen === 'guardians' ? 'Guardians' : 'Students' }} — {{ $school->name }} · {{ config('app.name', 'Larevion') }}</title>
         @include('partials.workspace-head', ['preferSystemTheme' => true])
     </head>
     <body class="erp-2026 school-admin-portal student-module">

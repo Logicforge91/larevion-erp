@@ -25,10 +25,32 @@
         };
         search?.addEventListener('input', applyFilters);
         filters.forEach((filter) => filter.addEventListener('change', applyFilters));
+        document.querySelector('[data-student-apply]')?.addEventListener('click', applyFilters);
         document.querySelector('[data-student-reset]')?.addEventListener('click', () => {
             if (search) search.value = '';
             filters.forEach((filter) => { filter.value = ''; });
             applyFilters();
+        });
+        document.querySelector('[data-student-export]')?.addEventListener('click', () => {
+            const visibleRows = rows.filter((row) => !row.hidden);
+            const isGuardianList = document.querySelector('h1')?.textContent?.trim() === 'Guardians';
+            const csvRows = [[isGuardianList ? 'Guardian' : 'Student', isGuardianList ? 'Contact' : 'Admission number', 'Class', 'Status'], ...visibleRows.map((row) => {
+                const cells = row.querySelectorAll('td');
+                const student = cells[0]?.querySelector('strong')?.textContent?.trim() || '';
+                const admissionNumber = cells[0]?.querySelector('small')?.textContent?.trim() || '';
+                const className = cells[1]?.textContent?.trim() || '';
+                const status = cells[3]?.textContent?.trim() || '';
+
+                return [student, admissionNumber, className, status];
+            })];
+            const escapeCsv = (value) => `"${String(value).replaceAll('"', '""')}"`;
+            const blob = new Blob([csvRows.map((row) => row.map(escapeCsv).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = isGuardianList ? 'guardians.csv' : 'students.csv';
+            link.click();
+            URL.revokeObjectURL(link.href);
+            toast(`${visibleRows.length} ${isGuardianList ? 'guardians' : 'students'} exported`, 'success');
         });
 
         const activateTab = (key) => {

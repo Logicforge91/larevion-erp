@@ -169,7 +169,7 @@
                 throw new Error(Object.values(result.errors ?? {}).flat().join(' ') || result.message || 'Import failed.');
             }).catch((error) => toast(error.message, 'error')).finally(() => { event.target.value = ''; });
         });
-        list?.querySelector('[data-operations-export]')?.addEventListener('click', () => {
+        document.querySelector('[data-operations-export]')?.addEventListener('click', () => {
             if (!filteredRows.length) { toast('There are no records to export.'); return; }
             const headers = [...list.querySelectorAll('thead th[data-operations-column]')].map((cell) => cell.textContent.trim());
             const values = filteredRows.map((row) => [...row.querySelectorAll('td[data-operations-column]')].map((cell) => cell.textContent.trim()));

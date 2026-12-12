@@ -1,4 +1,12 @@
 <main class="portal-content rd-dashboard rd-dashboard--hr" id="portal-main-content" tabindex="-1" data-role-dashboard="hr">
+    <section class="hr-figma-dashboard" aria-label="HR dashboard sample data">
+        <div class="hr-figma-dashboard__breadcrumb">HR / Dashboard</div>
+        <div class="hr-figma-dashboard__heading"><div><h1>Dashboard</h1><p>Overview of your assigned workspace · Sample data</p></div><a href="{{ route('school-admin.operations.screen', ['module' => 'reports', 'screen' => 'hr-payroll']) }}">View reports</a></div>
+        <div class="hr-figma-dashboard__metrics">@foreach (['Employees' => '86', 'Present today' => '81', 'Leave pending' => '7', 'Payroll ready' => '82'] as $label => $value)<article><span>{{ $label }}</span><strong>{{ $value }}</strong><small>Current period</small></article>@endforeach</div>
+        <div class="hr-figma-dashboard__grid"><article class="hr-figma-dashboard__panel"><h2>Activity overview</h2><p>Current academic year · illustrative</p><div class="hr-figma-dashboard__chart" aria-label="Illustrative monthly activity">@foreach ([98,126,80,142,110,157,123,141,166,135,179,146] as $height)<div><span style="height: {{ $height }}px"></span><small>{{ str_split('JFMAMJJASOND')[$loop->index] }}</small></div>@endforeach</div></article><article class="hr-figma-dashboard__panel"><h2>Priority tasks</h2>@foreach (['Employees', 'Departments', 'Designations', 'Onboarding'] as $task)<div class="hr-figma-dashboard__task"><span><strong>{{ $task }}</strong><small>Review details</small></span><b>Review</b></div>@endforeach</article></div>
+        <article class="hr-figma-dashboard__panel hr-figma-dashboard__activity"><h2>Recent activity</h2>@foreach (['Employees', 'Departments', 'Designations'] as $item)<div><strong>{{ $item }}</strong><span>Updated record · Today</span><b>Completed</b></div>@endforeach</article>
+    </section>
+    <div class="hr-legacy-dashboard">
     <div class="portal-breadcrumb"><span>{{ $portal['portalLabel'] }}</span><i>/</i><strong>Overview</strong></div>
 
     <section class="rd-hero">
@@ -90,4 +98,5 @@
     </dialog>
 
     @include('portal.partials.rd-leave-review-dialog')
+    </div>
 </main>

@@ -13,7 +13,13 @@
         <a class="skip-link" href="#portal-main-content">Skip to main content</a>
         @include('school-admin.partials.icons')
         <div class="portal-shell">
-            @include('portal.partials.sidebar')
+            @if ($role === 'hr' && $screen === 'dashboard')
+                @include('operations.partials.hr-sidebar')
+            @elseif ($role === 'principal' && $screen === 'dashboard')
+                @include('portal.partials.principal-figma-sidebar')
+            @else
+                @include('portal.partials.sidebar')
+            @endif
             <div class="portal-overlay" id="portalOverlay"></div>
             <div class="portal-main-panel">
                 @include('portal.partials.header')

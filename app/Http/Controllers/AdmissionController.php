@@ -29,7 +29,7 @@ class AdmissionController extends Controller
 
     public function index(): View
     {
-        return $this->render('dashboard');
+        return $this->render('applications');
     }
 
     public function show(string $screen): View

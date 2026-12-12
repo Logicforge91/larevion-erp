@@ -1,4 +1,4 @@
-<main class="content school-admin-content admission-content" id="main-content" tabindex="-1">
+<main class="content school-admin-content admission-content figma-desktop-screen" id="main-content" tabindex="-1">
     <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><a href="{{ route('school-admin.admissions.screen', ['screen' => 'applications']) }}">Applications</a><span>/</span><strong>{{ $application['number'] }}</strong></div>
     @if (session('status'))
         <div class="vendor-success-notice" role="status">{{ session('status') }}</div>
@@ -12,3 +12,8 @@
         <div class="detail-tab-panel" data-admission-tab-panel="timeline"><div class="admission-timeline">@forelse ($application['timeline'] as $event)<div><span class="admission-timeline__marker"><svg class="icon"><use href="#icon-check"/></svg></span><span><strong>{{ $event['title'] }}</strong><small>{{ $event['date'] }}</small><p>{{ $event['copy'] }}</p></span></div>@empty<div class="listing-empty"><strong>No timeline events</strong><span>Application activity will appear here.</span></div>@endforelse</div></div>
     </section>
 </main>
+<section class="figma-mobile-screen" aria-label="Admission review">
+    <header><a href="{{ route('school-admin.dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
+    <div class="figma-mobile-content"><p class="figma-mobile-crumb">school admin / Mobile</p><h1>Admission review</h1><p class="figma-mobile-subtitle">Authorized sample workspace</p><div class="figma-mobile-details"><strong>Student · {{ $application['number'] }}</strong><strong>Grade · {{ $application['class'] }}{{ $application['section'] }}</strong><strong>Guardian · {{ filled($application['guardian']) ? 'Verified' : 'Pending' }}</strong><strong>Documents · {{ count($application['documents']) ? 'Reviewed' : 'Pending' }}</strong></div><a class="figma-mobile-primary" href="{{ route('school-admin.admissions.screen', ['screen' => 'approvals']) }}">Confirm enrollment</a><a class="figma-mobile-reference" href="#main-content">Desktop reference</a></div>
+    <nav><a class="is-active" href="{{ route('school-admin.dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
+</section>

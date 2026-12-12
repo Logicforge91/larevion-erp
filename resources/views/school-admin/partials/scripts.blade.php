@@ -1,4 +1,10 @@
 <script>
+    document.querySelectorAll('[data-mobile-record-search]').forEach((input) => input.addEventListener('input', () => {
+        const query = input.value.trim().toLowerCase();
+        input.closest('.figma-mobile-content')?.querySelectorAll('[data-mobile-record]').forEach((record) => {
+            record.hidden = Boolean(query) && !record.dataset.search.includes(query);
+        });
+    }));
     (() => {
         const body = document.body;
         const sidebar = document.querySelector('#schoolAdminSidebar');
@@ -10,9 +16,11 @@
             sidebar?.classList.toggle('is-open', open);
             overlay?.classList.toggle('is-visible', open);
             openButton?.setAttribute('aria-expanded', String(open));
+            document.querySelectorAll('[data-mobile-school-admin-open]').forEach((button) => button.setAttribute('aria-expanded', String(open)));
         };
 
         openButton?.addEventListener('click', () => setSidebarOpen(true));
+        document.querySelectorAll('[data-mobile-school-admin-open]').forEach((button) => button.addEventListener('click', () => setSidebarOpen(true)));
         closeButton?.addEventListener('click', () => setSidebarOpen(false));
         overlay?.addEventListener('click', () => setSidebarOpen(false));
 
