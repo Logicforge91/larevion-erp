@@ -38,8 +38,11 @@ class DashboardController extends Controller
 
         try {
             $schoolQuery = School::withoutGlobalScope(TenantScope::class);
-            $schoolCount = (clone $schoolQuery)->count();
-            $activeSchools = (clone $schoolQuery)->whereIn('status', ['active', 'approved'])->count();
+            $counts = (clone $schoolQuery)->toBase()
+                ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN status IN (?, ?) THEN 1 END) AS active', ['active', 'approved'])
+                ->first();
+            $schoolCount = (int) ($counts->total ?? 0);
+            $activeSchools = (int) ($counts->active ?? 0);
 
             $stats = Cache::remember('platform-dashboard-stats:'.now()->format('Y-m'), 60, function (): array {
                 $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));

@@ -8,7 +8,9 @@ use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkspaceRecord;
+use App\Services\PermissionService;
 use App\Services\RoleDashboardService;
+use App\Services\SubscriptionService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -46,6 +48,64 @@ class WorkspaceRecordsTest extends TestCase
         // Eloquent TenantScope needs a tenant between test requests; the
         // middleware push/restore cycle preserves this tenant per request.
         app(TenantContext::class)->set($tenant);
+    }
+
+    public function test_navigation_permission_batch_preserves_scopes_and_overrides_with_four_queries(): void
+    {
+        $user = User::factory()->create(['role' => 'librarian', 'school_id' => $this->school->id]);
+        $roleId = DB::table('roles')->whereNull('tenant_id')->where('slug', 'librarian')->value('id');
+        DB::table('role_scopes')->insert(['role_id' => $roleId, 'scope_type' => 'class', 'scope_id' => 42]);
+        DB::table('user_permissions')->insert([
+            'tenant_id' => $this->school->tenant_id,
+            'user_id' => $user->id,
+            'permission_id' => DB::table('permissions')->where('name', 'library.update')->value('id'),
+            'allowed' => false,
+        ]);
+        DB::table('user_permissions')->insert([
+            'tenant_id' => $this->school->tenant_id,
+            'user_id' => $user->id,
+            'permission_id' => DB::table('permissions')->where('name', 'settings.view')->value('id'),
+            'allowed' => true,
+        ]);
+        $permissions = app(PermissionService::class);
+        $requested = ['library.view', 'library.update', 'settings.view', 'transport.view', 'unknown.permission'];
+        $expected = array_values(array_filter($requested, fn (string $permission): bool => $permissions->allowsAnyScope($user, $permission)));
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        $actual = $permissions->allowedNavigationPermissions($user, $requested);
+
+        $this->assertSame(['library.view', 'settings.view'], $actual);
+        $this->assertSame($expected, $actual);
+        $this->assertCount(4, $queries);
+    }
+
+    public function test_feature_batch_respects_active_plan_and_tenant_opt_out(): void
+    {
+        $tenant = app(TenantContext::class)->get();
+        $plan = SubscriptionPlan::query()->create(['code' => 'test-features', 'name' => 'Test Features']);
+        $plan->features()->createMany([
+            ['feature' => 'attendance', 'enabled' => true],
+            ['feature' => 'finance', 'enabled' => true],
+            ['feature' => 'transport', 'enabled' => false],
+        ]);
+        Subscription::query()->create([
+            'tenant_id' => $tenant->id,
+            'school_id' => $this->school->id,
+            'subscription_plan_id' => $plan->id,
+            'billing_interval' => 'monthly',
+            'status' => 'active',
+        ]);
+        $tenant->features()->createMany([
+            ['feature' => 'finance', 'enabled' => false],
+            ['feature' => 'transport', 'enabled' => true],
+        ]);
+
+        $enabled = app(SubscriptionService::class)->enabledFeatures($tenant, ['attendance', 'finance', 'transport', 'lms']);
+
+        $this->assertSame(['attendance'], $enabled);
     }
 
     public function test_super_admin_can_import_a_csv_with_a_bom_and_optional_columns(): void
