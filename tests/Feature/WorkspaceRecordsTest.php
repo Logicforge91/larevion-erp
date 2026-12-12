@@ -6,6 +6,7 @@ use App\Models\School;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkspaceRecord;
+use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -37,6 +38,9 @@ class WorkspaceRecordsTest extends TestCase
         ]);
         $this->actingAs($this->admin);
         session(['tenant_id' => $tenant->id]);
+        // Eloquent TenantScope needs a tenant between test requests; the
+        // middleware push/restore cycle preserves this tenant per request.
+        app(TenantContext::class)->set($tenant);
     }
 
     public function test_admin_can_create_update_and_delete_a_workspace_record(): void
@@ -63,8 +67,11 @@ class WorkspaceRecordsTest extends TestCase
             'notes' => 'Moved to Shelf B2',
         ])->assertRedirect();
 
-        $this->assertSame('Algebra Adventures II', $record->fresh()->name);
-        $this->assertSame('completed', $record->fresh()->status);
+        $this->assertDatabaseHas('workspace_records', [
+            'id' => $record->id,
+            'name' => 'Algebra Adventures II',
+            'status' => 'completed',
+        ]);
 
         $this->delete(route('school-admin.workspace.records.destroy', [
             'module' => 'library', 'screen' => 'catalogue', 'record' => $record->id,
@@ -77,7 +84,7 @@ class WorkspaceRecordsTest extends TestCase
     {
         $this->get(route('school-admin.operations.screen', ['module' => 'transport', 'screen' => 'vehicles']))
             ->assertOk()
-            ->assertSee('Add vehicles')
+            ->assertSee('Add vehicle list')
             ->assertSee('Archived');
     }
 

@@ -10,6 +10,7 @@ use App\Models\Vendor;
 use App\Services\RoleDashboardService;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Throwable;
@@ -35,33 +36,48 @@ class DashboardController extends Controller
         $hasRevenueData = false;
 
         try {
+            $stats = Cache::remember('platform-dashboard-stats:'.now()->format('Y-m'), 60, function (): array {
+                $schoolQuery = School::withoutGlobalScope(TenantScope::class);
+                $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
+                $revenueExpressions = [];
+                $revenueBindings = [];
+                foreach ($months as $index => $month) {
+                    $revenueExpressions[] = "COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? THEN amount ELSE 0 END), 0) AS month_{$index}";
+                    $revenueBindings[] = $month->toDateTimeString();
+                    $revenueBindings[] = $month->copy()->addMonth()->toDateTimeString();
+                }
+                $revenue = DB::table('subscription_payments')
+                    ->where('status', 'succeeded')
+                    ->where('created_at', '>=', $months->first())
+                    ->where('created_at', '<', $months->last()->copy()->addMonth())
+                    ->selectRaw(implode(', ', $revenueExpressions), $revenueBindings)
+                    ->first();
+
+                return [
+                    'schoolCount' => (clone $schoolQuery)->count(),
+                    'activeSchools' => (clone $schoolQuery)->whereIn('status', ['active', 'approved'])->count(),
+                    'studentCount' => Student::withoutGlobalScope(TenantScope::class)->whereNotNull('school_id')->count(),
+                    'pendingApprovals' => SchoolApproval::withoutGlobalScope(TenantScope::class)->whereIn('status', ['pending', 'submitted', 'under_review'])->count(),
+                    'activeVendors' => Vendor::query()->where('status', 'active')->count(),
+                    'monthlyAmounts' => $months->keys()->map(fn (int $index): int => (int) ($revenue->{'month_'.$index} ?? 0))->all(),
+                ];
+            });
+
+            $schoolCount = (int) $stats['schoolCount'];
+            $activeSchools = (int) $stats['activeSchools'];
+            $studentCount = (int) $stats['studentCount'];
+            $pendingApprovals = (int) $stats['pendingApprovals'];
+            $activeVendors = (int) $stats['activeVendors'];
+
             $schoolQuery = School::withoutGlobalScope(TenantScope::class);
-            $schoolCount = (clone $schoolQuery)->count();
-            $activeSchools = (clone $schoolQuery)->whereIn('status', ['active', 'approved'])->count();
-            $studentCount = Student::withoutGlobalScope(TenantScope::class)->whereNotNull('school_id')->count();
             $recentSchools = (clone $schoolQuery)
                 ->withCount(['students' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
                 ->latest('id')
                 ->limit(5)
                 ->get();
-            $pendingApprovals = SchoolApproval::withoutGlobalScope(TenantScope::class)->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
-            $activeVendors = Vendor::query()->where('status', 'active')->count();
 
             $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
-            $revenueExpressions = [];
-            $revenueBindings = [];
-            foreach ($months as $index => $month) {
-                $revenueExpressions[] = "COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? THEN amount ELSE 0 END), 0) AS month_{$index}";
-                $revenueBindings[] = $month->toDateTimeString();
-                $revenueBindings[] = $month->copy()->addMonth()->toDateTimeString();
-            }
-            $revenue = DB::table('subscription_payments')
-                ->where('status', 'succeeded')
-                ->where('created_at', '>=', $months->first())
-                ->where('created_at', '<', $months->last()->copy()->addMonth())
-                ->selectRaw(implode(', ', $revenueExpressions), $revenueBindings)
-                ->first();
-            $monthlyAmounts = $months->keys()->map(fn (int $index): int => (int) ($revenue->{'month_'.$index} ?? 0));
+            $monthlyAmounts = collect($stats['monthlyAmounts']);
             $maxRevenueMinor = max(1, (int) $monthlyAmounts->max());
             $revenueTrend = $months->values()->map(function ($month, int $index) use ($monthlyAmounts, $maxRevenueMinor): array {
                 $amountMinor = $monthlyAmounts->get($index, 0);

@@ -1,7 +1,7 @@
 <main class="content rd-dashboard rd-dashboard--school_owner" id="main-content" tabindex="-1" data-role-dashboard="school_owner">
     <section class="rd-hero">
         <div>
-            <span class="portal-eyebrow" style="color:#f6b84a">Institution governance</span>
+            <span class="portal-eyebrow" style="color:#e9a426">Institution governance</span>
             <h1>School owner overview</h1>
             <p>Branches, enrolment and finances for {{ $school->name }} — verified school records only.</p>
         </div>

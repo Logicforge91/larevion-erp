@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AddPerformanceHeaders;
 use App\Http\Middleware\AuthenticateAccessToken;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsureModulePermission;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->appendToGroup('web', AddPerformanceHeaders::class);
         $middleware->appendToGroup('web', EnsureActiveAccount::class);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, AuthenticateAccessToken::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureSchoolAccess::class);
