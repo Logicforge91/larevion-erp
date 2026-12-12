@@ -24,6 +24,12 @@
             };
             search?.addEventListener('input', applyFilters);
             filters.forEach((filter) => filter.addEventListener('change', applyFilters));
+            card.querySelector('[data-admission-apply]')?.addEventListener('click', applyFilters);
+            card.querySelector('[data-admission-clear]')?.addEventListener('click', () => {
+                if (search) search.value = '';
+                filters.forEach((filter) => { filter.value = ''; });
+                applyFilters();
+            });
         });
 
         document.querySelectorAll('[data-export-admission]').forEach((button) => button.addEventListener('click', () => {

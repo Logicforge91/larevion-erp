@@ -1,18 +1,38 @@
-<main class="content school-admin-content student-content" id="main-content" tabindex="-1">
+<main class="content school-admin-content student-content figma-listing-page" id="main-content" tabindex="-1">
     <div class="student-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><strong>Students</strong></div>
-    @if (session('status'))
-        <div class="vendor-success-notice" role="status">{{ session('status') }}</div>
-    @endif
-    <section class="page-heading student-page-heading"><div><div class="eyebrow"><i></i> Student management</div><h1>Students</h1><p>Manage enrolled learners, academic records and family connections from one place.</p></div><div class="heading-actions"><a class="btn btn-primary" href="{{ route('school-admin.students.create') }}"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Add Student</a></div></section>
+    @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
+    <section class="page-heading student-page-heading">
+        <div><h1>Students</h1><p>Manage students within your authorized workspace.</p></div>
+        <div class="heading-actions"><button class="btn btn-quiet" type="button" data-student-export>Export</button><a class="btn btn-primary" href="{{ route('school-admin.students.create') }}">New record</a></div>
+    </section>
 
     <section class="module-card student-list-card">
-        <div class="student-filter-bar"><label class="listing-search" for="student-search"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"/></svg><input id="student-search" type="search" placeholder="Search students or admission number" data-student-search><kbd>/</kbd></label><select class="student-filter-select" data-student-filter="class"><option value="">All classes</option>@foreach ($classOptions as $class)<option value="{{ strtolower($class) }}">{{ $class }}</option>@endforeach</select><select class="student-filter-select" data-student-filter="status"><option value="">All statuses</option>@foreach ($statusOptions as $status)<option value="{{ strtolower($status) }}">{{ $status }}</option>@endforeach</select></div>
-        <div class="student-list-meta"><strong><span data-student-visible-count>{{ count($students) }}</span> of {{ count($students) }} students</strong><button class="student-reset" type="button" data-student-reset>Reset filters</button></div>
-        <div class="student-table-wrap"><table class="data-table student-table" data-student-table><thead><tr><th>Student</th><th>Class</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
-            @foreach ($students as $student)
-                <tr data-student-row data-search="{{ strtolower($student['name'].' '.$student['admission_number'].' '.$student['class']) }}" data-class="{{ strtolower($student['class_name']) }}" data-status="{{ strtolower($student['status']) }}"><td><a class="student-row-link" href="{{ route('school-admin.students.show', ['admissionNumber' => $student['admission_number']]) }}"><span class="student-avatar student-avatar--{{ strtolower($student['initials']) }}">{{ $student['initials'] }}</span><span><strong>{{ $student['name'] }}</strong><small>{{ $student['admission_number'] }}</small></span></a></td><td><span class="student-class-pill">{{ $student['class'] }}</span><small class="student-roll">Roll no. {{ $student['roll_number'] }}</small></td><td><x-ui.badge :status="$student['tone']">{{ $student['status'] }}</x-ui.badge></td><td><a class="student-view-link" href="{{ route('school-admin.students.show', ['admissionNumber' => $student['admission_number']]) }}">View profile <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></td></tr>
-            @endforeach
-        </tbody></table><div class="student-empty" data-student-empty hidden><strong>No students found</strong><span>Try another class, status or search term.</span></div></div>
-        <div class="student-list-footer"><span>Showing <strong data-student-footer-count>{{ count($students) }}</strong> of {{ count($students) }} students</span><span class="student-list-footer__hint">Use filters to narrow the list</span></div>
+        <div class="student-filter-bar figma-filter-bar">
+            <label class="listing-search" for="student-search"><span class="sr-only">Search students</span><input id="student-search" type="search" placeholder="Search students" data-student-search></label>
+            <select class="student-filter-select" data-student-filter="status" aria-label="Filter by status"><option value="">All statuses</option>@foreach ($statusOptions as $status)<option value="{{ strtolower($status) }}">{{ $status }}</option>@endforeach</select>
+            <select class="student-filter-select" data-student-filter="class" aria-label="Filter by class"><option value="">Current period</option>@foreach ($classOptions as $class)<option value="{{ strtolower($class) }}">{{ $class }}</option>@endforeach</select>
+            <button class="btn btn-quiet" type="button" data-student-reset>Clear filters</button>
+            <button class="btn btn-primary" type="button" data-student-apply>Apply</button>
+        </div>
+        <div class="student-list-meta"><strong>Students overview</strong><span><span data-student-visible-count>{{ count($students) }}</span> records shown</span></div>
+        <div class="student-table-wrap">
+            <table class="data-table student-table" data-student-table>
+                <thead><tr><th>Name / reference</th><th>Class / group</th><th>Updated</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                    @foreach ($students as $student)
+                        <tr data-student-row data-search="{{ strtolower($student['name'].' '.$student['admission_number'].' '.$student['class']) }}" data-class="{{ strtolower($student['class_name']) }}" data-status="{{ strtolower($student['status']) }}">
+                            <td><a class="student-row-link" href="{{ route('school-admin.students.show', ['admissionNumber' => $student['admission_number']]) }}"><span><strong>{{ $student['name'] }}</strong><small>{{ $student['admission_number'] }}</small></span></a></td>
+                            <td>{{ $student['class'] ?: 'Current scope' }}</td>
+                            <td>{{ $student['updated'] }}</td>
+                            <td><x-ui.badge :status="$student['tone']">{{ $student['status'] }}</x-ui.badge></td>
+                            <td><a class="student-view-link" href="{{ route('school-admin.students.show', ['admissionNumber' => $student['admission_number']]) }}">View</a></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            <div class="student-empty" data-student-empty hidden><strong>No students found</strong><span>Try another class, status or search term.</span></div>
+        </div>
+        <div class="student-list-footer"><span>Showing 1&ndash;<strong data-student-footer-count>{{ count($students) }}</strong> of {{ count($students) }} records</span><span><button class="btn btn-quiet" type="button" disabled>Previous</button><button class="btn btn-quiet" type="button" disabled>Next</button></span></div>
     </section>
+    <aside class="figma-scope-notice">Access is scoped to your assigned school, campus and permissions.</aside>
 </main>

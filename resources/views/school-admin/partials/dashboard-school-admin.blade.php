@@ -1,4 +1,102 @@
 <main class="content rd-dashboard rd-dashboard--school_admin" id="main-content" tabindex="-1" data-role-dashboard="school_admin">
+    <section class="school-admin-mobile-dashboard" aria-label="School admin mobile dashboard">
+        <header class="school-admin-mobile-dashboard__header">
+            <strong>SchoolOS</strong>
+            <button type="button" data-mobile-school-admin-open aria-controls="schoolAdminSidebar" aria-expanded="false">Menu</button>
+        </header>
+
+        <div class="school-admin-mobile-dashboard__content">
+            <div class="school-admin-mobile-dashboard__intro">
+                <h1>School Admin</h1>
+                <p>{{ $school->name }} &middot; {{ $academicYear }}</p>
+            </div>
+
+            <div class="school-admin-mobile-dashboard__metrics" aria-label="School overview">
+                <article>
+                    <span>Students</span>
+                    <strong>{{ $metrics[0]['value'] ?? 0 }}</strong>
+                    <small>Current period</small>
+                </article>
+                <article>
+                    <span>Admissions</span>
+                    <strong>{{ number_format($admissionSummary['total'] ?? 0) }}</strong>
+                    <small>Current period</small>
+                </article>
+            </div>
+
+            <nav class="school-admin-mobile-dashboard__actions" id="mobile-quick-actions" aria-labelledby="mobile-quick-actions-title">
+                <h2 id="mobile-quick-actions-title">Quick actions</h2>
+                <a href="{{ route('school-admin.admissions.index') }}"><strong>Admissions</strong><span>View</span></a>
+                <a href="{{ route('school-admin.students.index') }}"><strong>Students</strong><span>View</span></a>
+                <a href="{{ route('school-admin.attendance.student') }}"><strong>Attendance</strong><span>View</span></a>
+            </nav>
+
+            <a class="school-admin-mobile-dashboard__notice" id="mobile-school-updates" href="#mobile-school-updates">
+                <strong>School updates</strong>
+                <span>Check your notifications and upcoming tasks.</span>
+            </a>
+        </div>
+
+        <nav class="school-admin-mobile-dashboard__bottom-nav" aria-label="Mobile navigation">
+            <a class="is-active" href="{{ route('school-admin.dashboard') }}" aria-current="page">Home</a>
+            <a href="#mobile-quick-actions">Tasks</a>
+            <a href="#mobile-school-updates">Alerts</a>
+            <button type="button" data-mobile-school-admin-open aria-controls="schoolAdminSidebar" aria-expanded="false">Profile</button>
+        </nav>
+    </section>
+
+    <section class="school-admin-figma-dashboard" aria-labelledby="school-admin-figma-title">
+        <div class="school-admin-figma-dashboard__heading">
+            <div>
+                <p>School Admin / Dashboard</p>
+                <h1 id="school-admin-figma-title">Dashboard</h1>
+                <span>Overview of your assigned workspace &middot; Live data</span>
+            </div>
+            <a href="{{ route('school-admin.operations.index', ['module' => 'reports']) }}">View reports</a>
+        </div>
+
+        <div class="school-admin-figma-dashboard__metrics" aria-label="Workspace metrics">
+            <article><span>Students</span><strong>{{ $metrics[0]['value'] ?? 0 }}</strong><small>Current period</small></article>
+            <article><span>Staff</span><strong>{{ $metrics[2]['value'] ?? 0 }}</strong><small>Current period</small></article>
+            <article><span>New admissions</span><strong>{{ number_format($admissionSummary['total'] ?? 0) }}</strong><small>Current period</small></article>
+            <article><span>Attendance</span><strong>{{ $attendanceSummary['rate'] ?? 0 }}%</strong><small>Current period</small></article>
+        </div>
+
+        <div class="school-admin-figma-dashboard__grid">
+            <article class="school-admin-figma-dashboard__panel school-admin-figma-dashboard__activity">
+                <h2>Activity overview</h2>
+                <p>Current academic year &middot; illustrative</p>
+                <div class="school-admin-figma-dashboard__chart" aria-label="Monthly activity chart">
+                    @foreach ([55, 68, 48, 75, 61, 82, 67, 74, 87, 71, 94, 78] as $height)
+                        <span style="--chart-height: {{ $height }}%"><i></i><small>{{ substr('JFMAMJJASOND', $loop->index, 1) }}</small></span>
+                    @endforeach
+                </div>
+            </article>
+
+            <article class="school-admin-figma-dashboard__panel school-admin-figma-dashboard__priority">
+                <h2>Priority tasks</h2>
+                @forelse (array_slice($attentionItems, 0, 4) as $item)
+                    <a href="{{ $item['url'] }}"><span><strong>{{ $item['title'] }}</strong><small>{{ $item['description'] }}</small></span><b>Review</b></a>
+                @empty
+                    @foreach (['Admissions', 'Students', 'Guardians', 'Staff'] as $task)
+                        <a href="#"><span><strong>{{ $task }}</strong><small>Review details</small></span><b>Review</b></a>
+                    @endforeach
+                @endforelse
+            </article>
+        </div>
+
+        <article class="school-admin-figma-dashboard__panel school-admin-figma-dashboard__recent">
+            <h2>Recent activity</h2>
+            @forelse (array_slice($roleDashboardData['activity'] ?? [], 0, 3) as $item)
+                <div><strong>{{ $item['title'] }}</strong><span>{{ $item['copy'] }} &middot; {{ $item['time'] }}</span><b>Completed</b></div>
+            @empty
+                @foreach (['Admissions', 'Students', 'Guardians'] as $activity)
+                    <div><strong>{{ $activity }}</strong><span>Updated record &middot; Today</span><b>Completed</b></div>
+                @endforeach
+            @endforelse
+        </article>
+    </section>
+
     <section class="rd-hero">
         <div>
             <div class="eyebrow"><i></i> {{ now()->format('l, d F Y') }}</div>

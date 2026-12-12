@@ -10,9 +10,11 @@
             sidebar?.classList.toggle('is-open', open);
             overlay?.classList.toggle('is-visible', open);
             openButton?.setAttribute('aria-expanded', String(open));
+            document.querySelectorAll('[data-mobile-school-admin-open]').forEach((button) => button.setAttribute('aria-expanded', String(open)));
         };
 
         openButton?.addEventListener('click', () => setSidebarOpen(true));
+        document.querySelectorAll('[data-mobile-school-admin-open]').forEach((button) => button.addEventListener('click', () => setSidebarOpen(true)));
         closeButton?.addEventListener('click', () => setSidebarOpen(false));
         overlay?.addEventListener('click', () => setSidebarOpen(false));
 

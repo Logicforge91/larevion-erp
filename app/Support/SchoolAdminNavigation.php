@@ -124,6 +124,7 @@ class SchoolAdminNavigation
             ], route('school-admin.admissions.index')),
             $group('Students', 'students', 'student', 'students.view', 'students', [
                 $studentItem('Student List', 'school-admin.students.index', [], 'students.view'),
+                $studentItem('Guardians', 'school-admin.guardians.index', [], 'students.view'),
                 $academicItem('Promotion', 'promotion'),
                 ['label' => 'ID Cards & Certificates', 'href' => route('school-admin.documents.index'), 'permission' => 'documents.view', 'module' => 'certificates'],
             ], route('school-admin.students.index')),
