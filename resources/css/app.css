@@ -7739,7 +7739,7 @@ body.is-modal-open {
 }
 
 /* Larevion Learning — colorful education experience */
-body:not(.larevion-home) {
+body:not(.larevion-home, .schoolos-site, .schoolos-access-page) {
     background:
         radial-gradient(circle at 8% 2%, rgba(56, 166, 244, 0.09), transparent 24rem),
         radial-gradient(circle at 92% 8%, rgba(246, 184, 74, 0.11), transparent 22rem),
@@ -9685,4 +9685,265 @@ dialog.rd-dialog::backdrop { background: rgb(15 23 42 / 55%); backdrop-filter: b
     .super-admin-portal :is(.admin-sidebar, .main-panel, .admin-nav-link, .metric) {
         transition: none;
     }
+}
+
+.schoolos-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 2rem;
+    margin: 1rem auto;
+    width: min(94%, 90rem);
+    padding: clamp(1.5rem, 4vw, 4rem);
+    border-radius: 1.25rem;
+    background: #f5f7fb;
+    color: #172b44;
+}
+.schoolos-intro small {
+    color: #2455a4;
+    text-transform: uppercase;
+    font-weight: 700;
+}
+.schoolos-intro h1 {
+    margin: 1.5rem 0;
+    font-size: clamp(2rem, 3.4vw, 3.25rem);
+    line-height: 1.1;
+}
+.schoolos-intro p { color: #526781; }
+.schoolos-intro aside {
+    background: white;
+    border: 1px solid #dfe6ef;
+    border-radius: .75rem;
+    padding: clamp(1rem, 2vw, 2rem);
+}
+.schoolos-intro h2 { font-size: 1.5rem; }
+.schoolos-intro-actions, .schoolos-workspaces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-top: 2rem;
+}
+.schoolos-intro a {
+    display: inline-block;
+    border-radius: .5rem;
+    padding: .75rem 1rem;
+    background: #e9effa;
+    color: #2455a4;
+    font-weight: 600;
+}
+.schoolos-intro-actions a:first-child { background: #2455a4; color: white; }
+.schoolos-intro a:hover { text-decoration: underline; }
+@media (max-width: 48rem) {
+    .schoolos-intro { grid-template-columns: 1fr; }
+}
+
+.schoolos-site {
+    background: white;
+    color: #172b44;
+    font-family: Inter, system-ui, sans-serif;
+}
+.schoolos-site > header, .schoolos-site > main, .schoolos-site > footer {
+    max-width: 96rem;
+    margin-inline: auto;
+}
+.schoolos-site .card {
+    border: 1px solid #dfe6ef;
+    border-radius: .75rem;
+}
+.schoolos-site .card p { color: #526781; }
+.schoolos-site a[aria-current="page"] { font-weight: 700; }
+.schoolos-site [data-portal-filter][aria-pressed="true"] {
+    background: #2455a4;
+    color: white;
+}
+
+.schoolos-dashboard {
+    background: #f5f7fb;
+    color: #172b44;
+    min-height: 100vh;
+}
+.schoolos-dashboard .rd-hero {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+}
+.schoolos-dashboard .rd-hero h1 { color: #172b44; }
+.schoolos-dashboard .rd-hero p, .schoolos-dashboard .portal-eyebrow { color: #5e7188; }
+.schoolos-dashboard .metric, .schoolos-dashboard .panel {
+    background: white;
+    border: 1px solid #dfe6ef;
+    border-radius: .75rem;
+    box-shadow: none;
+}
+.schoolos-dashboard .metric-copy { display: flex; flex-direction: column-reverse; }
+.schoolos-dashboard .rd-grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+}
+@media (max-width: 52rem) {
+    .schoolos-dashboard .rd-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+body.schoolos-access-page { margin: 0; background: white; color: #172b44; }
+.schoolos-access {
+    display: grid;
+    grid-template-columns: 42.4% 1fr;
+    min-height: 100dvh;
+    font-family: Inter, system-ui, sans-serif;
+}
+.schoolos-access-brand {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(3rem, 16vh, 10rem);
+    padding: clamp(1.5rem, 3.4vw, 4rem);
+    color: white;
+    background: #172b44;
+}
+.schoolos-access-brand a { color: inherit; font-size: 1.5rem; font-weight: 700; text-decoration: none; }
+.schoolos-access-brand b { display: inline-block; padding: .25em .55em; border-radius: .4rem; background: #2455a4; }
+.schoolos-access-brand h2 { color: white; font-size: clamp(2rem, 3.2vw, 3rem); max-width: 17ch; }
+.schoolos-access-brand p { max-width: 38ch; color: #d0dcec; margin-top: 2rem; }
+.schoolos-access-form {
+    width: min(100%, 39rem);
+    align-self: center;
+    padding: 3rem clamp(1.5rem, 6vw, 6rem);
+}
+.schoolos-access-form h1 { color: #172b44; font-size: 2rem; }
+.schoolos-access-form > p { color: #5e7188; margin-bottom: 2rem; }
+.schoolos-access-form .ui-button--primary { background: #2455a4; color: white; width: 100%; }
+@media (max-width: 46rem) {
+    .schoolos-access { grid-template-columns: 1fr; align-content: start; }
+    .schoolos-access-brand > div { display: none; }
+    .schoolos-access-form { justify-self: center; }
+}
+
+.schoolos-wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: .65rem;
+    font: 700 1.4rem/1.2 Inter, system-ui, sans-serif;
+    color: #172b44;
+    text-decoration: none;
+}
+.schoolos-wordmark span {
+    display: grid;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: .45rem;
+    background: #2455a4;
+    color: white;
+}
+.schoolos-access-brand small { margin-top: auto; color: #d0dcec; }
+.schoolos-access-links { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; }
+.schoolos-access-links a { color: #2455a4; font-weight: 600; }
+.schoolos-recovery-form .auth-form { margin: 2rem 0 1rem; }
+.schoolos-recovery-form .auth-form input { border: 1px solid #dfe6ef; border-radius: .45rem; background: white; }
+.schoolos-recovery-form .auth-form > button { margin-top: 1rem; }
+@media (min-width: 47rem) {
+    .schoolos-recovery-form { align-self: start; margin-top: clamp(5rem, 18vh, 11rem); padding: 0; margin-left: 7vw; width: min(39vw, 35rem); }
+    .schoolos-recovery-form > .auth-form { min-height: 38vh; display: flex; flex-direction: column; gap: .5rem; }
+    .schoolos-recovery-form > .auth-form > button { margin-top: auto; }
+}
+@media (max-width: 46rem) {
+    .schoolos-access-brand small { display: none; }
+}
+
+.schoolos-access { background: #fff; }
+.schoolos-access .schoolos-access-brand b {
+    display: inline-grid;
+    place-items: center;
+    width: 1.7em;
+    height: 1.7em;
+    padding: 0;
+}
+.schoolos-access-form .auth-form .ui-button {
+    min-height: 2.25rem;
+    border-radius: .4rem;
+    box-shadow: none;
+}
+.schoolos-access-form .auth-form input:focus-visible {
+    border-color: #2455a4;
+    outline: 2px solid #2455a4;
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+.schoolos-header-actions { display: flex; gap: .625rem; }
+.schoolos-header-actions a, .schoolos-intro-actions a {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 42px;
+    border-radius: 8px;
+    padding: .6rem 1.5rem;
+    background: #e8effb;
+    color: #2455a4;
+    font-size: .875rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+.schoolos-header-actions a:last-child { background: #2455a4; color: white; }
+.schoolos-site header nav a { color: #5e7188; }
+.schoolos-site header nav [aria-current="page"], .schoolos-card-number { color: #2455a4; }
+.schoolos-card-number { font-weight: 700; margin-bottom: 1rem; }
+.schoolos-site footer.bg-dark { background-color: #172b44 !important; }
+@media (min-width: 64rem) {
+    .schoolos-site > header { min-height: 82px; padding-inline: clamp(2rem, 3.34vw, 3rem) !important; }
+    .schoolos-header-nav { flex: 0 1 42rem; justify-content: space-around; }
+    .schoolos-intro {
+        width: calc(100% - 5.56%);
+        max-width: 1360px;
+        min-height: clamp(320px, 29.2vw, 420px);
+        grid-template-columns: minmax(0, 1.27fr) minmax(0, 1fr);
+        padding: clamp(2rem, 2.9vw, 42px) clamp(2rem, 3.1vw, 45px) clamp(2rem, 2.9vw, 42px) clamp(1.5rem, 2.5vw, 36px);
+    }
+    .schoolos-intro > div, .schoolos-intro aside { align-self: stretch; }
+    .schoolos-intro > div { display: flex; flex-direction: column; align-items: start; }
+    .schoolos-intro > div > p { font-size: clamp(1rem, 1.4vw, 1.25rem); margin-block: auto; }
+    .schoolos-intro-actions { margin: 0 0 1rem; }
+    .schoolos-intro-actions a { min-width: clamp(135px, 12.5vw, 180px); }
+    .schoolos-intro h1 { font-size: clamp(2.2rem, 3.2vw, 46px); }
+    .schoolos-site #explore { padding-inline: clamp(2rem, 3.34vw, 3rem) !important; }
+}
+@media (max-width: 46rem) {
+    .schoolos-site > header nav { order: 3; width: 100%; }
+    .schoolos-header-actions a { padding-inline: .85rem; }
+}
+
+.schoolos-header, .schoolos-header-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.schoolos-header { justify-content: space-between; padding: 1rem clamp(1rem, 3.34vw, 3rem); }
+.schoolos-explore { padding: 2.5rem clamp(1rem, 3.34vw, 3rem) 3.25rem; }
+.schoolos-site h1, .schoolos-site h2, .schoolos-site h3 { font-weight: 700; }
+.schoolos-site .card { box-shadow: none; }
+.schoolos-explore h2 { margin-bottom: 1.25rem; }
+@media (max-width: 46rem) {
+    .schoolos-header { gap: .75rem; }
+    .schoolos-header-actions { flex-wrap: wrap; }
+    .schoolos-header-nav { gap: .5rem 1rem; }
+    .schoolos-intro > *, .schoolos-site .card { min-width: 0; }
+}
+
+.schoolos-footer {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 2rem clamp(1rem, 3.34vw, 3rem);
+    background: #172b44;
+    color: white;
+}
+.schoolos-footer strong { font-size: 1.5rem; }
+.schoolos-footer small { display: block; margin-top: 1rem; color: #c8d3e2; }
+.schoolos-footer nav, .schoolos-policy-links { display: flex; align-items: center; flex-wrap: wrap; gap: 1.25rem; }
+.schoolos-footer nav { margin: .5rem auto; }
+.schoolos-footer a { color: white; text-decoration: none; }
+.schoolos-footer a:hover, .schoolos-policy-links a:hover { text-decoration: underline; }
+.schoolos-policy-links { gap: .5rem; margin-top: 2.5rem; font-size: .875rem; }
+.schoolos-policy-links a { color: #526781; }
+@media (max-width: 46rem) {
+    .schoolos-footer nav { margin: 0; }
 }

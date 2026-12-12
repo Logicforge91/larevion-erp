@@ -166,9 +166,12 @@ class SchoolAdminController extends Controller
             'quickActions' => $roleDashboard['quickActions'],
             'roleActivity' => $roleDashboard['activity'],
             'currentUserName' => auth()->user()?->name ?? '',
-            'dashboardView' => view()->exists('school-admin.partials.dashboard-'.$role)
-                ? 'school-admin.partials.dashboard-'.$role
-                : 'school-admin.partials.dashboard-school-admin',
+            'dashboardView' => match ($role) {
+                'school_owner' => 'school-admin.partials.dashboard-owner',
+                'transport_manager' => 'school-admin.partials.dashboard-transport',
+                'librarian' => 'school-admin.partials.dashboard-librarian',
+                default => 'school-admin.partials.dashboard-school-admin',
+            },
             'roleDashboardData' => $this->roleDashboards->workspaceDashboard($role, $school, [
                 'students' => $studentTotal,
                 'staff' => $staffTotal,
