@@ -9,6 +9,7 @@ use App\Models\CommissionRule;
 use App\Models\FeatureFlag;
 use App\Models\MarketplaceOrder;
 use App\Models\OrderReturn;
+use App\Models\Permission;
 use App\Models\PlatformTransaction;
 use App\Models\ProductCategory;
 use App\Models\RefundRequest;
@@ -696,7 +697,21 @@ class SuperAdminController extends Controller
         } elseif ($module === 'refunds') {
             $moduleRows = RefundRequest::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(100)->get();
         } elseif ($module === 'roles-permissions') {
-            $moduleRows = Role::withoutGlobalScope(TenantScope::class)->with('tenant')->withCount(['permissions', 'users'])->latest()->limit(100)->get();
+            abort_unless($request->user()->role === 'super_admin', 403);
+            $moduleRows = Role::withoutGlobalScope(TenantScope::class)->with('tenant')->orderBy('name')->get();
+            $permissions = Permission::query()->orderBy('module')->orderBy('name')->get();
+            $accessTenants = Tenant::query()->orderBy('name')->get(['id', 'name']);
+            $editRole = $moduleRows->find($request->integer('edit_role'));
+            $editRole?->load('permissions');
+            $canEditMenus = $editRole && $editRole->tenant_id === null;
+            $menuOptions = $canEditMenus ? DB::table('workspace_menu_items')->orderBy('label')->get() : collect();
+            $assignedMenus = $canEditMenus ? DB::table('role_menu_items')->where('role_id', $editRole->id)->orderBy('position')->get()->groupBy('placement') : collect();
+            $endpoints = DB::table('route_permission_requirements')->distinct()->orderBy('endpoint')->pluck('endpoint');
+            $endpoint = $request->query('endpoint');
+            $endpointPermissions = $endpoints->containsStrict($endpoint)
+                ? DB::table('route_permission_requirements')->where('endpoint', $endpoint)->pluck('permission_id')
+                : collect();
+            $editPermission = $permissions->find($request->integer('edit_permission'));
         } elseif ($module === 'notifications') {
             $moduleRows = AttendanceNotificationLog::withoutGlobalScope(TenantScope::class)->latest()->limit(100)->get();
         } elseif ($module === 'settings') {
@@ -738,6 +753,7 @@ class SuperAdminController extends Controller
             'plans' => $plans,
             'activePlanOptions' => $activePlanOptions,
             'moduleRows' => $moduleRows,
+            ...($module === 'roles-permissions' ? compact('permissions', 'accessTenants', 'editRole', 'editPermission', 'endpoints', 'endpoint', 'endpointPermissions', 'menuOptions', 'assignedMenus') : []),
             'subscriptionFilters' => $subscriptionFilters,
             'schoolOptions' => $schoolOptions,
             'vendorOptions' => $vendorOptions,

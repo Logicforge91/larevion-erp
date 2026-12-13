@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Platform\AccessControlController;
 use App\Http\Controllers\Platform\SubscriptionController;
 use App\Http\Controllers\Platform\SubscriptionPlanController;
 use App\Http\Controllers\SchoolManagementController;
@@ -62,6 +63,15 @@ Route::post('/super-admin/vendor-school-assignments/{assignment}/reject', [Vendo
     ->name('super-admin.vendor-school-assignments.reject');
 
 Route::middleware(['auth', 'role:super_admin'])->group(function (): void {
+    Route::patch('/super-admin/access/menu-permission', [AccessControlController::class, 'updateMenuPermission'])->name('super-admin.menu-permission.update');
+    Route::patch('/super-admin/access/endpoint', [AccessControlController::class, 'updateEndpoint'])->name('super-admin.endpoint.update');
+    Route::patch('/super-admin/roles/{id}/menus', [AccessControlController::class, 'updateMenus'])->whereNumber('id')->name('super-admin.roles.menus');
+    Route::post('/super-admin/roles', [AccessControlController::class, 'saveRole'])->name('super-admin.roles.store');
+    Route::patch('/super-admin/roles/{id}', [AccessControlController::class, 'saveRole'])->whereNumber('id')->name('super-admin.roles.update');
+    Route::delete('/super-admin/roles/{id}', [AccessControlController::class, 'deleteRole'])->whereNumber('id')->name('super-admin.roles.destroy');
+    Route::post('/super-admin/permissions', [AccessControlController::class, 'savePermission'])->name('super-admin.permissions.store');
+    Route::patch('/super-admin/permissions/{id}', [AccessControlController::class, 'savePermission'])->whereNumber('id')->name('super-admin.permissions.update');
+    Route::delete('/super-admin/permissions/{id}', [AccessControlController::class, 'deletePermission'])->whereNumber('id')->name('super-admin.permissions.destroy');
     Route::post('/super-admin/branches', [SuperAdminController::class, 'storeBranch'])->name('super-admin.branches.store');
     Route::patch('/super-admin/branches/{id}', [SuperAdminController::class, 'updateBranch'])->whereNumber('id')->name('super-admin.branches.update');
     Route::delete('/super-admin/branches/{id}', [SuperAdminController::class, 'destroyBranch'])->whereNumber('id')->name('super-admin.branches.destroy');

@@ -181,12 +181,7 @@ class WorkspaceScreenController extends Controller
             'initials' => $this->initials(request()->user()->name),
             'workspaces' => WorkspaceRegistry::edunexaWorkspaces(),
             'attention' => [],
-            'quickActions' => [],
-            'nav' => collect($workspace['nav'])->map(fn (array $item): array => [
-                ...$item,
-                'href' => route($item['route'], $item['params'] ?? [], false),
-                'isActive' => ($item['params']['screen'] ?? null) === $screen,
-            ])->all(),
+            ...WorkspaceRegistry::navigation($workspace, request()),
             'parentScreen' => $screen === 'dashboard' ? null : $this->parentScreensMeta()[$screen] ?? null,
             'parentScreens' => $this->parentScreensMeta(),
             'parentData' => $parentData,

@@ -2,8 +2,9 @@
 
 namespace App\Support;
 
+use App\Services\MenuService;
+use App\Services\PermissionService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
 
 class WorkspaceRegistry
@@ -16,9 +17,11 @@ class WorkspaceRegistry
         // (/vendor/login) even though it is not one of the 11.
         $vendor = config('edunexa.vendor_workspace');
 
+        $workspaces = config('edunexa.workspaces', []);
+
         return is_array($vendor)
-            ? [...self::edunexaWorkspaces(), 'vendor' => $vendor]
-            : self::edunexaWorkspaces();
+            ? [...$workspaces, 'vendor' => $vendor]
+            : $workspaces;
     }
 
     /** @return array<string, mixed>|null */
@@ -63,7 +66,14 @@ class WorkspaceRegistry
      */
     public static function edunexaWorkspaces(): array
     {
-        return config('edunexa.workspaces', []);
+        $workspaces = config('edunexa.workspaces', []);
+
+        foreach ($workspaces as $key => $workspace) {
+            $workspace['key'] = $key;
+            $workspaces[$key] = $workspace;
+        }
+
+        return $workspaces;
     }
 
     /** @return array<string, mixed>|null */
@@ -111,7 +121,7 @@ class WorkspaceRegistry
     /** @return list<string> The 11 EduNexa workspace keys, in display order. */
     public static function edunexaKeys(): array
     {
-        return array_keys(self::edunexaWorkspaces());
+        return array_keys(config('edunexa.workspaces', []));
     }
 
     public static function composeLayout(View $view): void
@@ -129,40 +139,18 @@ class WorkspaceRegistry
             'workspaceKey' => $workspace['key'],
             'workspaces' => self::edunexaWorkspaces(),
             'initials' => str($user->name)->substr(0, 1)->upper(),
-            'nav' => self::workspaceLinks($workspace['nav'], $request),
-            'quickActions' => self::workspaceLinks($workspace['quick_actions'], $request),
+            ...self::navigation($workspace, $request),
             'attention' => [],
         ]);
     }
 
     /**
-     * @param  array<array{route: string, params?: array<string, mixed>, ...}>  $items
-     * @return list<array{route: string, href: string, isActive: bool, ...}>
+     * @param  array<string, mixed>  $workspace
+     * @return array{nav: array, quickActions: array}
      */
-    private static function workspaceLinks(array $items, Request $request): array
+    public static function navigation(array $workspace, Request $request): array
     {
-        $links = [];
-
-        foreach ($items as $item) {
-            $route = $item['route'];
-            if (! Route::has($route)) {
-                continue;
-            }
-
-            $params = $item['params'] ?? [];
-            $item['href'] = route($route, $params, false);
-            $item['isActive'] = $request->routeIs($route);
-            if ($item['isActive']) {
-                foreach ($params as $key => $value) {
-                    if ($request->route($key) !== $value) {
-                        $item['isActive'] = false;
-                        break;
-                    }
-                }
-            }
-            $links[] = $item;
-        }
-
-        return $links;
+        $menuService = app(MenuService::class);
+        return $menuService->getWorkspaceNavigation($workspace['role'], $request);
     }
 }

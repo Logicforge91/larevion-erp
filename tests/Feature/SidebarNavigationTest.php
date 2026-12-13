@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Support\WorkspaceRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -10,9 +9,10 @@ use Tests\TestCase;
 
 /**
  * Every implemented Operations module must be reachable from the sidebar
- * (config/edunexa.php nav, rendered by components/edunexa/sidebar) for the
- * workspaces whose role can view it, and the matching *.view permission
- * must be granted to that role so the menu does not dead-end in a 403.
+ * for the workspaces whose role can view it, and the matching *.view
+ * permission must be granted to that role so the menu does not dead-end
+ * in a 403. Menus are DB-backed (workspace_menu_items seeded by
+ * 2026_12_13_145113 / 2026_12_13_145511); config nav is only a fallback.
  */
 class SidebarNavigationTest extends TestCase
 {
@@ -21,11 +21,18 @@ class SidebarNavigationTest extends TestCase
     /** @return list<string> */
     private function operationsModulesFor(string $workspace): array
     {
-        $nav = WorkspaceRegistry::edunexaWorkspace($workspace)['nav'] ?? [];
+        $rows = DB::table('role_menu_items')
+            ->join('roles', 'roles.id', '=', 'role_menu_items.role_id')
+            ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
+            ->whereNull('roles.tenant_id')
+            ->where('roles.slug', $workspace)
+            ->where('role_menu_items.placement', 'nav')
+            ->where('workspace_menu_items.route', 'school-admin.operations.index')
+            ->pluck('workspace_menu_items.params');
 
-        return collect($nav)
-            ->filter(fn (array $item): bool => ($item['route'] ?? null) === 'school-admin.operations.index')
-            ->map(fn (array $item): string => (string) ($item['params']['module'] ?? ''))
+        return $rows
+            ->map(fn ($params) => is_string($params) ? (json_decode($params, true)['module'] ?? '') : ($params['module'] ?? ''))
+            ->filter()
             ->unique()
             ->values()
             ->all();
@@ -102,13 +109,14 @@ class SidebarNavigationTest extends TestCase
 
     public function test_every_sidebar_entry_target_route_exists(): void
     {
-        foreach (WorkspaceRegistry::edunexaWorkspaces() as $key => $workspace) {
-            foreach ($workspace['nav'] ?? [] as $item) {
-                $this->assertTrue(
-                    Route::has($item['route']),
-                    "Workspace {$key} nav item {$item['label']} targets missing route {$item['route']}."
-                );
-            }
+        $routes = DB::table('workspace_menu_items')->where('is_active', true)->pluck('route')->unique();
+        $this->assertNotEmpty($routes);
+
+        foreach ($routes as $routeName) {
+            $this->assertTrue(
+                Route::has($routeName),
+                "Sidebar menu item targets missing route {$routeName}."
+            );
         }
     }
 }

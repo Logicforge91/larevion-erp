@@ -235,22 +235,9 @@ class PermissionService
                 ->where('permission_id', $permissionId)
                 ->exists();
         }
-        $cacheKey = 'rbac:'.$tenantId.':user:'.$user->id;
-        $grants = Cache::remember($cacheKey, now()->addMinutes(5), function () use ($user, $tenantId): array {
-            $roleIds = DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id');
-            $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
-            if ($legacyRoleId) {
-                $roleIds->push($legacyRoleId);
-            }
-
-            return DB::table('role_permissions')->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')->whereIn('role_permissions.role_id', $roleIds)->pluck('permissions.name')->unique()->values()->all();
-        });
         $override = DB::table('user_permissions')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('permission_id', $permissionId)->value('allowed');
         if ($override !== null) {
             return (bool) $override;
-        }
-        if (! in_array($permission, $grants, true)) {
-            return false;
         }
         $roleIds = DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id');
         $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');

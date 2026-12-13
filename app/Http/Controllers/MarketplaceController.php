@@ -69,6 +69,9 @@ class MarketplaceController extends Controller
         $this->authorizeMarketplaceUser($request);
         $screens = $this->catalog();
         abort_unless(isset($screens[$screen]), 404);
+        $navigationGroups = $this->navigation->groups();
+        $menuScreen = $screen === 'product-details' ? 'products' : $screen;
+        abort_unless(collect($navigationGroups)->pluck('items')->collapse()->contains('screen', $menuScreen), 403);
 
         $school = $this->workspace->current();
 
@@ -106,7 +109,7 @@ class MarketplaceController extends Controller
         return view('marketplace.index', [
             'screen' => $screen,
             'screenConfig' => $screens[$screen],
-            'navigationGroups' => $this->navigation->groups(),
+            'navigationGroups' => $navigationGroups,
             'school' => $school,
             'products' => $products,
             'categories' => $categories,

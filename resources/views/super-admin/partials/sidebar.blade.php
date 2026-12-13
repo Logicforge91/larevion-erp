@@ -3,66 +3,7 @@
     $sidebarUser = auth()->user();
     $sidebarName = $sidebarUser?->name ?: 'Signed out';
     $sidebarInitials = collect(explode(' ', $sidebarName))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: '—';
-    $sidebarGroups = [
-        [
-            'label' => 'Overview',
-            'items' => [
-                ['key' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'grid', 'href' => route('dashboard')],
-            ],
-        ],
-        [
-            'label' => 'School management',
-            'items' => [
-                ['key' => 'schools', 'label' => 'All schools', 'icon' => 'school', 'href' => route('super-admin.schools')],
-                ['key' => 'create-school', 'label' => 'Add school', 'icon' => 'plus', 'href' => route('super-admin.schools', ['create' => 1])],
-                ['key' => 'branches', 'label' => 'Branches', 'icon' => 'branch', 'href' => route('super-admin.module', ['module' => 'branches'])],
-                ['key' => 'tenants', 'label' => 'Tenant workspaces', 'icon' => 'settings', 'href' => route('super-admin.module', ['module' => 'tenants'])],
-                ['key' => 'school-approvals', 'label' => 'School approvals', 'icon' => 'check', 'href' => route('super-admin.module', ['module' => 'school-approvals'])],
-            ],
-        ],
-        [
-            'label' => 'Subscriptions',
-            'items' => [
-                ['key' => 'plans', 'label' => 'Plans', 'icon' => 'report', 'href' => route('super-admin.module', ['module' => 'plans'])],
-                ['key' => 'subscriptions', 'label' => 'Subscriptions', 'icon' => 'calendar', 'href' => route('super-admin.module', ['module' => 'subscriptions'])],
-                ['key' => 'invoices', 'label' => 'Invoices', 'icon' => 'calculator', 'href' => route('super-admin.module', ['module' => 'invoices'])],
-                ['key' => 'transactions', 'label' => 'Transactions', 'icon' => 'chart', 'href' => route('super-admin.module', ['module' => 'transactions'])],
-                ['key' => 'coupons', 'label' => 'Coupons', 'icon' => 'tag', 'href' => route('super-admin.module', ['module' => 'coupons'])],
-            ],
-        ],
-        [
-            'label' => 'Vendors & marketplace',
-            'items' => [
-                ['key' => 'vendors', 'label' => 'All vendors', 'icon' => 'users', 'href' => route('super-admin.module', ['module' => 'vendors'])],
-                ['key' => 'vendor-approvals', 'label' => 'Vendor approvals', 'icon' => 'check', 'href' => route('super-admin.module', ['module' => 'vendor-approvals'])],
-                ['key' => 'categories', 'label' => 'Categories', 'icon' => 'store', 'href' => route('super-admin.module', ['module' => 'categories'])],
-                ['key' => 'commissions', 'label' => 'Commissions', 'icon' => 'calculator', 'href' => route('super-admin.module', ['module' => 'commissions'])],
-                ['key' => 'settlements', 'label' => 'Settlements', 'icon' => 'report', 'href' => route('super-admin.module', ['module' => 'settlements'])],
-                ['key' => 'products', 'label' => 'Products', 'icon' => 'store', 'href' => route('super-admin.module', ['module' => 'products'])],
-                ['key' => 'orders', 'label' => 'Orders', 'icon' => 'report', 'href' => route('super-admin.module', ['module' => 'orders'])],
-                ['key' => 'returns', 'label' => 'Returns & refunds', 'icon' => 'arrow', 'href' => route('super-admin.module', ['module' => 'returns'])],
-            ],
-        ],
-        [
-            'label' => 'Administration',
-            'items' => [
-                ['key' => 'users', 'label' => 'Users', 'icon' => 'users', 'href' => route('super-admin.module', ['module' => 'users'])],
-                ['key' => 'roles-permissions', 'label' => 'Roles & permissions', 'icon' => 'settings', 'href' => route('super-admin.module', ['module' => 'roles-permissions'])],
-                ['key' => 'support-tickets', 'label' => 'Support tickets', 'icon' => 'question', 'href' => route('super-admin.module', ['module' => 'support-tickets'])],
-                ['key' => 'audit-logs', 'label' => 'Audit logs', 'icon' => 'clock', 'href' => route('super-admin.module', ['module' => 'audit-logs'])],
-                ['key' => 'notifications', 'label' => 'Notifications', 'icon' => 'bell', 'href' => route('super-admin.module', ['module' => 'notifications'])],
-                ['key' => 'settings', 'label' => 'System settings', 'icon' => 'settings', 'href' => route('super-admin.module', ['module' => 'settings'])],
-            ],
-        ],
-        [
-            'label' => 'Portals',
-            'items' => [
-                ['key' => 'school-admin-portal', 'label' => 'School admin', 'icon' => 'school', 'href' => route('school-admin.dashboard')],
-                ['key' => 'marketplace', 'label' => 'Marketplace', 'icon' => 'store', 'href' => route('marketplace.home')],
-                ['key' => 'vendor-portal', 'label' => 'Vendor portal', 'icon' => 'users', 'href' => route('vendor.dashboard')],
-            ],
-        ],
-    ];
+    $sidebarGroups = app(\App\Support\PortalNavigation::class)->groups('platform_menu', request());
 @endphp
 
 <aside class="sidebar super-admin-sidebar admin-sidebar" id="superAdminSidebar" aria-label="Super Admin navigation">
@@ -101,11 +42,13 @@
     </div>
 
     <div class="sidebar-bottom admin-sidebar__footer">
-        <a class="admin-help-card" href="{{ route('super-admin.module', ['module' => 'support-tickets']) }}">
+        @if ($support = collect($sidebarGroups)->pluck('items')->collapse()->firstWhere('key', 'support-tickets'))
+        <a class="admin-help-card"  href="{{ $support['href'] }}">
             <span class="admin-help-card__icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></span>
             <span><strong>Need a hand?</strong><small>Open support workspace</small></span>
             <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-arrow"/></svg>
         </a>
+        @endif
         <div class="side-user admin-user-card">
             <div class="avatar admin-user-card__avatar">{{ $sidebarInitials }}</div>
             <div class="side-user-copy"><strong>{{ $sidebarName }}</strong><span>Platform administrator</span></div>
