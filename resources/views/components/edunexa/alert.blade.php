@@ -34,6 +34,20 @@ $attributes = array_merge(
 );
 
 $iconName = $iconCustom ?? $iconMap[$variant] ?? 'info';
+
+$stringify = static function (mixed $value): string {
+    if (is_string($value) || is_numeric($value)) {
+        return (string) $value;
+    }
+
+    if (is_array($value)) {
+        return collect($value)->flatten()->filter(fn (mixed $item): bool => is_string($item) || is_numeric($item))->implode(' · ');
+    }
+
+    return '';
+};
+
+$message = is_array($slot) ? $stringify($slot) : $slot;
 ?>
 
 <div {{ $attributes }}>
@@ -45,10 +59,14 @@ $iconName = $iconCustom ?? $iconMap[$variant] ?? 'info';
     
     <div class="ex-alert__content">
         @if($title)
-            <strong class="ex-alert__title">{{ $title }}</strong>
+            <strong class="ex-alert__title">{{ $stringify($title) }}</strong>
         @endif
         <div class="ex-alert__message">
-            {{ $slot }}
+            @if(is_array($slot))
+                {{ $message }}
+            @else
+                {!! $slot !!}
+            @endif
         </div>
     </div>
     
