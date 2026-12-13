@@ -31,7 +31,7 @@ class EnsureModulePermission
         foreach ($permissions as $moduleOrPermission) {
             $permission = str_contains($moduleOrPermission, '.')
                 ? $moduleOrPermission
-                : $this->permissionForModule($moduleOrPermission);
+                : self::permissionForModule($moduleOrPermission);
             abort_unless(app(PermissionService::class)->allowsAnyScope($user, $permission), 403, 'Permission denied.');
         }
 
@@ -45,7 +45,7 @@ class EnsureModulePermission
     {
         $module = (string) $request->route('module');
         $screen = (string) $request->route('screen');
-        $permissions = [$this->permissionForModule($module)];
+        $permissions = [self::permissionForModule($module)];
 
         if ($module === 'settings' && in_array($screen, ['roles', 'permissions', 'roles-permissions'], true)) {
             $permissions[] = 'roles.view';
@@ -54,7 +54,7 @@ class EnsureModulePermission
         return array_values(array_unique($permissions));
     }
 
-    private function permissionForModule(string $module): string
+    public static function permissionForModule(string $module): string
     {
         return self::MODULE_PERMISSIONS[$module] ?? $module.'.view';
     }

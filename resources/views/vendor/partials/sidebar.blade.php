@@ -9,11 +9,14 @@
                     @php($isActive = $item['key'] === $activeSidebarKey)
                     <div class="side-nav-item {{ $hasChildren ? 'has-submenu' : '' }} {{ $isActive ? 'is-active' : '' }}" data-vendor-nav-item>
                         <div class="side-link-row"><a class="side-link {{ $isActive ? 'active' : '' }}" href="{{ $item['href'] }}" data-vendor-nav-link @if($isActive) aria-current="page" @endif><svg class="icon"><use href="#icon-{{ $item['icon'] }}"/></svg><span>{{ $item['label'] }}</span></a>@if($hasChildren)<button class="submenu-toggle" type="button" data-vendor-submenu-toggle aria-controls="vendor-submenu-{{ $item['key'] }}" aria-expanded="{{ $isActive ? 'true' : 'false' }}" aria-label="Toggle {{ $item['label'] }} submenu"><svg class="icon icon-sm"><use href="#icon-chevron"/></svg></button>@endif</div>
-                        @if($hasChildren)<div class="side-subnav {{ $isActive ? 'is-open' : '' }}" id="vendor-submenu-{{ $item['key'] }}" data-vendor-submenu>@foreach($item['children'] as $child)<a class="side-sub-link {{ $child['href'] === url()->current() ? 'active' : '' }}" href="{{ $child['href'] }}" data-vendor-nav-link><span class="side-sub-link__dot"></span><span>{{ $child['label'] }}</span></a>@endforeach</div>@endif
+                        @if($hasChildren)<div class="side-subnav {{ $isActive ? 'is-open' : '' }}" id="vendor-submenu-{{ $item['key'] }}" data-vendor-submenu>@foreach($item['children'] as $child)<a class="side-sub-link {{ $child['isActive'] ? 'active' : '' }}" href="{{ $child['href'] }}" data-vendor-nav-link><span class="side-sub-link__dot"></span><span>{{ $child['label'] }}</span></a>@endforeach</div>@endif
                     </div>
                 @endforeach
             </nav></div>
         @endforeach
     </div>
-    <div class="sidebar-bottom"><div class="help-card"><div class="help-icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></div><strong>Need a hand?</strong><p>Open vendor guidance, fulfilment tips and marketplace support.</p><a href="{{ route('vendor.screen', ['screen' => 'customer-support']) }}">Open support <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div><div class="side-user"><div class="avatar vendor-avatar">{{ $vendor['initials'] }}</div><div class="side-user-copy"><strong>{{ $vendor['name'] }}</strong><span>Vendor administrator</span></div><svg class="icon icon-sm"><use href="#icon-settings"/></svg></div></div>
+    <div class="sidebar-bottom">@if ($support = collect($sidebarGroups)->pluck('items')->collapse()->pluck('children')->collapse()->firstWhere('screen', 'customer-support'))
+        <div class="help-card"><div class="help-icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></div><strong>Need a hand?</strong><p>Open vendor guidance, fulfilment tips and marketplace support.</p><a href="{{ $support['href'] }}">Open support <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div>
+        @endif
+        <div class="side-user"><div class="avatar vendor-avatar">{{ $vendor['initials'] }}</div><div class="side-user-copy"><strong>{{ $vendor['name'] }}</strong><span>Vendor administrator</span></div><svg class="icon icon-sm"><use href="#icon-settings"/></svg></div></div>
 </aside>

@@ -17,12 +17,12 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth'])->group(function (): void {
     Route::redirect('/workspace', '/dashboard')->name('school-admin.dashboard');
     foreach (['teacher', 'student', 'parent'] as $role) {
-        Route::prefix($role)->name($role.'.')->middleware(['tenant.resolve', 'tenant.member', 'role:'.$role, 'permission:students.view'])->group(function () use ($role): void {
+        Route::prefix($role)->name($role.'.')->middleware(['tenant.resolve', 'tenant.member', 'role:'.$role, 'permission'])->group(function () use ($role): void {
             if ($role === 'student') {
                 Route::get('lessons/{lesson}/media', [WorkspaceScreenController::class, 'downloadLessonMedia'])->whereNumber('lesson')->name('lesson-media');
             }
             if ($role === 'parent') {
-                Route::post('applications', [WorkspaceScreenController::class, 'storeParentApplication'])->middleware('permission:admissions.apply')->name('applications.store');
+                Route::post('applications', [WorkspaceScreenController::class, 'storeParentApplication'])->middleware('permission')->name('applications.store');
             }
             Route::get('{screen}', [WorkspaceScreenController::class, $role.'Screen'])
                 ->whereIn('screen', WorkspaceScreenController::{$role.'Screens'}())->name('screen');

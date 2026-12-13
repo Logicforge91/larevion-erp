@@ -613,4 +613,9 @@ class School extends Model
     {
         return $this->hasMany(StudentMedicalRecord::class);
     }
+
+    public function supportTickets(): HasMany
+    {
+        return $this->hasMany(SupportTicket::class);
+    }
 }

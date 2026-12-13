@@ -63,17 +63,63 @@ $workspaces = $workspaces ?? [];
 
     {{-- Navigation --}}
     <nav class="ex-nav" aria-label="Workspace modules">
-        <div class="ex-nav__label">Workspace</div>
-        @foreach($nav as $item)
-            @php
-                $isActive = $item['isActive'] ?? false;
-                $href = $item['href'] ?? '#';
-            @endphp
-            <a class="ex-nav-link {{ $isActive ? 'is-active' : '' }}" href="{{ $href }}" {{ $isActive ? 'aria-current="page"' : '' }} title="{{ $item['label'] }}" data-ex-nav-link>
-                <svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg>
-                <span>{{ $item['label'] }}</span>
-                @if(!empty($item['primary']))<span class="ex-nav-link__star">Primary</span>@endif
-            </a>
+        @php
+            $groupedNav = collect($nav)->groupBy('section')->filter(fn ($items, $section) => !empty($section));
+            $ungroupedNav = collect($nav)->filter(fn ($item) => empty($item['section']));
+        @endphp
+
+        @if($ungroupedNav->isNotEmpty())
+            <div class="ex-nav__label">Workspace</div>
+            @foreach($ungroupedNav as $item)
+                @php
+                    $isActive = $item['isActive'] ?? false;
+                    $href = $item['href'] ?? '#';
+                @endphp
+                <a class="ex-nav-link {{ $isActive ? 'is-active' : '' }}" href="{{ $href }}" {{ $isActive ? 'aria-current="page"' : '' }} title="{{ $item['label'] }}" data-ex-nav-link>
+                    <svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg>
+                    <span>{{ $item['label'] }}</span>
+                    @if(!empty($item['primary']))<span class="ex-nav-link__star">Primary</span>@endif
+                </a>
+            @endforeach
+        @endif
+
+        @foreach($groupedNav as $section => $items)
+            <div class="ex-nav__section">
+                <div class="ex-nav__label">{{ $section }}</div>
+                @foreach($items as $item)
+                    @if(!empty($item['children']))
+                        <div class="ex-nav__item ex-nav__item--has-children" data-ex-menu>
+                            <button class="ex-nav-link ex-nav-link--parent" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" title="{{ $item['label'] }}">
+                                <svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg>
+                                <span>{{ $item['label'] }}</span>
+                                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-chevron"/></svg>
+                            </button>
+                            <div class="ex-nav__children" data-ex-menu-panel role="menu" hidden>
+                                @foreach($item['children'] as $child)
+                                    @php
+                                        $isActive = $child['isActive'] ?? false;
+                                        $href = $child['href'] ?? '#';
+                                    @endphp
+                                    <a class="ex-nav-link ex-nav-link--child {{ $isActive ? 'is-active' : '' }}" href="{{ $href }}" {{ $isActive ? 'aria-current="page"' : '' }} title="{{ $child['label'] }}" data-ex-nav-link role="menuitem">
+                                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $child['icon'] ?? 'grid' }}"/></svg>
+                                        <span>{{ $child['label'] }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @else
+                        @php
+                            $isActive = $item['isActive'] ?? false;
+                            $href = $item['href'] ?? '#';
+                        @endphp
+                        <a class="ex-nav-link {{ $isActive ? 'is-active' : '' }}" href="{{ $href }}" {{ $isActive ? 'aria-current="page"' : '' }} title="{{ $item['label'] }}" data-ex-nav-link>
+                            <svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg>
+                            <span>{{ $item['label'] }}</span>
+                            @if(!empty($item['primary']))<span class="ex-nav-link__star">Primary</span>@endif
+                        </a>
+                    @endif
+                @endforeach
+            </div>
         @endforeach
     </nav>
 

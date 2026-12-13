@@ -16,6 +16,8 @@
             </div>
         @endforeach
     </nav>
-    <div class="marketplace-sidebar-footer"><div><span class="marketplace-help-icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></span><span><strong>Need help?</strong><small>Marketplace support is online</small></span></div><a href="{{ route('marketplace.screen', ['screen' => 'support']) }}">Contact support <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div>
+    @if ($support = collect($navigationGroups)->pluck('items')->collapse()->firstWhere('screen', 'support'))
+    <div class="marketplace-sidebar-footer"><div><span class="marketplace-help-icon"><svg class="icon icon-sm"><use href="#icon-question"/></svg></span><span><strong>Need help?</strong><small>Marketplace support is online</small></span></div><a href="{{ $support['href'] }}">Contact support <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div>
+    @endif
 </aside>
 <div class="marketplace-overlay" id="marketplaceOverlay"></div>

@@ -18,7 +18,6 @@ use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
@@ -61,8 +60,7 @@ class UnifiedDashboardController extends Controller
 
         [$payload, $linkedStudents, $selectedStudent] = $this->payloadFor($user, $school, $selectedKey);
 
-        $nav = $this->resolveNav($workspaceConfig['nav'] ?? []);
-        $quickActions = $this->resolveNav($workspaceConfig['quick_actions'] ?? []);
+        ['nav' => $nav, 'quickActions' => $quickActions] = WorkspaceRegistry::navigation($workspaceConfig, $request);
         $primaryItem = collect($nav)->firstWhere('primary', true);
 
         $attention = $this->attentionItems($payload, $nav);
@@ -339,47 +337,6 @@ class UnifiedDashboardController extends Controller
         ])->values()->all();
 
         return $payload;
-    }
-
-    /**
-     * @param  array<int, array<string, mixed>>  $items
-     * @return array<int, array<string, mixed>>
-     */
-    private function resolveNav(array $items): array
-    {
-        return collect($items)->map(function (array $item) {
-            $href = '#';
-            $routeName = $item['route'] ?? null;
-            if ($routeName && Route::has($routeName)) {
-                try {
-                    $href = route($routeName, $item['params'] ?? [], false);
-                } catch (Throwable) {
-                    $href = '#';
-                }
-            }
-
-            return [...$item, 'href' => $href, 'isActive' => $this->isNavActive($routeName, $item['params'] ?? [])];
-        })->values()->all();
-    }
-
-    /** @param  array<string, mixed>  $params */
-    private function isNavActive(?string $routeName, array $params): bool
-    {
-        if (! $routeName) {
-            return false;
-        }
-        if (request()->routeIs($routeName)) {
-            // Disambiguate parameterised routes (e.g. portal screens, super-admin modules).
-            foreach ($params as $key => $value) {
-                if ((string) request()->route($key) !== (string) $value) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        return false;
     }
 
     /**

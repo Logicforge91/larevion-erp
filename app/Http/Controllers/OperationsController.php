@@ -57,6 +57,9 @@ use App\Models\Student;
 use App\Models\StudentMedicalRecord;
 use App\Models\StudentTransportAllocation;
 use App\Models\Supplier;
+use App\Models\SupportTicket;
+use App\Models\SupportTicketAttachment;
+use App\Models\SupportTicketReply;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\TransportDriver;
@@ -958,6 +961,24 @@ class OperationsController extends Controller
             }
         }
 
+        $hdTickets = collect();
+        $hdReplies = collect();
+        $hdAttachments = collect();
+        $hdUsers = collect();
+        if ($module === 'help-desk' && $school->exists) {
+            try {
+                $hdTickets = SupportTicket::query()->where('school_id', $school->getKey())->with(['requester', 'assignee'])->withCount(['replies', 'attachments'])->latest()->limit(200)->get();
+                $hdReplies = SupportTicketReply::query()->whereHas('ticket', fn ($query) => $query->where('school_id', $school->getKey()))->with(['ticket', 'author'])->latest()->limit(300)->get();
+                $hdAttachments = SupportTicketAttachment::query()->whereHas('ticket', fn ($query) => $query->where('school_id', $school->getKey()))->with(['ticket', 'uploader'])->latest()->limit(300)->get();
+                $hdUsers = User::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->limit(300)->get();
+            } catch (Throwable) {
+                $hdTickets = collect();
+                $hdReplies = collect();
+                $hdAttachments = collect();
+                $hdUsers = collect();
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -1107,6 +1128,10 @@ class OperationsController extends Controller
             'healthContacts' => $healthContacts,
             'healthStudents' => $healthStudents,
             'healthUsers' => $healthUsers,
+            'hdTickets' => $hdTickets,
+            'hdReplies' => $hdReplies,
+            'hdAttachments' => $hdAttachments,
+            'hdUsers' => $hdUsers,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -1295,6 +1320,46 @@ class OperationsController extends Controller
                     'owner' => ucfirst($participant->participant_type),
                     'updated' => optional($participant->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($participant->status),
+                ])->all(),
+                $module === 'help-desk' && $screen === 'tickets' => SupportTicket::query()->where('school_id', $school->getKey())->with(['requester', 'assignee'])->withCount(['replies', 'attachments'])->latest()->limit(100)->get()->map(fn (SupportTicket $ticket): array => [
+                    'id' => $ticket->id,
+                    'name' => $ticket->ticket_number ?: 'Ticket #'.$ticket->id,
+                    'detail' => $ticket->subject.' · '.ucfirst(str_replace('_', ' ', $ticket->priority)),
+                    'owner' => $ticket->assignee?->name ?: 'Unassigned',
+                    'updated' => optional($ticket->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $ticket->status)),
+                ])->all(),
+                $module === 'help-desk' && $screen === 'create-ticket' => SupportTicket::query()->where('school_id', $school->getKey())->with(['requester', 'assignee'])->latest()->limit(100)->get()->map(fn (SupportTicket $ticket): array => [
+                    'id' => $ticket->id,
+                    'name' => $ticket->subject,
+                    'detail' => ($ticket->ticket_number ?: 'Ticket #'.$ticket->id).' · '.($ticket->requester?->name ?? '—'),
+                    'owner' => ucfirst(str_replace('_', ' ', $ticket->category)),
+                    'updated' => optional($ticket->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $ticket->status)),
+                ])->all(),
+                $module === 'help-desk' && $screen === 'replies' => SupportTicketReply::query()->whereHas('ticket', fn ($query) => $query->where('school_id', $school->getKey()))->with(['ticket', 'author'])->latest()->limit(100)->get()->map(fn (SupportTicketReply $reply): array => [
+                    'id' => $reply->id,
+                    'name' => $reply->ticket?->ticket_number ?: 'Ticket',
+                    'detail' => $reply->author?->name ?? '—',
+                    'owner' => $reply->is_internal ? 'Internal note' : 'Reply',
+                    'updated' => optional($reply->created_at)->format('d M Y H:i') ?: '—',
+                    'status' => $reply->is_internal ? 'Internal' : 'Visible',
+                ])->all(),
+                $module === 'help-desk' && $screen === 'attachments' => SupportTicketAttachment::query()->whereHas('ticket', fn ($query) => $query->where('school_id', $school->getKey()))->with(['ticket', 'uploader'])->latest()->limit(100)->get()->map(fn (SupportTicketAttachment $attachment): array => [
+                    'id' => $attachment->id,
+                    'name' => $attachment->file_name,
+                    'detail' => ($attachment->ticket?->ticket_number ?: 'Ticket').' · '.($attachment->uploader?->name ?? '—'),
+                    'owner' => $attachment->mime_type ?: '—',
+                    'updated' => optional($attachment->created_at)->format('d M Y') ?: '—',
+                    'status' => 'Attached',
+                ])->all(),
+                $module === 'help-desk' && $screen === 'resolution' => SupportTicket::query()->where('school_id', $school->getKey())->with(['requester', 'assignee'])->latest('resolved_at')->limit(100)->get()->map(fn (SupportTicket $ticket): array => [
+                    'id' => $ticket->id,
+                    'name' => $ticket->ticket_number ?: 'Ticket #'.$ticket->id,
+                    'detail' => $ticket->subject,
+                    'owner' => $ticket->assignee?->name ?: 'Unassigned',
+                    'updated' => optional($ticket->resolved_at ?? $ticket->closed_at ?? $ticket->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $ticket->status)),
                 ])->all(),
                 $module === 'health' && $screen === 'student-profile' => StudentMedicalRecord::query()->where('school_id', $school->getKey())->with(['student', 'recorder'])->latest()->limit(100)->get()->map(fn (StudentMedicalRecord $record): array => [
                     'id' => $record->id,
@@ -1742,6 +1807,11 @@ class OperationsController extends Controller
             'health|student-profile',
             'health|emergency-contacts',
             'health|incidents',
+            'help-desk|tickets',
+            'help-desk|create-ticket',
+            'help-desk|replies',
+            'help-desk|attachments',
+            'help-desk|resolution',
             'hr|employee-list',
             'hr|create-employee',
             'hr|departments',
