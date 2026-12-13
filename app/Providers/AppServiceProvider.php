@@ -8,7 +8,6 @@ use App\Events\AssignmentSubmitted;
 use App\Jobs\SendAssignmentEvaluatedNotifications;
 use App\Jobs\SendAssignmentPublishedNotifications;
 use App\Jobs\SendAssignmentSubmittedNotification;
-use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\TenantFeature;
@@ -20,7 +19,7 @@ use App\Policies\StudentPolicy;
 use App\Policies\TenantPolicy;
 use App\Support\TenantContext;
 use App\Support\TenantUserProvider;
-use App\View\Composers\SchoolAdminShellComposer;
+use App\Support\WorkspaceRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
@@ -35,6 +34,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -119,17 +119,25 @@ class AppServiceProvider extends ServiceProvider
         });
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(Student::class, StudentPolicy::class);
-        View::composer(['school-admin.partials.header', 'school-admin.partials.sidebar'], SchoolAdminShellComposer::class);
-        View::composer(['school-admin.partials.header'], function ($view): void {
+        View::composer('layouts.edunexa', function ($view): void {
+            if (isset($view->getData()['nav'])) {
+                return;
+            }
             $user = auth()->user();
-            $memberships = $user?->tenantMemberships()
-                ->withoutGlobalScope(TenantScope::class)
-                ->where('status', 'active')
-                ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
-                ->with('tenant:id,name,slug,status')
-                ->get() ?? collect();
-            $view->with('tenantMemberships', $memberships);
-            $view->with('selectedTenantId', session('tenant_id') ?? app(TenantContext::class)->id() ?? $user?->school?->tenant_id);
+            $workspace = WorkspaceRegistry::edunexaWorkspaceForRole($user->role);
+            abort_unless($workspace, 403);
+            $links = static fn (array $items): array => collect($items)
+                ->filter(fn (array $item): bool => Route::has($item['route']))
+                ->map(fn (array $item): array => [
+                    ...$item,
+                    'href' => route($item['route'], $item['params'] ?? [], false),
+                    'isActive' => request()->routeIs($item['route']) && collect($item['params'] ?? [])->every(fn ($value, $key): bool => request()->route($key) === $value),
+                ])->values()->all();
+            $view->with([
+                'user' => $user, 'workspace' => $workspace, 'workspaceKey' => $workspace['key'],
+                'workspaces' => WorkspaceRegistry::edunexaWorkspaces(), 'initials' => str($user->name)->substr(0, 1)->upper(),
+                'nav' => $links($workspace['nav']), 'quickActions' => $links($workspace['quick_actions']), 'attention' => [],
+            ]);
         });
         foreach ([TenantMembership::class, TenantSetting::class, TenantFeature::class, TenantUsage::class] as $model) {
             $model::creating(function ($record): void {

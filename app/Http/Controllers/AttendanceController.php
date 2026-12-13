@@ -11,7 +11,6 @@ use App\Models\Period;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentAttendance;
-use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -20,7 +19,6 @@ use Illuminate\View\View;
 class AttendanceController extends Controller
 {
     public function __construct(
-        private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
     ) {}
 
@@ -112,7 +110,7 @@ class AttendanceController extends Controller
             'school' => $school,
             'screen' => $screen,
             'activeSidebarKey' => 'attendance',
-            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+
             'attendanceDate' => $date->format('d F Y'),
             'attendanceDateInput' => $date->toDateString(),
             'academicYear' => $academicYears[0] ?? 'No academic year configured',

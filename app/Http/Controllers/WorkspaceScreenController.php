@@ -20,6 +20,8 @@ use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Models\StudentResult;
 use App\Models\SubjectAllocation;
+use App\Models\TeacherEmploymentRecord;
+use App\Models\TeacherQualification;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\WorkspaceRecord;
@@ -388,7 +390,14 @@ class WorkspaceScreenController extends Controller
 
         $requests = LeaveApplication::query()
             ->where('school_id', $student->school_id)
-            ->where('student_id', $student->getKey())
+            ->where('student_id', $student->getKey());
+
+        return $this->leaveHistory($requests);
+    }
+
+    private function leaveHistory(Builder $query): array
+    {
+        $requests = $query
             ->latest('starts_on')
             ->latest('id')
             ->limit(25)
@@ -626,6 +635,12 @@ class WorkspaceScreenController extends Controller
             }
 
             return $parentData[$screen] ?? [];
+        }
+
+        if ($role === 'teacher' && $screen === 'leave') {
+            return $this->leaveHistory(LeaveApplication::query()
+                ->where('school_id', $this->workspace->current()->getKey())
+                ->where('employee_id', auth()->id()));
         }
 
         return $role === 'student' ? $parentData[$screen] ?? [] : $this->teacherData(auth()->user(), $this->workspace->current())[$screen] ?? [];

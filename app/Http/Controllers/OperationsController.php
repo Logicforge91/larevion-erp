@@ -23,7 +23,6 @@ use App\Services\SchoolAdmin\AuditService;
 use App\Services\SchoolAdmin\SchoolConfigurationService;
 use App\Services\SchoolAdmin\SettingsService;
 use App\Services\SubscriptionService;
-use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,7 +77,7 @@ class OperationsController extends Controller
     /** Maximum entries per homepage content group, shared by form and public page. */
     private const HOMEPAGE_LIMITS = ['testimonials' => 3, 'faqs' => 4, 'admissions_timeline' => 4];
 
-    public function __construct(private readonly SchoolAdminNavigation $navigation, private readonly SchoolWorkspace $workspace) {}
+    public function __construct(private readonly SchoolWorkspace $workspace) {}
 
     public static function modules(): array
     {
@@ -655,7 +654,7 @@ class OperationsController extends Controller
             'homepageFaqs' => $homepageGroup('faqs'),
             'homepageTimeline' => $homepageGroup('admissions_timeline'),
             'homepageOpenHouse' => is_array(data_get($homepageSettings, 'open_house')) ? data_get($homepageSettings, 'open_house') : [],
-            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
     }

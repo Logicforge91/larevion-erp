@@ -16,6 +16,19 @@ const restoreSidebar = () => {
 
 restoreSidebar();
 
+document.querySelectorAll('[data-mobile-record-search]').forEach(input => {
+    input.addEventListener('input', () => {
+        const query = input.value.trim().toLowerCase();
+        input.closest('.figma-mobile-content')?.querySelectorAll('[data-mobile-record]').forEach(record => {
+            record.hidden = !record.dataset.search.includes(query);
+        });
+    });
+});
+
+document.querySelectorAll('[data-mobile-school-admin-open]').forEach(button => {
+    button.addEventListener('click', () => document.querySelector('[data-ex-mobile-toggle]')?.click());
+});
+
 const collapseButton = document.querySelector('[data-ex-collapse]');
 collapseButton?.addEventListener('click', () => {
     const collapsed = document.body.classList.toggle('ex-sidebar-collapsed');

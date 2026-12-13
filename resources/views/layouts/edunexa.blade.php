@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#174B80">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="api-token" content="{{ session('api_token') }}">
     <title>@yield('title', $workspace['label'].' workspace') · EduNexa</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,7 +14,7 @@
         @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/edunexa.js'])
     @endif
 </head>
-<body>
+<body class="@yield('module-class')" @isset($school) data-school-id="{{ $school->getKey() }}" @endisset>
     <a class="ex-skip" href="#ex-main-content">Skip to main content</a>
     @include('school-admin.partials.icons')
 
@@ -44,9 +45,9 @@
                 :breadcrumbs="[['label' => 'EduNexa'], ['label' => $workspace['label']]]"
             />
 
-            <main class="ex-content" id="ex-main-content" tabindex="-1">
+            <div class="ex-content" id="ex-main-content" tabindex="-1" @unless(View::hasSection('module-class')) role="main" @endunless>
                 @yield('content')
-            </main>
+            </div>
         </div>
     </div>
 

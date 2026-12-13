@@ -1,21 +1,14 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0F172A">
-    <title>Documents & credentials — {{ $school->name }} · {{ config('app.name', 'Larevion') }}</title>
-    @include('partials.workspace-head', ['preferSystemTheme' => true])
-</head>
-<body class="erp-2026 school-admin-portal operations-module operations-module--certificates">
-    <a class="skip-link" href="#main-content">Skip to main content</a>
-    @include('school-admin.partials.icons')
-    <div class="app-shell">
-        @include('school-admin.partials.sidebar')
-        <div class="overlay" id="schoolAdminOverlay"></div>
-        <div class="main-panel">
-            @include('school-admin.partials.header')
-            <main class="operations-content document-center" id="main-content">
+@extends('layouts.edunexa')
+
+@section('title')
+Documents & credentials
+@endsection
+@section('module-class')
+erp-2026 school-admin-portal operations-module operations-module--certificates
+@endsection
+
+@section('content')
+<main class="operations-content document-center" id="main-content">
                 <header class="document-center__hero">
                     <div><span class="document-center__eyebrow">Records & credentials</span><h1>Document center</h1><p>Private school records, verified files and printable student credentials.</p></div>
                     <span class="document-center__secure"><svg class="icon icon-sm"><use href="#icon-check"/></svg> Private workspace</span>
@@ -122,9 +115,5 @@
                     </section>
                 @endif
             </main>
-        </div>
-    </div>
-    @include('school-admin.partials.scripts')
-    @include('partials.workspace-toast-flash')
-</body>
-</html>
+
+@endsection

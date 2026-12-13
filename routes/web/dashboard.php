@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware(['auth'])->group(function (): void {
+    Route::redirect('/workspace', '/dashboard')->name('school-admin.dashboard');
     foreach (['teacher', 'student', 'parent'] as $role) {
         Route::prefix($role)->name($role.'.')->middleware(['tenant.resolve', 'tenant.member', 'role:'.$role, 'permission:students.view'])->group(function () use ($role): void {
             if ($role === 'student') {
