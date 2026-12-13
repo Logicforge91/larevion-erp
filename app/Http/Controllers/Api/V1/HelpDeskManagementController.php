@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use App\Models\SupportTicket;
-use App\Models\SupportTicketAttachment;
-use App\Models\SupportTicketReply;
 use App\Services\HelpDeskService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
