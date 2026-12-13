@@ -95,13 +95,13 @@
                     <input type="hidden" name="module" value="{{ $selectedModuleKey }}">
                 @endif
 
-                <details data-school-field @if ($requiresSchoolIdentification || old('school_slug') || $errors->has('school_slug')) open @endif>
+                <details data-school-field @if ($requiresSchoolIdentification || old('school_slug', is_string(request()->query('school_slug')) ? request()->query('school_slug') : '') || $errors->has('school_slug')) open @endif>
                     <summary class="en-field__label" style="cursor:pointer;margin-bottom:10px">School workspace <span data-school-required-label>{{ $requiresSchoolIdentification ? '(required)' : '(optional)' }}</span></summary>
                     <div class="en-field">
                         <label class="en-field__label" for="school-slug">School workspace slug</label>
                         <div class="en-input-wrap">
                             <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-school"/></svg>
-                            <input id="school-slug" class="en-input" type="text" name="school_slug" value="{{ old('school_slug') }}" placeholder="e.g. greenwood-academy" autocomplete="organization" data-school-input @if ($requiresSchoolIdentification) required @endif>
+                            <input id="school-slug" class="en-input" type="text" name="school_slug" value="{{ old('school_slug', is_string(request()->query('school_slug')) ? request()->query('school_slug') : '') }}" placeholder="e.g. greenwood-academy" autocomplete="organization" data-school-input @if ($requiresSchoolIdentification) required @endif>
                         </div>
                         <small class="en-field__hint">Use the slug supplied by your school administrator.</small>
                         @error('school_slug')<small class="en-field__error">{{ $message }}</small>@enderror

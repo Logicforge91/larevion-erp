@@ -120,7 +120,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(Student::class, StudentPolicy::class);
         View::composer(['school-admin.partials.header', 'school-admin.partials.sidebar'], SchoolAdminShellComposer::class);
-        View::composer(['school-admin.partials.header', 'portal.partials.header'], function ($view): void {
+        View::composer(['school-admin.partials.header'], function ($view): void {
             $user = auth()->user();
             $memberships = $user?->tenantMemberships()
                 ->withoutGlobalScope(TenantScope::class)

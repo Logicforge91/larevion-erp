@@ -14,8 +14,7 @@ $classes = [
     $primary ? 'ex-module-primary' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'style'])->toArray(),
+$attributes = $attributes->except(['class', 'style'])->merge(
     ['class' => implode(' ', array_filter($classes)), 'href' => $href, 'style' => '--ex-accent: ' . $accent . ($attributes->has('style') ? '; ' . $attributes->get('style') : '')]
 );
 ?>

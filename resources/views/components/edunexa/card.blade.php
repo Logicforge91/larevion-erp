@@ -49,8 +49,7 @@ $classes = [
     !$border ? 'ex-card-no-border' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class'])->toArray(),
+$attributes = $attributes->except(['class'])->merge(
     ['class' => implode(' ', array_filter($classes))]
 );
 ?>

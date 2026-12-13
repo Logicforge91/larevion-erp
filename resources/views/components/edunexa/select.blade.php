@@ -28,8 +28,7 @@ $selectClasses = [
     $multiple ? 'ex-select-multiple' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'id', 'name', 'value', 'disabled', 'multiple'])->toArray(),
+$attributes = $attributes->except(['class', 'id', 'name', 'value', 'disabled', 'multiple'])->merge(
     [
         'id' => $id,
         'name' => $name . ($multiple ? '[]' : ''),

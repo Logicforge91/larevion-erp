@@ -32,8 +32,7 @@ $classes = [
     $icon ? 'ex-badge-icon' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'href'])->toArray(),
+$attributes = $attributes->except(['class', 'href'])->merge(
     ['class' => implode(' ', array_filter($classes))]
 );
 

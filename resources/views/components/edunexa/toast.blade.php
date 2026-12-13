@@ -32,8 +32,7 @@ $classes = [
     $typeClasses[$type] ?? $typeClasses['info'],
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'role'])->toArray(),
+$attributes = $attributes->except(['class', 'role'])->merge(
     ['class' => implode(' ', array_filter($classes)), 'role' => 'alert', 'aria-live' => 'polite', 'data-toast-duration' => $duration]
 );
 

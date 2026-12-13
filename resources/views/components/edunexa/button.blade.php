@@ -38,8 +38,7 @@ $classes = [
     $fullWidth ? 'ex-btn-full' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'href', 'type'])->toArray(),
+$attributes = $attributes->except(['class', 'href', 'type'])->merge(
     ['class' => implode(' ', array_filter($classes))]
 );
 

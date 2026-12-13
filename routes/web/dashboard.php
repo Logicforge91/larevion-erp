@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\UnifiedDashboardController;
+use App\Http\Controllers\WorkspaceScreenController;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +15,18 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware(['auth'])->group(function (): void {
+    foreach (['teacher', 'student', 'parent'] as $role) {
+        Route::prefix($role)->name($role.'.')->middleware(['tenant.resolve', 'tenant.member', 'role:'.$role, 'permission:students.view'])->group(function () use ($role): void {
+            if ($role === 'student') {
+                Route::get('lessons/{lesson}/media', [WorkspaceScreenController::class, 'downloadLessonMedia'])->whereNumber('lesson')->name('lesson-media');
+            }
+            if ($role === 'parent') {
+                Route::post('applications', [WorkspaceScreenController::class, 'storeParentApplication'])->middleware('permission:admissions.apply')->name('applications.store');
+            }
+            Route::get('{screen}', [WorkspaceScreenController::class, $role.'Screen'])
+                ->whereIn('screen', WorkspaceScreenController::{$role.'Screens'}())->name('screen');
+        });
+    }
     Route::get('/dashboard', [UnifiedDashboardController::class, 'index'])
         ->name('dashboard');
 
@@ -21,7 +34,7 @@ Route::middleware(['auth'])->group(function (): void {
         ->whereIn('workspace', WorkspaceRegistry::edunexaKeys())
         ->name('dashboard.workspace');
 
-    // Legacy platform workspace URL (config/portals.php `platform.home_route`).
+    // Keep the historical platform URL as a compatibility alias for the unified dashboard.
     Route::get('/platform', [UnifiedDashboardController::class, 'index'])
         ->name('platform.home');
 });

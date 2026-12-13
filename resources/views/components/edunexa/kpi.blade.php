@@ -30,8 +30,7 @@ $classes = [
     $link ? 'ex-kpi-link' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'style'])->toArray(),
+$attributes = $attributes->except(['class', 'style'])->merge(
     ['class' => implode(' ', array_filter($classes)), 'style' => '--ex-tone: ' . ($toneMap[$tone] ?? $toneMap['blue']) . ($attributes->has('style') ? '; ' . $attributes->get('style') : '')]
 );
 

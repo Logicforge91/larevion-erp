@@ -2,7 +2,7 @@
 
 @section('title', 'Verify sign-in')
 
-@php($challengeLoginRoute = data_get(config('portals.modules.'.session('auth.pending_module')), 'login_route', 'login'))
+@php($challengeLoginRoute = data_get(config('edunexa.workspaces.'.session('auth.pending_module')), 'login_route', 'login'))
 
 @section('content')
     <a class="en-back" href="{{ route($challengeLoginRoute, [], false) }}">

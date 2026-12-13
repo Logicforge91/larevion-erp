@@ -15,8 +15,7 @@ $classes = [
     $locked ? 'is-locked' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'style', 'href'])->toArray(),
+$attributes = $attributes->except(['class', 'style', 'href'])->merge(
     [
         'class' => implode(' ', array_filter($classes)),
         'href' => $href,

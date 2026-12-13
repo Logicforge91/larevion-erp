@@ -28,8 +28,7 @@ $classes = [
     $scrollable ? 'ex-modal-scrollable' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'id'])->toArray(),
+$attributes = $attributes->except(['class', 'id'])->merge(
     ['class' => implode(' ', array_filter($classes)), 'id' => $id, 'role' => 'dialog', 'aria-modal' => 'true', 'aria-labelledby' => $title ? $id . '-title' : null, 'aria-describedby' => $description ? $id . '-description' : null]
 );
 ?>

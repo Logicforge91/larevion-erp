@@ -20,8 +20,7 @@ $classes = [
     $animated ? 'ex-tabs-animated' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'role'])->toArray(),
+$attributes = $attributes->except(['class', 'role'])->merge(
     ['class' => implode(' ', array_filter($classes)), 'role' => 'tablist']
 );
 

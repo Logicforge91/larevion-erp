@@ -19,8 +19,7 @@ $classes = [
     $alignClasses[$align] ?? $alignClasses['right'],
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class'])->toArray(),
+$attributes = $attributes->except(['class'])->merge(
     ['class' => implode(' ', array_filter($classes)), 'id' => $dropdownId, 'role' => 'menu', 'hidden' => true]
 );
 ?>

@@ -25,8 +25,7 @@ if ($paginator) {
 
 $classes = ['ex-pagination'];
 
-$attributes = array_merge(
-    $attributes->except(['class'])->toArray(),
+$attributes = $attributes->except(['class'])->merge(
     ['class' => implode(' ', array_filter($classes)), 'role' => 'navigation', 'aria-label' => 'Pagination']
 );
 

@@ -41,8 +41,7 @@ $inputClasses = [
     $addonAfter ? 'ex-input-addon-after' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'id', 'name', 'type', 'value', 'placeholder', 'disabled', 'readonly', 'autocomplete', 'rows', 'maxlength', 'minlength', 'pattern', 'step', 'min', 'max'])->toArray(),
+$attributes = $attributes->except(['class', 'id', 'name', 'type', 'value', 'placeholder', 'disabled', 'readonly', 'autocomplete', 'rows', 'maxlength', 'minlength', 'pattern', 'step', 'min', 'max'])->merge(
     [
         'id' => $id,
         'name' => $name,

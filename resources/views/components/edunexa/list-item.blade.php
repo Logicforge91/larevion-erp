@@ -10,20 +10,10 @@
 ])
 
 <?php
-$classes = ['ex-list-row'];
-$attributes = $attributes->except(['class', 'style'])->toArray();
-$attributes['class'] = implode(' ', array_filter($classes));
-if ($href) {
-    $attributes['href'] = $href;
-    $attributes['style'] = '--ex-tone: ' . $tone . ($attributes['style'] ?? '');
-    $tag = 'a';
-} else {
-    $attributes['style'] = '--ex-tone: ' . $tone . ($attributes['style'] ?? '');
-    $tag = 'div';
-}
-?>
+$tag = $href ? 'a' : 'div';
+$attributes = $attributes->merge(['class' => 'ex-list-row', 'href' => $href, 'style' => '--ex-tone: ' . $tone]);?>
 
-<{{ $tag }} {{ $attributes->merge(['class' => $attributes['class']]) }}>
+<{{ $tag }} {{ $attributes }}>
     <span class="ex-list-row__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $icon }}"/></svg></span>
     <span class="ex-list-row__copy">
         <strong>{{ $title }}</strong>

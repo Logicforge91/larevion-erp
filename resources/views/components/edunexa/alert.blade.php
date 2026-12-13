@@ -28,8 +28,7 @@ $classes = [
     $dismissible ? 'ex-alert-dismissible' : '',
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'role'])->toArray(),
+$attributes = $attributes->except(['class', 'role'])->merge(
     ['class' => implode(' ', array_filter($classes)), 'role' => 'alert']
 );
 

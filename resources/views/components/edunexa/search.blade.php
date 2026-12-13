@@ -13,8 +13,7 @@
 $id = $id ?? 'search-' . uniqid();
 $classes = ['ex-search'];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'id', 'name', 'value', 'placeholder'])->toArray(),
+$attributes = $attributes->except(['class', 'id', 'name', 'value', 'placeholder'])->merge(
     [
         'id' => $id,
         'class' => implode(' ', array_filter($classes)),

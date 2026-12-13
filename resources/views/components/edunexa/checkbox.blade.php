@@ -28,8 +28,7 @@ $inputClasses = [
     "ex-checkbox-{$size}",
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class', 'id', 'name', 'value', 'checked', 'disabled'])->toArray(),
+$attributes = $attributes->except(['class', 'id', 'name', 'value', 'checked', 'disabled'])->merge(
     [
         'id' => $id,
         'name' => $name,

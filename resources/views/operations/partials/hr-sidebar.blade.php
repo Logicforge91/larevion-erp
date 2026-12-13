@@ -7,5 +7,5 @@
         'leave' => ['Leave requests', 'hr', 'leave'], 'salary-structure' => ['Salary structures', 'payroll', 'salary-structure'], 'payroll-run' => ['Payroll', 'payroll', 'payroll-run'],
         'approvals' => ['Payroll approvals', 'payroll', 'approvals'], 'payslip' => ['Payslips', 'payroll', 'payslip'], 'reports' => ['Reports', 'reports', 'hr-payroll'],
     ])
-    <nav aria-label="HR workspace"><a class="{{ $screen === 'dashboard' ? 'active' : '' }}" href="{{ route('hr.portal') }}">Dashboard</a>@foreach($hrLinks as $key => [$label, $linkModule, $linkScreen])<a class="{{ $screen === $key ? 'active' : '' }}" href="{{ $linkModule === 'attendance' ? route('school-admin.attendance.screen', ['screen' => $linkScreen]) : route('school-admin.operations.screen', ['module' => $linkModule, 'screen' => $linkScreen]) }}">{{ $label }}</a>@endforeach</nav>
+    <nav aria-label="HR workspace"><a class="{{ $screen === 'dashboard' ? 'active' : '' }}" href="{{ route('dashboard') }}">Dashboard</a>@foreach($hrLinks as $key => [$label, $linkModule, $linkScreen])<a class="{{ $screen === $key ? 'active' : '' }}" href="{{ $linkModule === 'attendance' ? route('school-admin.attendance.screen', ['screen' => $linkScreen]) : route('school-admin.operations.screen', ['module' => $linkModule, 'screen' => $linkScreen]) }}">{{ $label }}</a>@endforeach</nav>
 </aside>

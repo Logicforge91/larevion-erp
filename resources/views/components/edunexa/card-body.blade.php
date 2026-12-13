@@ -16,8 +16,7 @@ $classes = [
     $paddingClasses[$padding] ?? $paddingClasses['md'],
 ];
 
-$attributes = array_merge(
-    $attributes->except(['class'])->toArray(),
+$attributes = $attributes->except(['class'])->merge(
     ['class' => implode(' ', array_filter($classes))]
 );
 ?>
