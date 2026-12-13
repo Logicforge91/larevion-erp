@@ -52,7 +52,7 @@ $breadcrumbs = $breadcrumbs ?? [];
     @endif
 
     @if(!empty($quickActions))
-        <div class="ex-menu">
+        <div class="ex-menu" data-ex-menu>
             <button class="ex-create-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu">
                 <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-plus"/></svg><span>Create</span>
             </button>
@@ -68,7 +68,7 @@ $breadcrumbs = $breadcrumbs ?? [];
         </div>
     @endif
 
-    <div class="ex-menu">
+    <div class="ex-menu" data-ex-menu>
         <button class="ex-icon-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Notifications">
             <svg class="icon" aria-hidden="true"><use href="#icon-bell"/></svg>
             @if(count($attention) > 0)<span class="ex-icon-btn__badge">{{ count($attention) }}</span>@endif
@@ -93,7 +93,7 @@ $breadcrumbs = $breadcrumbs ?? [];
     @endif
 
     @if($user)
-        <div class="ex-menu">
+        <div class="ex-menu" data-ex-menu>
             <button class="ex-user-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Account menu">
                 <span class="ex-avatar" aria-hidden="true">{{ $initials }}</span>
                 <span class="ex-user-btn__copy">

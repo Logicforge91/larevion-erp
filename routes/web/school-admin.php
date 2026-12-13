@@ -16,3 +16,4 @@ require __DIR__.'/school-admin/library.php';
 require __DIR__.'/school-admin/transport.php';
 require __DIR__.'/school-admin/payroll.php';
 require __DIR__.'/school-admin/inventory.php';
+require __DIR__.'/school-admin/hostel.php';

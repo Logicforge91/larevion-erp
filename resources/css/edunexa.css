@@ -366,8 +366,9 @@ body.ex-sidebar-collapsed .ex-nav__label,
 body.ex-sidebar-collapsed .ex-nav-link span,
 body.ex-sidebar-collapsed .ex-nav-link__star,
 body.ex-sidebar-collapsed .ex-context-card,
-body.ex-sidebar-collapsed .ex-side-user__copy,
-body.ex-sidebar-collapsed .ex-collapse { display: none; }
+body.ex-sidebar-collapsed .ex-side-user__copy { display: none; }
+
+body.ex-sidebar-collapsed .ex-collapse { right: 0; }
 
 body.ex-sidebar-collapsed .ex-ws-button { justify-content: center; padding: 10px 6px; }
 

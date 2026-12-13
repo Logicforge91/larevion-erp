@@ -30,9 +30,16 @@ document.querySelectorAll('[data-mobile-school-admin-open]').forEach(button => {
 });
 
 const collapseButton = document.querySelector('[data-ex-collapse]');
+const syncCollapseButton = () => {
+    const collapsed = document.body.classList.contains('ex-sidebar-collapsed');
+    collapseButton?.setAttribute('aria-expanded', String(!collapsed));
+    collapseButton?.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    collapseButton?.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+};
+syncCollapseButton();
 collapseButton?.addEventListener('click', () => {
     const collapsed = document.body.classList.toggle('ex-sidebar-collapsed');
-    collapseButton.setAttribute('aria-expanded', String(!collapsed));
+    syncCollapseButton();
     try { localStorage.setItem('edunexa-sidebar', collapsed ? 'collapsed' : 'expanded'); } catch { /* noop */ }
 });
 
@@ -42,6 +49,10 @@ const closeMobile = () => {
 };
 
 document.querySelector('[data-ex-mobile-toggle]')?.addEventListener('click', (event) => {
+    if (window.innerWidth <= 1024) {
+        document.body.classList.remove('ex-sidebar-collapsed');
+        syncCollapseButton();
+    }
     const open = document.body.classList.toggle('ex-mobile-open');
     event.currentTarget.setAttribute('aria-expanded', String(open));
 });

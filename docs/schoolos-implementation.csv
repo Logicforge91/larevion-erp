@@ -277,19 +277,19 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "07 · Academic enrichment & communication","parent / Extension / Parent-teacher conference booking",17:2844,,"Pending review",Unverified
 "07 · Academic enrichment & communication","student / Extension / Clubs & extracurricular activities",17:2914,,"Pending review",Unverified
 "07 · Academic enrichment & communication","parent / Extension / Consent forms & permissions",17:2965,,"Pending review",Unverified
-"08 · Campus operations & finance","school_admin / Extension / Inventory & assets",17:3025,"api/v1/inventory/items + api/v1/inventory/assets + school-admin.inventory.items.store",Implemented,"InventoryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter InventoryTest)"
-"08 · Campus operations & finance","school_admin / Extension / Stock movements",17:3084,"api/v1/inventory/movements + api/v1/inventory/items/{id}/movements + school-admin.inventory.movements.store",Implemented,"InventoryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter InventoryTest)"
-"08 · Campus operations & finance","accountant / Extension / Supplier directory",17:3143,"api/v1/inventory/suppliers + school-admin.inventory.suppliers.store",Implemented,"InventoryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter InventoryTest)"
+"08 · Campus operations & finance","school_admin / Extension / Inventory & assets","17:3025","api/v1/inventory/items + api/v1/inventory/assets + school-admin.inventory.items.store","Implemented","InventoryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter InventoryTest)"
+"08 · Campus operations & finance","school_admin / Extension / Stock movements","17:3084","api/v1/inventory/movements + api/v1/inventory/items/{id}/movements + school-admin.inventory.movements.store","Implemented","InventoryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter InventoryTest)"
+"08 · Campus operations & finance","accountant / Extension / Supplier directory","17:3143","api/v1/inventory/suppliers + school-admin.inventory.suppliers.store","Implemented","InventoryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter InventoryTest)"
 "08 · Campus operations & finance","accountant / Extension / Purchase requisitions",17:3202,,"Pending review",Unverified
-"08 · Campus operations & finance","accountant / Extension / Purchase order",17:3261,"api/v1/inventory/purchase-orders + school-admin.inventory.purchase-orders.store",Implemented,"InventoryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter InventoryTest)"
-"08 · Campus operations & finance","accountant / Extension / Goods receipt & invoice match",17:3310,"api/v1/inventory/purchase-orders/{id}/receive + school-admin.inventory.purchase-orders.receive",Implemented,"InventoryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter InventoryTest)"
+"08 · Campus operations & finance","accountant / Extension / Purchase order","17:3261","api/v1/inventory/purchase-orders + school-admin.inventory.purchase-orders.store","Implemented","InventoryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter InventoryTest)"
+"08 · Campus operations & finance","accountant / Extension / Goods receipt & invoice match","17:3310","api/v1/inventory/purchase-orders/{id}/receive + school-admin.inventory.purchase-orders.receive","Implemented","InventoryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter InventoryTest)"
 "08 · Campus operations & finance","school_owner / Extension / Procurement approval",17:3359,,"Pending review",Unverified
 "08 · Campus operations & finance","accountant / Extension / Financial statements",17:3418,,"Pending review",Unverified
 "08 · Campus operations & finance","accountant / Extension / Scholarships & financial aid",17:3474,,"Pending review",Unverified
 "08 · Campus operations & finance","accountant / Extension / Payment plans & reminders",17:3533,,"Pending review",Unverified
-"08 · Campus operations & finance","school_admin / Extension / Hostel rooms & allocation",17:3592,,"Pending review",Unverified
-"08 · Campus operations & finance","parent / Extension / Hostel leave & visit requests",17:3655,,"Pending review",Unverified
-"08 · Campus operations & finance","school_admin / Extension / Canteen menus & meal plans",17:3704,,"Pending review",Unverified
+"08 · Campus operations & finance","school_admin / Extension / Hostel rooms & allocation","17:3592","api/v1/hostel/rooms + api/v1/hostel/allocations + school-admin.hostel.allocations.store","Implemented","HostelTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HostelTest)"
+"08 · Campus operations & finance","parent / Extension / Hostel leave & visit requests","17:3655","api/v1/hostel/leave-requests + school-admin.hostel.leave-requests.store","Implemented","HostelTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HostelTest)"
+"08 · Campus operations & finance","school_admin / Extension / Canteen menus & meal plans","17:3704","api/v1/hostel/mess-menus + school-admin.hostel.mess-menus.store","Implemented","HostelTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HostelTest)"
 "08 · Campus operations & finance","parent / Extension / Meal subscription",17:3755,,"Pending review",Unverified
 "08 · Campus operations & finance","school_admin / Extension / Facilities & maintenance",17:3804,,"Pending review",Unverified
 "08 · Campus operations & finance","transport_manager / Extension / Vehicle compliance & maintenance",17:3863,"school-admin.transport.maintenance.store + api/v1/transport/maintenance",Implemented,"TransportTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter TransportTest)"
@@ -786,7 +786,7 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "15 · Remaining module routes","school_admin / Completion / Offer acceptance tracking",35:3546,,"Pending review",Unverified
 "15 · Remaining module routes","school_admin / Completion / Certificate preview & verification",35:3598,,"Pending review",Unverified
 "15 · Remaining module routes","school_admin / Completion / Announcement recipient preview",35:3646,,"Pending review",Unverified
-"15 · Remaining module routes","school_admin / Completion / Hostel resident allocation detail",35:3698,,"Pending review",Unverified
+"15 · Remaining module routes","school_admin / Completion / Hostel resident allocation detail","35:3698","api/v1/hostel/allocations/{id} + school-admin.operations.screen (hostel/allocation)","Implemented","HostelTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HostelTest)"
 "15 · Remaining module routes","school_admin / Completion / Meal plan configuration",35:3750,,"Pending review",Unverified
 "15 · Remaining module routes","school_admin / Completion / Report execution results",35:3802,,"Pending review",Unverified
 "15 · Remaining module routes","school_admin / Completion / Language translation review",35:3853,,"Pending review",Unverified
@@ -834,8 +834,8 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "16 · Additional enterprise and school pages · 1","school_admin / Completion / School support desk",35:6028,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 1","school_admin / Completion / Restricted safeguarding referrals",35:6083,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 1","school_admin / Completion / Restricted referral review",35:6138,,"Pending review",Unverified
-"16 · Additional enterprise and school pages · 1","school_admin / Completion / Hostel room & bed setup",35:6190,,"Pending review",Unverified
-"16 · Additional enterprise and school pages · 1","school_admin / Completion / Hostel check-in & check-out",35:6242,,"Pending review",Unverified
+"16 · Additional enterprise and school pages · 1","school_admin / Completion / Hostel room & bed setup","35:6190","api/v1/hostel/hostels + api/v1/hostel/rooms + school-admin.hostel.rooms.store","Implemented","HostelTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HostelTest)"
+"16 · Additional enterprise and school pages · 1","school_admin / Completion / Hostel check-in & check-out","35:6242","api/v1/hostel/allocations + api/v1/hostel/allocations/{id}/transfer + api/v1/hostel/allocations/{id}/checkout","Implemented","HostelTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HostelTest)"
 "16 · Additional enterprise and school pages · 1","school_admin / Completion / Canteen order & fulfillment",35:6297,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 1","school_admin / Completion / Asset assignment & return",35:6352,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 1","school_admin / Completion / Field trip planning & consent",35:6404,,"Pending review",Unverified

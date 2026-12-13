@@ -12,10 +12,17 @@ use App\Models\Branch;
 use App\Models\Department;
 use App\Models\FeeInvoice;
 use App\Models\GoodsReceipt;
+use App\Models\Hostel;
+use App\Models\HostelAllocation;
+use App\Models\HostelAttendance;
+use App\Models\HostelComplaint;
+use App\Models\HostelLeaveRequest;
+use App\Models\HostelRoom;
 use App\Models\InventoryCategory;
 use App\Models\InventoryItem;
 use App\Models\InventoryWarehouse;
 use App\Models\LeaveApplication;
+use App\Models\MessMenu;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\Permission;
@@ -50,6 +57,7 @@ use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -746,6 +754,46 @@ class OperationsController extends Controller
             }
         }
 
+        $hostelHostels = collect();
+        $hostelRooms = collect();
+        $hostelAllocations = collect();
+        $hostelAttendance = collect();
+        $hostelMessMenus = collect();
+        $hostelComplaints = collect();
+        $hostelLeaveRequests = collect();
+        $hostelStudents = collect();
+        $hostelUsers = collect();
+        if ($module === 'hostel' && $school->exists) {
+            try {
+                $hostelHostels = Hostel::query()->where('school_id', $school->getKey())->with('warden')
+                    ->withCount(['rooms', 'activeAllocations'])->orderBy('name')->limit(200)->get();
+                $hostelRooms = HostelRoom::query()->where('school_id', $school->getKey())->with('hostel')
+                    ->withCount('activeAllocations')->orderBy('room_number')->limit(300)->get();
+                $hostelAllocations = HostelAllocation::query()->where('school_id', $school->getKey())
+                    ->with(['hostel', 'room', 'student'])->latest('allocated_on')->latest('id')->limit(200)->get();
+                $hostelAttendance = HostelAttendance::query()->where('school_id', $school->getKey())
+                    ->with(['hostel', 'student', 'marker'])->latest('attendance_date')->latest('id')->limit(200)->get();
+                $hostelMessMenus = MessMenu::query()->where('school_id', $school->getKey())
+                    ->with('hostel')->latest('menu_date')->limit(100)->get();
+                $hostelComplaints = HostelComplaint::query()->where('school_id', $school->getKey())
+                    ->with(['hostel', 'student', 'submitter', 'resolver'])->latest()->limit(100)->get();
+                $hostelLeaveRequests = HostelLeaveRequest::query()->where('school_id', $school->getKey())
+                    ->with(['student', 'allocation.room', 'reviewer'])->latest('starts_on')->limit(100)->get();
+                $hostelStudents = Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(300)->get();
+                $hostelUsers = User::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->limit(200)->get();
+            } catch (Throwable) {
+                $hostelHostels = collect();
+                $hostelRooms = collect();
+                $hostelAllocations = collect();
+                $hostelAttendance = collect();
+                $hostelMessMenus = collect();
+                $hostelComplaints = collect();
+                $hostelLeaveRequests = collect();
+                $hostelStudents = collect();
+                $hostelUsers = collect();
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -852,6 +900,15 @@ class OperationsController extends Controller
             'inventoryReceipts' => $inventoryReceipts,
             'inventoryAssets' => $inventoryAssets,
             'inventoryUsers' => $inventoryUsers,
+            'hostelHostels' => $hostelHostels,
+            'hostelRooms' => $hostelRooms,
+            'hostelAllocations' => $hostelAllocations,
+            'hostelAttendance' => $hostelAttendance,
+            'hostelMessMenus' => $hostelMessMenus,
+            'hostelComplaints' => $hostelComplaints,
+            'hostelLeaveRequests' => $hostelLeaveRequests,
+            'hostelStudents' => $hostelStudents,
+            'hostelUsers' => $hostelUsers,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -1202,6 +1259,54 @@ class OperationsController extends Controller
                     'updated' => optional($asset->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($asset->status),
                 ])->all(),
+                $module === 'hostel' && $screen === 'hostels' => Hostel::query()->where('school_id', $school->getKey())->with('warden')->withCount(['rooms', 'activeAllocations'])->orderBy('name')->limit(100)->get()->map(fn (Hostel $hostel): array => [
+                    'id' => $hostel->id,
+                    'name' => $hostel->name,
+                    'detail' => trim(ucfirst($hostel->type).($hostel->location ? ' · '.$hostel->location : '').($hostel->warden?->name ? ' · Warden '.$hostel->warden->name : '')),
+                    'owner' => $hostel->rooms_count.' rooms · '.$hostel->active_allocations_count.' residents',
+                    'updated' => optional($hostel->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($hostel->status),
+                ])->all(),
+                $module === 'hostel' && in_array($screen, ['room-layout', 'bed-availability'], true) => HostelRoom::query()->where('school_id', $school->getKey())->with('hostel')->withCount('activeAllocations')->orderBy('room_number')->limit(100)->get()->map(fn (HostelRoom $room): array => [
+                    'id' => $room->id,
+                    'name' => ($room->hostel?->name ?: 'Hostel').' · Room '.$room->room_number,
+                    'detail' => trim(($room->floor ? 'Floor '.$room->floor.' · ' : '').($room->room_type ? ucfirst($room->room_type).' · ' : '').$room->capacity.' beds'),
+                    'owner' => $room->active_allocations_count.' occupied · '.max(0, $room->capacity - $room->active_allocations_count).' available',
+                    'updated' => optional($room->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($room->status),
+                ])->all(),
+                $module === 'hostel' && $screen === 'allocation' => HostelAllocation::query()->where('school_id', $school->getKey())->with(['hostel', 'room', 'student'])->latest('allocated_on')->latest('id')->limit(100)->get()->map(fn (HostelAllocation $allocation): array => [
+                    'id' => $allocation->id,
+                    'name' => $allocation->student?->full_name ?: 'Student #'.$allocation->student_id,
+                    'detail' => trim(($allocation->hostel?->name ?: 'Hostel').' · Room '.($allocation->room?->room_number ?: '—').($allocation->bed_label ? ' · Bed '.$allocation->bed_label : '')),
+                    'owner' => 'Since '.($allocation->allocated_on?->format('d M Y') ?: '—'),
+                    'updated' => optional($allocation->checked_out_on)?->format('d M Y') ?: optional($allocation->updated_at)?->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $allocation->status)),
+                ])->all(),
+                $module === 'hostel' && $screen === 'attendance' => HostelAttendance::query()->where('school_id', $school->getKey())->with(['hostel', 'student'])->latest('attendance_date')->latest('id')->limit(100)->get()->map(fn (HostelAttendance $record): array => [
+                    'id' => $record->id,
+                    'name' => $record->student?->full_name ?: 'Student #'.$record->student_id,
+                    'detail' => trim(($record->hostel?->name ?: 'Hostel').($record->in_time ? ' · In '.$record->in_time : '').($record->out_time ? ' · Out '.$record->out_time : '')),
+                    'owner' => $record->attendance_date?->format('d M Y') ?: '—',
+                    'updated' => optional($record->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $record->status)),
+                ])->all(),
+                $module === 'hostel' && $screen === 'mess' => MessMenu::query()->where('school_id', $school->getKey())->with('hostel')->latest('menu_date')->limit(100)->get()->map(fn (MessMenu $menu): array => [
+                    'id' => $menu->id,
+                    'name' => ucfirst($menu->meal_type).($menu->title ? ' · '.$menu->title : ''),
+                    'detail' => trim(($menu->hostel?->name ?: 'All hostels').' · '.$menu->menu_date?->format('d M Y')),
+                    'owner' => Str::limit($menu->items, 60),
+                    'updated' => optional($menu->menu_date)?->format('d M Y') ?: '—',
+                    'status' => 'Published',
+                ])->all(),
+                $module === 'hostel' && $screen === 'complaints' => HostelComplaint::query()->where('school_id', $school->getKey())->with(['hostel', 'student'])->latest()->limit(100)->get()->map(fn (HostelComplaint $complaint): array => [
+                    'id' => $complaint->id,
+                    'name' => $complaint->title,
+                    'detail' => trim(ucfirst($complaint->category).' · '.($complaint->hostel?->name ?: 'Hostel').($complaint->student?->full_name ? ' · '.$complaint->student->full_name : '')),
+                    'owner' => Str::limit($complaint->description, 60),
+                    'updated' => optional($complaint->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $complaint->status)),
+                ])->all(),
                 default => $school->workspaceRecords()
                     ->where('module', $module)
                     ->where('screen', $screen)
@@ -1292,6 +1397,13 @@ class OperationsController extends Controller
             'inventory|purchase-orders',
             'inventory|goods-receipts',
             'inventory|assets',
+            'hostel|hostels',
+            'hostel|room-layout',
+            'hostel|bed-availability',
+            'hostel|allocation',
+            'hostel|attendance',
+            'hostel|mess',
+            'hostel|complaints',
         ], true);
     }
 

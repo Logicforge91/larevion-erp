@@ -468,4 +468,39 @@ class School extends Model
     {
         return $this->hasMany(SchoolAsset::class);
     }
+
+    public function hostels(): HasMany
+    {
+        return $this->hasMany(Hostel::class);
+    }
+
+    public function hostelRooms(): HasMany
+    {
+        return $this->hasMany(HostelRoom::class);
+    }
+
+    public function hostelAllocations(): HasMany
+    {
+        return $this->hasMany(HostelAllocation::class);
+    }
+
+    public function hostelAttendance(): HasMany
+    {
+        return $this->hasMany(HostelAttendance::class);
+    }
+
+    public function messMenus(): HasMany
+    {
+        return $this->hasMany(MessMenu::class);
+    }
+
+    public function hostelComplaints(): HasMany
+    {
+        return $this->hasMany(HostelComplaint::class);
+    }
+
+    public function hostelLeaveRequests(): HasMany
+    {
+        return $this->hasMany(HostelLeaveRequest::class);
+    }
 }
