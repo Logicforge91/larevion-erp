@@ -6,6 +6,10 @@ return [
             'role' => 'super_admin',
             'label' => 'Platform',
         ],
+        'school_owner' => [
+            'role' => 'school_owner',
+            'label' => 'School Owner',
+        ],
         'school_admin' => [
             'role' => 'school_admin',
             'label' => 'School Admin',
@@ -38,12 +42,24 @@ return [
             'role' => 'vendor',
             'label' => 'Vendor',
         ],
+        'librarian' => [
+            'role' => 'librarian',
+            'label' => 'Librarian',
+        ],
+        'transport_manager' => [
+            'role' => 'transport_manager',
+            'label' => 'Transport Manager',
+        ],
     ],
 
     'demo_credentials' => [
         'platform' => [
             'email' => env('DEMO_PLATFORM_EMAIL', 'platform.demo@larevion.test'),
             'password' => env('DEMO_PLATFORM_PASSWORD', 'Platform@12345'),
+        ],
+        'school_owner' => [
+            'email' => env('DEMO_SCHOOL_OWNER_EMAIL', 'schoolowner.demo@larevion.test'),
+            'password' => env('DEMO_SCHOOL_OWNER_PASSWORD', 'SchoolOwner@12345'),
         ],
         'school_admin' => [
             'email' => env('DEMO_SCHOOL_ADMIN_EMAIL', 'schooladmin.demo@larevion.test'),
@@ -76,6 +92,14 @@ return [
         'vendor' => [
             'email' => env('DEMO_VENDOR_EMAIL', 'vendor.demo@larevion.test'),
             'password' => env('DEMO_VENDOR_PASSWORD', 'Vendor@12345'),
+        ],
+        'librarian' => [
+            'email' => env('DEMO_LIBRARIAN_EMAIL', 'librarian.demo@larevion.test'),
+            'password' => env('DEMO_LIBRARIAN_PASSWORD', 'Librarian@12345'),
+        ],
+        'transport_manager' => [
+            'email' => env('DEMO_TRANSPORT_MANAGER_EMAIL', 'transport.demo@larevion.test'),
+            'password' => env('DEMO_TRANSPORT_MANAGER_PASSWORD', 'Transport@12345'),
         ],
     ],
 ];
