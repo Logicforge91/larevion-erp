@@ -12,3 +12,4 @@ require __DIR__.'/api/lms.php';
 require __DIR__.'/api/platform.php';
 require __DIR__.'/api/marketplace.php';
 require __DIR__.'/api/school-admin.php';
+require __DIR__.'/api/library.php';

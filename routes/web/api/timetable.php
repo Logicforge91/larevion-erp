@@ -24,5 +24,4 @@ $registerTimetableRoutes = static function (): void {
     Route::post('/teacher-substitutions', [TimetableManagementController::class, 'substitutions'])->middleware('permission:timetable.update');
 };
 
-Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerTimetableRoutes);
 Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerTimetableRoutes);

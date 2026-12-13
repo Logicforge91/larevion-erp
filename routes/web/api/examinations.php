@@ -29,9 +29,6 @@ $registerExaminationRoutes = static function (string $namePrefix = ''): void {
     Route::post('/revaluation-requests/{id}/review', [ExaminationManagementController::class, 'reviewRevaluationRequest'])->whereNumber('id')->middleware(['permission:examinations.approve', 'subscription.feature:examinations']);
 };
 
-Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(static function () use ($registerExaminationRoutes): void {
-    $registerExaminationRoutes();
-});
 Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(static function () use ($registerExaminationRoutes): void {
     $registerExaminationRoutes('api.v1.');
 });

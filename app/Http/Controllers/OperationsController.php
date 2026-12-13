@@ -4,6 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\AdmissionEnquiry;
 use App\Models\AttendanceRecord;
+use App\Models\Book;
+use App\Models\BookCopy;
+use App\Models\BookLoan;
+use App\Models\BookReservation;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\FeeInvoice;
@@ -17,6 +21,7 @@ use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\WorkspaceRecord;
+use App\Services\LibraryService;
 use App\Services\PermissionService;
 use App\Services\RoleService;
 use App\Services\SchoolAdmin\AuditService;
@@ -574,7 +579,51 @@ class OperationsController extends Controller
             abort_unless(in_array(auth()->user()->role, ['school_admin', 'super_admin'], true), 403);
         }
         $school = $this->workspace->current();
+        if ($module === 'library' && $school->exists) {
+            try {
+                app(LibraryService::class)->sweepOverdue($school);
+            } catch (Throwable) {
+                // Library tables may not be migrated yet in older environments.
+            }
+        }
         $rows = $this->rows($module, $screen, $school);
+
+        $libraryBooks = collect();
+        $libraryCopies = collect();
+        $libraryReservations = collect();
+        $libraryActiveLoans = collect();
+        $libraryBorrowers = collect();
+        if ($module === 'library' && $school->exists) {
+            try {
+                $libraryBooks = Book::query()->where('school_id', $school->getKey())
+                    ->withCount(['copies', 'availableCopies'])
+                    ->orderBy('title')->limit(200)->get();
+                $libraryCopies = BookCopy::query()->where('school_id', $school->getKey())
+                    ->with('book')->orderBy('accession_number')->limit(200)->get();
+                $libraryReservations = BookReservation::query()->where('school_id', $school->getKey())
+                    ->with('book')->orderBy('reserved_at')->limit(200)->get();
+                $libraryActiveLoans = app(LibraryService::class)->activeLoans($school);
+                $students = Student::query()->where('school_id', $school->getKey())
+                    ->orderBy('first_name')->limit(200)->get()
+                    ->map(fn (Student $student): array => [
+                        'value' => BookLoan::BORROWER_STUDENT.':'.$student->getKey(),
+                        'label' => $student->full_name.' ('.($student->class_name ?: 'Student').')',
+                    ]);
+                $staff = User::query()->where('school_id', $school->getKey())->where('is_active', true)
+                    ->orderBy('name')->limit(200)->get()
+                    ->map(fn (User $user): array => [
+                        'value' => BookLoan::BORROWER_USER.':'.$user->getKey(),
+                        'label' => $user->name.' ('.ucfirst(str_replace('_', ' ', (string) $user->role)).')',
+                    ]);
+                $libraryBorrowers = $students->concat($staff);
+            } catch (Throwable) {
+                $libraryBooks = collect();
+                $libraryCopies = collect();
+                $libraryReservations = collect();
+                $libraryActiveLoans = collect();
+                $libraryBorrowers = collect();
+            }
+        }
 
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
@@ -654,6 +703,11 @@ class OperationsController extends Controller
             'homepageFaqs' => $homepageGroup('faqs'),
             'homepageTimeline' => $homepageGroup('admissions_timeline'),
             'homepageOpenHouse' => is_array(data_get($homepageSettings, 'open_house')) ? data_get($homepageSettings, 'open_house') : [],
+            'libraryBooks' => $libraryBooks,
+            'libraryCopies' => $libraryCopies,
+            'libraryReservations' => $libraryReservations,
+            'libraryActiveLoans' => $libraryActiveLoans,
+            'libraryBorrowers' => $libraryBorrowers,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -808,6 +862,50 @@ class OperationsController extends Controller
                     'updated' => optional($invoice->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($invoice->status),
                 ])->all(),
+                $module === 'library' && in_array($screen, ['catalogue', 'add-book'], true) => Book::query()->where('school_id', $school->getKey())->withCount(['copies', 'availableCopies'])->latest('title')->limit(100)->get()->map(fn (Book $book): array => [
+                    'id' => $book->id,
+                    'name' => $book->title,
+                    'detail' => trim(($book->author ?: 'Unknown author').($book->isbn ? ' · ISBN '.$book->isbn : '')),
+                    'owner' => $book->category ?: 'General',
+                    'updated' => optional($book->updated_at)->format('d M Y') ?: '—',
+                    'status' => $book->is_active ? 'Active' : 'Inactive',
+                    'copies_count' => $book->copies_count,
+                    'available_count' => $book->available_copies_count,
+                ])->all(),
+                $module === 'library' && in_array($screen, ['book-copies', 'stock-verification'], true) => BookCopy::query()->where('school_id', $school->getKey())->with('book')->orderBy('accession_number')->limit(200)->get()->map(fn (BookCopy $copy): array => [
+                    'id' => $copy->id,
+                    'name' => $copy->accession_number,
+                    'detail' => $copy->book?->title ?: 'Unknown book',
+                    'owner' => ucfirst($copy->status).($copy->condition ? ' · '.$copy->condition : ''),
+                    'updated' => optional($copy->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($copy->status),
+                ])->all(),
+                $module === 'library' && in_array($screen, ['issue', 'return'], true) => BookLoan::query()->where('school_id', $school->getKey())->whereIn('status', BookLoan::ACTIVE_STATUSES)->with(['copy.book'])->orderBy('due_at')->latest('issued_at')->limit(100)->get()->map(fn (BookLoan $loan): array => [
+                    'id' => $loan->id,
+                    'name' => $loan->borrower_name,
+                    'detail' => trim(($loan->copy?->book?->title ?: 'Unknown book').' · '.($loan->copy?->accession_number ?: '')),
+                    'owner' => 'Due '.($loan->due_at?->format('d M Y') ?: '—'),
+                    'updated' => optional($loan->issued_at)->format('d M Y') ?: '—',
+                    'status' => $loan->due_at && $loan->due_at->isPast() ? 'Overdue' : ucfirst($loan->status),
+                ])->all(),
+                $module === 'library' && $screen === 'reservation' => BookReservation::query()->where('school_id', $school->getKey())->with('book')->orderBy('reserved_at')->limit(100)->get()->map(fn (BookReservation $reservation): array => [
+                    'id' => $reservation->id,
+                    'name' => $reservation->borrower_name,
+                    'detail' => $reservation->book?->title ?: 'Unknown book',
+                    'owner' => 'Expires '.($reservation->expires_at?->format('d M Y') ?: '—'),
+                    'updated' => optional($reservation->reserved_at)->format('d M Y') ?: '—',
+                    'status' => $reservation->status === BookReservation::STATUS_WAITING && $reservation->expires_at && $reservation->expires_at->isPast()
+                        ? 'Expired'
+                        : ucfirst(str_replace('_', ' ', $reservation->status)),
+                ])->all(),
+                $module === 'library' && $screen === 'overdue' => BookLoan::query()->where('school_id', $school->getKey())->whereIn('status', BookLoan::ACTIVE_STATUSES)->where('due_at', '<', now())->with(['copy.book'])->orderBy('due_at')->limit(100)->get()->map(fn (BookLoan $loan): array => [
+                    'id' => $loan->id,
+                    'name' => $loan->borrower_name,
+                    'detail' => trim(($loan->copy?->book?->title ?: 'Unknown book').' · '.($loan->copy?->accession_number ?: '')),
+                    'owner' => 'Due '.($loan->due_at?->format('d M Y') ?: '—').' · Fine so far '.number_format(app(LibraryService::class)->calculateFine($school, $loan), 2),
+                    'updated' => optional($loan->issued_at)->format('d M Y') ?: '—',
+                    'status' => 'Overdue',
+                ])->all(),
                 default => $school->workspaceRecords()
                     ->where('module', $module)
                     ->where('screen', $screen)
@@ -870,6 +968,14 @@ class OperationsController extends Controller
             'reports|student-reports',
             'reports|attendance-reports',
             'reports|financial-reports',
+            'library|catalogue',
+            'library|add-book',
+            'library|book-copies',
+            'library|issue',
+            'library|return',
+            'library|reservation',
+            'library|overdue',
+            'library|stock-verification',
         ], true);
     }
 

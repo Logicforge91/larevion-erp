@@ -12,3 +12,4 @@ require __DIR__.'/school-admin/examinations.php';
 require __DIR__.'/school-admin/finance.php';
 require __DIR__.'/school-admin/operations.php';
 require __DIR__.'/school-admin/documents.php';
+require __DIR__.'/school-admin/library.php';
