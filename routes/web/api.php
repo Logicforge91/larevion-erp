@@ -21,3 +21,4 @@ require __DIR__.'/api/hr.php';
 require __DIR__.'/api/front-office.php';
 require __DIR__.'/api/communication.php';
 require __DIR__.'/api/events.php';
+require __DIR__.'/api/health.php';

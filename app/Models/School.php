@@ -593,4 +593,24 @@ class School extends Model
     {
         return $this->hasMany(AcademicHoliday::class);
     }
+
+    public function clinicVisits(): HasMany
+    {
+        return $this->hasMany(ClinicVisit::class);
+    }
+
+    public function healthIncidents(): HasMany
+    {
+        return $this->hasMany(HealthIncident::class);
+    }
+
+    public function emergencyContacts(): HasMany
+    {
+        return $this->hasMany(EmergencyContact::class);
+    }
+
+    public function studentMedicalRecords(): HasMany
+    {
+        return $this->hasMany(StudentMedicalRecord::class);
+    }
 }
