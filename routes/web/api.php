@@ -14,3 +14,4 @@ require __DIR__.'/api/marketplace.php';
 require __DIR__.'/api/school-admin.php';
 require __DIR__.'/api/library.php';
 require __DIR__.'/api/transport.php';
+require __DIR__.'/api/payroll.php';

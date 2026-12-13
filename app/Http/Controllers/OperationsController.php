@@ -12,7 +12,10 @@ use App\Models\Branch;
 use App\Models\Department;
 use App\Models\FeeInvoice;
 use App\Models\LeaveApplication;
+use App\Models\PayrollRun;
+use App\Models\Payslip;
 use App\Models\Permission;
+use App\Models\SalaryStructure;
 use App\Models\Role;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
@@ -28,6 +31,7 @@ use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\WorkspaceRecord;
 use App\Services\LibraryService;
+use App\Services\PayrollService;
 use App\Services\TransportService;
 use App\Services\PermissionService;
 use App\Services\RoleService;
@@ -667,6 +671,35 @@ class OperationsController extends Controller
             }
         }
 
+        $payrollEmployees = collect();
+        $payrollStructures = collect();
+        $payrollRuns = collect();
+        $payrollPayslips = collect();
+        $payrollSelectedPayslip = null;
+        $payrollSelectedPayslipId = request()->integer('payslip_id') ?: null;
+        if ($module === 'payroll' && $school->exists) {
+            try {
+                $payrollService = app(PayrollService::class);
+                $payrollEmployees = $payrollService->employees($school);
+                $payrollStructures = SalaryStructure::query()->where('school_id', $school->getKey())
+                    ->with('user')->orderByDesc('effective_from')->limit(200)->get();
+                $payrollRuns = PayrollRun::query()->where('school_id', $school->getKey())
+                    ->withCount('payslips')->orderByDesc('period_year')->orderByDesc('period_month')->limit(50)->get();
+                $payrollPayslips = Payslip::query()->where('school_id', $school->getKey())
+                    ->with('payrollRun')->latest()->limit(100)->get();
+                if ($payrollSelectedPayslipId) {
+                    $payrollSelectedPayslip = $payrollPayslips->firstWhere('id', $payrollSelectedPayslipId)
+                        ?? Payslip::query()->where('school_id', $school->getKey())->whereKey($payrollSelectedPayslipId)->with('payrollRun')->first();
+                }
+            } catch (Throwable) {
+                $payrollEmployees = collect();
+                $payrollStructures = collect();
+                $payrollRuns = collect();
+                $payrollPayslips = collect();
+                $payrollSelectedPayslip = null;
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -758,6 +791,12 @@ class OperationsController extends Controller
             'transportMaintenance' => $transportMaintenance,
             'transportStudents' => $transportStudents,
             'transportSelectedRouteId' => $transportSelectedRouteId,
+            'payrollEmployees' => $payrollEmployees,
+            'payrollStructures' => $payrollStructures,
+            'payrollRuns' => $payrollRuns,
+            'payrollPayslips' => $payrollPayslips,
+            'payrollSelectedPayslip' => $payrollSelectedPayslip,
+            'payrollSelectedPayslipId' => $payrollSelectedPayslipId,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -1004,6 +1043,54 @@ class OperationsController extends Controller
                     'updated' => optional($record->serviced_on)?->format('d M Y') ?: '—',
                     'status' => ucfirst($record->status),
                 ])->all(),
+                $module === 'payroll' && $screen === 'salary-structure' => SalaryStructure::query()->where('school_id', $school->getKey())->with('user')->orderByDesc('effective_from')->limit(100)->get()->map(fn (SalaryStructure $structure): array => [
+                    'id' => $structure->id,
+                    'name' => $structure->user?->name ?: 'Employee #'.$structure->user_id,
+                    'detail' => ucfirst(str_replace('_', ' ', (string) $structure->user?->role)).' · Basic '.number_format((float) $structure->basic_salary, 2),
+                    'owner' => 'Allowances '.number_format($structure->allowancesTotal(), 2).' · Deductions '.number_format($structure->deductionsTotal(), 2),
+                    'updated' => optional($structure->effective_from)?->format('d M Y') ?: '—',
+                    'status' => ucfirst($structure->status),
+                ])->all(),
+                $module === 'payroll' && $screen === 'payroll-run' => PayrollRun::query()->where('school_id', $school->getKey())->orderByDesc('period_year')->orderByDesc('period_month')->limit(50)->get()->map(fn (PayrollRun $run): array => [
+                    'id' => $run->id,
+                    'name' => $run->period_label,
+                    'detail' => $run->employee_count.' employees · Net '.number_format((float) $run->net_total, 2),
+                    'owner' => 'Gross '.number_format((float) $run->gross_total, 2),
+                    'updated' => optional($run->generated_at)?->format('d M Y') ?: optional($run->updated_at)?->format('d M Y') ?: '—',
+                    'status' => ucfirst($run->status),
+                ])->all(),
+                $module === 'payroll' && $screen === 'deductions' => Payslip::query()->where('school_id', $school->getKey())->with('payrollRun')->latest()->limit(100)->get()->map(fn (Payslip $payslip): array => [
+                    'id' => $payslip->id,
+                    'name' => $payslip->employee_name,
+                    'detail' => collect($payslip->lines ?? [])->where('type', 'deduction')->pluck('name')->implode(', ') ?: 'No deductions',
+                    'owner' => number_format((float) $payslip->deductions_total, 2),
+                    'updated' => optional($payslip->payrollRun?->generated_at)?->format('d M Y') ?: optional($payslip->updated_at)?->format('d M Y') ?: '—',
+                    'status' => ucfirst($payslip->status),
+                ])->all(),
+                $module === 'payroll' && $screen === 'approvals' => PayrollRun::query()->where('school_id', $school->getKey())->where('status', PayrollRun::STATUS_GENERATED)->orderByDesc('period_year')->orderByDesc('period_month')->limit(50)->get()->map(fn (PayrollRun $run): array => [
+                    'id' => $run->id,
+                    'name' => $run->period_label,
+                    'detail' => $run->employee_count.' employees awaiting approval',
+                    'owner' => 'Net '.number_format((float) $run->net_total, 2),
+                    'updated' => optional($run->generated_at)?->format('d M Y') ?: '—',
+                    'status' => 'Awaiting approval',
+                ])->all(),
+                $module === 'payroll' && $screen === 'payslip' => Payslip::query()->where('school_id', $school->getKey())->with('payrollRun')->latest()->limit(100)->get()->map(fn (Payslip $payslip): array => [
+                    'id' => $payslip->id,
+                    'name' => $payslip->employee_name,
+                    'detail' => ($payslip->payrollRun?->period_label ?: 'Payroll').' · Gross '.number_format((float) $payslip->gross_salary, 2),
+                    'owner' => 'Net '.number_format((float) $payslip->net_salary, 2),
+                    'updated' => optional($payslip->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($payslip->status),
+                ])->all(),
+                $module === 'payroll' && $screen === 'payment-history' => Payslip::query()->where('school_id', $school->getKey())->where('status', Payslip::STATUS_PAID)->with('payrollRun')->latest('payment_date')->limit(100)->get()->map(fn (Payslip $payslip): array => [
+                    'id' => $payslip->id,
+                    'name' => $payslip->employee_name,
+                    'detail' => ($payslip->payrollRun?->period_label ?: 'Payroll').($payslip->payment_reference ? ' · '.$payslip->payment_reference : ''),
+                    'owner' => number_format((float) $payslip->net_salary, 2),
+                    'updated' => optional($payslip->payment_date)?->format('d M Y') ?: '—',
+                    'status' => 'Paid',
+                ])->all(),
                 default => $school->workspaceRecords()
                     ->where('module', $module)
                     ->where('screen', $screen)
@@ -1081,6 +1168,12 @@ class OperationsController extends Controller
             'transport|allocation',
             'transport|authorized-tracking',
             'transport|maintenance',
+            'payroll|salary-structure',
+            'payroll|payroll-run',
+            'payroll|deductions',
+            'payroll|approvals',
+            'payroll|payslip',
+            'payroll|payment-history',
         ], true);
     }
 
