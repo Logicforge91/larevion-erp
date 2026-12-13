@@ -393,4 +393,169 @@ class School extends Model
     {
         return $this->hasMany(BookReservation::class);
     }
+
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(Vehicle::class);
+    }
+
+    public function transportDrivers(): HasMany
+    {
+        return $this->hasMany(TransportDriver::class);
+    }
+
+    public function transportRoutes(): HasMany
+    {
+        return $this->hasMany(TransportRoute::class);
+    }
+
+    public function studentTransportAllocations(): HasMany
+    {
+        return $this->hasMany(StudentTransportAllocation::class);
+    }
+
+    public function salaryStructures(): HasMany
+    {
+        return $this->hasMany(SalaryStructure::class);
+    }
+
+    public function payrollRuns(): HasMany
+    {
+        return $this->hasMany(PayrollRun::class);
+    }
+
+    public function payslips(): HasMany
+    {
+        return $this->hasMany(Payslip::class);
+    }
+
+    public function inventoryCategories(): HasMany
+    {
+        return $this->hasMany(InventoryCategory::class);
+    }
+
+    public function inventoryWarehouses(): HasMany
+    {
+        return $this->hasMany(InventoryWarehouse::class);
+    }
+
+    public function suppliers(): HasMany
+    {
+        return $this->hasMany(Supplier::class);
+    }
+
+    public function inventoryItems(): HasMany
+    {
+        return $this->hasMany(InventoryItem::class);
+    }
+
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
+    public function purchaseOrders(): HasMany
+    {
+        return $this->hasMany(PurchaseOrder::class);
+    }
+
+    public function goodsReceipts(): HasMany
+    {
+        return $this->hasMany(GoodsReceipt::class);
+    }
+
+    public function schoolAssets(): HasMany
+    {
+        return $this->hasMany(SchoolAsset::class);
+    }
+
+    public function hostels(): HasMany
+    {
+        return $this->hasMany(Hostel::class);
+    }
+
+    public function hostelRooms(): HasMany
+    {
+        return $this->hasMany(HostelRoom::class);
+    }
+
+    public function hostelAllocations(): HasMany
+    {
+        return $this->hasMany(HostelAllocation::class);
+    }
+
+    public function hostelAttendance(): HasMany
+    {
+        return $this->hasMany(HostelAttendance::class);
+    }
+
+    public function messMenus(): HasMany
+    {
+        return $this->hasMany(MessMenu::class);
+    }
+
+    public function hostelComplaints(): HasMany
+    {
+        return $this->hasMany(HostelComplaint::class);
+    }
+
+    public function hostelLeaveRequests(): HasMany
+    {
+        return $this->hasMany(HostelLeaveRequest::class);
+    }
+
+    public function designations(): HasMany
+    {
+        return $this->hasMany(Designation::class);
+    }
+
+    public function jobOpenings(): HasMany
+    {
+        return $this->hasMany(JobOpening::class);
+    }
+
+    public function jobApplications(): HasMany
+    {
+        return $this->hasMany(JobApplication::class);
+    }
+
+    public function employeeOnboardings(): HasMany
+    {
+        return $this->hasMany(EmployeeOnboarding::class);
+    }
+
+    public function employeeOffboardings(): HasMany
+    {
+        return $this->hasMany(EmployeeOffboarding::class);
+    }
+
+    public function employeeCertifications(): HasMany
+    {
+        return $this->hasMany(EmployeeCertification::class);
+    }
+
+    public function visitorPasses(): HasMany
+    {
+        return $this->hasMany(VisitorPass::class);
+    }
+
+    public function frontOfficeAppointments(): HasMany
+    {
+        return $this->hasMany(FrontOfficeAppointment::class);
+    }
+
+    public function frontOfficeComplaints(): HasMany
+    {
+        return $this->hasMany(FrontOfficeComplaint::class);
+    }
+
+    public function correspondenceRecords(): HasMany
+    {
+        return $this->hasMany(CorrespondenceRecord::class);
+    }
+
+    public function pickupChangeRequests(): HasMany
+    {
+        return $this->hasMany(PickupChangeRequest::class);
+    }
 }

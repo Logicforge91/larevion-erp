@@ -24,13 +24,13 @@ $workspaces = $workspaces ?? [];
             <span>School ERP</span>
         </span>
     </a>
-    
+
     <button class="ex-collapse" type="button" data-ex-collapse aria-expanded="{{ !$collapsed ? 'true' : 'false' }}" aria-label="{{ $collapsed ? 'Expand' : 'Collapse' }} sidebar" title="{{ $collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}">
         <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-sidebar"/></svg>
     </button>
 
     {{-- Workspace Switcher --}}
-    <div class="ex-workspace-switcher ex-menu">
+    <div class="ex-workspace-switcher ex-menu" data-ex-menu>
         <button class="ex-ws-button" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" title="{{ $workspace['label'] ?? 'Workspace' }} workspace">
             <span class="ex-ws-icon" style="--ex-accent: {{ $workspace['accent'] ?? '#174B80' }}">
                 <svg class="icon" aria-hidden="true"><use href="#icon-{{ $workspace['icon'] ?? 'grid' }}"/></svg>
@@ -107,14 +107,14 @@ $workspaces = $workspaces ?? [];
             const collapseBtn = document.querySelector('[data-ex-collapse]');
             const mobileToggle = document.querySelector('[data-ex-mobile-toggle]');
             const scrim = document.querySelector('[data-ex-scrim]');
-            
+
             // Sidebar collapse
             collapseBtn?.addEventListener('click', () => {
                 const collapsed = document.body.classList.toggle('ex-sidebar-collapsed');
                 collapseBtn.setAttribute('aria-expanded', String(!collapsed));
                 try { localStorage.setItem('edunexa-sidebar', collapsed ? 'collapsed' : 'expanded'); } catch {}
             });
-            
+
             // Restore sidebar state
             try {
                 if (localStorage.getItem('edunexa-sidebar') === 'collapsed' && window.innerWidth > 1024) {
@@ -122,23 +122,23 @@ $workspaces = $workspaces ?? [];
                     collapseBtn?.setAttribute('aria-expanded', 'false');
                 }
             } catch {}
-            
+
             // Mobile toggle
             const closeMobile = () => {
                 document.body.classList.remove('ex-mobile-open');
                 mobileToggle?.setAttribute('aria-expanded', 'false');
             };
-            
+
             mobileToggle?.addEventListener('click', (event) => {
                 const open = document.body.classList.toggle('ex-mobile-open');
                 event.currentTarget.setAttribute('aria-expanded', String(open));
             });
-            
+
             scrim?.addEventListener('click', closeMobile);
-            
+
             // Menu dropdowns
             const menus = [...document.querySelectorAll('[data-ex-menu]')];
-            
+
             const closeMenus = (except = null) => {
                 menus.forEach((menu) => {
                     if (menu !== except) {
@@ -147,7 +147,7 @@ $workspaces = $workspaces ?? [];
                     }
                 });
             };
-            
+
             menus.forEach((menu) => {
                 const toggle = menu.querySelector('[data-ex-menu-toggle]');
                 const panel = menu.querySelector('[data-ex-menu-panel]');
@@ -161,7 +161,7 @@ $workspaces = $workspaces ?? [];
                 });
                 panel.addEventListener('click', (event) => event.stopPropagation());
             });
-            
+
             document.addEventListener('click', () => closeMenus());
             document.addEventListener('keydown', (event) => {
                 if (event.key === 'Escape') {
@@ -176,7 +176,7 @@ $workspaces = $workspaces ?? [];
                     }
                 }
             });
-            
+
             // Search filter
             const searchInput = document.querySelector('[data-ex-search]');
             if (searchInput) {

@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'username', 'password', 'school_id', 'department_id', 'role', 'is_active', 'last_login_at'])]
+#[Fillable(['name', 'email', 'username', 'password', 'school_id', 'department_id', 'designation_id', 'role', 'is_active', 'last_login_at'])]
 #[ScopedBy([TenantScope::class])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
@@ -49,6 +49,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    public function designation(): BelongsTo
+    {
+        return $this->belongsTo(Designation::class);
     }
 
     public function vendor(): HasOne
@@ -89,6 +94,26 @@ class User extends Authenticatable implements MustVerifyEmail
     public function teacherProfile(): HasOne
     {
         return $this->hasOne(TeacherProfile::class, 'teacher_id');
+    }
+
+    public function certifications(): HasMany
+    {
+        return $this->hasMany(EmployeeCertification::class);
+    }
+
+    public function onboardings(): HasMany
+    {
+        return $this->hasMany(EmployeeOnboarding::class);
+    }
+
+    public function offboardings(): HasMany
+    {
+        return $this->hasMany(EmployeeOffboarding::class);
+    }
+
+    public function leaveApplications(): HasMany
+    {
+        return $this->hasMany(LeaveApplication::class, 'employee_id');
     }
 
     public function teacherQualifications(): HasMany

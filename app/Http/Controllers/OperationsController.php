@@ -9,19 +9,54 @@ use App\Models\BookCopy;
 use App\Models\BookLoan;
 use App\Models\BookReservation;
 use App\Models\Branch;
+use App\Models\CorrespondenceRecord;
 use App\Models\Department;
+use App\Models\Designation;
+use App\Models\EmployeeCertification;
+use App\Models\EmployeeOffboarding;
+use App\Models\EmployeeOnboarding;
 use App\Models\FeeInvoice;
+use App\Models\FrontOfficeAppointment;
+use App\Models\FrontOfficeComplaint;
+use App\Models\GoodsReceipt;
+use App\Models\Hostel;
+use App\Models\HostelAllocation;
+use App\Models\HostelAttendance;
+use App\Models\HostelComplaint;
+use App\Models\HostelLeaveRequest;
+use App\Models\HostelRoom;
+use App\Models\InventoryCategory;
+use App\Models\InventoryItem;
+use App\Models\InventoryWarehouse;
+use App\Models\JobApplication;
+use App\Models\JobOpening;
 use App\Models\LeaveApplication;
+use App\Models\MessMenu;
+use App\Models\PayrollRun;
+use App\Models\Payslip;
 use App\Models\Permission;
+use App\Models\PickupChangeRequest;
+use App\Models\PurchaseOrder;
 use App\Models\Role;
+use App\Models\RouteStop;
+use App\Models\SalaryStructure;
+use App\Models\SchoolAsset;
 use App\Models\Scopes\TenantScope;
+use App\Models\StockMovement;
 use App\Models\Student;
-use App\Models\TeacherProfile;
+use App\Models\StudentTransportAllocation;
+use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
+use App\Models\TransportDriver;
+use App\Models\TransportRoute;
 use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehicleMaintenance;
+use App\Models\VisitorPass;
 use App\Models\WorkspaceRecord;
 use App\Services\LibraryService;
+use App\Services\PayrollService;
 use App\Services\PermissionService;
 use App\Services\RoleService;
 use App\Services\SchoolAdmin\AuditService;
@@ -32,6 +67,7 @@ use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -625,6 +661,219 @@ class OperationsController extends Controller
             }
         }
 
+        $transportVehicles = collect();
+        $transportDrivers = collect();
+        $transportRoutes = collect();
+        $transportStops = collect();
+        $transportAllocations = collect();
+        $transportMaintenance = collect();
+        $transportStudents = collect();
+        $transportSelectedRouteId = request()->integer('route_id') ?: null;
+        if ($module === 'transport' && $school->exists) {
+            try {
+                $transportVehicles = Vehicle::query()->where('school_id', $school->getKey())->orderBy('registration_number')->limit(200)->get();
+                $transportDrivers = TransportDriver::query()->where('school_id', $school->getKey())->orderBy('name')->limit(200)->get();
+                $transportRoutes = TransportRoute::query()->where('school_id', $school->getKey())
+                    ->with(['vehicle', 'driver'])->withCount(['stops', 'activeAllocations'])->orderBy('name')->limit(200)->get();
+                $stopsQuery = RouteStop::query()->where('school_id', $school->getKey())->with('transportRoute')->orderBy('sequence');
+                if ($transportSelectedRouteId) {
+                    $stopsQuery->where('transport_route_id', $transportSelectedRouteId);
+                }
+                $transportStops = $stopsQuery->limit(300)->get();
+                $transportAllocations = StudentTransportAllocation::query()->where('school_id', $school->getKey())
+                    ->with(['student', 'transportRoute', 'routeStop'])->latest()->limit(200)->get();
+                $transportMaintenance = VehicleMaintenance::query()->where('school_id', $school->getKey())
+                    ->with('vehicle')->latest('serviced_on')->limit(200)->get();
+                $transportStudents = Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(200)->get();
+            } catch (Throwable) {
+                $transportVehicles = collect();
+                $transportDrivers = collect();
+                $transportRoutes = collect();
+                $transportStops = collect();
+                $transportAllocations = collect();
+                $transportMaintenance = collect();
+                $transportStudents = collect();
+            }
+        }
+
+        $payrollEmployees = collect();
+        $payrollStructures = collect();
+        $payrollRuns = collect();
+        $payrollPayslips = collect();
+        $payrollSelectedPayslip = null;
+        $payrollSelectedPayslipId = request()->integer('payslip_id') ?: null;
+        if ($module === 'payroll' && $school->exists) {
+            try {
+                $payrollService = app(PayrollService::class);
+                $payrollEmployees = $payrollService->employees($school);
+                $payrollStructures = SalaryStructure::query()->where('school_id', $school->getKey())
+                    ->with('user')->orderByDesc('effective_from')->limit(200)->get();
+                $payrollRuns = PayrollRun::query()->where('school_id', $school->getKey())
+                    ->withCount('payslips')->orderByDesc('period_year')->orderByDesc('period_month')->limit(50)->get();
+                $payrollPayslips = Payslip::query()->where('school_id', $school->getKey())
+                    ->with('payrollRun')->latest()->limit(100)->get();
+                if ($payrollSelectedPayslipId) {
+                    $payrollSelectedPayslip = $payrollPayslips->firstWhere('id', $payrollSelectedPayslipId)
+                        ?? Payslip::query()->where('school_id', $school->getKey())->whereKey($payrollSelectedPayslipId)->with('payrollRun')->first();
+                }
+            } catch (Throwable) {
+                $payrollEmployees = collect();
+                $payrollStructures = collect();
+                $payrollRuns = collect();
+                $payrollPayslips = collect();
+                $payrollSelectedPayslip = null;
+            }
+        }
+
+        $inventoryCategories = collect();
+        $inventoryWarehouses = collect();
+        $inventorySuppliers = collect();
+        $inventoryItems = collect();
+        $inventoryMovements = collect();
+        $inventoryPurchaseOrders = collect();
+        $inventoryReceipts = collect();
+        $inventoryAssets = collect();
+        $inventoryUsers = collect();
+        if ($module === 'inventory' && $school->exists) {
+            try {
+                $inventoryCategories = InventoryCategory::query()->where('school_id', $school->getKey())->withCount('items')->orderBy('name')->limit(200)->get();
+                $inventoryWarehouses = InventoryWarehouse::query()->where('school_id', $school->getKey())->withCount(['items', 'movements'])->orderBy('name')->limit(200)->get();
+                $inventorySuppliers = Supplier::query()->where('school_id', $school->getKey())->orderBy('name')->limit(200)->get();
+                $inventoryItems = InventoryItem::query()->where('school_id', $school->getKey())
+                    ->with(['category', 'warehouse', 'supplier'])->orderBy('name')->limit(300)->get();
+                $inventoryItems->each(fn (InventoryItem $item) => $item->setAttribute('on_hand', $item->onHand()));
+                $inventoryMovements = StockMovement::query()->where('school_id', $school->getKey())
+                    ->with(['item', 'warehouse', 'performer'])->latest('moved_at')->latest('id')->limit(200)->get();
+                $inventoryPurchaseOrders = PurchaseOrder::query()->where('school_id', $school->getKey())
+                    ->with(['supplier', 'items.item'])->withCount('receipts')->latest('id')->limit(100)->get();
+                $inventoryReceipts = GoodsReceipt::query()->where('school_id', $school->getKey())
+                    ->with(['purchaseOrder', 'receiver'])->latest('received_at')->latest('id')->limit(100)->get();
+                $inventoryAssets = SchoolAsset::query()->where('school_id', $school->getKey())
+                    ->with(['item', 'assignedTo'])->orderBy('asset_tag')->limit(200)->get();
+                $inventoryUsers = User::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->limit(200)->get();
+            } catch (Throwable) {
+                $inventoryCategories = collect();
+                $inventoryWarehouses = collect();
+                $inventorySuppliers = collect();
+                $inventoryItems = collect();
+                $inventoryMovements = collect();
+                $inventoryPurchaseOrders = collect();
+                $inventoryReceipts = collect();
+                $inventoryAssets = collect();
+                $inventoryUsers = collect();
+            }
+        }
+
+        $hostelHostels = collect();
+        $hostelRooms = collect();
+        $hostelAllocations = collect();
+        $hostelAttendance = collect();
+        $hostelMessMenus = collect();
+        $hostelComplaints = collect();
+        $hostelLeaveRequests = collect();
+        $hostelStudents = collect();
+        $hostelUsers = collect();
+        if ($module === 'hostel' && $school->exists) {
+            try {
+                $hostelHostels = Hostel::query()->where('school_id', $school->getKey())->with('warden')
+                    ->withCount(['rooms', 'activeAllocations'])->orderBy('name')->limit(200)->get();
+                $hostelRooms = HostelRoom::query()->where('school_id', $school->getKey())->with('hostel')
+                    ->withCount('activeAllocations')->orderBy('room_number')->limit(300)->get();
+                $hostelAllocations = HostelAllocation::query()->where('school_id', $school->getKey())
+                    ->with(['hostel', 'room', 'student'])->latest('allocated_on')->latest('id')->limit(200)->get();
+                $hostelAttendance = HostelAttendance::query()->where('school_id', $school->getKey())
+                    ->with(['hostel', 'student', 'marker'])->latest('attendance_date')->latest('id')->limit(200)->get();
+                $hostelMessMenus = MessMenu::query()->where('school_id', $school->getKey())
+                    ->with('hostel')->latest('menu_date')->limit(100)->get();
+                $hostelComplaints = HostelComplaint::query()->where('school_id', $school->getKey())
+                    ->with(['hostel', 'student', 'submitter', 'resolver'])->latest()->limit(100)->get();
+                $hostelLeaveRequests = HostelLeaveRequest::query()->where('school_id', $school->getKey())
+                    ->with(['student', 'allocation.room', 'reviewer'])->latest('starts_on')->limit(100)->get();
+                $hostelStudents = Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(300)->get();
+                $hostelUsers = User::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->limit(200)->get();
+            } catch (Throwable) {
+                $hostelHostels = collect();
+                $hostelRooms = collect();
+                $hostelAllocations = collect();
+                $hostelAttendance = collect();
+                $hostelMessMenus = collect();
+                $hostelComplaints = collect();
+                $hostelLeaveRequests = collect();
+                $hostelStudents = collect();
+                $hostelUsers = collect();
+            }
+        }
+
+        $hrEmployees = collect();
+        $hrDesignations = collect();
+        $hrOnboardings = collect();
+        $hrOffboardings = collect();
+        $hrCertifications = collect();
+        $hrLeaves = collect();
+        $hrJobOpenings = collect();
+        $hrJobApplications = collect();
+        $hrSelectedEmployee = null;
+        if ($module === 'hr' && $school->exists) {
+            try {
+                $hrEmployees = User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin', 'school_owner'])
+                    ->with(['department', 'designation'])->orderBy('name')->limit(300)->get();
+                $hrDesignations = Designation::query()->where('school_id', $school->getKey())->with('department')->withCount('users')->orderBy('name')->limit(200)->get();
+                $hrOnboardings = EmployeeOnboarding::query()->where('school_id', $school->getKey())->with(['user', 'mentor', 'tasks'])->latest('start_date')->limit(200)->get();
+                $hrOffboardings = EmployeeOffboarding::query()->where('school_id', $school->getKey())->with(['user', 'initiator', 'reviewer'])->latest('last_working_day')->limit(200)->get();
+                $hrCertifications = EmployeeCertification::query()->where('school_id', $school->getKey())->with('user')->latest('expires_on')->limit(200)->get();
+                $hrLeaves = LeaveApplication::query()->where('school_id', $school->getKey())->whereNotNull('employee_id')
+                    ->with(['employee.department', 'employee.designation'])->latest('starts_on')->limit(200)->get();
+                $hrJobOpenings = JobOpening::query()->where('school_id', $school->getKey())->with(['department', 'creator'])->withCount('applications')->latest()->limit(200)->get();
+                $hrJobApplications = JobApplication::query()->where('school_id', $school->getKey())->with(['jobOpening', 'reviewer'])->latest('applied_at')->latest('id')->limit(200)->get();
+                $selectedEmployeeId = request()->integer('employee_id');
+                if ($selectedEmployeeId > 0) {
+                    $hrSelectedEmployee = $hrEmployees->firstWhere('id', $selectedEmployeeId);
+                }
+                $hrSelectedEmployee ??= $hrEmployees->first();
+                $hrSelectedEmployee?->load(['certifications', 'onboardings.tasks', 'offboardings', 'teacherProfile', 'leaveApplications']);
+            } catch (Throwable) {
+                $hrEmployees = collect();
+                $hrDesignations = collect();
+                $hrOnboardings = collect();
+                $hrOffboardings = collect();
+                $hrCertifications = collect();
+                $hrLeaves = collect();
+                $hrJobOpenings = collect();
+                $hrJobApplications = collect();
+                $hrSelectedEmployee = null;
+            }
+        }
+
+        $foEnquiries = collect();
+        $foVisitorPasses = collect();
+        $foAppointments = collect();
+        $foComplaints = collect();
+        $foCorrespondence = collect();
+        $foPickupRequests = collect();
+        $foStudents = collect();
+        $foUsers = collect();
+        if ($module === 'front-office' && $school->exists) {
+            try {
+                $foEnquiries = AdmissionEnquiry::query()->where('school_id', $school->getKey())->with('branch')->latest()->limit(200)->get();
+                $foVisitorPasses = VisitorPass::query()->where('school_id', $school->getKey())->with(['host', 'student', 'creator'])->latest('expected_at')->latest('id')->limit(200)->get();
+                $foAppointments = FrontOfficeAppointment::query()->where('school_id', $school->getKey())->with(['student', 'host', 'creator'])->orderBy('scheduled_at')->latest('id')->limit(200)->get();
+                $foComplaints = FrontOfficeComplaint::query()->where('school_id', $school->getKey())->with(['student', 'assignee', 'resolver', 'creator'])->latest()->limit(200)->get();
+                $foCorrespondence = CorrespondenceRecord::query()->where('school_id', $school->getKey())->with('filer')->latest('correspondent_date')->latest('id')->limit(200)->get();
+                $foPickupRequests = PickupChangeRequest::query()->where('school_id', $school->getKey())->with(['student', 'reviewer', 'creator'])->latest('requested_date')->latest('id')->limit(200)->get();
+                $foStudents = Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(300)->get();
+                $foUsers = User::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->limit(200)->get();
+            } catch (Throwable) {
+                $foEnquiries = collect();
+                $foVisitorPasses = collect();
+                $foAppointments = collect();
+                $foComplaints = collect();
+                $foCorrespondence = collect();
+                $foPickupRequests = collect();
+                $foStudents = collect();
+                $foUsers = collect();
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -708,6 +957,55 @@ class OperationsController extends Controller
             'libraryReservations' => $libraryReservations,
             'libraryActiveLoans' => $libraryActiveLoans,
             'libraryBorrowers' => $libraryBorrowers,
+            'transportVehicles' => $transportVehicles,
+            'transportDrivers' => $transportDrivers,
+            'transportRoutes' => $transportRoutes,
+            'transportStops' => $transportStops,
+            'transportAllocations' => $transportAllocations,
+            'transportMaintenance' => $transportMaintenance,
+            'transportStudents' => $transportStudents,
+            'transportSelectedRouteId' => $transportSelectedRouteId,
+            'payrollEmployees' => $payrollEmployees,
+            'payrollStructures' => $payrollStructures,
+            'payrollRuns' => $payrollRuns,
+            'payrollPayslips' => $payrollPayslips,
+            'payrollSelectedPayslip' => $payrollSelectedPayslip,
+            'payrollSelectedPayslipId' => $payrollSelectedPayslipId,
+            'inventoryCategories' => $inventoryCategories,
+            'inventoryWarehouses' => $inventoryWarehouses,
+            'inventorySuppliers' => $inventorySuppliers,
+            'inventoryItems' => $inventoryItems,
+            'inventoryMovements' => $inventoryMovements,
+            'inventoryPurchaseOrders' => $inventoryPurchaseOrders,
+            'inventoryReceipts' => $inventoryReceipts,
+            'inventoryAssets' => $inventoryAssets,
+            'inventoryUsers' => $inventoryUsers,
+            'hostelHostels' => $hostelHostels,
+            'hostelRooms' => $hostelRooms,
+            'hostelAllocations' => $hostelAllocations,
+            'hostelAttendance' => $hostelAttendance,
+            'hostelMessMenus' => $hostelMessMenus,
+            'hostelComplaints' => $hostelComplaints,
+            'hostelLeaveRequests' => $hostelLeaveRequests,
+            'hostelStudents' => $hostelStudents,
+            'hostelUsers' => $hostelUsers,
+            'hrEmployees' => $hrEmployees,
+            'hrDesignations' => $hrDesignations,
+            'hrOnboardings' => $hrOnboardings,
+            'hrOffboardings' => $hrOffboardings,
+            'hrCertifications' => $hrCertifications,
+            'hrLeaves' => $hrLeaves,
+            'hrJobOpenings' => $hrJobOpenings,
+            'hrJobApplications' => $hrJobApplications,
+            'hrSelectedEmployee' => $hrSelectedEmployee,
+            'foEnquiries' => $foEnquiries,
+            'foVisitorPasses' => $foVisitorPasses,
+            'foAppointments' => $foAppointments,
+            'foComplaints' => $foComplaints,
+            'foCorrespondence' => $foCorrespondence,
+            'foPickupRequests' => $foPickupRequests,
+            'foStudents' => $foStudents,
+            'foUsers' => $foUsers,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -770,13 +1068,54 @@ class OperationsController extends Controller
         try {
             return match (true) {
                 $module === 'front-office' && $screen === 'enquiries' => $school->admissionEnquiries()->latest()->limit(100)->get()->map(fn (AdmissionEnquiry $enquiry): array => [
+                    'id' => $enquiry->id,
                     'name' => $enquiry->name,
                     'detail' => $enquiry->contact ?: 'No contact recorded',
                     'owner' => $enquiry->class_name ?: '—',
                     'updated' => optional($enquiry->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst(str_replace('_', ' ', $enquiry->status)),
                 ])->all(),
-                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->with('department:id,name')->latest()->limit(100)->get()->map(fn (User $user): array => [
+                $module === 'front-office' && $screen === 'visitors' => VisitorPass::query()->where('school_id', $school->getKey())->with(['host', 'student'])->latest('expected_at')->latest('id')->limit(100)->get()->map(fn (VisitorPass $pass): array => [
+                    'id' => $pass->id,
+                    'name' => $pass->visitor_name,
+                    'detail' => $pass->pass_number.($pass->purpose ? ' · '.$pass->purpose : ''),
+                    'owner' => $pass->host?->name ?: ($pass->student?->full_name ?? '—'),
+                    'updated' => optional($pass->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $pass->status)),
+                ])->all(),
+                $module === 'front-office' && $screen === 'appointments' => FrontOfficeAppointment::query()->where('school_id', $school->getKey())->with(['host', 'student'])->orderBy('scheduled_at')->limit(100)->get()->map(fn (FrontOfficeAppointment $appointment): array => [
+                    'id' => $appointment->id,
+                    'name' => $appointment->title,
+                    'detail' => $appointment->requester_name.($appointment->scheduled_at ? ' · '.$appointment->scheduled_at->format('d M Y H:i') : ''),
+                    'owner' => $appointment->host?->name ?: '—',
+                    'updated' => optional($appointment->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $appointment->status)),
+                ])->all(),
+                $module === 'front-office' && $screen === 'complaints' => FrontOfficeComplaint::query()->where('school_id', $school->getKey())->with(['assignee', 'student'])->latest()->limit(100)->get()->map(fn (FrontOfficeComplaint $complaint): array => [
+                    'id' => $complaint->id,
+                    'name' => $complaint->subject,
+                    'detail' => $complaint->complaint_number.' · '.$complaint->complainant_name,
+                    'owner' => $complaint->assignee?->name ?: 'Unassigned',
+                    'updated' => optional($complaint->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $complaint->status)),
+                ])->all(),
+                $module === 'front-office' && $screen === 'correspondence' => CorrespondenceRecord::query()->where('school_id', $school->getKey())->with('filer')->latest('correspondent_date')->latest('id')->limit(100)->get()->map(fn (CorrespondenceRecord $record): array => [
+                    'id' => $record->id,
+                    'name' => $record->subject,
+                    'detail' => $record->reference_number.' · '.ucfirst($record->direction).' · '.ucfirst($record->channel),
+                    'owner' => $record->correspondent_name,
+                    'updated' => $record->correspondent_date?->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $record->status)),
+                ])->all(),
+                $module === 'front-office' && $screen === 'pickup-authorization' => PickupChangeRequest::query()->where('school_id', $school->getKey())->with('student')->latest('requested_date')->latest('id')->limit(100)->get()->map(fn (PickupChangeRequest $request): array => [
+                    'id' => $request->id,
+                    'name' => $request->authorized_person_name,
+                    'detail' => ($request->student?->full_name ?? 'Student').($request->requested_date ? ' · '.$request->requested_date->format('d M Y') : ''),
+                    'owner' => $request->requested_by_name,
+                    'updated' => optional($request->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($request->status),
+                ])->all(),
+                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->with(['department:id,name', 'designation:id,name'])->latest()->limit(100)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
                     'name' => $user->name,
                     'detail' => $user->email,
@@ -796,13 +1135,45 @@ class OperationsController extends Controller
                     'status' => $department->is_active ? 'Active' : 'Inactive',
                     'description' => $department->description,
                 ])->all(),
-                $module === 'hr' && $screen === 'designations' => TeacherProfile::query()->where('school_id', $school->getKey())->whereNotNull('designation')->with(['teacher:id,name,email,department_id', 'teacher.department:id,name'])->orderBy('designation')->limit(100)->get()->map(fn (TeacherProfile $profile): array => [
-                    'id' => $profile->id,
-                    'name' => $profile->designation,
-                    'detail' => $profile->employee_number ?: ($profile->teacher?->email ?? 'No reference'),
-                    'owner' => $profile->teacher?->department?->name ?: 'Current scope',
-                    'updated' => optional($profile->updated_at)->format('d M Y') ?: '—',
-                    'status' => ucfirst($profile->status ?: 'active'),
+                $module === 'hr' && $screen === 'designations' => Designation::query()->where('school_id', $school->getKey())->with('department')->withCount('users')->orderBy('name')->limit(100)->get()->map(fn (Designation $designation): array => [
+                    'id' => $designation->id,
+                    'name' => $designation->name,
+                    'detail' => $designation->code ?: ($designation->description ?: 'No code recorded'),
+                    'owner' => ($designation->department?->name ?: 'School-wide').' · '.$designation->users_count.' employees',
+                    'updated' => optional($designation->updated_at)->format('d M Y') ?: '—',
+                    'status' => $designation->is_active ? 'Active' : 'Inactive',
+                ])->all(),
+                $module === 'hr' && $screen === 'onboarding' => EmployeeOnboarding::query()->where('school_id', $school->getKey())->with(['user', 'mentor'])->withCount('tasks')->latest('start_date')->limit(100)->get()->map(fn (EmployeeOnboarding $onboarding): array => [
+                    'id' => $onboarding->id,
+                    'name' => $onboarding->user?->name ?? 'Employee',
+                    'detail' => 'Starts '.($onboarding->start_date?->format('d M Y') ?: '—').($onboarding->mentor ? ' · Mentor '.$onboarding->mentor->name : ''),
+                    'owner' => $onboarding->tasks_count.' tasks · '.$onboarding->completedRequiredTasks().'/'.$onboarding->requiredTasksTotal().' required done',
+                    'updated' => optional($onboarding->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $onboarding->status)),
+                ])->all(),
+                $module === 'hr' && $screen === 'recruitment' => JobOpening::query()->where('school_id', $school->getKey())->with('department')->withCount('applications')->latest()->limit(100)->get()->map(fn (JobOpening $opening): array => [
+                    'id' => $opening->id,
+                    'name' => $opening->title,
+                    'detail' => ucfirst(str_replace('_', ' ', $opening->employment_type)).($opening->department ? ' · '.$opening->department->name : ''),
+                    'owner' => $opening->applications_count.' applications',
+                    'updated' => optional($opening->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($opening->status),
+                ])->all(),
+                $module === 'hr' && $screen === 'offboarding' => EmployeeOffboarding::query()->where('school_id', $school->getKey())->with('user')->latest('last_working_day')->limit(100)->get()->map(fn (EmployeeOffboarding $offboarding): array => [
+                    'id' => $offboarding->id,
+                    'name' => $offboarding->user?->name ?? 'Employee',
+                    'detail' => $offboarding->reason.' · Last day '.($offboarding->last_working_day?->format('d M Y') ?: '—'),
+                    'owner' => $offboarding->user?->department?->name ?: ($offboarding->user?->department_id ? 'Department' : '—'),
+                    'updated' => optional($offboarding->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($offboarding->status),
+                ])->all(),
+                $module === 'hr' && $screen === 'employee-profile' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin', 'school_owner'])->with(['department', 'designation'])->orderBy('name')->limit(100)->get()->map(fn (User $user): array => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'detail' => $user->email,
+                    'owner' => ucfirst(str_replace('_', ' ', $user->role)).($user->department ? ' · '.$user->department->name : '').($user->designation ? ' · '.$user->designation->name : ''),
+                    'updated' => optional($user->updated_at)->format('d M Y') ?: '—',
+                    'status' => $user->is_active ? 'Active' : 'Disabled',
                 ])->all(),
                 $module === 'hr' && $screen === 'leave' => LeaveApplication::query()->where('school_id', $school->getKey())->whereNotNull('employee_id')->with(['employee:id,name,email,department_id', 'employee.department:id,name'])->latest('starts_on')->limit(100)->get()->map(fn (LeaveApplication $leave): array => [
                     'id' => $leave->id,
@@ -906,6 +1277,206 @@ class OperationsController extends Controller
                     'updated' => optional($loan->issued_at)->format('d M Y') ?: '—',
                     'status' => 'Overdue',
                 ])->all(),
+                $module === 'transport' && $screen === 'vehicles' => Vehicle::query()->where('school_id', $school->getKey())->orderBy('registration_number')->limit(100)->get()->map(fn (Vehicle $vehicle): array => [
+                    'id' => $vehicle->id,
+                    'name' => $vehicle->registration_number,
+                    'detail' => trim(ucfirst((string) $vehicle->type).($vehicle->make ? ' · '.$vehicle->make.' '.$vehicle->model : '').($vehicle->capacity ? ' · '.$vehicle->capacity.' seats' : '')),
+                    'owner' => $vehicle->gps_device_id ? 'GPS '.$vehicle->gps_device_id : 'No GPS',
+                    'updated' => optional($vehicle->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $vehicle->is_active ? $vehicle->status : 'Inactive')),
+                ])->all(),
+                $module === 'transport' && $screen === 'drivers' => TransportDriver::query()->where('school_id', $school->getKey())->orderBy('name')->limit(100)->get()->map(fn (TransportDriver $driver): array => [
+                    'id' => $driver->id,
+                    'name' => $driver->name,
+                    'detail' => trim(($driver->phone ?: 'No phone').($driver->license_number ? ' · Licence '.$driver->license_number : '')),
+                    'owner' => $driver->license_expiry ? 'Licence expires '.$driver->license_expiry->format('d M Y') : 'No licence expiry',
+                    'updated' => optional($driver->updated_at)->format('d M Y') ?: '—',
+                    'status' => $driver->licenseExpired() ? 'Licence expired' : ucfirst(str_replace('_', ' ', $driver->status)),
+                ])->all(),
+                $module === 'transport' && in_array($screen, ['route-builder', 'authorized-tracking'], true) => TransportRoute::query()->where('school_id', $school->getKey())->with(['vehicle', 'driver'])->withCount(['stops', 'activeAllocations'])->orderBy('name')->limit(100)->get()->map(fn (TransportRoute $route): array => [
+                    'id' => $route->id,
+                    'name' => $route->name.' ('.$route->code.')',
+                    'detail' => trim(($route->vehicle?->registration_number ?: 'No vehicle').' · '.($route->driver?->name ?: 'No driver').' · '.$route->stops_count.' stops'),
+                    'owner' => $route->active_allocations_count.' students allocated',
+                    'updated' => optional($route->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($route->status),
+                ])->all(),
+                $module === 'transport' && $screen === 'stops' => RouteStop::query()->where('school_id', $school->getKey())->with('transportRoute')->orderBy('sequence')->limit(200)->get()->map(fn (RouteStop $stop): array => [
+                    'id' => $stop->id,
+                    'name' => $stop->name,
+                    'detail' => ($stop->transportRoute?->name ?: 'Route').' · Stop '.$stop->sequence,
+                    'owner' => trim(($stop->pickup_time ?: '').($stop->drop_time ? ' · Drop '.$stop->drop_time : '')) ?: '—',
+                    'updated' => optional($stop->updated_at)->format('d M Y') ?: '—',
+                    'status' => 'Active',
+                ])->all(),
+                $module === 'transport' && $screen === 'allocation' => StudentTransportAllocation::query()->where('school_id', $school->getKey())->with(['student', 'transportRoute', 'routeStop'])->latest()->limit(100)->get()->map(fn (StudentTransportAllocation $allocation): array => [
+                    'id' => $allocation->id,
+                    'name' => $allocation->student?->full_name ?: 'Student #'.$allocation->student_id,
+                    'detail' => ($allocation->transportRoute?->name ?: 'Route').($allocation->routeStop ? ' · '.$allocation->routeStop->name : ''),
+                    'owner' => 'From '.($allocation->starts_on?->format('d M Y') ?: '—'),
+                    'updated' => optional($allocation->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($allocation->status),
+                ])->all(),
+                $module === 'transport' && $screen === 'maintenance' => VehicleMaintenance::query()->where('school_id', $school->getKey())->with('vehicle')->latest('serviced_on')->limit(100)->get()->map(fn (VehicleMaintenance $record): array => [
+                    'id' => $record->id,
+                    'name' => $record->title,
+                    'detail' => ($record->vehicle?->registration_number ?: 'Vehicle').' · '.ucfirst($record->type).($record->vendor ? ' · '.$record->vendor : ''),
+                    'owner' => number_format((float) $record->cost, 2).($record->next_due_on ? ' · Next '.$record->next_due_on->format('d M Y') : ''),
+                    'updated' => optional($record->serviced_on)?->format('d M Y') ?: '—',
+                    'status' => ucfirst($record->status),
+                ])->all(),
+                $module === 'payroll' && $screen === 'salary-structure' => SalaryStructure::query()->where('school_id', $school->getKey())->with('user')->orderByDesc('effective_from')->limit(100)->get()->map(fn (SalaryStructure $structure): array => [
+                    'id' => $structure->id,
+                    'name' => $structure->user?->name ?: 'Employee #'.$structure->user_id,
+                    'detail' => ucfirst(str_replace('_', ' ', (string) $structure->user?->role)).' · Basic '.number_format((float) $structure->basic_salary, 2),
+                    'owner' => 'Allowances '.number_format($structure->allowancesTotal(), 2).' · Deductions '.number_format($structure->deductionsTotal(), 2),
+                    'updated' => optional($structure->effective_from)?->format('d M Y') ?: '—',
+                    'status' => ucfirst($structure->status),
+                ])->all(),
+                $module === 'payroll' && $screen === 'payroll-run' => PayrollRun::query()->where('school_id', $school->getKey())->orderByDesc('period_year')->orderByDesc('period_month')->limit(50)->get()->map(fn (PayrollRun $run): array => [
+                    'id' => $run->id,
+                    'name' => $run->period_label,
+                    'detail' => $run->employee_count.' employees · Net '.number_format((float) $run->net_total, 2),
+                    'owner' => 'Gross '.number_format((float) $run->gross_total, 2),
+                    'updated' => optional($run->generated_at)?->format('d M Y') ?: optional($run->updated_at)?->format('d M Y') ?: '—',
+                    'status' => ucfirst($run->status),
+                ])->all(),
+                $module === 'payroll' && $screen === 'deductions' => Payslip::query()->where('school_id', $school->getKey())->with('payrollRun')->latest()->limit(100)->get()->map(fn (Payslip $payslip): array => [
+                    'id' => $payslip->id,
+                    'name' => $payslip->employee_name,
+                    'detail' => collect($payslip->lines ?? [])->where('type', 'deduction')->pluck('name')->implode(', ') ?: 'No deductions',
+                    'owner' => number_format((float) $payslip->deductions_total, 2),
+                    'updated' => optional($payslip->payrollRun?->generated_at)?->format('d M Y') ?: optional($payslip->updated_at)?->format('d M Y') ?: '—',
+                    'status' => ucfirst($payslip->status),
+                ])->all(),
+                $module === 'payroll' && $screen === 'approvals' => PayrollRun::query()->where('school_id', $school->getKey())->where('status', PayrollRun::STATUS_GENERATED)->orderByDesc('period_year')->orderByDesc('period_month')->limit(50)->get()->map(fn (PayrollRun $run): array => [
+                    'id' => $run->id,
+                    'name' => $run->period_label,
+                    'detail' => $run->employee_count.' employees awaiting approval',
+                    'owner' => 'Net '.number_format((float) $run->net_total, 2),
+                    'updated' => optional($run->generated_at)?->format('d M Y') ?: '—',
+                    'status' => 'Awaiting approval',
+                ])->all(),
+                $module === 'payroll' && $screen === 'payslip' => Payslip::query()->where('school_id', $school->getKey())->with('payrollRun')->latest()->limit(100)->get()->map(fn (Payslip $payslip): array => [
+                    'id' => $payslip->id,
+                    'name' => $payslip->employee_name,
+                    'detail' => ($payslip->payrollRun?->period_label ?: 'Payroll').' · Gross '.number_format((float) $payslip->gross_salary, 2),
+                    'owner' => 'Net '.number_format((float) $payslip->net_salary, 2),
+                    'updated' => optional($payslip->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($payslip->status),
+                ])->all(),
+                $module === 'payroll' && $screen === 'payment-history' => Payslip::query()->where('school_id', $school->getKey())->where('status', Payslip::STATUS_PAID)->with('payrollRun')->latest('payment_date')->limit(100)->get()->map(fn (Payslip $payslip): array => [
+                    'id' => $payslip->id,
+                    'name' => $payslip->employee_name,
+                    'detail' => ($payslip->payrollRun?->period_label ?: 'Payroll').($payslip->payment_reference ? ' · '.$payslip->payment_reference : ''),
+                    'owner' => number_format((float) $payslip->net_salary, 2),
+                    'updated' => optional($payslip->payment_date)?->format('d M Y') ?: '—',
+                    'status' => 'Paid',
+                ])->all(),
+                $module === 'inventory' && $screen === 'items' => InventoryItem::query()->where('school_id', $school->getKey())->with(['category', 'warehouse'])->orderBy('name')->limit(100)->get()->map(fn (InventoryItem $item): array => [
+                    'id' => $item->id,
+                    'name' => $item->name,
+                    'detail' => trim($item->sku.($item->category?->name ? ' · '.$item->category->name : '').($item->warehouse?->name ? ' · '.$item->warehouse->name : '')),
+                    'owner' => $item->onHand().' '.$item->unit.' on hand',
+                    'updated' => optional($item->updated_at)->format('d M Y') ?: '—',
+                    'status' => ! $item->is_active ? 'Inactive' : ($item->isLowStock() ? 'Low stock' : 'Active'),
+                ])->all(),
+                $module === 'inventory' && $screen === 'categories' => InventoryCategory::query()->where('school_id', $school->getKey())->withCount('items')->orderBy('name')->limit(100)->get()->map(fn (InventoryCategory $category): array => [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                    'detail' => $category->description ?: '—',
+                    'owner' => $category->items_count.' items',
+                    'updated' => optional($category->updated_at)->format('d M Y') ?: '—',
+                    'status' => $category->is_active ? 'Active' : 'Inactive',
+                ])->all(),
+                $module === 'inventory' && $screen === 'warehouses' => InventoryWarehouse::query()->where('school_id', $school->getKey())->withCount(['items', 'movements'])->orderBy('name')->limit(100)->get()->map(fn (InventoryWarehouse $warehouse): array => [
+                    'id' => $warehouse->id,
+                    'name' => $warehouse->name,
+                    'detail' => $warehouse->location ?: '—',
+                    'owner' => $warehouse->items_count.' items · '.$warehouse->movements_count.' movements',
+                    'updated' => optional($warehouse->updated_at)->format('d M Y') ?: '—',
+                    'status' => $warehouse->is_active ? 'Active' : 'Inactive',
+                ])->all(),
+                $module === 'inventory' && $screen === 'stock-movements' => StockMovement::query()->where('school_id', $school->getKey())->with(['item', 'warehouse'])->latest('moved_at')->latest('id')->limit(100)->get()->map(fn (StockMovement $movement): array => [
+                    'id' => $movement->id,
+                    'name' => $movement->item?->name ?: 'Item #'.$movement->inventory_item_id,
+                    'detail' => ucfirst($movement->type).' · '.($movement->quantity > 0 ? '+' : '').$movement->quantity.($movement->item ? ' '.$movement->item->unit : ''),
+                    'owner' => trim(($movement->warehouse?->name ?: 'Main stock').' · '.($movement->moved_at?->format('d M Y') ?: '')),
+                    'updated' => optional($movement->moved_at)?->format('d M Y') ?: '—',
+                    'status' => ucfirst($movement->type),
+                ])->all(),
+                $module === 'inventory' && $screen === 'purchase-orders' => PurchaseOrder::query()->where('school_id', $school->getKey())->with('supplier')->withCount('items')->latest('id')->limit(100)->get()->map(fn (PurchaseOrder $order): array => [
+                    'id' => $order->id,
+                    'name' => $order->po_number,
+                    'detail' => trim(($order->supplier?->name ?: 'Supplier').' · '.$order->items_count.' lines'),
+                    'owner' => number_format((float) $order->total_amount, 2),
+                    'updated' => optional($order->order_date)?->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $order->status)),
+                ])->all(),
+                $module === 'inventory' && $screen === 'goods-receipts' => GoodsReceipt::query()->where('school_id', $school->getKey())->with('purchaseOrder')->latest('received_at')->latest('id')->limit(100)->get()->map(fn (GoodsReceipt $receipt): array => [
+                    'id' => $receipt->id,
+                    'name' => 'Receipt #'.$receipt->id,
+                    'detail' => ($receipt->purchaseOrder?->po_number ?: 'Purchase order').' · '.count($receipt->lines ?? []).' lines',
+                    'owner' => trim(($receipt->invoice_reference ? 'Invoice '.$receipt->invoice_reference : '').($receipt->invoice_amount !== null ? ' · '.number_format((float) $receipt->invoice_amount, 2) : '')) ?: '—',
+                    'updated' => optional($receipt->received_at)?->format('d M Y') ?: '—',
+                    'status' => 'Recorded',
+                ])->all(),
+                $module === 'inventory' && $screen === 'assets' => SchoolAsset::query()->where('school_id', $school->getKey())->with('assignedTo')->orderBy('asset_tag')->limit(100)->get()->map(fn (SchoolAsset $asset): array => [
+                    'id' => $asset->id,
+                    'name' => $asset->name,
+                    'detail' => trim($asset->asset_tag.($asset->assignedTo?->name ? ' · '.$asset->assignedTo->name : '')),
+                    'owner' => $asset->location ?: '—',
+                    'updated' => optional($asset->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($asset->status),
+                ])->all(),
+                $module === 'hostel' && $screen === 'hostels' => Hostel::query()->where('school_id', $school->getKey())->with('warden')->withCount(['rooms', 'activeAllocations'])->orderBy('name')->limit(100)->get()->map(fn (Hostel $hostel): array => [
+                    'id' => $hostel->id,
+                    'name' => $hostel->name,
+                    'detail' => trim(ucfirst($hostel->type).($hostel->location ? ' · '.$hostel->location : '').($hostel->warden?->name ? ' · Warden '.$hostel->warden->name : '')),
+                    'owner' => $hostel->rooms_count.' rooms · '.$hostel->active_allocations_count.' residents',
+                    'updated' => optional($hostel->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($hostel->status),
+                ])->all(),
+                $module === 'hostel' && in_array($screen, ['room-layout', 'bed-availability'], true) => HostelRoom::query()->where('school_id', $school->getKey())->with('hostel')->withCount('activeAllocations')->orderBy('room_number')->limit(100)->get()->map(fn (HostelRoom $room): array => [
+                    'id' => $room->id,
+                    'name' => ($room->hostel?->name ?: 'Hostel').' · Room '.$room->room_number,
+                    'detail' => trim(($room->floor ? 'Floor '.$room->floor.' · ' : '').($room->room_type ? ucfirst($room->room_type).' · ' : '').$room->capacity.' beds'),
+                    'owner' => $room->active_allocations_count.' occupied · '.max(0, $room->capacity - $room->active_allocations_count).' available',
+                    'updated' => optional($room->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($room->status),
+                ])->all(),
+                $module === 'hostel' && $screen === 'allocation' => HostelAllocation::query()->where('school_id', $school->getKey())->with(['hostel', 'room', 'student'])->latest('allocated_on')->latest('id')->limit(100)->get()->map(fn (HostelAllocation $allocation): array => [
+                    'id' => $allocation->id,
+                    'name' => $allocation->student?->full_name ?: 'Student #'.$allocation->student_id,
+                    'detail' => trim(($allocation->hostel?->name ?: 'Hostel').' · Room '.($allocation->room?->room_number ?: '—').($allocation->bed_label ? ' · Bed '.$allocation->bed_label : '')),
+                    'owner' => 'Since '.($allocation->allocated_on?->format('d M Y') ?: '—'),
+                    'updated' => optional($allocation->checked_out_on)?->format('d M Y') ?: optional($allocation->updated_at)?->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $allocation->status)),
+                ])->all(),
+                $module === 'hostel' && $screen === 'attendance' => HostelAttendance::query()->where('school_id', $school->getKey())->with(['hostel', 'student'])->latest('attendance_date')->latest('id')->limit(100)->get()->map(fn (HostelAttendance $record): array => [
+                    'id' => $record->id,
+                    'name' => $record->student?->full_name ?: 'Student #'.$record->student_id,
+                    'detail' => trim(($record->hostel?->name ?: 'Hostel').($record->in_time ? ' · In '.$record->in_time : '').($record->out_time ? ' · Out '.$record->out_time : '')),
+                    'owner' => $record->attendance_date?->format('d M Y') ?: '—',
+                    'updated' => optional($record->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $record->status)),
+                ])->all(),
+                $module === 'hostel' && $screen === 'mess' => MessMenu::query()->where('school_id', $school->getKey())->with('hostel')->latest('menu_date')->limit(100)->get()->map(fn (MessMenu $menu): array => [
+                    'id' => $menu->id,
+                    'name' => ucfirst($menu->meal_type).($menu->title ? ' · '.$menu->title : ''),
+                    'detail' => trim(($menu->hostel?->name ?: 'All hostels').' · '.$menu->menu_date?->format('d M Y')),
+                    'owner' => Str::limit($menu->items, 60),
+                    'updated' => optional($menu->menu_date)?->format('d M Y') ?: '—',
+                    'status' => 'Published',
+                ])->all(),
+                $module === 'hostel' && $screen === 'complaints' => HostelComplaint::query()->where('school_id', $school->getKey())->with(['hostel', 'student'])->latest()->limit(100)->get()->map(fn (HostelComplaint $complaint): array => [
+                    'id' => $complaint->id,
+                    'name' => $complaint->title,
+                    'detail' => trim(ucfirst($complaint->category).' · '.($complaint->hostel?->name ?: 'Hostel').($complaint->student?->full_name ? ' · '.$complaint->student->full_name : '')),
+                    'owner' => Str::limit($complaint->description, 60),
+                    'updated' => optional($complaint->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $complaint->status)),
+                ])->all(),
                 default => $school->workspaceRecords()
                     ->where('module', $module)
                     ->where('screen', $screen)
@@ -948,9 +1519,20 @@ class OperationsController extends Controller
     {
         return ! in_array($module.'|'.$screen, [
             'front-office|enquiries',
+            'front-office|visitors',
+            'front-office|appointments',
+            'front-office|complaints',
+            'front-office|correspondence',
+            'front-office|pickup-authorization',
             'hr|employee-list',
             'hr|create-employee',
             'hr|departments',
+            'hr|employee-profile',
+            'hr|designations',
+            'hr|onboarding',
+            'hr|recruitment',
+            'hr|leave',
+            'hr|offboarding',
             'settings|profile',
             'settings|branding',
             'settings|branches',
@@ -976,6 +1558,33 @@ class OperationsController extends Controller
             'library|reservation',
             'library|overdue',
             'library|stock-verification',
+            'transport|vehicles',
+            'transport|drivers',
+            'transport|route-builder',
+            'transport|stops',
+            'transport|allocation',
+            'transport|authorized-tracking',
+            'transport|maintenance',
+            'payroll|salary-structure',
+            'payroll|payroll-run',
+            'payroll|deductions',
+            'payroll|approvals',
+            'payroll|payslip',
+            'payroll|payment-history',
+            'inventory|items',
+            'inventory|categories',
+            'inventory|warehouses',
+            'inventory|stock-movements',
+            'inventory|purchase-orders',
+            'inventory|goods-receipts',
+            'inventory|assets',
+            'hostel|hostels',
+            'hostel|room-layout',
+            'hostel|bed-availability',
+            'hostel|allocation',
+            'hostel|attendance',
+            'hostel|mess',
+            'hostel|complaints',
         ], true);
     }
 
