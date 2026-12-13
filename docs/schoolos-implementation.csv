@@ -250,7 +250,7 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "TRANSPORT MANAGER · Portal","transport_manager / Workflow / Assign rider",8:4574,school-admin.transport.allocations.store,Implemented,"TransportTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter TransportTest)"
 "TRANSPORT MANAGER · Portal","transport_manager / Workflow / Transfer rider stop",8:4636,,"Pending review",Unverified
 "TRANSPORT MANAGER · Portal","transport_manager / Workflow / Record trip status",8:4698,,"Pending review",Unverified
-"06 · Admissions & school services","school_admin / Extension / Admission enquiries",17:1498,,"Pending review",Unverified
+"06 · Admissions & school services","school_admin / Extension / Admission enquiries","17:1498","api/v1/front-office/enquiries + school-admin.front-office.enquiries.store","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
 "06 · Admissions & school services","school_admin / Extension / Online admission applications",17:1548,,"Pending review",Unverified
 "06 · Admissions & school services","school_admin / Extension / Admission application review",17:1607,,"Pending review",Unverified
 "06 · Admissions & school services","school_admin / Extension / Waiting list & seat allocation",17:1656,,"Pending review",Unverified
@@ -258,9 +258,9 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "06 · Admissions & school services","school_admin / Extension / Certificates & transfer documents",17:1766,,"Pending review",Unverified
 "06 · Admissions & school services","school_admin / Extension / Certificate issuance",17:1825,,"Pending review",Unverified
 "06 · Admissions & school services","parent / Extension / Request school document",17:1874,,"Pending review",Unverified
-"06 · Admissions & school services","school_admin / Extension / Visitor & gate passes",17:1923,,"Pending review",Unverified
-"06 · Admissions & school services","school_admin / Extension / Authorized pickup changes",17:1982,,"Pending review",Unverified
-"06 · Admissions & school services","parent / Extension / Pickup authorization request",17:2041,,"Pending review",Unverified
+"06 · Admissions & school services","school_admin / Extension / Visitor & gate passes","17:1923","api/v1/front-office/visitor-passes + school-admin.front-office.visitor-passes.store","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"06 · Admissions & school services","school_admin / Extension / Authorized pickup changes","17:1982","api/v1/front-office/pickup-requests + school-admin.front-office.pickup-requests.review","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"06 · Admissions & school services","parent / Extension / Pickup authorization request","17:2041","api/v1/front-office/pickup-requests + school-admin.front-office.pickup-requests.store","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
 "06 · Admissions & school services","school_admin / Extension / School clinic & health records",17:2090,,"Pending review",Unverified
 "07 · Academic enrichment & communication","principal / Extension / Curriculum & syllabus mapping",17:2150,,"Pending review",Unverified
 "07 · Academic enrichment & communication","principal / Extension / Exam grading configuration",17:2209,,"Pending review",Unverified
@@ -426,10 +426,10 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Report export · Details",30:5880,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Report export · History",30:5926,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School settings · History",30:5977,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Admission enquiry · Details",30:6028,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Admission enquiry · Create",30:6074,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Admission enquiry · Edit",30:6125,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Admission enquiry · History",30:6176,,"Pending review",Unverified
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Admission enquiry · Details","30:6028","api/v1/front-office/enquiries + school-admin.operations.screen (front-office/enquiries)","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Admission enquiry · Create","30:6074","api/v1/front-office/enquiries + school-admin.front-office.enquiries.store","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Admission enquiry · Edit","30:6125","api/v1/front-office/enquiries/{id} + school-admin.front-office.enquiries.status","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Admission enquiry · History","30:6176","api/v1/front-office/enquiries + school-admin.operations.screen (front-office/enquiries)","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Applicant record · Details",30:6227,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Applicant record · History",30:6273,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Waiting-list entry · Details",30:6324,,"Pending review",Unverified
@@ -442,13 +442,13 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Certificate request · Details",30:6669,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Certificate request · Review & decision",30:6715,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Certificate request · History",30:6765,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Visitor pass · Details",30:6816,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Visitor pass · Create",30:6862,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Visitor pass · Edit",30:6913,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Visitor pass · History",30:6964,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Pickup change request · Details",30:7015,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Pickup change request · Review & decision",30:7061,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Pickup change request · History",30:7111,,"Pending review",Unverified
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Visitor pass · Details","30:6816","api/v1/front-office/visitor-passes + school-admin.operations.screen (front-office/visitors)","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Visitor pass · Create","30:6862","api/v1/front-office/visitor-passes + school-admin.front-office.visitor-passes.store","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Visitor pass · Edit","30:6913","api/v1/front-office/visitor-passes/{id}/check-in + school-admin.front-office.visitor-passes.check-in","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Visitor pass · History","30:6964","api/v1/front-office/visitor-passes + school-admin.operations.screen (front-office/visitors)","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Pickup change request · Details","30:7015","api/v1/front-office/pickup-requests + school-admin.operations.screen (front-office/pickup-authorization)","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Pickup change request · Review & decision","30:7061","api/v1/front-office/pickup-requests/{id}/review + school-admin.front-office.pickup-requests.review","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Pickup change request · History","30:7111","api/v1/front-office/pickup-requests + school-admin.operations.screen (front-office/pickup-authorization)","Implemented","FrontOfficeTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter FrontOfficeTest)"
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Restricted clinic visit · Details",30:7162,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Restricted clinic visit · Create",30:7208,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Restricted clinic visit · History",30:7259,,"Pending review",Unverified

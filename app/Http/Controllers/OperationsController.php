@@ -9,12 +9,15 @@ use App\Models\BookCopy;
 use App\Models\BookLoan;
 use App\Models\BookReservation;
 use App\Models\Branch;
+use App\Models\CorrespondenceRecord;
 use App\Models\Department;
 use App\Models\Designation;
 use App\Models\EmployeeCertification;
 use App\Models\EmployeeOffboarding;
 use App\Models\EmployeeOnboarding;
 use App\Models\FeeInvoice;
+use App\Models\FrontOfficeAppointment;
+use App\Models\FrontOfficeComplaint;
 use App\Models\GoodsReceipt;
 use App\Models\Hostel;
 use App\Models\HostelAllocation;
@@ -32,6 +35,7 @@ use App\Models\MessMenu;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\Permission;
+use App\Models\PickupChangeRequest;
 use App\Models\PurchaseOrder;
 use App\Models\Role;
 use App\Models\RouteStop;
@@ -49,6 +53,7 @@ use App\Models\TransportRoute;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleMaintenance;
+use App\Models\VisitorPass;
 use App\Models\WorkspaceRecord;
 use App\Services\LibraryService;
 use App\Services\PayrollService;
@@ -839,6 +844,36 @@ class OperationsController extends Controller
             }
         }
 
+        $foEnquiries = collect();
+        $foVisitorPasses = collect();
+        $foAppointments = collect();
+        $foComplaints = collect();
+        $foCorrespondence = collect();
+        $foPickupRequests = collect();
+        $foStudents = collect();
+        $foUsers = collect();
+        if ($module === 'front-office' && $school->exists) {
+            try {
+                $foEnquiries = AdmissionEnquiry::query()->where('school_id', $school->getKey())->with('branch')->latest()->limit(200)->get();
+                $foVisitorPasses = VisitorPass::query()->where('school_id', $school->getKey())->with(['host', 'student', 'creator'])->latest('expected_at')->latest('id')->limit(200)->get();
+                $foAppointments = FrontOfficeAppointment::query()->where('school_id', $school->getKey())->with(['student', 'host', 'creator'])->orderBy('scheduled_at')->latest('id')->limit(200)->get();
+                $foComplaints = FrontOfficeComplaint::query()->where('school_id', $school->getKey())->with(['student', 'assignee', 'resolver', 'creator'])->latest()->limit(200)->get();
+                $foCorrespondence = CorrespondenceRecord::query()->where('school_id', $school->getKey())->with('filer')->latest('correspondent_date')->latest('id')->limit(200)->get();
+                $foPickupRequests = PickupChangeRequest::query()->where('school_id', $school->getKey())->with(['student', 'reviewer', 'creator'])->latest('requested_date')->latest('id')->limit(200)->get();
+                $foStudents = Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(300)->get();
+                $foUsers = User::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->limit(200)->get();
+            } catch (Throwable) {
+                $foEnquiries = collect();
+                $foVisitorPasses = collect();
+                $foAppointments = collect();
+                $foComplaints = collect();
+                $foCorrespondence = collect();
+                $foPickupRequests = collect();
+                $foStudents = collect();
+                $foUsers = collect();
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -963,6 +998,14 @@ class OperationsController extends Controller
             'hrJobOpenings' => $hrJobOpenings,
             'hrJobApplications' => $hrJobApplications,
             'hrSelectedEmployee' => $hrSelectedEmployee,
+            'foEnquiries' => $foEnquiries,
+            'foVisitorPasses' => $foVisitorPasses,
+            'foAppointments' => $foAppointments,
+            'foComplaints' => $foComplaints,
+            'foCorrespondence' => $foCorrespondence,
+            'foPickupRequests' => $foPickupRequests,
+            'foStudents' => $foStudents,
+            'foUsers' => $foUsers,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -1025,11 +1068,52 @@ class OperationsController extends Controller
         try {
             return match (true) {
                 $module === 'front-office' && $screen === 'enquiries' => $school->admissionEnquiries()->latest()->limit(100)->get()->map(fn (AdmissionEnquiry $enquiry): array => [
+                    'id' => $enquiry->id,
                     'name' => $enquiry->name,
                     'detail' => $enquiry->contact ?: 'No contact recorded',
                     'owner' => $enquiry->class_name ?: '—',
                     'updated' => optional($enquiry->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst(str_replace('_', ' ', $enquiry->status)),
+                ])->all(),
+                $module === 'front-office' && $screen === 'visitors' => VisitorPass::query()->where('school_id', $school->getKey())->with(['host', 'student'])->latest('expected_at')->latest('id')->limit(100)->get()->map(fn (VisitorPass $pass): array => [
+                    'id' => $pass->id,
+                    'name' => $pass->visitor_name,
+                    'detail' => $pass->pass_number.($pass->purpose ? ' · '.$pass->purpose : ''),
+                    'owner' => $pass->host?->name ?: ($pass->student?->full_name ?? '—'),
+                    'updated' => optional($pass->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $pass->status)),
+                ])->all(),
+                $module === 'front-office' && $screen === 'appointments' => FrontOfficeAppointment::query()->where('school_id', $school->getKey())->with(['host', 'student'])->orderBy('scheduled_at')->limit(100)->get()->map(fn (FrontOfficeAppointment $appointment): array => [
+                    'id' => $appointment->id,
+                    'name' => $appointment->title,
+                    'detail' => $appointment->requester_name.($appointment->scheduled_at ? ' · '.$appointment->scheduled_at->format('d M Y H:i') : ''),
+                    'owner' => $appointment->host?->name ?: '—',
+                    'updated' => optional($appointment->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $appointment->status)),
+                ])->all(),
+                $module === 'front-office' && $screen === 'complaints' => FrontOfficeComplaint::query()->where('school_id', $school->getKey())->with(['assignee', 'student'])->latest()->limit(100)->get()->map(fn (FrontOfficeComplaint $complaint): array => [
+                    'id' => $complaint->id,
+                    'name' => $complaint->subject,
+                    'detail' => $complaint->complaint_number.' · '.$complaint->complainant_name,
+                    'owner' => $complaint->assignee?->name ?: 'Unassigned',
+                    'updated' => optional($complaint->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $complaint->status)),
+                ])->all(),
+                $module === 'front-office' && $screen === 'correspondence' => CorrespondenceRecord::query()->where('school_id', $school->getKey())->with('filer')->latest('correspondent_date')->latest('id')->limit(100)->get()->map(fn (CorrespondenceRecord $record): array => [
+                    'id' => $record->id,
+                    'name' => $record->subject,
+                    'detail' => $record->reference_number.' · '.ucfirst($record->direction).' · '.ucfirst($record->channel),
+                    'owner' => $record->correspondent_name,
+                    'updated' => $record->correspondent_date?->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $record->status)),
+                ])->all(),
+                $module === 'front-office' && $screen === 'pickup-authorization' => PickupChangeRequest::query()->where('school_id', $school->getKey())->with('student')->latest('requested_date')->latest('id')->limit(100)->get()->map(fn (PickupChangeRequest $request): array => [
+                    'id' => $request->id,
+                    'name' => $request->authorized_person_name,
+                    'detail' => ($request->student?->full_name ?? 'Student').($request->requested_date ? ' · '.$request->requested_date->format('d M Y') : ''),
+                    'owner' => $request->requested_by_name,
+                    'updated' => optional($request->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($request->status),
                 ])->all(),
                 $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->with(['department:id,name', 'designation:id,name'])->latest()->limit(100)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
@@ -1435,6 +1519,11 @@ class OperationsController extends Controller
     {
         return ! in_array($module.'|'.$screen, [
             'front-office|enquiries',
+            'front-office|visitors',
+            'front-office|appointments',
+            'front-office|complaints',
+            'front-office|correspondence',
+            'front-office|pickup-authorization',
             'hr|employee-list',
             'hr|create-employee',
             'hr|departments',

@@ -533,4 +533,29 @@ class School extends Model
     {
         return $this->hasMany(EmployeeCertification::class);
     }
+
+    public function visitorPasses(): HasMany
+    {
+        return $this->hasMany(VisitorPass::class);
+    }
+
+    public function frontOfficeAppointments(): HasMany
+    {
+        return $this->hasMany(FrontOfficeAppointment::class);
+    }
+
+    public function frontOfficeComplaints(): HasMany
+    {
+        return $this->hasMany(FrontOfficeComplaint::class);
+    }
+
+    public function correspondenceRecords(): HasMany
+    {
+        return $this->hasMany(CorrespondenceRecord::class);
+    }
+
+    public function pickupChangeRequests(): HasMany
+    {
+        return $this->hasMany(PickupChangeRequest::class);
+    }
 }
