@@ -17,6 +17,9 @@ Route::post('/login/challenge/recovery', [AccountController::class, 'verifyRecov
 Route::post('/logout', [AccountController::class, 'logout'])->middleware('auth')->name('account.logout');
 Route::patch('/account/profile', [AccountController::class, 'updateProfile'])->middleware('auth')->name('account.profile.update');
 
+// Legacy per-role login/register URLs remain as entry points: they render
+// the shared sign-in page with the workspace preselected. The homepage
+// portal cards and public pages link to these named routes.
 require __DIR__.'/auth/vendor.php';
 require __DIR__.'/auth/super-admin.php';
 require __DIR__.'/auth/school-admin.php';

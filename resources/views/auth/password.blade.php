@@ -1,56 +1,71 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#F8FAFC">
-    <title>{{ $mode === 'forgot' ? 'Reset your password' : 'Choose a new password' }} · SchoolOS</title>
-    @if ($hasViteAssets)
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
+@extends('layouts.auth')
+
+@section('title', $mode === 'forgot' ? 'Reset your password' : 'Choose a new password')
+
+@section('content')
+    <a class="en-back" href="{{ route('login', [], false) }}">
+        <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg> Back to sign in
+    </a>
+    <h2>{{ $mode === 'forgot' ? 'Reset your password' : 'Choose a new password' }}</h2>
+    <p>{{ $mode === 'forgot' ? 'Enter the email address on your account. If it matches, we’ll send a secure reset link.' : 'Create a new password with at least 12 characters.' }}</p>
+
+    @if (session('status'))
+        <div class="en-alert en-alert--success" role="status">
+            <svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg><span>{{ session('status') }}</span>
+        </div>
     @endif
-</head>
-<body class="schoolos-access-page">
+    @if ($errors->any())
+        <div class="en-alert" role="alert">
+            <svg class="icon" aria-hidden="true"><use href="#icon-warning"/></svg><span>{{ $errors->first() }}</span>
+        </div>
+    @endif
 
-    <div class="schoolos-access">
-        @include('partials.schoolos-auth-brand')
-        <main class="schoolos-access-form schoolos-recovery-form">
+    @if ($mode === 'forgot')
+        <form method="POST" action="{{ route('password.email', [], false) }}" data-en-form>
+            @csrf
+            <div class="en-field">
+                <label class="en-field__label" for="email">Email address</label>
+                <div class="en-input-wrap">
+                    <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-mail"/></svg>
+                    <input id="email" class="en-input" type="email" name="email" value="{{ old('email') }}" autocomplete="email" placeholder="Enter your account email" required autofocus>
+                </div>
+                @error('email')<small class="en-field__error">{{ $message }}</small>@enderror
+            </div>
+            <button class="en-submit" type="submit"><span data-en-submit-label>Send reset link</span></button>
+        </form>
+    @else
+        <form method="POST" action="{{ route('password.update', [], false) }}" data-en-form>
+            @csrf
+            <input type="hidden" name="token" value="{{ $token }}">
+            <div class="en-field">
+                <label class="en-field__label" for="email">Email address</label>
+                <div class="en-input-wrap">
+                    <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-mail"/></svg>
+                    <input id="email" class="en-input" type="email" name="email" value="{{ old('email', $email) }}" autocomplete="email" required autofocus>
+                </div>
+                @error('email')<small class="en-field__error">{{ $message }}</small>@enderror
+            </div>
+            <div class="en-field">
+                <label class="en-field__label" for="password">New password</label>
+                <div class="en-input-wrap">
+                    <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
+                    <input id="password" class="en-input" type="password" name="password" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" required>
+                    <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></button>
+                </div>
+                @error('password')<small class="en-field__error">{{ $message }}</small>@enderror
+            </div>
+            <div class="en-field">
+                <label class="en-field__label" for="password-confirmation">Confirm new password</label>
+                <div class="en-input-wrap">
+                    <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
+                    <input id="password-confirmation" class="en-input" type="password" name="password_confirmation" autocomplete="new-password" minlength="12" placeholder="Repeat the new password" required>
+                    <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></button>
+                </div>
+            </div>
+            <button class="en-submit" type="submit"><span data-en-submit-label>Reset password</span></button>
+        </form>
+    @endif
 
-        <h1>{{ $mode === 'forgot' ? 'Reset your password' : 'Choose a new password' }}</h1>
-        <p>{{ $mode === 'forgot' ? 'Enter the email address on your account. If it matches, we’ll send a secure reset link.' : 'Create a new password with at least 12 characters.' }}</p>
-        @if (session('status'))
-            <div class="auth-alert auth-alert--success" role="status">{{ session('status') }}</div>
-        @endif
-        @if ($errors->any())
-            <div class="auth-alert" role="alert">{{ $errors->first() }}</div>
-        @endif
-        @if ($mode === 'forgot')
-            <form class="auth-form" method="POST" action="{{ route('password.email', [], false) }}">
-                @csrf
-                <label for="email">Work email</label>
-                <input id="email" placeholder="Enter work email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required autofocus>
-                <button class="ui-button ui-button--primary" type="submit">Send reset link</button>
-            </form>
-        @else
-            <form class="auth-form" method="POST" action="{{ route('password.update', [], false) }}">
-                @csrf
-                <input type="hidden" name="token" value="{{ $token }}">
-                <label for="email">Work email</label>
-                <input id="email" placeholder="Enter work email" type="email" name="email" value="{{ old('email', $email) }}" autocomplete="email" required autofocus>
-                <label for="password">New password</label>
-                <input id="password" placeholder="Enter new password" type="password" name="password" autocomplete="new-password" minlength="12" required>
-                <label for="password-confirmation">Confirm new password</label>
-                <input id="password-confirmation" placeholder="Enter confirm password" type="password" name="password_confirmation" autocomplete="new-password" minlength="12" required>
-                <button class="ui-button ui-button--primary" type="submit">Reset password</button>
-            </form>
-        @endif
-        <p class="auth-footnote">Use a password you do not use for other accounts.</p>
-        <nav class="schoolos-access-links" aria-label="Account help">
-            <a href="{{ route('website.help-center') }}">Need help? Contact school support</a>
-            <a class="auth-back-link" href="{{ route('login', [], false) }}">← Back to sign in</a>
-        </nav>
-            @include('partials.schoolos-policy-links')
-        </main>
-    </div>
-    @include('partials.workspace-toast-flash')
-</body>
-</html>
+    <p class="en-foot">Use a password you do not use for other accounts.<br>
+        <a class="en-link" href="{{ route('website.help-center', [], false) }}">Need help? Contact school support</a></p>
+@endsection

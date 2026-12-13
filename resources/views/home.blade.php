@@ -35,6 +35,7 @@
         </nav>
         <div class="larevion-home-header__actions">
             <a class="larevion-home-text-link" href="#portals">Sign in</a>
+            <a class="larevion-home-text-link" href="{{ route('website.demo', [], false) }}">Book a demo</a>
             <a class="larevion-home-header__button" href="{{ route('school.public', [], false) }}">Visit school website</a>
         </div>
     </header>
@@ -105,7 +106,7 @@
 
         <section class="larevion-home-proof" aria-label="Larevion platform summary">
             <div><strong>One shared source of truth</strong><span>for every part of the school day</span></div>
-            <div><strong>9 connected workspaces</strong><span>from admissions to the school store</span></div>
+            <div><strong>11 connected workspaces</strong><span>from admissions to the school store</span></div>
             <div><strong>Built for real people</strong><span>clear enough for busy school teams</span></div>
             <div><strong>Ready when you are</strong><span>web and mobile-friendly access</span></div>
         </section>

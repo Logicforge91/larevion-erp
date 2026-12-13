@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Model;
 
 class ProductVariant extends Model
 {
@@ -15,9 +15,18 @@ class ProductVariant extends Model
         return ['attributes' => 'array', 'price' => 'decimal:2', 'cost' => 'decimal:2', 'is_active' => 'boolean'];
     }
 
-    public function product(): BelongsTo { return $this->belongsTo(VendorProduct::class, 'vendor_product_id'); }
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(VendorProduct::class, 'vendor_product_id');
+    }
 
-    public function images(): HasMany { return $this->hasMany(ProductImage::class); }
+    public function images(): HasMany
+    {
+        return $this->hasMany(ProductImage::class);
+    }
 
-    public function inventory(): HasMany { return $this->hasMany(Inventory::class); }
+    public function inventory(): HasMany
+    {
+        return $this->hasMany(Inventory::class);
+    }
 }

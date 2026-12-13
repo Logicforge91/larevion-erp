@@ -1,78 +1,79 @@
 @import "tailwindcss";
 
 @theme {
-    --color-larevion-indigo: #0b7a66;
-    --color-larevion-sky: #2e6be6;
-    --color-larevion-mint: #14919b;
+    --color-larevion-indigo: #174B80;
+    --color-larevion-sky: #174B80;
+    --color-larevion-mint: #0E827B;
     --color-larevion-sun: #e9a426;
-    --color-larevion-coral: #d64550;
-    --color-larevion-ink: #132420;
-    --font-sans: "Instrument Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+    --color-larevion-coral: #B42318;
+    --color-larevion-ink: #17243B;
+    --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
 /*
- * Larevion UI system — "Lagoon & Marigold" identity.
- * Deep lagoon green + marigold accent on a warm sage canvas.
- * One source of truth for public pages, authentication, portals and ERP workspaces.
+ * EduNexa UI system — single design language for every screen
+ * (EduNexa_UI_Implementation_Visual_Prototype.docx, SPECIFICATION / 02).
+ * Primary #174B80 / accent #0E827B on #F1F5F9; Inter; 12px card radius.
+ * One token set reskins the public site, auth and all 11 workspaces.
  */
 
 :root {
     color-scheme: light;
-    --ui-ink: #132420;
-    --ui-ink-soft: #42554f;
-    --ui-muted: #73847c;
-    --ui-line: #dce6e1;
-    --ui-line-strong: #c3d4cc;
+    --ui-ink: #17243B;
+    --ui-ink-soft: #3d4c63;
+    --ui-muted: #6b7a90;
+    --ui-line: #dde5ee;
+    --ui-line-strong: #c3d0de;
     --ui-surface: #ffffff;
-    --ui-surface-soft: #eff5f1;
-    --ui-canvas: #f4f6f1;
-    --ui-sidebar: #0a2e28;
-    --ui-sidebar-soft: #11443b;
-    --ui-primary: #0b7a66;
-    --ui-primary-dark: #065f4e;
-    --ui-primary-soft: #def3ec;
-    --ui-teal: #14919b;
-    --ui-teal-soft: #e0f4f5;
-    --ui-blue: #2e6be6;
-    --ui-blue-soft: #e3ecfd;
-    --ui-orange: #e9a426;
+    --ui-surface-soft: #eef3f8;
+    --ui-canvas: #F1F5F9;
+    --ui-sidebar: #0d2338;
+    --ui-sidebar-soft: #16324f;
+    --ui-primary: #174B80;
+    --ui-primary-dark: #0f3a66;
+    --ui-primary-soft: #e3edf7;
+    --ui-teal: #0E827B;
+    --ui-teal-soft: #ddf2f0;
+    --ui-blue: #174B80;
+    --ui-blue-soft: #e3edf7;
+    --ui-orange: #9A6700;
     --ui-orange-soft: #fbf0d7;
-    --ui-red: #d64550;
-    --ui-red-soft: #fde8ea;
-    --ui-green: #1b8a5a;
+    --ui-red: #B42318;
+    --ui-red-soft: #fdecea;
+    --ui-green: #16794B;
     --ui-green-soft: #e2f4e9;
-    --ui-purple: #7c4dbe;
-    --ui-purple-soft: #f0e9fb;
-    --ui-radius-sm: 10px;
-    --ui-radius-md: 16px;
-    --ui-radius-lg: 24px;
-    --ui-shadow-sm: 0 8px 24px rgba(11, 60, 48, 0.08);
-    --ui-shadow-md: 0 22px 60px rgba(11, 60, 48, 0.15);
-    --workspace-sidebar-width: 276px;
-    --workspace-sidebar-collapsed-width: 100px;
-    --portal-sidebar-width: 260px;
-    --marketplace-sidebar-width: 254px;
-    --ui-font: "Instrument Sans", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --ui-purple: #5b4db8;
+    --ui-purple-soft: #ece9fb;
+    --ui-radius-sm: 8px;
+    --ui-radius-md: 12px;
+    --ui-radius-lg: 16px;
+    --ui-shadow-sm: 0 1px 2px rgba(23, 36, 59, 0.06), 0 8px 24px rgba(23, 36, 59, 0.06);
+    --ui-shadow-md: 0 24px 60px rgba(15, 42, 67, 0.18);
+    --workspace-sidebar-width: 256px;
+    --workspace-sidebar-collapsed-width: 72px;
+    --portal-sidebar-width: 256px;
+    --marketplace-sidebar-width: 256px;
+    --ui-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --ui-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --ui-ink: #eaf4ef;
-    --ui-ink-soft: #b3c4ba;
-    --ui-muted: #7e938a;
-    --ui-line: #23423a;
-    --ui-line-strong: #2f554b;
-    --ui-surface: #13231e;
-    --ui-surface-soft: #182e27;
-    --ui-canvas: #0b1714;
-    --ui-sidebar: #071b17;
-    --ui-sidebar-soft: #0f2b24;
-    --ui-primary: #34c39a;
-    --ui-primary-dark: #5ed3b3;
-    --ui-primary-soft: #17362e;
-    --ui-teal-soft: #133a3e;
-    --ui-blue-soft: #172f50;
+    --ui-ink: #e8eef6;
+    --ui-ink-soft: #b3c0d4;
+    --ui-muted: #8296b3;
+    --ui-line: #22374f;
+    --ui-line-strong: #2e4a68;
+    --ui-surface: #122334;
+    --ui-surface-soft: #182c42;
+    --ui-canvas: #0a1622;
+    --ui-sidebar: #081826;
+    --ui-sidebar-soft: #0f2438;
+    --ui-primary: #4d8fd1;
+    --ui-primary-dark: #7db1e2;
+    --ui-primary-soft: #17324f;
+    --ui-teal-soft: #0f3532;
+    --ui-blue-soft: #17324f;
     --ui-orange-soft: #49311f;
     --ui-red-soft: #482330;
     --ui-green-soft: #153e31;
@@ -98,7 +99,7 @@ body {
     overflow-x: hidden;
     background: var(--ui-canvas);
     color: var(--ui-ink);
-    font-family: "Instrument Sans", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 15px;
     line-height: 1.55;
     text-rendering: optimizeLegibility;

@@ -274,8 +274,10 @@ class AccountController extends Controller
             return true;
         }
 
-        $allowedPrefixes = [];
+        $allowedPrefixes = ['/dashboard'];
         $workspacePath = WorkspaceRegistry::forRole($role)['path'] ?? null;
+        // Legacy per-role homes (/workspace for school_admin/owner/librarian/
+        // transport fixes the /workspace prefix already covered above).
         if (filled($workspacePath)) {
             $allowedPrefixes[] = '/'.trim($workspacePath, '/');
         }
@@ -298,11 +300,24 @@ class AccountController extends Controller
 
     private function destinationForRole(string $role): string
     {
+        // Single EduNexa dashboard for every ERP role. The marketplace vendor
+        // account (not one of the 11 ERP workspaces) keeps its own home.
+        if ($role === 'vendor') {
+            return route('vendor.dashboard', [], false);
+        }
+
+        if (WorkspaceRegistry::edunexaKeyForRole($role) !== null) {
+            return '/dashboard';
+        }
+
         return route(WorkspaceRegistry::forRole($role)['home_route'] ?? 'platform.home', [], false);
     }
 
     private function loginRouteForRole(?string $role): string
     {
-        return WorkspaceRegistry::forRole($role)['login_route'] ?? 'login';
+        // Single auth module: every ERP role signs out to the one /login page.
+        // Legacy per-role login URLs remain as entry points (they preselect
+        // the workspace), but the canonical sign-in page is shared.
+        return $role === 'vendor' ? 'vendor.login' : 'login';
     }
 }

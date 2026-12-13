@@ -28,3 +28,6 @@ php artisan test
 ## Project
 
 sumandev
+
+
+rebuild the complete ui  with single dashboard need acess 11 role module workspace  i need best top design in the world  and single auth module  refer this  site design  document   ,unused code remove  from the implemenations and implement with backend  and implemenations in mvc , integrate  full applictions

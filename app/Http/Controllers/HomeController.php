@@ -14,11 +14,27 @@ class HomeController extends Controller
     public function index(): View
     {
         $modules = collect(WorkspaceRegistry::all());
-        $portal = static function (string $key, string $loginRoute, ?string $registerRoute = null) use ($modules): array {
+        $tones = [
+            'platform' => 'teal',
+            'school_owner' => 'blue',
+            'school_admin' => 'orange',
+            'principal' => 'blue',
+            'teacher' => 'teal',
+            'hr' => 'orange',
+            'accountant' => 'blue',
+            'librarian' => 'teal',
+            'transport_manager' => 'blue',
+            'student' => 'teal',
+            'parent' => 'blue',
+            'vendor' => 'teal',
+        ];
+        $portal = static function (string $key, string $loginRoute, ?string $registerRoute = null) use ($modules, $tones): array {
             $module = $modules->get($key, []);
 
             return [
                 ...$module,
+                'tone' => $module['tone'] ?? ($tones[$key] ?? 'blue'),
+                'description' => $module['description'] ?? ($module['tagline'] ?? $key),
                 'login_url' => route($loginRoute, [], false),
                 'register_url' => $registerRoute ? route($registerRoute, [], false) : null,
             ];

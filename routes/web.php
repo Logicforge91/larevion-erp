@@ -5,7 +5,9 @@
  */
 require __DIR__.'/web/public.php';
 require __DIR__.'/web/auth.php';
+require __DIR__.'/web/dashboard.php';
 require __DIR__.'/web/marketplace.php';
-require __DIR__.'/web/portals.php';
+require __DIR__.'/web/portals/vendor.php';
+
 require __DIR__.'/web/school-admin.php';
 require __DIR__.'/web/super-admin.php';
