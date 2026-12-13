@@ -2,6 +2,10 @@
 
 namespace App\Support;
 
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Illuminate\View\View;
+
 class WorkspaceRegistry
 {
     /** @return array<string, array<string, mixed>> */
@@ -108,5 +112,57 @@ class WorkspaceRegistry
     public static function edunexaKeys(): array
     {
         return array_keys(self::edunexaWorkspaces());
+    }
+
+    public static function composeLayout(View $view): void
+    {
+        if (isset($view->getData()['nav'])) {
+            return;
+        }
+        $user = auth()->user();
+        $workspace = self::edunexaWorkspaceForRole($user->role);
+        abort_unless($workspace, 403);
+        $request = request();
+        $view->with([
+            'user' => $user,
+            'workspace' => $workspace,
+            'workspaceKey' => $workspace['key'],
+            'workspaces' => self::edunexaWorkspaces(),
+            'initials' => str($user->name)->substr(0, 1)->upper(),
+            'nav' => self::workspaceLinks($workspace['nav'], $request),
+            'quickActions' => self::workspaceLinks($workspace['quick_actions'], $request),
+            'attention' => [],
+        ]);
+    }
+
+    /**
+     * @param  array<array{route: string, params?: array<string, mixed>, ...}>  $items
+     * @return list<array{route: string, href: string, isActive: bool, ...}>
+     */
+    private static function workspaceLinks(array $items, Request $request): array
+    {
+        $links = [];
+
+        foreach ($items as $item) {
+            $route = $item['route'];
+            if (! Route::has($route)) {
+                continue;
+            }
+
+            $params = $item['params'] ?? [];
+            $item['href'] = route($route, $params, false);
+            $item['isActive'] = $request->routeIs($route);
+            if ($item['isActive']) {
+                foreach ($params as $key => $value) {
+                    if ($request->route($key) !== $value) {
+                        $item['isActive'] = false;
+                        break;
+                    }
+                }
+            }
+            $links[] = $item;
+        }
+
+        return $links;
     }
 }
