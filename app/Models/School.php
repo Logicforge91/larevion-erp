@@ -578,4 +578,19 @@ class School extends Model
     {
         return $this->hasMany(MessageDelivery::class);
     }
+
+    public function schoolEvents(): HasMany
+    {
+        return $this->hasMany(SchoolEvent::class);
+    }
+
+    public function eventParticipants(): HasMany
+    {
+        return $this->hasMany(EventParticipant::class);
+    }
+
+    public function academicHolidays(): HasMany
+    {
+        return $this->hasMany(AcademicHoliday::class);
+    }
 }

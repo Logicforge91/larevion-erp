@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicHoliday;
 use App\Models\AdmissionEnquiry;
 use App\Models\Announcement;
 use App\Models\AttendanceRecord;
@@ -17,6 +18,7 @@ use App\Models\Designation;
 use App\Models\EmployeeCertification;
 use App\Models\EmployeeOffboarding;
 use App\Models\EmployeeOnboarding;
+use App\Models\EventParticipant;
 use App\Models\FeeInvoice;
 use App\Models\FrontOfficeAppointment;
 use App\Models\FrontOfficeComplaint;
@@ -45,6 +47,7 @@ use App\Models\Role;
 use App\Models\RouteStop;
 use App\Models\SalaryStructure;
 use App\Models\SchoolAsset;
+use App\Models\SchoolEvent;
 use App\Models\Scopes\TenantScope;
 use App\Models\StockMovement;
 use App\Models\Student;
@@ -906,6 +909,27 @@ class OperationsController extends Controller
             }
         }
 
+        $evEvents = collect();
+        $evParticipants = collect();
+        $evHolidays = collect();
+        $evStudents = collect();
+        $evUsers = collect();
+        if ($module === 'events' && $school->exists) {
+            try {
+                $evEvents = SchoolEvent::query()->where('school_id', $school->getKey())->with(['organizer', 'creator'])->withCount('participants')->orderBy('event_date')->latest('id')->limit(200)->get();
+                $evParticipants = EventParticipant::query()->where('school_id', $school->getKey())->with(['event', 'student', 'user'])->latest()->limit(300)->get();
+                $evHolidays = AcademicHoliday::query()->where('school_id', $school->getKey())->with(['branch', 'academicYear'])->orderBy('starts_on')->limit(200)->get();
+                $evStudents = Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(300)->get();
+                $evUsers = User::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->limit(200)->get();
+            } catch (Throwable) {
+                $evEvents = collect();
+                $evParticipants = collect();
+                $evHolidays = collect();
+                $evStudents = collect();
+                $evUsers = collect();
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -1044,6 +1068,11 @@ class OperationsController extends Controller
             'commDeliveries' => $commDeliveries,
             'commInbox' => $commInbox,
             'commPreviews' => $commPreviews,
+            'evEvents' => $evEvents,
+            'evParticipants' => $evParticipants,
+            'evHolidays' => $evHolidays,
+            'evStudents' => $evStudents,
+            'evUsers' => $evUsers,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -1200,6 +1229,38 @@ class OperationsController extends Controller
                     'owner' => $delivery->failure_reason ?: '—',
                     'updated' => $delivery->sent_at?->format('d M Y') ?: '—',
                     'status' => ucfirst($delivery->status),
+                ])->all(),
+                $module === 'events' && $screen === 'calendar' => AcademicHoliday::query()->where('school_id', $school->getKey())->whereDate('ends_on', '>=', now()->toDateString())->orderBy('starts_on')->limit(100)->get()->map(fn (AcademicHoliday $holiday): array => [
+                    'id' => $holiday->id,
+                    'name' => $holiday->name,
+                    'detail' => ($holiday->starts_on?->format('d M Y') ?: '—').' – '.($holiday->ends_on?->format('d M Y') ?: '—'),
+                    'owner' => ucfirst($holiday->type),
+                    'updated' => optional($holiday->updated_at)->format('d M Y') ?: '—',
+                    'status' => 'Scheduled',
+                ])->all(),
+                $module === 'events' && $screen === 'create-event' => SchoolEvent::query()->where('school_id', $school->getKey())->withCount('participants')->orderBy('event_date')->limit(100)->get()->map(fn (SchoolEvent $event): array => [
+                    'id' => $event->id,
+                    'name' => $event->title,
+                    'detail' => ucfirst($event->category).' · '.($event->event_date?->format('d M Y') ?: '—'),
+                    'owner' => $event->participants_count.' participants',
+                    'updated' => optional($event->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($event->status),
+                ])->all(),
+                $module === 'events' && $screen === 'participants' => EventParticipant::query()->where('school_id', $school->getKey())->with(['event', 'student', 'user'])->latest()->limit(100)->get()->map(fn (EventParticipant $participant): array => [
+                    'id' => $participant->id,
+                    'name' => $participant->label(),
+                    'detail' => ($participant->event?->title ?? 'Event').' · '.ucfirst($participant->role),
+                    'owner' => ucfirst($participant->participant_type),
+                    'updated' => optional($participant->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($participant->status),
+                ])->all(),
+                $module === 'events' && $screen === 'attendance' => EventParticipant::query()->where('school_id', $school->getKey())->whereIn('status', [EventParticipant::STATUS_ATTENDED, EventParticipant::STATUS_ABSENT, EventParticipant::STATUS_CONFIRMED])->with(['event', 'student', 'user'])->latest()->limit(100)->get()->map(fn (EventParticipant $participant): array => [
+                    'id' => $participant->id,
+                    'name' => $participant->label(),
+                    'detail' => $participant->event?->title ?? 'Event',
+                    'owner' => ucfirst($participant->participant_type),
+                    'updated' => optional($participant->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($participant->status),
                 ])->all(),
                 $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->with(['department:id,name', 'designation:id,name'])->latest()->limit(100)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
@@ -1616,6 +1677,10 @@ class OperationsController extends Controller
             'communication|templates',
             'communication|scheduled-messages',
             'communication|delivery-history',
+            'events|calendar',
+            'events|create-event',
+            'events|participants',
+            'events|attendance',
             'hr|employee-list',
             'hr|create-employee',
             'hr|departments',
