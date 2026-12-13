@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Services\SchoolAdmin\AuditService;
 use App\Services\StudentService;
 use App\Services\TenantService;
-use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +21,6 @@ use Illuminate\View\View;
 class StudentController extends Controller
 {
     public function __construct(
-        private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
     ) {}
 
@@ -104,7 +102,7 @@ class StudentController extends Controller
             'school' => $school,
             'screen' => $screen,
             'activeSidebarKey' => 'students',
-            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+
             'students' => $this->students($school),
             'classOptions' => $this->classOptions($school),
             'sectionOptions' => $this->sectionOptions($school),

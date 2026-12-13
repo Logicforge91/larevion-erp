@@ -27,5 +27,4 @@ $registerLmsRoutes = static function (): void {
     Route::post('/quiz-attempts/{id}/evaluate', [LmsManagementController::class, 'evaluateAttempt'])->whereNumber('id')->middleware(['permission:lms.evaluate', 'subscription.feature:lms']);
 };
 
-Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerLmsRoutes);
 Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerLmsRoutes);

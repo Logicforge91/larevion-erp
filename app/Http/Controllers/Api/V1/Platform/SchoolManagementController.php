@@ -4,11 +4,9 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Events\BranchCreated;
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
 use App\Models\School;
 use App\Models\SchoolDocument;
 use App\Models\Scopes\TenantScope;
-use App\Models\Tenant;
 use App\Models\User;
 use App\Services\PermissionService;
 use App\Services\PlatformAuditService;
@@ -18,31 +16,11 @@ use App\Services\TenantService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class SchoolManagementController extends Controller
 {
-    public function dashboard(): JsonResponse
-    {
-        return response()->json(['data' => [
-            'schools' => School::withoutGlobalScope(TenantScope::class)->count(),
-            'pending_schools' => School::withoutGlobalScope(TenantScope::class)->where('status', 'pending')->count(),
-            'active_schools' => School::withoutGlobalScope(TenantScope::class)->where('status', 'active')->count(),
-            'suspended_schools' => School::withoutGlobalScope(TenantScope::class)->where('status', 'suspended')->count(),
-            'tenants' => Tenant::query()->count(),
-            'users' => DB::table('users')->count(),
-            'students' => DB::table('students')->count(),
-            'branches' => Branch::withoutGlobalScope(TenantScope::class)->count(),
-            'recent_schools' => School::withoutGlobalScope(TenantScope::class)
-                ->with(['contacts' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
-                ->latest()
-                ->limit(8)
-                ->get(),
-        ]]);
-    }
-
     public function platformSchools(Request $request): JsonResponse
     {
         $query = School::withoutGlobalScope(TenantScope::class)

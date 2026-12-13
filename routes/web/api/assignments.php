@@ -20,5 +20,4 @@ $registerAssignmentRoutes = static function (): void {
         ->middleware(['permission:assignments.view', 'subscription.feature:assignments']);
 };
 
-Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerAssignmentRoutes);
 Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group($registerAssignmentRoutes);

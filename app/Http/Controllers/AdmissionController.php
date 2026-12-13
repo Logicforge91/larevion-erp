@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Services\AdmissionManagementService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Support\AdmissionFormConfiguration;
-use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +21,6 @@ use Illuminate\View\View;
 class AdmissionController extends Controller
 {
     public function __construct(
-        private readonly SchoolAdminNavigation $navigation,
         private readonly AdmissionFormConfiguration $formConfiguration,
         private readonly SchoolWorkspace $workspace,
     ) {}
@@ -164,7 +162,7 @@ class AdmissionController extends Controller
             'school' => $school,
             'screen' => $screen,
             'activeSidebarKey' => 'admission',
-            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+
             'formSections' => $this->formSections($school),
             'metrics' => $this->metrics($school),
             'enquiries' => $this->enquiries($school),

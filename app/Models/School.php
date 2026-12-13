@@ -373,4 +373,24 @@ class School extends Model
     {
         return $this->hasMany(ParentMeeting::class);
     }
+
+    public function books(): HasMany
+    {
+        return $this->hasMany(Book::class);
+    }
+
+    public function bookCopies(): HasMany
+    {
+        return $this->hasMany(BookCopy::class);
+    }
+
+    public function bookLoans(): HasMany
+    {
+        return $this->hasMany(BookLoan::class);
+    }
+
+    public function bookReservations(): HasMany
+    {
+        return $this->hasMany(BookReservation::class);
+    }
 }

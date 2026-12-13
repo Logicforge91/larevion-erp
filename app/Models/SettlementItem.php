@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SettlementItem extends Model
 {
@@ -14,7 +14,13 @@ class SettlementItem extends Model
         return ['amount_minor' => 'integer'];
     }
 
-    public function settlement(): BelongsTo { return $this->belongsTo(VendorSettlement::class, 'vendor_settlement_id'); }
+    public function settlement(): BelongsTo
+    {
+        return $this->belongsTo(VendorSettlement::class, 'vendor_settlement_id');
+    }
 
-    public function commission(): BelongsTo { return $this->belongsTo(MarketplaceCommission::class, 'commission_id'); }
+    public function commission(): BelongsTo
+    {
+        return $this->belongsTo(MarketplaceCommission::class, 'commission_id');
+    }
 }

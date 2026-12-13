@@ -13,7 +13,6 @@ use App\Services\IdCardService;
 use App\Services\PaymentReceiptPdfService;
 use App\Services\PermissionService;
 use App\Services\TenantService;
-use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,7 +25,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentLibraryController extends Controller
 {
-    public function __construct(private readonly SchoolWorkspace $workspace, private readonly SchoolAdminNavigation $navigation) {}
+    public function __construct(private readonly SchoolWorkspace $workspace) {}
 
     public function index(Request $request, PermissionService $permissions): View
     {
@@ -75,7 +74,7 @@ class DocumentLibraryController extends Controller
             'certificateTemplates' => $templates->where('type', 'certificate')->where('status', 'active'),
             'certificates' => $certificates,
             'receipts' => $receipts,
-            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+
             'activeSidebarKey' => 'certificates',
         ]);
     }
