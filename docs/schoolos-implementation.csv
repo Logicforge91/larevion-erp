@@ -85,7 +85,7 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "SCHOOL ADMIN · Portal","school_admin / Promotion & transfer",6:1607,,"Pending review",Unverified
 "SCHOOL ADMIN · Portal","school_admin / User roles",6:1692,,"Pending review",Unverified
 "SCHOOL ADMIN · Portal","school_admin / Imports",6:1777,,"Pending review",Unverified
-"SCHOOL ADMIN · Portal","school_admin / Notices",6:1862,,"Pending review",Unverified
+"SCHOOL ADMIN · Portal","school_admin / Notices","6:1862","api/v1/communication/announcements + school-admin.communication.announcements.store","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
 "SCHOOL ADMIN · Portal","school_admin / Reports",6:1947,,"Pending review",Unverified
 "SCHOOL ADMIN · Portal","school_admin / School settings",6:2030,,"Pending review",Unverified
 "SCHOOL ADMIN · Portal","school_admin / Workflow / Admission wizard",8:1536,,"Pending review",Unverified
@@ -272,8 +272,8 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "07 · Academic enrichment & communication","principal / Extension / Learning support & accommodations",17:2548,,"Pending review",Unverified
 "07 · Academic enrichment & communication","teacher / Extension / Substitute class requests",17:2607,,"Pending review",Unverified
 "07 · Academic enrichment & communication","school_admin / Extension / Events & holidays calendar",17:2666,,"Pending review",Unverified
-"07 · Academic enrichment & communication","school_admin / Extension / Announcement composer",17:2736,,"Pending review",Unverified
-"07 · Academic enrichment & communication","school_admin / Extension / Message delivery & templates",17:2785,,"Pending review",Unverified
+"07 · Academic enrichment & communication","school_admin / Extension / Announcement composer","17:2736","api/v1/communication/announcements + school-admin.communication.announcements.publish","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
+"07 · Academic enrichment & communication","school_admin / Extension / Message delivery & templates","17:2785","api/v1/communication/messages + api/v1/communication/templates + school-admin.communication.messages.send","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
 "07 · Academic enrichment & communication","parent / Extension / Parent-teacher conference booking",17:2844,,"Pending review",Unverified
 "07 · Academic enrichment & communication","student / Extension / Clubs & extracurricular activities",17:2914,,"Pending review",Unverified
 "07 · Academic enrichment & communication","parent / Extension / Consent forms & permissions",17:2965,,"Pending review",Unverified
@@ -419,10 +419,10 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "14 · SCHOOL_ADMIN · Record lifecycle · 1","school_admin / Lifecycle / User account · History",30:5466,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 1","school_admin / Lifecycle / Import execution · Details",30:5517,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 1","school_admin / Lifecycle / Import execution · History",30:5563,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School notice · Details",30:5681,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School notice · Create",30:5727,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School notice · Edit",30:5778,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School notice · History",30:5829,,"Pending review",Unverified
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School notice · Details","30:5681","api/v1/communication/announcements + school-admin.operations.screen (communication/announcements)","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School notice · Create","30:5727","api/v1/communication/announcements + school-admin.communication.announcements.store","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School notice · Edit","30:5778","api/v1/communication/announcements/{id} + school-admin.communication.announcements.update","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School notice · History","30:5829","api/v1/communication/announcements + school-admin.operations.screen (communication/announcements)","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Report export · Details",30:5880,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / Report export · History",30:5926,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School settings · History",30:5977,,"Pending review",Unverified
@@ -455,10 +455,10 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School event · Details",30:7310,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School event · Create",30:7356,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 2","school_admin / Lifecycle / School event · Edit",30:7407,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Notification template · Details",30:7531,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Notification template · Create",30:7577,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Notification template · Edit",30:7628,,"Pending review",Unverified
-"14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Notification template · History",30:7679,,"Pending review",Unverified
+"14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Notification template · Details","30:7531","api/v1/communication/templates + school-admin.operations.screen (communication/templates)","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Notification template · Create","30:7577","api/v1/communication/templates + school-admin.communication.templates.store","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Notification template · Edit","30:7628","api/v1/communication/templates/{id} + school-admin.communication.templates.update","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
+"14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Notification template · History","30:7679","api/v1/communication/templates + school-admin.operations.screen (communication/templates)","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
 "14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Asset · Details",30:7730,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Asset · Create",30:7776,,"Pending review",Unverified
 "14 · SCHOOL_ADMIN · Record lifecycle · 3","school_admin / Lifecycle / Asset · Edit",30:7827,,"Pending review",Unverified
@@ -785,7 +785,7 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "15 · Remaining module routes","platform / Completion / Accessibility finding",35:3494,,"Pending review",Unverified
 "15 · Remaining module routes","school_admin / Completion / Offer acceptance tracking",35:3546,,"Pending review",Unverified
 "15 · Remaining module routes","school_admin / Completion / Certificate preview & verification",35:3598,,"Pending review",Unverified
-"15 · Remaining module routes","school_admin / Completion / Announcement recipient preview",35:3646,,"Pending review",Unverified
+"15 · Remaining module routes","school_admin / Completion / Announcement recipient preview","35:3646","api/v1/communication/recipient-preview + school-admin.operations.screen (communication/announcements)","Implemented","CommunicationTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter CommunicationTest)"
 "15 · Remaining module routes","school_admin / Completion / Hostel resident allocation detail","35:3698","api/v1/hostel/allocations/{id} + school-admin.operations.screen (hostel/allocation)","Implemented","HostelTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HostelTest)"
 "15 · Remaining module routes","school_admin / Completion / Meal plan configuration",35:3750,,"Pending review",Unverified
 "15 · Remaining module routes","school_admin / Completion / Report execution results",35:3802,,"Pending review",Unverified

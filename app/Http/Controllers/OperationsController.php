@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdmissionEnquiry;
+use App\Models\Announcement;
 use App\Models\AttendanceRecord;
 use App\Models\Book;
 use App\Models\BookCopy;
 use App\Models\BookLoan;
 use App\Models\BookReservation;
 use App\Models\Branch;
+use App\Models\CommunicationMessage;
 use App\Models\CorrespondenceRecord;
 use App\Models\Department;
 use App\Models\Designation;
@@ -31,6 +33,8 @@ use App\Models\InventoryWarehouse;
 use App\Models\JobApplication;
 use App\Models\JobOpening;
 use App\Models\LeaveApplication;
+use App\Models\MessageDelivery;
+use App\Models\MessageTemplate;
 use App\Models\MessMenu;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
@@ -55,6 +59,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleMaintenance;
 use App\Models\VisitorPass;
 use App\Models\WorkspaceRecord;
+use App\Services\CommunicationService;
 use App\Services\LibraryService;
 use App\Services\PayrollService;
 use App\Services\PermissionService;
@@ -874,6 +879,33 @@ class OperationsController extends Controller
             }
         }
 
+        $commAnnouncements = collect();
+        $commTemplates = collect();
+        $commMessages = collect();
+        $commDeliveries = collect();
+        $commInbox = collect();
+        $commPreviews = [];
+        if ($module === 'communication' && $school->exists) {
+            try {
+                $commService = app(CommunicationService::class);
+                foreach (Announcement::AUDIENCES as $audience) {
+                    $commPreviews[$audience] = $commService->recipientPreview($school, $audience);
+                }
+                $commAnnouncements = Announcement::query()->where('school_id', $school->getKey())->with('creator')->latest('published_at')->latest()->limit(200)->get();
+                $commTemplates = MessageTemplate::query()->where('school_id', $school->getKey())->with('creator')->orderBy('name')->limit(200)->get();
+                $commMessages = CommunicationMessage::query()->where('school_id', $school->getKey())->with(['template', 'sender'])->latest()->limit(200)->get();
+                $commDeliveries = MessageDelivery::query()->where('school_id', $school->getKey())->with(['message', 'recipientUser', 'recipientStudent'])->latest()->limit(200)->get();
+                $commInbox = MessageDelivery::query()->where('school_id', $school->getKey())->where('recipient_user_id', auth()->id())->with('message')->latest()->limit(200)->get();
+            } catch (Throwable) {
+                $commAnnouncements = collect();
+                $commTemplates = collect();
+                $commMessages = collect();
+                $commDeliveries = collect();
+                $commInbox = collect();
+                $commPreviews = [];
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -1006,6 +1038,12 @@ class OperationsController extends Controller
             'foPickupRequests' => $foPickupRequests,
             'foStudents' => $foStudents,
             'foUsers' => $foUsers,
+            'commAnnouncements' => $commAnnouncements,
+            'commTemplates' => $commTemplates,
+            'commMessages' => $commMessages,
+            'commDeliveries' => $commDeliveries,
+            'commInbox' => $commInbox,
+            'commPreviews' => $commPreviews,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -1114,6 +1152,54 @@ class OperationsController extends Controller
                     'owner' => $request->requested_by_name,
                     'updated' => optional($request->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($request->status),
+                ])->all(),
+                $module === 'communication' && $screen === 'announcements' => Announcement::query()->where('school_id', $school->getKey())->with('creator')->latest('published_at')->latest()->limit(100)->get()->map(fn (Announcement $announcement): array => [
+                    'id' => $announcement->id,
+                    'name' => $announcement->title,
+                    'detail' => ucfirst($announcement->audience),
+                    'owner' => $announcement->creator?->name ?: '—',
+                    'updated' => $announcement->published_at?->format('d M Y') ?: optional($announcement->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($announcement->status),
+                ])->all(),
+                $module === 'communication' && $screen === 'inbox' => MessageDelivery::query()->where('school_id', $school->getKey())->where('recipient_user_id', auth()->id())->with('message')->latest()->limit(100)->get()->map(fn (MessageDelivery $delivery): array => [
+                    'id' => $delivery->id,
+                    'name' => $delivery->message?->subject ?? 'Message',
+                    'detail' => ucfirst(str_replace('_', ' ', $delivery->channel)),
+                    'owner' => $delivery->message?->sender?->name ?: '—',
+                    'updated' => $delivery->sent_at?->format('d M Y') ?: '—',
+                    'status' => ucfirst($delivery->status),
+                ])->all(),
+                $module === 'communication' && $screen === 'compose' => CommunicationMessage::query()->where('school_id', $school->getKey())->with(['template', 'sender'])->latest()->limit(100)->get()->map(fn (CommunicationMessage $message): array => [
+                    'id' => $message->id,
+                    'name' => $message->subject,
+                    'detail' => ucfirst(str_replace('_', ' ', $message->channel)).' · '.ucfirst($message->audience),
+                    'owner' => $message->recipient_count.' recipients',
+                    'updated' => $message->sent_at?->format('d M Y') ?: optional($message->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($message->status),
+                ])->all(),
+                $module === 'communication' && $screen === 'templates' => MessageTemplate::query()->where('school_id', $school->getKey())->orderBy('name')->limit(100)->get()->map(fn (MessageTemplate $template): array => [
+                    'id' => $template->id,
+                    'name' => $template->name,
+                    'detail' => ucfirst(str_replace('_', ' ', $template->channel)),
+                    'owner' => $template->subject ?: '—',
+                    'updated' => optional($template->updated_at)->format('d M Y') ?: '—',
+                    'status' => $template->is_active ? 'Active' : 'Inactive',
+                ])->all(),
+                $module === 'communication' && $screen === 'scheduled-messages' => CommunicationMessage::query()->where('school_id', $school->getKey())->where('status', CommunicationMessage::STATUS_SCHEDULED)->orderBy('scheduled_at')->limit(100)->get()->map(fn (CommunicationMessage $message): array => [
+                    'id' => $message->id,
+                    'name' => $message->subject,
+                    'detail' => ucfirst(str_replace('_', ' ', $message->channel)).' · '.ucfirst($message->audience),
+                    'owner' => $message->scheduled_at?->format('d M Y H:i') ?: '—',
+                    'updated' => optional($message->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($message->status),
+                ])->all(),
+                $module === 'communication' && $screen === 'delivery-history' => MessageDelivery::query()->where('school_id', $school->getKey())->latest()->limit(100)->get()->map(fn (MessageDelivery $delivery): array => [
+                    'id' => $delivery->id,
+                    'name' => $delivery->recipient_label,
+                    'detail' => ($delivery->message?->subject ?? 'Message').' · '.ucfirst(str_replace('_', ' ', $delivery->channel)),
+                    'owner' => $delivery->failure_reason ?: '—',
+                    'updated' => $delivery->sent_at?->format('d M Y') ?: '—',
+                    'status' => ucfirst($delivery->status),
                 ])->all(),
                 $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->with(['department:id,name', 'designation:id,name'])->latest()->limit(100)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
@@ -1524,6 +1610,12 @@ class OperationsController extends Controller
             'front-office|complaints',
             'front-office|correspondence',
             'front-office|pickup-authorization',
+            'communication|announcements',
+            'communication|inbox',
+            'communication|compose',
+            'communication|templates',
+            'communication|scheduled-messages',
+            'communication|delivery-history',
             'hr|employee-list',
             'hr|create-employee',
             'hr|departments',

@@ -19,3 +19,4 @@ require __DIR__.'/api/inventory.php';
 require __DIR__.'/api/hostel.php';
 require __DIR__.'/api/hr.php';
 require __DIR__.'/api/front-office.php';
+require __DIR__.'/api/communication.php';
