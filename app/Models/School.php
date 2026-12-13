@@ -393,4 +393,24 @@ class School extends Model
     {
         return $this->hasMany(BookReservation::class);
     }
+
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(Vehicle::class);
+    }
+
+    public function transportDrivers(): HasMany
+    {
+        return $this->hasMany(TransportDriver::class);
+    }
+
+    public function transportRoutes(): HasMany
+    {
+        return $this->hasMany(TransportRoute::class);
+    }
+
+    public function studentTransportAllocations(): HasMany
+    {
+        return $this->hasMany(StudentTransportAllocation::class);
+    }
 }

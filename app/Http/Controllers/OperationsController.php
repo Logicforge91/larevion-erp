@@ -16,12 +16,19 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
+use App\Models\RouteStop;
+use App\Models\StudentTransportAllocation;
 use App\Models\TeacherProfile;
+use App\Models\TransportDriver;
+use App\Models\TransportRoute;
+use App\Models\Vehicle;
+use App\Models\VehicleMaintenance;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\WorkspaceRecord;
 use App\Services\LibraryService;
+use App\Services\TransportService;
 use App\Services\PermissionService;
 use App\Services\RoleService;
 use App\Services\SchoolAdmin\AuditService;
@@ -625,6 +632,41 @@ class OperationsController extends Controller
             }
         }
 
+        $transportVehicles = collect();
+        $transportDrivers = collect();
+        $transportRoutes = collect();
+        $transportStops = collect();
+        $transportAllocations = collect();
+        $transportMaintenance = collect();
+        $transportStudents = collect();
+        $transportSelectedRouteId = request()->integer('route_id') ?: null;
+        if ($module === 'transport' && $school->exists) {
+            try {
+                $transportVehicles = Vehicle::query()->where('school_id', $school->getKey())->orderBy('registration_number')->limit(200)->get();
+                $transportDrivers = TransportDriver::query()->where('school_id', $school->getKey())->orderBy('name')->limit(200)->get();
+                $transportRoutes = TransportRoute::query()->where('school_id', $school->getKey())
+                    ->with(['vehicle', 'driver'])->withCount(['stops', 'activeAllocations'])->orderBy('name')->limit(200)->get();
+                $stopsQuery = RouteStop::query()->where('school_id', $school->getKey())->with('transportRoute')->orderBy('sequence');
+                if ($transportSelectedRouteId) {
+                    $stopsQuery->where('transport_route_id', $transportSelectedRouteId);
+                }
+                $transportStops = $stopsQuery->limit(300)->get();
+                $transportAllocations = StudentTransportAllocation::query()->where('school_id', $school->getKey())
+                    ->with(['student', 'transportRoute', 'routeStop'])->latest()->limit(200)->get();
+                $transportMaintenance = VehicleMaintenance::query()->where('school_id', $school->getKey())
+                    ->with('vehicle')->latest('serviced_on')->limit(200)->get();
+                $transportStudents = Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(200)->get();
+            } catch (Throwable) {
+                $transportVehicles = collect();
+                $transportDrivers = collect();
+                $transportRoutes = collect();
+                $transportStops = collect();
+                $transportAllocations = collect();
+                $transportMaintenance = collect();
+                $transportStudents = collect();
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -708,6 +750,14 @@ class OperationsController extends Controller
             'libraryReservations' => $libraryReservations,
             'libraryActiveLoans' => $libraryActiveLoans,
             'libraryBorrowers' => $libraryBorrowers,
+            'transportVehicles' => $transportVehicles,
+            'transportDrivers' => $transportDrivers,
+            'transportRoutes' => $transportRoutes,
+            'transportStops' => $transportStops,
+            'transportAllocations' => $transportAllocations,
+            'transportMaintenance' => $transportMaintenance,
+            'transportStudents' => $transportStudents,
+            'transportSelectedRouteId' => $transportSelectedRouteId,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -906,6 +956,54 @@ class OperationsController extends Controller
                     'updated' => optional($loan->issued_at)->format('d M Y') ?: '—',
                     'status' => 'Overdue',
                 ])->all(),
+                $module === 'transport' && $screen === 'vehicles' => Vehicle::query()->where('school_id', $school->getKey())->orderBy('registration_number')->limit(100)->get()->map(fn (Vehicle $vehicle): array => [
+                    'id' => $vehicle->id,
+                    'name' => $vehicle->registration_number,
+                    'detail' => trim(ucfirst((string) $vehicle->type).($vehicle->make ? ' · '.$vehicle->make.' '.$vehicle->model : '').($vehicle->capacity ? ' · '.$vehicle->capacity.' seats' : '')),
+                    'owner' => $vehicle->gps_device_id ? 'GPS '.$vehicle->gps_device_id : 'No GPS',
+                    'updated' => optional($vehicle->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $vehicle->is_active ? $vehicle->status : 'Inactive')),
+                ])->all(),
+                $module === 'transport' && $screen === 'drivers' => TransportDriver::query()->where('school_id', $school->getKey())->orderBy('name')->limit(100)->get()->map(fn (TransportDriver $driver): array => [
+                    'id' => $driver->id,
+                    'name' => $driver->name,
+                    'detail' => trim(($driver->phone ?: 'No phone').($driver->license_number ? ' · Licence '.$driver->license_number : '')),
+                    'owner' => $driver->license_expiry ? 'Licence expires '.$driver->license_expiry->format('d M Y') : 'No licence expiry',
+                    'updated' => optional($driver->updated_at)->format('d M Y') ?: '—',
+                    'status' => $driver->licenseExpired() ? 'Licence expired' : ucfirst(str_replace('_', ' ', $driver->status)),
+                ])->all(),
+                $module === 'transport' && in_array($screen, ['route-builder', 'authorized-tracking'], true) => TransportRoute::query()->where('school_id', $school->getKey())->with(['vehicle', 'driver'])->withCount(['stops', 'activeAllocations'])->orderBy('name')->limit(100)->get()->map(fn (TransportRoute $route): array => [
+                    'id' => $route->id,
+                    'name' => $route->name.' ('.$route->code.')',
+                    'detail' => trim(($route->vehicle?->registration_number ?: 'No vehicle').' · '.($route->driver?->name ?: 'No driver').' · '.$route->stops_count.' stops'),
+                    'owner' => $route->active_allocations_count.' students allocated',
+                    'updated' => optional($route->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($route->status),
+                ])->all(),
+                $module === 'transport' && $screen === 'stops' => RouteStop::query()->where('school_id', $school->getKey())->with('transportRoute')->orderBy('sequence')->limit(200)->get()->map(fn (RouteStop $stop): array => [
+                    'id' => $stop->id,
+                    'name' => $stop->name,
+                    'detail' => ($stop->transportRoute?->name ?: 'Route').' · Stop '.$stop->sequence,
+                    'owner' => trim(($stop->pickup_time ?: '').($stop->drop_time ? ' · Drop '.$stop->drop_time : '')) ?: '—',
+                    'updated' => optional($stop->updated_at)->format('d M Y') ?: '—',
+                    'status' => 'Active',
+                ])->all(),
+                $module === 'transport' && $screen === 'allocation' => StudentTransportAllocation::query()->where('school_id', $school->getKey())->with(['student', 'transportRoute', 'routeStop'])->latest()->limit(100)->get()->map(fn (StudentTransportAllocation $allocation): array => [
+                    'id' => $allocation->id,
+                    'name' => $allocation->student?->full_name ?: 'Student #'.$allocation->student_id,
+                    'detail' => ($allocation->transportRoute?->name ?: 'Route').($allocation->routeStop ? ' · '.$allocation->routeStop->name : ''),
+                    'owner' => 'From '.($allocation->starts_on?->format('d M Y') ?: '—'),
+                    'updated' => optional($allocation->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($allocation->status),
+                ])->all(),
+                $module === 'transport' && $screen === 'maintenance' => VehicleMaintenance::query()->where('school_id', $school->getKey())->with('vehicle')->latest('serviced_on')->limit(100)->get()->map(fn (VehicleMaintenance $record): array => [
+                    'id' => $record->id,
+                    'name' => $record->title,
+                    'detail' => ($record->vehicle?->registration_number ?: 'Vehicle').' · '.ucfirst($record->type).($record->vendor ? ' · '.$record->vendor : ''),
+                    'owner' => number_format((float) $record->cost, 2).($record->next_due_on ? ' · Next '.$record->next_due_on->format('d M Y') : ''),
+                    'updated' => optional($record->serviced_on)?->format('d M Y') ?: '—',
+                    'status' => ucfirst($record->status),
+                ])->all(),
                 default => $school->workspaceRecords()
                     ->where('module', $module)
                     ->where('screen', $screen)
@@ -976,6 +1074,13 @@ class OperationsController extends Controller
             'library|reservation',
             'library|overdue',
             'library|stock-verification',
+            'transport|vehicles',
+            'transport|drivers',
+            'transport|route-builder',
+            'transport|stops',
+            'transport|allocation',
+            'transport|authorized-tracking',
+            'transport|maintenance',
         ], true);
     }
 
