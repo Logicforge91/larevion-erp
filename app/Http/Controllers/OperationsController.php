@@ -11,10 +11,12 @@ use App\Models\BookCopy;
 use App\Models\BookLoan;
 use App\Models\BookReservation;
 use App\Models\Branch;
+use App\Models\ClinicVisit;
 use App\Models\CommunicationMessage;
 use App\Models\CorrespondenceRecord;
 use App\Models\Department;
 use App\Models\Designation;
+use App\Models\EmergencyContact;
 use App\Models\EmployeeCertification;
 use App\Models\EmployeeOffboarding;
 use App\Models\EmployeeOnboarding;
@@ -23,6 +25,7 @@ use App\Models\FeeInvoice;
 use App\Models\FrontOfficeAppointment;
 use App\Models\FrontOfficeComplaint;
 use App\Models\GoodsReceipt;
+use App\Models\HealthIncident;
 use App\Models\Hostel;
 use App\Models\HostelAllocation;
 use App\Models\HostelAttendance;
@@ -51,6 +54,7 @@ use App\Models\SchoolEvent;
 use App\Models\Scopes\TenantScope;
 use App\Models\StockMovement;
 use App\Models\Student;
+use App\Models\StudentMedicalRecord;
 use App\Models\StudentTransportAllocation;
 use App\Models\Supplier;
 use App\Models\Tenant;
@@ -930,6 +934,30 @@ class OperationsController extends Controller
             }
         }
 
+        $healthMedicalRecords = collect();
+        $healthVisits = collect();
+        $healthIncidents = collect();
+        $healthContacts = collect();
+        $healthStudents = collect();
+        $healthUsers = collect();
+        if ($module === 'health' && $school->exists) {
+            try {
+                $healthMedicalRecords = StudentMedicalRecord::query()->where('school_id', $school->getKey())->with(['student', 'recorder'])->latest()->limit(200)->get();
+                $healthVisits = ClinicVisit::query()->where('school_id', $school->getKey())->with(['student', 'attendingUser', 'recorder'])->latest('visited_at')->limit(200)->get();
+                $healthIncidents = HealthIncident::query()->where('school_id', $school->getKey())->with(['student', 'user', 'reporter'])->latest('incident_at')->limit(200)->get();
+                $healthContacts = EmergencyContact::query()->where('school_id', $school->getKey())->with(['student', 'creator'])->orderByDesc('is_primary')->latest()->limit(300)->get();
+                $healthStudents = Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(300)->get();
+                $healthUsers = User::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->limit(200)->get();
+            } catch (Throwable) {
+                $healthMedicalRecords = collect();
+                $healthVisits = collect();
+                $healthIncidents = collect();
+                $healthContacts = collect();
+                $healthStudents = collect();
+                $healthUsers = collect();
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -1073,6 +1101,12 @@ class OperationsController extends Controller
             'evHolidays' => $evHolidays,
             'evStudents' => $evStudents,
             'evUsers' => $evUsers,
+            'healthMedicalRecords' => $healthMedicalRecords,
+            'healthVisits' => $healthVisits,
+            'healthIncidents' => $healthIncidents,
+            'healthContacts' => $healthContacts,
+            'healthStudents' => $healthStudents,
+            'healthUsers' => $healthUsers,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -1261,6 +1295,30 @@ class OperationsController extends Controller
                     'owner' => ucfirst($participant->participant_type),
                     'updated' => optional($participant->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($participant->status),
+                ])->all(),
+                $module === 'health' && $screen === 'student-profile' => StudentMedicalRecord::query()->where('school_id', $school->getKey())->with(['student', 'recorder'])->latest()->limit(100)->get()->map(fn (StudentMedicalRecord $record): array => [
+                    'id' => $record->id,
+                    'name' => $record->student?->full_name ?? 'Student',
+                    'detail' => 'Recorded '.($record->created_at?->format('d M Y') ?: '—').($record->recorder ? ' by '.$record->recorder->name : ''),
+                    'owner' => $record->student?->class_name ?? '—',
+                    'updated' => optional($record->updated_at)->format('d M Y') ?: '—',
+                    'status' => 'On file',
+                ])->all(),
+                $module === 'health' && $screen === 'emergency-contacts' => EmergencyContact::query()->where('school_id', $school->getKey())->with(['student'])->orderByDesc('is_primary')->latest()->limit(100)->get()->map(fn (EmergencyContact $contact): array => [
+                    'id' => $contact->id,
+                    'name' => $contact->name,
+                    'detail' => ($contact->student?->full_name ?? 'Student').' · '.$contact->phone,
+                    'owner' => $contact->relationship ?: '—',
+                    'updated' => optional($contact->updated_at)->format('d M Y') ?: '—',
+                    'status' => $contact->is_primary ? 'Primary' : 'Contact',
+                ])->all(),
+                $module === 'health' && $screen === 'incidents' => HealthIncident::query()->where('school_id', $school->getKey())->with(['student', 'user'])->latest('incident_at')->limit(100)->get()->map(fn (HealthIncident $incident): array => [
+                    'id' => $incident->id,
+                    'name' => $incident->student?->full_name ?? $incident->user?->name ?? 'Subject',
+                    'detail' => ucfirst($incident->severity).' · '.($incident->incident_at?->format('d M Y H:i') ?: '—').($incident->location ? ' · '.$incident->location : ''),
+                    'owner' => $incident->subject_type === 'user' ? 'Staff' : 'Student',
+                    'updated' => optional($incident->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($incident->status),
                 ])->all(),
                 $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->with(['department:id,name', 'designation:id,name'])->latest()->limit(100)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
@@ -1681,6 +1739,9 @@ class OperationsController extends Controller
             'events|create-event',
             'events|participants',
             'events|attendance',
+            'health|student-profile',
+            'health|emergency-contacts',
+            'health|incidents',
             'hr|employee-list',
             'hr|create-employee',
             'hr|departments',

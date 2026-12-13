@@ -21,3 +21,4 @@ require __DIR__.'/school-admin/hr.php';
 require __DIR__.'/school-admin/front-office.php';
 require __DIR__.'/school-admin/communication.php';
 require __DIR__.'/school-admin/events.php';
+require __DIR__.'/school-admin/health.php';
