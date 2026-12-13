@@ -11,28 +11,35 @@ use App\Models\BookReservation;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\FeeInvoice;
+use App\Models\GoodsReceipt;
+use App\Models\InventoryCategory;
+use App\Models\InventoryItem;
+use App\Models\InventoryWarehouse;
 use App\Models\LeaveApplication;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\Permission;
-use App\Models\SalaryStructure;
+use App\Models\PurchaseOrder;
 use App\Models\Role;
-use App\Models\Scopes\TenantScope;
-use App\Models\Student;
 use App\Models\RouteStop;
+use App\Models\SalaryStructure;
+use App\Models\SchoolAsset;
+use App\Models\Scopes\TenantScope;
+use App\Models\StockMovement;
+use App\Models\Student;
 use App\Models\StudentTransportAllocation;
+use App\Models\Supplier;
 use App\Models\TeacherProfile;
-use App\Models\TransportDriver;
-use App\Models\TransportRoute;
-use App\Models\Vehicle;
-use App\Models\VehicleMaintenance;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
+use App\Models\TransportDriver;
+use App\Models\TransportRoute;
 use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehicleMaintenance;
 use App\Models\WorkspaceRecord;
 use App\Services\LibraryService;
 use App\Services\PayrollService;
-use App\Services\TransportService;
 use App\Services\PermissionService;
 use App\Services\RoleService;
 use App\Services\SchoolAdmin\AuditService;
@@ -700,6 +707,45 @@ class OperationsController extends Controller
             }
         }
 
+        $inventoryCategories = collect();
+        $inventoryWarehouses = collect();
+        $inventorySuppliers = collect();
+        $inventoryItems = collect();
+        $inventoryMovements = collect();
+        $inventoryPurchaseOrders = collect();
+        $inventoryReceipts = collect();
+        $inventoryAssets = collect();
+        $inventoryUsers = collect();
+        if ($module === 'inventory' && $school->exists) {
+            try {
+                $inventoryCategories = InventoryCategory::query()->where('school_id', $school->getKey())->withCount('items')->orderBy('name')->limit(200)->get();
+                $inventoryWarehouses = InventoryWarehouse::query()->where('school_id', $school->getKey())->withCount(['items', 'movements'])->orderBy('name')->limit(200)->get();
+                $inventorySuppliers = Supplier::query()->where('school_id', $school->getKey())->orderBy('name')->limit(200)->get();
+                $inventoryItems = InventoryItem::query()->where('school_id', $school->getKey())
+                    ->with(['category', 'warehouse', 'supplier'])->orderBy('name')->limit(300)->get();
+                $inventoryItems->each(fn (InventoryItem $item) => $item->setAttribute('on_hand', $item->onHand()));
+                $inventoryMovements = StockMovement::query()->where('school_id', $school->getKey())
+                    ->with(['item', 'warehouse', 'performer'])->latest('moved_at')->latest('id')->limit(200)->get();
+                $inventoryPurchaseOrders = PurchaseOrder::query()->where('school_id', $school->getKey())
+                    ->with(['supplier', 'items.item'])->withCount('receipts')->latest('id')->limit(100)->get();
+                $inventoryReceipts = GoodsReceipt::query()->where('school_id', $school->getKey())
+                    ->with(['purchaseOrder', 'receiver'])->latest('received_at')->latest('id')->limit(100)->get();
+                $inventoryAssets = SchoolAsset::query()->where('school_id', $school->getKey())
+                    ->with(['item', 'assignedTo'])->orderBy('asset_tag')->limit(200)->get();
+                $inventoryUsers = User::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->limit(200)->get();
+            } catch (Throwable) {
+                $inventoryCategories = collect();
+                $inventoryWarehouses = collect();
+                $inventorySuppliers = collect();
+                $inventoryItems = collect();
+                $inventoryMovements = collect();
+                $inventoryPurchaseOrders = collect();
+                $inventoryReceipts = collect();
+                $inventoryAssets = collect();
+                $inventoryUsers = collect();
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -797,6 +843,15 @@ class OperationsController extends Controller
             'payrollPayslips' => $payrollPayslips,
             'payrollSelectedPayslip' => $payrollSelectedPayslip,
             'payrollSelectedPayslipId' => $payrollSelectedPayslipId,
+            'inventoryCategories' => $inventoryCategories,
+            'inventoryWarehouses' => $inventoryWarehouses,
+            'inventorySuppliers' => $inventorySuppliers,
+            'inventoryItems' => $inventoryItems,
+            'inventoryMovements' => $inventoryMovements,
+            'inventoryPurchaseOrders' => $inventoryPurchaseOrders,
+            'inventoryReceipts' => $inventoryReceipts,
+            'inventoryAssets' => $inventoryAssets,
+            'inventoryUsers' => $inventoryUsers,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -1091,6 +1146,62 @@ class OperationsController extends Controller
                     'updated' => optional($payslip->payment_date)?->format('d M Y') ?: '—',
                     'status' => 'Paid',
                 ])->all(),
+                $module === 'inventory' && $screen === 'items' => InventoryItem::query()->where('school_id', $school->getKey())->with(['category', 'warehouse'])->orderBy('name')->limit(100)->get()->map(fn (InventoryItem $item): array => [
+                    'id' => $item->id,
+                    'name' => $item->name,
+                    'detail' => trim($item->sku.($item->category?->name ? ' · '.$item->category->name : '').($item->warehouse?->name ? ' · '.$item->warehouse->name : '')),
+                    'owner' => $item->onHand().' '.$item->unit.' on hand',
+                    'updated' => optional($item->updated_at)->format('d M Y') ?: '—',
+                    'status' => ! $item->is_active ? 'Inactive' : ($item->isLowStock() ? 'Low stock' : 'Active'),
+                ])->all(),
+                $module === 'inventory' && $screen === 'categories' => InventoryCategory::query()->where('school_id', $school->getKey())->withCount('items')->orderBy('name')->limit(100)->get()->map(fn (InventoryCategory $category): array => [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                    'detail' => $category->description ?: '—',
+                    'owner' => $category->items_count.' items',
+                    'updated' => optional($category->updated_at)->format('d M Y') ?: '—',
+                    'status' => $category->is_active ? 'Active' : 'Inactive',
+                ])->all(),
+                $module === 'inventory' && $screen === 'warehouses' => InventoryWarehouse::query()->where('school_id', $school->getKey())->withCount(['items', 'movements'])->orderBy('name')->limit(100)->get()->map(fn (InventoryWarehouse $warehouse): array => [
+                    'id' => $warehouse->id,
+                    'name' => $warehouse->name,
+                    'detail' => $warehouse->location ?: '—',
+                    'owner' => $warehouse->items_count.' items · '.$warehouse->movements_count.' movements',
+                    'updated' => optional($warehouse->updated_at)->format('d M Y') ?: '—',
+                    'status' => $warehouse->is_active ? 'Active' : 'Inactive',
+                ])->all(),
+                $module === 'inventory' && $screen === 'stock-movements' => StockMovement::query()->where('school_id', $school->getKey())->with(['item', 'warehouse'])->latest('moved_at')->latest('id')->limit(100)->get()->map(fn (StockMovement $movement): array => [
+                    'id' => $movement->id,
+                    'name' => $movement->item?->name ?: 'Item #'.$movement->inventory_item_id,
+                    'detail' => ucfirst($movement->type).' · '.($movement->quantity > 0 ? '+' : '').$movement->quantity.($movement->item ? ' '.$movement->item->unit : ''),
+                    'owner' => trim(($movement->warehouse?->name ?: 'Main stock').' · '.($movement->moved_at?->format('d M Y') ?: '')),
+                    'updated' => optional($movement->moved_at)?->format('d M Y') ?: '—',
+                    'status' => ucfirst($movement->type),
+                ])->all(),
+                $module === 'inventory' && $screen === 'purchase-orders' => PurchaseOrder::query()->where('school_id', $school->getKey())->with('supplier')->withCount('items')->latest('id')->limit(100)->get()->map(fn (PurchaseOrder $order): array => [
+                    'id' => $order->id,
+                    'name' => $order->po_number,
+                    'detail' => trim(($order->supplier?->name ?: 'Supplier').' · '.$order->items_count.' lines'),
+                    'owner' => number_format((float) $order->total_amount, 2),
+                    'updated' => optional($order->order_date)?->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $order->status)),
+                ])->all(),
+                $module === 'inventory' && $screen === 'goods-receipts' => GoodsReceipt::query()->where('school_id', $school->getKey())->with('purchaseOrder')->latest('received_at')->latest('id')->limit(100)->get()->map(fn (GoodsReceipt $receipt): array => [
+                    'id' => $receipt->id,
+                    'name' => 'Receipt #'.$receipt->id,
+                    'detail' => ($receipt->purchaseOrder?->po_number ?: 'Purchase order').' · '.count($receipt->lines ?? []).' lines',
+                    'owner' => trim(($receipt->invoice_reference ? 'Invoice '.$receipt->invoice_reference : '').($receipt->invoice_amount !== null ? ' · '.number_format((float) $receipt->invoice_amount, 2) : '')) ?: '—',
+                    'updated' => optional($receipt->received_at)?->format('d M Y') ?: '—',
+                    'status' => 'Recorded',
+                ])->all(),
+                $module === 'inventory' && $screen === 'assets' => SchoolAsset::query()->where('school_id', $school->getKey())->with('assignedTo')->orderBy('asset_tag')->limit(100)->get()->map(fn (SchoolAsset $asset): array => [
+                    'id' => $asset->id,
+                    'name' => $asset->name,
+                    'detail' => trim($asset->asset_tag.($asset->assignedTo?->name ? ' · '.$asset->assignedTo->name : '')),
+                    'owner' => $asset->location ?: '—',
+                    'updated' => optional($asset->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($asset->status),
+                ])->all(),
                 default => $school->workspaceRecords()
                     ->where('module', $module)
                     ->where('screen', $screen)
@@ -1174,6 +1285,13 @@ class OperationsController extends Controller
             'payroll|approvals',
             'payroll|payslip',
             'payroll|payment-history',
+            'inventory|items',
+            'inventory|categories',
+            'inventory|warehouses',
+            'inventory|stock-movements',
+            'inventory|purchase-orders',
+            'inventory|goods-receipts',
+            'inventory|assets',
         ], true);
     }
 
