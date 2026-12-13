@@ -503,4 +503,34 @@ class School extends Model
     {
         return $this->hasMany(HostelLeaveRequest::class);
     }
+
+    public function designations(): HasMany
+    {
+        return $this->hasMany(Designation::class);
+    }
+
+    public function jobOpenings(): HasMany
+    {
+        return $this->hasMany(JobOpening::class);
+    }
+
+    public function jobApplications(): HasMany
+    {
+        return $this->hasMany(JobApplication::class);
+    }
+
+    public function employeeOnboardings(): HasMany
+    {
+        return $this->hasMany(EmployeeOnboarding::class);
+    }
+
+    public function employeeOffboardings(): HasMany
+    {
+        return $this->hasMany(EmployeeOffboarding::class);
+    }
+
+    public function employeeCertifications(): HasMany
+    {
+        return $this->hasMany(EmployeeCertification::class);
+    }
 }

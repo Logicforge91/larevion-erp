@@ -199,21 +199,21 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "ACCOUNTANT · Portal","accountant / Workflow / Reconcile transaction",8:3644,,"Pending review",Unverified
 "ACCOUNTANT · Portal","accountant / Workflow / Close accounting period",8:3706,,"Pending review",Unverified
 "HR · Portal","hr / Dashboard",5:875,,"Pending review",Unverified
-"HR · Portal","hr / Employees",7:4423,,"Pending review",Unverified
-"HR · Portal","hr / Departments",7:4505,,"Pending review",Unverified
-"HR · Portal","hr / Designations",7:4587,,"Pending review",Unverified
-"HR · Portal","hr / Onboarding",7:4669,,"Pending review",Unverified
-"HR · Portal","hr / Offboarding",7:4751,,"Pending review",Unverified
+"HR · Portal","hr / Employees","7:4423","api/v1/hr/employees + school-admin.hr.employees.update","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"HR · Portal","hr / Departments","7:4505","school-admin.departments.store + school-admin.departments.update","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"HR · Portal","hr / Designations","7:4587","api/v1/hr/designations + school-admin.hr.designations.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"HR · Portal","hr / Onboarding","7:4669","api/v1/hr/onboardings + school-admin.hr.onboardings.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"HR · Portal","hr / Offboarding","7:4751","api/v1/hr/offboardings + school-admin.hr.offboardings.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
 "HR · Portal","hr / Staff attendance",7:4833,,"Pending review",Unverified
-"HR · Portal","hr / Leave requests",7:4915,,"Pending review",Unverified
+"HR · Portal","hr / Leave requests","7:4915","api/v1/hr/leaves + school-admin.hr.leaves.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
 "HR · Portal","hr / Salary structures",7:4997,"school-admin.payroll.structures.store + api/v1/payroll/structures",Implemented,"PayrollTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter PayrollTest)"
 "HR · Portal","hr / Payroll",7:5079,"school-admin.payroll.runs.store + api/v1/payroll/runs",Implemented,"PayrollTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter PayrollTest)"
 "HR · Portal","hr / Payroll approvals",7:5161,"school-admin.payroll.runs.approve + api/v1/payroll/runs/{id}/approve",Implemented,"PayrollTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter PayrollTest)"
 "HR · Portal","hr / Payslips",7:5243,api/v1/payroll/payslips,Implemented,"PayrollTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter PayrollTest)"
 "HR · Portal","hr / Reports",7:5325,,"Pending review",Unverified
-"HR · Portal","hr / Workflow / Create employee",8:3768,,"Pending review",Unverified
-"HR · Portal","hr / Workflow / Employee profile",8:3830,,"Pending review",Unverified
-"HR · Portal","hr / Workflow / Approve leave",8:3892,,"Pending review",Unverified
+"HR · Portal","hr / Workflow / Create employee","8:3768","school-admin.users.store + school-admin.operations.screen (hr/create-employee)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"HR · Portal","hr / Workflow / Employee profile","8:3830","api/v1/hr/employees/{id} + school-admin.hr.employees.update","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"HR · Portal","hr / Workflow / Approve leave","8:3892","api/v1/hr/leaves/{id}/review + school-admin.hr.leaves.review","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
 "HR · Portal","hr / Workflow / Run payroll",8:3954,"school-admin.payroll.runs.generate + api/v1/payroll/runs/{id}/generate",Implemented,"PayrollTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter PayrollTest)"
 "HR · Portal","hr / Workflow / Payroll approval detail",8:4016,school-admin.payroll.runs.approve,Implemented,"PayrollTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter PayrollTest)"
 "HR · Portal","hr / Workflow / Payslip detail",8:4078,"school-admin.operations.screen (payroll/payslip) + api/v1/payroll/payslips/{id}",Implemented,"PayrollTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter PayrollTest)"
@@ -312,8 +312,8 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "10 · Analytics & accessibility","principal / Extension / Learning outcomes analytics",17:4818,,"Pending review",Unverified
 "10 · Analytics & accessibility","school_admin / Extension / Custom report builder",17:4874,,"Pending review",Unverified
 "10 · Analytics & accessibility","accountant / Extension / Scheduled report delivery",17:4923,,"Pending review",Unverified
-"10 · Analytics & accessibility","hr / Extension / Recruitment pipeline",17:4972,,"Pending review",Unverified
-"10 · Analytics & accessibility","hr / Extension / Staff training & certifications",17:5022,,"Pending review",Unverified
+"10 · Analytics & accessibility","hr / Extension / Recruitment pipeline","17:4972","api/v1/hr/job-openings + api/v1/hr/job-applications + school-admin.hr.job-applications.advance","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"10 · Analytics & accessibility","hr / Extension / Staff training & certifications","17:5022","api/v1/hr/certifications + school-admin.hr.certifications.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
 "10 · Analytics & accessibility","teacher / Extension / Personal calendar & tasks",17:5081,,"Pending review",Unverified
 "10 · Analytics & accessibility","student / Extension / Personal planner",17:5151,,"Pending review",Unverified
 "10 · Analytics & accessibility","parent / Extension / Notification preferences",17:5221,,"Pending review",Unverified
@@ -665,27 +665,27 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "14 · ACCOUNTANT · Record lifecycle · 2","accountant / Lifecycle / Report schedule · Details",31:9020,,"Pending review",Unverified
 "14 · ACCOUNTANT · Record lifecycle · 2","accountant / Lifecycle / Report schedule · Edit",31:9066,,"Pending review",Unverified
 "14 · ACCOUNTANT · Record lifecycle · 2","accountant / Lifecycle / Report schedule · History",31:9117,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Employee record · Edit",33:2898,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Employee record · History",33:2949,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Department · Details",33:3000,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Department · Create",33:3046,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Department · Edit",33:3097,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Designation · Details",33:3148,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Designation · Create",33:3194,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Designation · Edit",33:3245,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Onboarding task · Details",33:3296,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Onboarding task · Create",33:3342,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Onboarding task · Edit",33:3393,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Onboarding task · History",33:3444,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Offboarding case · Details",33:3495,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Offboarding case · Create",33:3541,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Offboarding case · Review & decision",33:3592,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Offboarding case · History",33:3642,,"Pending review",Unverified
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Employee record · Edit","33:2898","api/v1/hr/employees/{id} + school-admin.hr.employees.update","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Employee record · History","33:2949","api/v1/hr/employees/{id} + school-admin.operations.screen (hr/employee-profile)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Department · Details","33:3000","school-admin.operations.screen (hr/departments)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Department · Create","33:3046","school-admin.departments.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Department · Edit","33:3097","school-admin.departments.update","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Designation · Details","33:3148","api/v1/hr/designations + school-admin.operations.screen (hr/designations)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Designation · Create","33:3194","api/v1/hr/designations + school-admin.hr.designations.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Designation · Edit","33:3245","api/v1/hr/designations/{id} + school-admin.hr.designations.update","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Onboarding task · Details","33:3296","api/v1/hr/onboardings + school-admin.operations.screen (hr/onboarding)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Onboarding task · Create","33:3342","api/v1/hr/onboardings/{id}/tasks + school-admin.hr.onboardings.tasks.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Onboarding task · Edit","33:3393","api/v1/hr/onboarding-tasks/{id}/complete + school-admin.hr.onboarding-tasks.complete","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Onboarding task · History","33:3444","api/v1/hr/onboardings + school-admin.operations.screen (hr/onboarding)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Offboarding case · Details","33:3495","api/v1/hr/offboardings + school-admin.operations.screen (hr/offboarding)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Offboarding case · Create","33:3541","api/v1/hr/offboardings + school-admin.hr.offboardings.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Offboarding case · Review & decision","33:3592","api/v1/hr/offboardings/{id}/approve + school-admin.hr.offboardings.approve","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Offboarding case · History","33:3642","api/v1/hr/offboardings + school-admin.hr.offboardings.update","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
 "14 · HR · Record lifecycle · 1","hr / Lifecycle / Staff attendance correction · Details",33:3693,,"Pending review",Unverified
 "14 · HR · Record lifecycle · 1","hr / Lifecycle / Staff attendance correction · Review & decision",33:3739,,"Pending review",Unverified
 "14 · HR · Record lifecycle · 1","hr / Lifecycle / Staff attendance correction · History",33:3789,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Staff leave request · Details",33:3840,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Staff leave request · History",33:3886,,"Pending review",Unverified
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Staff leave request · Details","33:3840","api/v1/hr/leaves + school-admin.operations.screen (hr/leave)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Staff leave request · History","33:3886","api/v1/hr/leaves + school-admin.hr.leaves.review","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
 "14 · HR · Record lifecycle · 1","hr / Lifecycle / Salary structure version · Details",33:3937,,"Pending review",Unverified
 "14 · HR · Record lifecycle · 1","hr / Lifecycle / Salary structure version · Create",33:3983,school-admin.payroll.structures.store,Implemented,"PayrollTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter PayrollTest)"
 "14 · HR · Record lifecycle · 1","hr / Lifecycle / Salary structure version · Edit",33:4034,"school-admin.payroll.structures.update + api/v1/payroll/structures/{id}",Implemented,"PayrollTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter PayrollTest)"
@@ -697,14 +697,14 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "14 · HR · Record lifecycle · 1","hr / Lifecycle / Payroll decision · History",33:4329,,"Pending review",Unverified
 "14 · HR · Record lifecycle · 1","hr / Lifecycle / Payslip publication · History",33:4380,,"Pending review",Unverified
 "14 · HR · Record lifecycle · 1","hr / Lifecycle / Staff report · Details",33:4431,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Candidate record · Details",33:4477,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Candidate record · Create",33:4523,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Candidate record · Review & decision",33:4574,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 1","hr / Lifecycle / Candidate record · History",33:4624,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 2","hr / Lifecycle / Staff certification · Details",33:4742,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 2","hr / Lifecycle / Staff certification · Create",33:4788,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 2","hr / Lifecycle / Staff certification · Edit",33:4839,,"Pending review",Unverified
-"14 · HR · Record lifecycle · 2","hr / Lifecycle / Staff certification · History",33:4890,,"Pending review",Unverified
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Candidate record · Details","33:4477","api/v1/hr/job-applications + school-admin.operations.screen (hr/recruitment)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Candidate record · Create","33:4523","api/v1/hr/job-applications + school-admin.hr.job-applications.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Candidate record · Review & decision","33:4574","api/v1/hr/job-applications/{id}/advance + school-admin.hr.job-applications.advance","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 1","hr / Lifecycle / Candidate record · History","33:4624","api/v1/hr/job-applications + school-admin.operations.screen (hr/recruitment)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 2","hr / Lifecycle / Staff certification · Details","33:4742","api/v1/hr/certifications + school-admin.operations.screen (hr/employee-profile)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 2","hr / Lifecycle / Staff certification · Create","33:4788","api/v1/hr/certifications + school-admin.hr.certifications.store","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 2","hr / Lifecycle / Staff certification · Edit","33:4839","api/v1/hr/certifications/{id} + school-admin.hr.certifications.update","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
+"14 · HR · Record lifecycle · 2","hr / Lifecycle / Staff certification · History","33:4890","api/v1/hr/certifications + school-admin.operations.screen (hr/employee-profile)","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
 "14 · LIBRARIAN · Record lifecycle · 1","librarian / Lifecycle / Book title · Details",33:4951,,"Pending review",Unverified
 "14 · LIBRARIAN · Record lifecycle · 1","librarian / Lifecycle / Book title · Edit",33:4997,"school-admin.library.books.update + api/v1/library/books/{id}",Implemented,"LibraryTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter LibraryTest)"
 "14 · LIBRARIAN · Record lifecycle · 1","librarian / Lifecycle / Book title · History",33:5048,,"Pending review",Unverified
@@ -858,7 +858,7 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "16 · Additional enterprise and school pages · 2","accountant / Completion / Fee component master",35:7291,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 2","accountant / Completion / Bank statement import preview",35:7346,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 2","accountant / Completion / Refund provider confirmation",35:7398,,"Pending review",Unverified
-"16 · Additional enterprise and school pages · 2","hr / Completion / Vacancy detail & publication",35:7450,,"Pending review",Unverified
+"16 · Additional enterprise and school pages · 2","hr / Completion / Vacancy detail & publication","35:7450","api/v1/hr/job-openings/{id} + school-admin.hr.job-openings.update","Implemented","HrTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HrTest)"
 "16 · Additional enterprise and school pages · 2","hr / Completion / Shift & work calendar",35:7502,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 2","hr / Completion / Leave policy configuration",35:7554,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 2","hr / Completion / Payroll component master",35:7606,,"Pending review",Unverified

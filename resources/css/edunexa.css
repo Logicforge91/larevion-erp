@@ -224,6 +224,10 @@
     scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 
+.ex-sidebar > :not(.ex-nav) { flex-shrink: 0; }
+.ex-nav-link[hidden] { display: none; }
+.ex-sidebar { height: 100dvh; }
+
 .ex-nav__label {
     padding: 14px 11px 7px;
     color: #637d99;

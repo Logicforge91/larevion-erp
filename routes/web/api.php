@@ -17,3 +17,4 @@ require __DIR__.'/api/transport.php';
 require __DIR__.'/api/payroll.php';
 require __DIR__.'/api/inventory.php';
 require __DIR__.'/api/hostel.php';
+require __DIR__.'/api/hr.php';

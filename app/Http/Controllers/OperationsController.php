@@ -10,6 +10,10 @@ use App\Models\BookLoan;
 use App\Models\BookReservation;
 use App\Models\Branch;
 use App\Models\Department;
+use App\Models\Designation;
+use App\Models\EmployeeCertification;
+use App\Models\EmployeeOffboarding;
+use App\Models\EmployeeOnboarding;
 use App\Models\FeeInvoice;
 use App\Models\GoodsReceipt;
 use App\Models\Hostel;
@@ -21,6 +25,8 @@ use App\Models\HostelRoom;
 use App\Models\InventoryCategory;
 use App\Models\InventoryItem;
 use App\Models\InventoryWarehouse;
+use App\Models\JobApplication;
+use App\Models\JobOpening;
 use App\Models\LeaveApplication;
 use App\Models\MessMenu;
 use App\Models\PayrollRun;
@@ -36,7 +42,6 @@ use App\Models\StockMovement;
 use App\Models\Student;
 use App\Models\StudentTransportAllocation;
 use App\Models\Supplier;
-use App\Models\TeacherProfile;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\TransportDriver;
@@ -794,6 +799,46 @@ class OperationsController extends Controller
             }
         }
 
+        $hrEmployees = collect();
+        $hrDesignations = collect();
+        $hrOnboardings = collect();
+        $hrOffboardings = collect();
+        $hrCertifications = collect();
+        $hrLeaves = collect();
+        $hrJobOpenings = collect();
+        $hrJobApplications = collect();
+        $hrSelectedEmployee = null;
+        if ($module === 'hr' && $school->exists) {
+            try {
+                $hrEmployees = User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin', 'school_owner'])
+                    ->with(['department', 'designation'])->orderBy('name')->limit(300)->get();
+                $hrDesignations = Designation::query()->where('school_id', $school->getKey())->with('department')->withCount('users')->orderBy('name')->limit(200)->get();
+                $hrOnboardings = EmployeeOnboarding::query()->where('school_id', $school->getKey())->with(['user', 'mentor', 'tasks'])->latest('start_date')->limit(200)->get();
+                $hrOffboardings = EmployeeOffboarding::query()->where('school_id', $school->getKey())->with(['user', 'initiator', 'reviewer'])->latest('last_working_day')->limit(200)->get();
+                $hrCertifications = EmployeeCertification::query()->where('school_id', $school->getKey())->with('user')->latest('expires_on')->limit(200)->get();
+                $hrLeaves = LeaveApplication::query()->where('school_id', $school->getKey())->whereNotNull('employee_id')
+                    ->with(['employee.department', 'employee.designation'])->latest('starts_on')->limit(200)->get();
+                $hrJobOpenings = JobOpening::query()->where('school_id', $school->getKey())->with(['department', 'creator'])->withCount('applications')->latest()->limit(200)->get();
+                $hrJobApplications = JobApplication::query()->where('school_id', $school->getKey())->with(['jobOpening', 'reviewer'])->latest('applied_at')->latest('id')->limit(200)->get();
+                $selectedEmployeeId = request()->integer('employee_id');
+                if ($selectedEmployeeId > 0) {
+                    $hrSelectedEmployee = $hrEmployees->firstWhere('id', $selectedEmployeeId);
+                }
+                $hrSelectedEmployee ??= $hrEmployees->first();
+                $hrSelectedEmployee?->load(['certifications', 'onboardings.tasks', 'offboardings', 'teacherProfile', 'leaveApplications']);
+            } catch (Throwable) {
+                $hrEmployees = collect();
+                $hrDesignations = collect();
+                $hrOnboardings = collect();
+                $hrOffboardings = collect();
+                $hrCertifications = collect();
+                $hrLeaves = collect();
+                $hrJobOpenings = collect();
+                $hrJobApplications = collect();
+                $hrSelectedEmployee = null;
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -909,6 +954,15 @@ class OperationsController extends Controller
             'hostelLeaveRequests' => $hostelLeaveRequests,
             'hostelStudents' => $hostelStudents,
             'hostelUsers' => $hostelUsers,
+            'hrEmployees' => $hrEmployees,
+            'hrDesignations' => $hrDesignations,
+            'hrOnboardings' => $hrOnboardings,
+            'hrOffboardings' => $hrOffboardings,
+            'hrCertifications' => $hrCertifications,
+            'hrLeaves' => $hrLeaves,
+            'hrJobOpenings' => $hrJobOpenings,
+            'hrJobApplications' => $hrJobApplications,
+            'hrSelectedEmployee' => $hrSelectedEmployee,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -977,7 +1031,7 @@ class OperationsController extends Controller
                     'updated' => optional($enquiry->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst(str_replace('_', ' ', $enquiry->status)),
                 ])->all(),
-                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->with('department:id,name')->latest()->limit(100)->get()->map(fn (User $user): array => [
+                $module === 'hr' && $screen === 'employee-list' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])->with(['department:id,name', 'designation:id,name'])->latest()->limit(100)->get()->map(fn (User $user): array => [
                     'id' => $user->id,
                     'name' => $user->name,
                     'detail' => $user->email,
@@ -997,13 +1051,45 @@ class OperationsController extends Controller
                     'status' => $department->is_active ? 'Active' : 'Inactive',
                     'description' => $department->description,
                 ])->all(),
-                $module === 'hr' && $screen === 'designations' => TeacherProfile::query()->where('school_id', $school->getKey())->whereNotNull('designation')->with(['teacher:id,name,email,department_id', 'teacher.department:id,name'])->orderBy('designation')->limit(100)->get()->map(fn (TeacherProfile $profile): array => [
-                    'id' => $profile->id,
-                    'name' => $profile->designation,
-                    'detail' => $profile->employee_number ?: ($profile->teacher?->email ?? 'No reference'),
-                    'owner' => $profile->teacher?->department?->name ?: 'Current scope',
-                    'updated' => optional($profile->updated_at)->format('d M Y') ?: '—',
-                    'status' => ucfirst($profile->status ?: 'active'),
+                $module === 'hr' && $screen === 'designations' => Designation::query()->where('school_id', $school->getKey())->with('department')->withCount('users')->orderBy('name')->limit(100)->get()->map(fn (Designation $designation): array => [
+                    'id' => $designation->id,
+                    'name' => $designation->name,
+                    'detail' => $designation->code ?: ($designation->description ?: 'No code recorded'),
+                    'owner' => ($designation->department?->name ?: 'School-wide').' · '.$designation->users_count.' employees',
+                    'updated' => optional($designation->updated_at)->format('d M Y') ?: '—',
+                    'status' => $designation->is_active ? 'Active' : 'Inactive',
+                ])->all(),
+                $module === 'hr' && $screen === 'onboarding' => EmployeeOnboarding::query()->where('school_id', $school->getKey())->with(['user', 'mentor'])->withCount('tasks')->latest('start_date')->limit(100)->get()->map(fn (EmployeeOnboarding $onboarding): array => [
+                    'id' => $onboarding->id,
+                    'name' => $onboarding->user?->name ?? 'Employee',
+                    'detail' => 'Starts '.($onboarding->start_date?->format('d M Y') ?: '—').($onboarding->mentor ? ' · Mentor '.$onboarding->mentor->name : ''),
+                    'owner' => $onboarding->tasks_count.' tasks · '.$onboarding->completedRequiredTasks().'/'.$onboarding->requiredTasksTotal().' required done',
+                    'updated' => optional($onboarding->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst(str_replace('_', ' ', $onboarding->status)),
+                ])->all(),
+                $module === 'hr' && $screen === 'recruitment' => JobOpening::query()->where('school_id', $school->getKey())->with('department')->withCount('applications')->latest()->limit(100)->get()->map(fn (JobOpening $opening): array => [
+                    'id' => $opening->id,
+                    'name' => $opening->title,
+                    'detail' => ucfirst(str_replace('_', ' ', $opening->employment_type)).($opening->department ? ' · '.$opening->department->name : ''),
+                    'owner' => $opening->applications_count.' applications',
+                    'updated' => optional($opening->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($opening->status),
+                ])->all(),
+                $module === 'hr' && $screen === 'offboarding' => EmployeeOffboarding::query()->where('school_id', $school->getKey())->with('user')->latest('last_working_day')->limit(100)->get()->map(fn (EmployeeOffboarding $offboarding): array => [
+                    'id' => $offboarding->id,
+                    'name' => $offboarding->user?->name ?? 'Employee',
+                    'detail' => $offboarding->reason.' · Last day '.($offboarding->last_working_day?->format('d M Y') ?: '—'),
+                    'owner' => $offboarding->user?->department?->name ?: ($offboarding->user?->department_id ? 'Department' : '—'),
+                    'updated' => optional($offboarding->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($offboarding->status),
+                ])->all(),
+                $module === 'hr' && $screen === 'employee-profile' => User::query()->where('school_id', $school->getKey())->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin', 'school_owner'])->with(['department', 'designation'])->orderBy('name')->limit(100)->get()->map(fn (User $user): array => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'detail' => $user->email,
+                    'owner' => ucfirst(str_replace('_', ' ', $user->role)).($user->department ? ' · '.$user->department->name : '').($user->designation ? ' · '.$user->designation->name : ''),
+                    'updated' => optional($user->updated_at)->format('d M Y') ?: '—',
+                    'status' => $user->is_active ? 'Active' : 'Disabled',
                 ])->all(),
                 $module === 'hr' && $screen === 'leave' => LeaveApplication::query()->where('school_id', $school->getKey())->whereNotNull('employee_id')->with(['employee:id,name,email,department_id', 'employee.department:id,name'])->latest('starts_on')->limit(100)->get()->map(fn (LeaveApplication $leave): array => [
                     'id' => $leave->id,
@@ -1352,6 +1438,12 @@ class OperationsController extends Controller
             'hr|employee-list',
             'hr|create-employee',
             'hr|departments',
+            'hr|employee-profile',
+            'hr|designations',
+            'hr|onboarding',
+            'hr|recruitment',
+            'hr|leave',
+            'hr|offboarding',
             'settings|profile',
             'settings|branding',
             'settings|branches',
