@@ -19,13 +19,12 @@
     @include('school-admin.partials.icons')
 
     <div class="ex-shell">
-        {{-- ================= Sidebar ================= --}}
-        <x-edunexa.sidebar
+        {{-- ================= Sidebar (single app-sidebar for every portal) ================= --}}
+        <x-app-sidebar
             :workspace="$workspace"
             :workspace-key="$workspaceKey"
             :workspaces="$workspaces"
             :nav="$nav"
-            :active-route="$activeRoute ?? null"
             :collapsed="$collapsed ?? false"
             :school="$school ?? null"
             :branch-name="$branchName ?? null"

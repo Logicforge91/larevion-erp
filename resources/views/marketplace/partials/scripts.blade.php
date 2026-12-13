@@ -3,13 +3,6 @@
         const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
         document.querySelectorAll('[data-marketplace-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.marketplaceToast)));
 
-        const body = document.body;
-        const sidebar = document.querySelector('#marketplaceSidebar');
-        const overlay = document.querySelector('#marketplaceOverlay');
-        const open = document.querySelector('#marketplaceOpen');
-        const close = document.querySelector('#marketplaceClose');
-        const setOpen = (value) => { sidebar?.classList.toggle('is-open', value); overlay?.classList.toggle('is-visible', value); open?.setAttribute('aria-expanded', String(value)); };
-        open?.addEventListener('click', () => setOpen(true)); close?.addEventListener('click', () => setOpen(false)); overlay?.addEventListener('click', () => setOpen(false));
         const closeHeaderMenus = () => document.querySelectorAll('.header-menu.is-open').forEach((menu) => { menu.classList.remove('is-open'); menu.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); });
         document.querySelectorAll('[data-header-menu-toggle]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); const menu = button.closest('.header-menu'); const open = menu.classList.toggle('is-open'); document.querySelectorAll('.header-menu.is-open').forEach((other) => { if (other !== menu) { other.classList.remove('is-open'); other.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); } }); button.setAttribute('aria-expanded', String(open)); }));
         document.querySelectorAll('[data-language]').forEach((button) => button.addEventListener('click', () => { const url = new URL(window.location.href); url.searchParams.set('lang', button.dataset.language); window.location.assign(url.toString()); }));
@@ -43,6 +36,6 @@
 
         const orderSearch = document.querySelector('[data-marketplace-order-search]');
         orderSearch?.addEventListener('input', () => { const query = orderSearch.value.toLowerCase().trim(); document.querySelectorAll('[data-marketplace-order]').forEach((row) => row.hidden = Boolean(query) && !row.dataset.search.includes(query)); });
-        document.addEventListener('keydown', (event) => { if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) { event.preventDefault(); document.querySelector('[data-marketplace-search], [data-marketplace-filter-search]')?.focus(); } if (event.key === 'Escape') { setOpen(false); closeHeaderMenus(); } });
+        document.addEventListener('keydown', (event) => { if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) { event.preventDefault(); document.querySelector('[data-marketplace-search], [data-marketplace-filter-search]')?.focus(); } if (event.key === 'Escape') { closeHeaderMenus(); } });
     })();
 </script>

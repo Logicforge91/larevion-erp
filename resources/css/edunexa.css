@@ -358,6 +358,119 @@
     backdrop-filter: blur(2px);
 }
 
+/*
+ * Shared app-sidebar outside .ex-shell (super-admin / vendor / marketplace
+ * shells): the sidebar variables must exist there too, and the portal main
+ * panels (which reserve space via app.css) follow the ex sidebar width.
+ */
+:root {
+    --ex-sidebar-w: 256px;
+    --ex-sidebar-w-collapsed: 72px;
+}
+
+.app-shell:has(> .ex-sidebar) .main-panel,
+.marketplace-shell:has(> .ex-sidebar) .marketplace-main-panel { margin-left: var(--ex-sidebar-w); }
+
+body.ex-sidebar-collapsed .app-shell:has(> .ex-sidebar) .main-panel,
+body.ex-sidebar-collapsed .marketplace-shell:has(> .ex-sidebar) .marketplace-main-panel { margin-left: var(--ex-sidebar-w-collapsed); }
+
+@media (max-width: 1024px) {
+    .app-shell:has(> .ex-sidebar) .main-panel,
+    .marketplace-shell:has(> .ex-sidebar) .marketplace-main-panel { margin-left: 0; }
+}
+
+.ex-nav-link__badge {
+    margin-left: auto;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(45, 212, 191, 0.22);
+    color: #7ef0dd;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1.5;
+}
+
+.ex-sidebar-close {
+    position: absolute;
+    top: 22px;
+    right: 54px;
+    display: none;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.04);
+    color: #8fa6bf;
+    cursor: pointer;
+}
+
+@media (max-width: 1024px) {
+    .ex-sidebar-close { display: grid; }
+}
+
+.ex-help-card {
+    display: grid;
+    gap: 8px;
+    margin-top: 14px;
+    padding: 13px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.045);
+}
+
+.ex-help-card__icon {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: 9px;
+    background: rgba(14, 130, 123, 0.25);
+    color: #54d6c9;
+}
+
+.ex-help-card__copy strong { display: block; color: #fff; font-size: 12.5px; }
+
+.ex-help-card__copy small { display: block; margin-top: 2px; color: #8fa6bf; font-size: 11px; }
+
+.ex-help-card__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #54d6c9;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.ex-help-card__link:hover { color: #fff; }
+
+.ex-side-user__link {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    color: inherit;
+}
+
+.ex-side-user__logout {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.04);
+    color: #8fa6bf;
+    cursor: pointer;
+}
+
+.ex-side-user__logout:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+
+body.ex-sidebar-collapsed .ex-nav-link__badge,
+body.ex-sidebar-collapsed .ex-help-card { display: none; }
+
 /* Collapsed (desktop) */
 body.ex-sidebar-collapsed .ex-sidebar { width: var(--ex-sidebar-w-collapsed); padding-right: 10px; padding-left: 10px; }
 

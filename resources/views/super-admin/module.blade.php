@@ -3,14 +3,24 @@
     <head>
         <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#4F46E5">
         <title>{{ $page['title'] }} — {{ config('app.name', 'Larevion') }}</title>
-        @include('partials.workspace-head', ['extraEntries' => ['resources/js/super-admin.js']])
+        @include('partials.workspace-head', ['extraEntries' => ['resources/js/super-admin.js', 'resources/js/edunexa.js']])
     </head>
     <body class="management-page super-admin-portal super-admin-module-page">
         <a class="skip-link" href="#main-content">Skip to main content</a>
         @include('school-admin.partials.icons')
         <div class="app-shell">
-            @include('super-admin.partials.sidebar', ['activeSidebarKey' => $module])
-            <div class="overlay" id="superAdminOverlay"></div>
+        @php
+            $sidebarGroups = app(\App\Support\PortalNavigation::class)->groups('platform_menu', request());
+            $supportItem = collect($sidebarGroups)->pluck('items')->collapse()->firstWhere('key', 'support-tickets');
+        @endphp
+        <x-app-sidebar
+            brand-name="Larevion" brand-accent="" brand-descriptor="ERP CONTROL CENTER" brand-icon="school"
+            aria-label="Super Admin navigation"
+            :groups="$sidebarGroups" active-key="{{ $module }}"
+            context-label="Workspace" context-title="Platform workspace" context-subtitle="Super Admin portal"
+            user-role-label="Platform administrator" :show-logout="true"
+            :support="$supportItem ? ['title' => 'Need a hand?', 'copy' => 'Open support workspace', 'href' => $supportItem['href'], 'label' => 'Support tickets'] : null"
+        />
             <div class="main-panel">
             @include('super-admin.partials.header')
             <main class="management-content" id="main-content" tabindex="-1">
