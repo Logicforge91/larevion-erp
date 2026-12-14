@@ -13,7 +13,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             WorkspaceMenuSeeder::class,
-            // DemoCredentialsSeeder::class,
+            DemoCredentialsSeeder::class,
         ]);
     }
 }

@@ -872,7 +872,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 <section class="module-card operations-list-card" id="payroll-deductions-form">
     <div class="module-card__heading"><div><h2>Deductions</h2><p>Deduction lines recorded on generated payslips.</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Period</th><th>Component</th><th>Amount</th><th>Payslip status</th></tr></thead><tbody>
-        @php($deductionRows = $payrollPayslips->flatMap(fn ($payslip) => collect($payslip->lines ?? [])->where('type', 'deduction')->map(fn ($line) => ['employee' => $payslip->employee_name, 'period' => $payslip->payrollRun?->period_label, 'name' => $line['name'], 'amount' => $line['amount'], 'status' => $payslip->status])))
+        @php $deductionRows = $payrollPayslips->flatMap(fn ($payslip) => collect($payslip->lines ?? [])->where('type', 'deduction')->map(fn ($line) => ['employee' => $payslip->employee_name, 'period' => $payslip->payrollRun?->period_label, 'name' => $line['name'], 'amount' => $line['amount'], 'status' => $payslip->status])); @endphp
         @forelse($deductionRows as $row)
             <tr><td>{{ $row['employee'] }}</td><td>{{ $row['period'] ?: '—' }}</td><td>{{ $row['name'] }}</td><td>{{ number_format((float) $row['amount'], 2) }}</td><td>{{ ucfirst($row['status']) }}</td></tr>
         @empty
@@ -1422,7 +1422,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="module-card__heading"><div><h2>Bed availability</h2><p>Live occupancy per room for {{ $school->name }}. Capacity {{ $hostelRooms->sum('capacity') }} beds · {{ $activeAllocations->count() }} occupied · {{ max(0, $hostelRooms->sum('capacity') - $activeAllocations->count()) }} available.</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Room</th><th>Capacity</th><th>Occupied</th><th>Available</th><th>Occupancy</th><th>Status</th></tr></thead><tbody>
         @forelse($hostelRooms as $room)
-            @php($occupied = $room->active_allocations_count ?? $activeAllocations->where('hostel_room_id', $room->id)->count())
+            @php $occupied = $room->active_allocations_count ?? $activeAllocations->where('hostel_room_id', $room->id)->count(); @endphp
             <tr>
                 <td><strong>{{ $room->hostel?->name }} · {{ $room->room_number }}</strong></td>
                 <td>{{ $room->capacity }}</td><td>{{ $occupied }}</td><td>{{ max(0, $room->capacity - $occupied) }}</td>
@@ -4104,7 +4104,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 <section class="module-card operations-list-card" id="payroll-deductions-form">
     <div class="module-card__heading"><div><h2>Deductions</h2><p>Deduction lines recorded on generated payslips.</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Period</th><th>Component</th><th>Amount</th><th>Payslip status</th></tr></thead><tbody>
-        @php($deductionRows = $payrollPayslips->flatMap(fn ($payslip) => collect($payslip->lines ?? [])->where('type', 'deduction')->map(fn ($line) => ['employee' => $payslip->employee_name, 'period' => $payslip->payrollRun?->period_label, 'name' => $line['name'], 'amount' => $line['amount'], 'status' => $payslip->status])))
+        @php $deductionRows = $payrollPayslips->flatMap(fn ($payslip) => collect($payslip->lines ?? [])->where('type', 'deduction')->map(fn ($line) => ['employee' => $payslip->employee_name, 'period' => $payslip->payrollRun?->period_label, 'name' => $line['name'], 'amount' => $line['amount'], 'status' => $payslip->status])); @endphp
         @forelse($deductionRows as $row)
             <tr><td>{{ $row['employee'] }}</td><td>{{ $row['period'] ?: '—' }}</td><td>{{ $row['name'] }}</td><td>{{ number_format((float) $row['amount'], 2) }}</td><td>{{ ucfirst($row['status']) }}</td></tr>
         @empty
@@ -4654,7 +4654,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="module-card__heading"><div><h2>Bed availability</h2><p>Live occupancy per room for {{ $school->name }}. Capacity {{ $hostelRooms->sum('capacity') }} beds · {{ $activeAllocations->count() }} occupied · {{ max(0, $hostelRooms->sum('capacity') - $activeAllocations->count()) }} available.</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Room</th><th>Capacity</th><th>Occupied</th><th>Available</th><th>Occupancy</th><th>Status</th></tr></thead><tbody>
         @forelse($hostelRooms as $room)
-            @php($occupied = $room->active_allocations_count ?? $activeAllocations->where('hostel_room_id', $room->id)->count())
+            @php $occupied = $room->active_allocations_count ?? $activeAllocations->where('hostel_room_id', $room->id)->count(); @endphp
             <tr>
                 <td><strong>{{ $room->hostel?->name }} · {{ $room->room_number }}</strong></td>
                 <td>{{ $room->capacity }}</td><td>{{ $occupied }}</td><td>{{ max(0, $room->capacity - $occupied) }}</td>

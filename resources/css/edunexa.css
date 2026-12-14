@@ -540,6 +540,49 @@ body.ex-sidebar-collapsed .ex-main { margin-left: var(--ex-sidebar-w-collapsed);
 
 .ex-topbar__spacer { flex: 1; }
 
+/* Tenant/school switchers in the shell top bar */
+.ex-shell-switchers { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+.ex-tenant-switcher select,
+.ex-school-switcher select {
+    height: 36px;
+    max-width: 190px;
+    padding: 0 26px 0 10px;
+    border: 1px solid var(--ui-line);
+    border-radius: 10px;
+    background: var(--ui-surface);
+    color: var(--ui-ink);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+@media (max-width: 1280px) {
+    .ex-shell-switchers { display: none; }
+}
+
+/* Tasks / notifications groups inside the top bar feed panel */
+.ex-menu-panel__group {
+    padding: 8px 10px 2px;
+    color: var(--ui-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* Contextual action area above page content */
+.ex-contextual-actions { margin-bottom: 16px; }
+
+/*
+ * Migrated portal pages (vendor / marketplace / super-admin) keep their
+ * .main-panel wrappers inside the unified shell; the ex-main column already
+ * reserves the sidebar offset, so neutralize the legacy offsets here.
+ */
+.ex-content .main-panel,
+.ex-content .marketplace-main-panel { margin-left: 0 !important; }
+
 .ex-search {
     display: flex;
     width: min(340px, 36vw);

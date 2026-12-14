@@ -4,6 +4,12 @@
     'initials' => null,
     'quickActions' => [],
     'attention' => [],
+    'notifications' => [],
+    'tasks' => [],
+    'tenantOptions' => [],
+    'selectedTenantId' => null,
+    'schoolOptions' => [],
+    'selectedSchoolId' => null,
     'showSearch' => true,
     'showThemeToggle' => true,
     'breadcrumbs' => [],
@@ -14,6 +20,13 @@ $workspace = $workspace ?? [];
 $user = $user ?? [];
 $quickActions = $quickActions ?? [];
 $attention = $attention ?? [];
+$notifications = $notifications ?? [];
+$tasks = $tasks ?? [];
+// BC: legacy callers pass only `attention` — treat it as notifications.
+if ($notifications === [] && $tasks === [] && $attention !== []) {
+    $notifications = collect($attention)->map(fn ($item) => [...$item, 'kind' => $item['kind'] ?? 'notification'])->all();
+}
+$feedCount = count($tasks) + count($notifications);
 $breadcrumbs = $breadcrumbs ?? [];
 ?>
 
@@ -40,6 +53,13 @@ $breadcrumbs = $breadcrumbs ?? [];
             <strong aria-current="page">{{ $workspace['label'] ?? 'Dashboard' }}</strong>
         @endif
     </nav>
+
+    <x-tenant-switcher
+        :tenant-options="$tenantOptions"
+        :selected-tenant-id="$selectedTenantId"
+        :school-options="$schoolOptions"
+        :selected-school-id="$selectedSchoolId"
+    />
 
     <span class="ex-topbar__spacer"></span>
 
@@ -69,20 +89,33 @@ $breadcrumbs = $breadcrumbs ?? [];
     @endif
 
     <div class="ex-menu" data-ex-menu>
-        <button class="ex-icon-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Notifications">
+        <button class="ex-icon-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Tasks and notifications">
             <svg class="icon" aria-hidden="true"><use href="#icon-bell"/></svg>
-            @if(count($attention) > 0)<span class="ex-icon-btn__badge">{{ count($attention) }}</span>@endif
+            @if($feedCount > 0)<span class="ex-icon-btn__badge">{{ $feedCount }}</span>@endif
         </button>
         <div class="ex-menu-panel" data-ex-menu-panel role="menu" hidden>
-            <div class="ex-menu-panel__head">Needs attention <span>{{ count($attention) }} open</span></div>
-            @forelse($attention as $item)
-                <a class="ex-menu-item" href="{{ $item['href'] }}" role="menuitem">
-                    <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] }}"/></svg></span>
-                    <span class="ex-menu-item__copy"><strong>{{ $item['title'] }}</strong><small>{{ $item['copy'] }}</small></span>
-                </a>
-            @empty
+            <div class="ex-menu-panel__head">Tasks &amp; notifications <span>{{ $feedCount }} open</span></div>
+            @if (count($tasks) > 0)
+                <div class="ex-menu-panel__group">Tasks</div>
+                @foreach($tasks as $item)
+                    <a class="ex-menu-item" href="{{ $item['href'] ?? '#' }}" role="menuitem">
+                        <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'check' }}"/></svg></span>
+                        <span class="ex-menu-item__copy"><strong>{{ $item['title'] }}</strong><small>{{ $item['copy'] ?? '' }}</small></span>
+                    </a>
+                @endforeach
+            @endif
+            @if (count($notifications) > 0)
+                <div class="ex-menu-panel__group">Notifications</div>
+                @foreach($notifications as $item)
+                    <a class="ex-menu-item" href="{{ $item['href'] ?? '#' }}" role="menuitem">
+                        <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'bell' }}"/></svg></span>
+                        <span class="ex-menu-item__copy"><strong>{{ $item['title'] }}</strong><small>{{ $item['copy'] ?? '' }}</small></span>
+                    </a>
+                @endforeach
+            @endif
+            @if ($feedCount === 0)
                 <div class="ex-menu-empty">Nothing needs attention right now.<br>New alerts will appear here.</div>
-            @endforelse
+            @endif
         </div>
     </div>
 
