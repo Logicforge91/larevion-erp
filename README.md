@@ -1,4 +1,4 @@
-# larevion-erp
+# Edunexa-erp
 
 ## Local setup
 

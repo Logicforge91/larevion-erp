@@ -8,7 +8,7 @@ use App\Models\School;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
-use App\Services\PortalNavigation;
+use App\Support\PortalNavigation;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
