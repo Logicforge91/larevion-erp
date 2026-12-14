@@ -3,10 +3,8 @@
 namespace App\Services;
 
 use App\Models\MenuItem;
-use App\Models\Permission;
 use App\Models\Role;
 use App\Models\RoleMenuItem;
-use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,63 +12,41 @@ use Illuminate\Support\Facades\Route;
 
 class MenuService
 {
+    /** @var array<string, list<string>> */
+    private array $routePermissionCache = [];
+
     public function getWorkspaceNavigation(string $role, Request $request): array
     {
         $user = $request->user();
         abort_unless($user && $user->role === $role, 403);
-
-        $roles = [$role];
-        if ($tenantId = app(TenantContext::class)->id()) {
-            $assigned = DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
-                ->where('user_roles.tenant_id', $tenantId)
-                ->where('user_roles.user_id', $user->id)
-                ->pluck('roles.slug');
-            $memberships = $user->tenantMemberships()->withoutGlobalScope(\App\Models\Scopes\TenantScope::class)
-                ->where('tenant_id', $tenantId)
-                ->where('status', 'active')
-                ->pluck('role');
-            $roles = [...$roles, ...$assigned, ...$memberships];
-        }
 
         $menuItems = $this->getMenuItemsForRole($role);
         $groups = ['nav' => [], 'quickActions' => []];
 
         foreach ($menuItems as $item) {
             $route = Route::getRoutes()->getByName($item['route']);
-            if (!$route) {
+            if (! $route || ! isset($groups[$item['placement']])) {
                 continue;
             }
 
+            // Visibility is DB-driven only: the role->menu assignment
+            // (role_menu_items), the menu item's own permission
+            // (workspace_menu_items.permission_id) and the endpoint's
+            // route_permission_requirements rows. Static route middleware
+            // values (role slug lists, module.permission conventions) are
+            // deliberately not consulted here; they remain server-side
+            // route protection only.
             $permissions = [];
-            if ($item['permission_id']) {
-                $permissions[] = Permission::find($item['permission_id'])->name;
+            if (! empty($item['permission'])) {
+                $permissions[] = $item['permission'];
             }
 
-            foreach ($route->middleware() as $middleware) {
-                if (!is_string($middleware)) {
+            if ($this->routeUsesPermissionMiddleware($route)) {
+                $policy = $this->getRoutePermissions($route);
+                if ($policy === []) {
                     continue;
                 }
-                [$name, $arguments] = array_pad(explode(':', $middleware, 2), 2, '');
-                $values = explode(',', $arguments);
-
-                if ($name === 'role' && !array_intersect($roles, $values)) {
-                    continue 2;
-                }
-
-                if ($name === 'permission') {
-                    $policy = $this->getRoutePermissions($route);
-                    if ($policy === []) {
-                        continue 2;
-                    }
-                    array_push($permissions, ...$policy);
-                }
-
-                if ($name === 'module.permission') {
-                    $itemParams = is_string($item['params'] ?? null) ? (json_decode($item['params'], true) ?: []) : ($item['params'] ?? []);
-                    foreach ($arguments === '' ? [($itemParams['module'] ?? '')] : $values as $module) {
-                        $permissions[] = str_contains($module, '.') ? $module : \App\Http\Middleware\EnsureModulePermission::permissionForModule($module);
-                    }
-                }
+                array_push($permissions, ...$policy);
             }
 
             $item['requiredPermissions'] = $permissions;
@@ -99,7 +75,7 @@ class MenuService
         $ungrouped = [];
 
         foreach ($items as $item) {
-            if (!empty($item['section'])) {
+            if (! empty($item['section'])) {
                 $sectioned[$item['section']][] = $item;
             } else {
                 $ungrouped[] = $item;
@@ -152,7 +128,7 @@ class MenuService
     private function getMenuItemsForRole(string $role): array
     {
         $roleModel = Role::whereNull('tenant_id')->where('slug', $role)->first();
-        if (!$roleModel) {
+        if (! $roleModel) {
             return [];
         }
 
@@ -167,7 +143,7 @@ class MenuService
                 'role_menu_items.placement',
                 'role_menu_items.position',
                 'role_menu_items.is_primary',
-                'permissions.name as permission'
+                'permissions.name as permission',
             ]);
 
         return $items->map(function ($item) {
@@ -189,10 +165,22 @@ class MenuService
         })->toArray();
     }
 
+    private function routeUsesPermissionMiddleware($route): bool
+    {
+        foreach ($route->middleware() as $middleware) {
+            if (is_string($middleware) && str_starts_with($middleware, 'permission')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function getRoutePermissions($route): array
     {
-        $endpoint = $route->methods()[0] . ' ' . $route->uri();
-        return DB::table('route_permission_requirements')
+        $endpoint = $route->methods()[0].' '.$route->uri();
+
+        return $this->routePermissionCache[$endpoint] ??= DB::table('route_permission_requirements')
             ->join('permissions', 'permissions.id', '=', 'route_permission_requirements.permission_id')
             ->where('endpoint', $endpoint)
             ->pluck('permissions.name')
@@ -204,6 +192,10 @@ class MenuService
         $links = [];
 
         foreach ($items as $item) {
+            if (! Route::has($item['route'])) {
+                continue;
+            }
+
             $requiredPermissions = $item['requiredPermissions'] ?? [];
             if (array_diff($requiredPermissions, $allowed)) {
                 continue;
@@ -229,7 +221,12 @@ class MenuService
 
     public function getPortalNavigation(string $portal, Request $request): array
     {
-        $role = $request->user()->role;
+        $user = $request->user();
+        if (! $user) {
+            return [];
+        }
+
+        $role = $user->role;
         $rows = DB::table('role_menu_items as assignments')
             ->join('roles', 'roles.id', '=', 'assignments.role_id')
             ->join('workspace_menu_items as items', 'items.id', '=', 'assignments.menu_item_id')
@@ -244,13 +241,28 @@ class MenuService
             ->get(['items.*', 'permissions.name as permission']);
 
         $items = [];
+        $required = [];
         foreach ($rows as $row) {
             $rowParams = is_string($row->params ?? null) ? (json_decode($row->params, true) ?: []) : ($row->params ?? []);
+
+            // Same DB-only rule as the workspace sidebar: the item's own
+            // permission plus the endpoint's route_permission_requirements.
+            $itemPermissions = [];
+            if (! empty($row->permission)) {
+                $itemPermissions[] = $row->permission;
+            }
+            $route = Route::getRoutes()->getByName($row->route);
+            if ($route && $this->routeUsesPermissionMiddleware($route)) {
+                array_push($itemPermissions, ...$this->getRoutePermissions($route));
+            }
+            array_push($required, ...$itemPermissions);
+
             $items[] = [
                 'label' => $row->label,
                 'route' => $row->route,
                 'params' => $rowParams,
                 'permission' => $row->permission,
+                'requiredPermissions' => $itemPermissions,
                 'icon' => $row->icon,
                 'key' => $row->item_key,
                 'section' => $row->section,
@@ -259,14 +271,20 @@ class MenuService
             ];
         }
 
-        // Build links with href for portal navigation
-        $links = $this->buildLinks($items, $request, []);
+        // Build links, keeping only items whose required permissions the
+        // user's roles actually grant (super_admin bypasses in the service).
+        $allowed = app(PermissionService::class)->allowedNavigationPermissions(
+            $user,
+            array_values(array_unique($required)),
+        );
+        $links = $this->buildLinks($items, $request, $allowed);
 
         $sections = [];
         foreach (collect($links)->groupBy('section') as $section => $members) {
             if ($portal === 'vendor') {
                 $members = $members->groupBy('key')->map(function ($children): array {
                     $first = $children->first();
+
                     return [...$first, 'label' => $first['parent'], 'children' => $children->values()->all()];
                 });
             }
@@ -309,7 +327,7 @@ class MenuService
     public function getMenuTree(string $role, string $placement = 'nav'): array
     {
         $roleModel = Role::whereNull('tenant_id')->where('slug', $role)->first();
-        if (!$roleModel) {
+        if (! $roleModel) {
             return [];
         }
 

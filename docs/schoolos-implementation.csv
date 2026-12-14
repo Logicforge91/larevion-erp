@@ -63,7 +63,7 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "PLATFORM · Portal","platform / Subscriptions",6:293,,"Pending review",Unverified
 "PLATFORM · Portal","platform / Billing",6:372,,"Pending review",Unverified
 "PLATFORM · Portal","platform / Entitlements",6:451,,"Pending review",Unverified
-"PLATFORM · Portal","platform / Support tickets",6:530,,"Pending review",Unverified
+"PLATFORM · Portal","platform / Support tickets","6:530","api/v1/help-desk/tickets + api/v1/platform/support-tickets","Implemented","HelpDeskTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HelpDeskTest)"
 "PLATFORM · Portal","platform / Job health",6:609,,"Pending review",Unverified
 "PLATFORM · Portal","platform / Audit log",6:686,,"Pending review",Unverified
 "PLATFORM · Portal","platform / Platform settings",6:763,,"Pending review",Unverified
@@ -356,10 +356,10 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Platform invoice · History",30:2289,,"Pending review",Unverified
 "14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Tenant entitlement · Details",30:2340,,"Pending review",Unverified
 "14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Tenant entitlement · Edit",30:2386,,"Pending review",Unverified
-"14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Support ticket · Details",30:2437,,"Pending review",Unverified
-"14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Support ticket · Create",30:2483,,"Pending review",Unverified
-"14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Support ticket · Edit",30:2534,,"Pending review",Unverified
-"14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Support ticket · History",30:2585,,"Pending review",Unverified
+"14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Support ticket · Details","30:2437","api/v1/help-desk/tickets/{id}","Implemented","HelpDeskTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HelpDeskTest)"
+"14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Support ticket · Create","30:2483","api/v1/help-desk/tickets + school-admin.help-desk.tickets.store","Implemented","HelpDeskTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HelpDeskTest)"
+"14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Support ticket · Edit","30:2534","api/v1/help-desk/tickets/{id} + school-admin.help-desk.tickets.status","Implemented","HelpDeskTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HelpDeskTest)"
+"14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Support ticket · History","30:2585","api/v1/help-desk/tickets/{id}/replies + school-admin.operations.screen (help-desk/replies)","Implemented","HelpDeskTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HelpDeskTest)"
 "14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Background job · Details",30:2636,,"Pending review",Unverified
 "14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Background job · Review & decision",30:2682,,"Pending review",Unverified
 "14 · PLATFORM · Record lifecycle · 1","platform / Lifecycle / Background job · History",30:2732,,"Pending review",Unverified
@@ -816,7 +816,7 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "16 · Additional enterprise and school pages · 1","platform / Completion / Credit note & adjustments",35:5085,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 1","platform / Completion / Platform staff & permissions",35:5137,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 1","platform / Completion / Single sign-on configuration",35:5192,,"Pending review",Unverified
-"16 · Additional enterprise and school pages · 1","platform / Completion / Support ticket conversation",35:5244,,"Pending review",Unverified
+"16 · Additional enterprise and school pages · 1","platform / Completion / Support ticket conversation","35:5244","api/v1/help-desk/tickets/{id}/replies + api/v1/help-desk/tickets/{id}/attachments","Implemented","HelpDeskTest passing (php -d extension=pdo_sqlite vendor/bin/phpunit --filter HelpDeskTest)"
 "16 · Additional enterprise and school pages · 1","platform / Completion / Integration credentials rotation",35:5285,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 1","platform / Completion / Maintenance window scheduling",35:5337,,"Pending review",Unverified
 "16 · Additional enterprise and school pages · 1","school_admin / Completion / School website CMS",35:5389,,"Pending review",Unverified

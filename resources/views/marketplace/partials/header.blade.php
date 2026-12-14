@@ -1,5 +1,5 @@
 <header class="topbar marketplace-topbar">
-    <button class="mobile-menu" id="marketplaceOpen" type="button" aria-controls="marketplaceSidebar" aria-expanded="false" aria-label="Open marketplace navigation"><svg class="icon"><use href="#icon-menu"/></svg></button>
+    <button class="mobile-menu" id="marketplaceOpen" type="button" data-ex-mobile-toggle aria-controls="appSidebar" aria-expanded="false" aria-label="Open marketplace navigation"><svg class="icon"><use href="#icon-menu"/></svg></button>
     <div class="marketplace-context">
         <div class="header-school-logo marketplace-school-logo">{{ strtoupper(substr($school->name ?: 'S', 0, 1)) }}</div>
         <div class="marketplace-switcher"><small>{{ $screen === 'home' ? 'School Store' : 'School marketplace' }}</small><strong>{{ $school->name ?: 'School workspace' }}</strong></div>
