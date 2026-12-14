@@ -27,8 +27,8 @@
                 <h2>School overview</h2>
                 <p>Choose your workspace to view your school activity.</p>
                 <div class="schoolos-workspaces">
-                    <a href="{{ route('student.login') }}">Student portal</a>
-                    <a href="{{ route('parent.login') }}">Parent portal</a>
+                    <a href="{{ route('login', ['module' => 'student'], false) }}">Student portal</a>
+                    <a href="{{ route('login', ['module' => 'parent'], false) }}">Parent portal</a>
                 </div>
             </aside>
         </section>
@@ -42,7 +42,7 @@
                             <small class="schoolos-card-number">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</small>
                             <h3 class="h5">
                                 @if ($destination)
-                                    <a href="{{ route($destination) }}">{{ $heading }}</a>
+                                    <a href="{{ str_contains($destination, '?') ? url($destination) : route($destination) }}">{{ $heading }}</a>
                                 @else
                                     {{ $heading }}
                                 @endif

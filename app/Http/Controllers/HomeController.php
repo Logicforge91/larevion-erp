@@ -28,35 +28,35 @@ class HomeController extends Controller
             'parent' => 'blue',
             'vendor' => 'teal',
         ];
-        $portal = static function (string $key, string $loginRoute, ?string $registerRoute = null) use ($modules, $tones): array {
+        $portal = static function (string $key, ?string $registerModule = null) use ($modules, $tones): array {
             $module = $modules->get($key, []);
 
             return [
                 ...$module,
                 'tone' => $module['tone'] ?? ($tones[$key] ?? 'blue'),
                 'description' => $module['description'] ?? ($module['tagline'] ?? $key),
-                'login_url' => route($loginRoute, [], false),
-                'register_url' => $registerRoute ? route($registerRoute, [], false) : null,
+                'login_url' => route('login', ['module' => $key], false),
+                'register_url' => $registerModule ? route('register', ['module' => $registerModule], false) : null,
             ];
         };
 
         return view('home', [
             'learnerPortals' => [
-                $portal('student', 'student.login'),
-                $portal('parent', 'parent.login'),
+                $portal('student'),
+                $portal('parent'),
             ],
             'managementPortals' => [
-                $portal('platform', 'super-admin.login'),
-                $portal('school_owner', 'school-owner.login'),
-                $portal('school_admin', 'school-admin.login'),
-                $portal('principal', 'principal.login'),
-                $portal('teacher', 'teacher.login'),
-                $portal('hr', 'hr.login'),
-                $portal('accountant', 'accountant.login'),
-                $portal('librarian', 'librarian.login'),
-                $portal('transport_manager', 'transport-manager.login'),
+                $portal('platform'),
+                $portal('school_owner'),
+                $portal('school_admin'),
+                $portal('principal'),
+                $portal('teacher'),
+                $portal('hr'),
+                $portal('accountant'),
+                $portal('librarian'),
+                $portal('transport_manager'),
             ],
-            'vendorPortal' => $portal('vendor', 'vendor.login', 'vendor.register'),
+            'vendorPortal' => $portal('vendor', 'vendor'),
             'currentYear' => now()->year,
         ]);
     }

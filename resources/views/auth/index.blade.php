@@ -12,24 +12,10 @@
     $requiresSchoolIdentification = $isLogin && in_array($selectedRole, $schoolScopedRoles, true);
     $requiresSchoolRegistration = ! $isLogin && in_array($selectedRole, $schoolScopedRoles, true);
     $intended = request()->query('intended');
-    $dedicatedLoginRoute = $selectedModule['login_route'] ?? null;
-    $loginAction = $isLogin && $module && $dedicatedLoginRoute
-        ? route($dedicatedLoginRoute.'.store', $intended ? ['intended' => $intended] : [], false)
-        : route('login.store', $intended ? ['intended' => $intended] : [], false);
-    $dedicatedRegisterRoute = $selectedModule['register_route'] ?? null;
-    $registerAction = $isVendorModule
-        ? route('vendor.register.store', [], false)
-        : ($module
-            ? route($dedicatedRegisterRoute.'.store', [], false)
-            : route('register.store', [], false));
-    $registerUrl = $selectedModuleKey === 'vendor'
-        ? route('vendor.register', [], false)
-        : (($selectedModuleKey && isset($registrationModules[$selectedModuleKey]))
-            ? route($selectedModule['register_route'], [], false)
-            : route('register', [], false));
-    $loginUrl = $selectedModuleKey && isset($modules[$selectedModuleKey])
-        ? route($modules[$selectedModuleKey]['login_route'], [], false)
-        : route('login', [], false);
+    $loginAction = route('login.store', $intended ? ['intended' => $intended] : [], false);
+    $registerAction = route('register.store', [], false);
+    $registerUrl = route('register', $selectedModuleKey && isset($modules[$selectedModuleKey]) ? ['module' => $selectedModuleKey] : [], false);
+    $loginUrl = route('login', $selectedModuleKey && isset($modules[$selectedModuleKey]) ? ['module' => $selectedModuleKey] : [], false);
     $eyeIcon = '<svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>';
 @endphp
 
@@ -51,7 +37,7 @@
     @if ($mode === 'register' && ! $module)
         <div class="en-workspace-grid" data-en-workspace-grid aria-label="Choose an account workspace">
             @foreach ($registrationModules as $key => $moduleOption)
-                <button type="button" data-en-workspace="{{ $key }}" onclick="window.location='{{ route($moduleOption['register_route'], [], false) }}'">
+                <button type="button" data-en-workspace="{{ $key }}" onclick="window.location='{{ route('register', ['module' => $key], false) }}'">
                     <svg class="icon" aria-hidden="true"><use href="#icon-{{ $moduleOption['icon'] }}"/></svg>
                     <span>{{ $moduleOption['label'] }}</span>
                 </button>
@@ -59,6 +45,12 @@
         </div>
         <p class="en-foot">School accounts are created by invitation from your school administrator.<br>
             <a class="en-link" href="{{ route('login', [], false) }}">Already have an account? Sign in</a></p>
+    @elseif ($invitationOnly ?? false)
+        <div class="en-alert en-alert--success" role="status">
+            <svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>
+            <span>Accounts for this workspace are created by invitation from your administrator. Ask them to send you an invitation, then use the sign-in page link in that invitation.</span>
+        </div>
+        <p class="en-foot"><a class="en-link" href="{{ route('login', [], false) }}">Already have an account? Sign in</a></p>
     @else
         @if ($isLogin && ! $module)
             <div class="en-workspace-grid" data-en-workspace-grid role="group" aria-label="Choose your workspace">
