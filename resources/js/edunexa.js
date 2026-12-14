@@ -212,6 +212,13 @@ document.querySelectorAll('[data-ex-auto-submit]').forEach((select) => {
     select.addEventListener('change', () => select.form?.requestSubmit());
 });
 
+/* Auth workspace chooser buttons (no inline handlers). */
+document.querySelectorAll('[data-en-workspace][data-href]').forEach((button) => {
+    button.addEventListener('click', () => {
+        window.location.href = button.dataset.href;
+    });
+});
+
 /* ============================================================================
  * Calm Command Center shell layer (presentation-only enhancements).
  * Everything below is progressive: without JS the shell, URLs, labels and

@@ -11,15 +11,15 @@ Section,"Design page","Figma node","Laravel route",Implementation,Verification
 "01 · Public website","01 / Website / Privacy policy",4:563,website.privacy,"Frame implemented; reviewed legal copy pending","Browser layout checked; viewport checked at 390/768/1440px"
 "01 · Public website","01 / Website / Terms of service",4:625,website.terms,"Frame implemented; reviewed legal copy pending","Browser layout checked; viewport checked at 390/768/1440px"
 "02 · Authentication & onboarding","02 / Authentication / Sign in",9:1397,login,"Sign-in layout implemented","HTTP 200 and heading checked for generic and 11 role entry points; authenticated flows pending"
-"02 · Authentication & onboarding","02 / Authentication / Register school",9:1417,,"Pending review",Unverified
+"02 · Authentication & onboarding","02 / Authentication / Register school",9:1417,"school.register + school.register.store",Implemented,"SchoolOnboardingTest passing (php artisan test --filter SchoolOnboardingTest)"
 "02 · Authentication & onboarding","02 / Authentication / Forgot password",9:1440,password.request,"Authentication layout implemented","Visual and submission review pending"
 "02 · Authentication & onboarding","02 / Authentication / Reset password",9:1457,password.reset,"Authentication layout implemented","Visual and submission review pending"
-"02 · Authentication & onboarding","02 / Authentication / Email verification",9:1477,,"Pending review",Unverified
+"02 · Authentication & onboarding","02 / Authentication / Email verification",9:1477,"verification.notice + verification.verify",Implemented,"SchoolOnboardingTest passing (php artisan test --filter SchoolOnboardingTest)"
 "02 · Authentication & onboarding","02 / Authentication / Two-factor authentication",9:1494,auth.challenge,"Authentication layout implemented","Visual and submission review pending"
-"02 · Authentication & onboarding","02 / Authentication / Accept invitation",9:1511,,"Pending review",Unverified
+"02 · Authentication & onboarding","02 / Authentication / Accept invitation",9:1511,"invitations.accept + invitations.accept.store",Implemented,"SchoolOnboardingTest passing (php artisan test --filter SchoolOnboardingTest)"
 "02 · Authentication & onboarding","02 / Authentication / Select workspace",9:1534,account.workspaces,Implemented,"AccountPagesTest passing (php artisan test --filter AccountPagesTest)"
-"02 · Authentication & onboarding","02 / Authentication / School setup",9:1557,,"Pending review",Unverified
-"02 · Authentication & onboarding","02 / Authentication / Subscription checkout",9:1580,,"Pending review",Unverified
+"02 · Authentication & onboarding","02 / Authentication / School setup",9:1557,"account.school-setup + account.school-setup.update",Implemented,"SchoolOnboardingTest passing (php artisan test --filter SchoolOnboardingTest)"
+"02 · Authentication & onboarding","02 / Authentication / Subscription checkout",9:1580,"account.subscription + account.subscription.store",Implemented,"SchoolOnboardingTest passing (php artisan test --filter SchoolOnboardingTest)"
 "03 · Shared account & states","03 / Shared / Notifications",9:1603,"account.notifications + account.notifications.read + account.notifications.read-all",Implemented,"AccountPagesTest passing (php artisan test --filter AccountPagesTest)"
 "03 · Shared account & states","03 / Shared / My profile",9:1622,"account.profile + account.profile.update",Implemented,"AccountPagesTest passing (php artisan test --filter AccountPagesTest)"
 "03 · Shared account & states","03 / Shared / Security settings",9:1641,"account.security + account.password.update + account.verification.resend",Implemented,"AccountPagesTest passing (php artisan test --filter AccountPagesTest)"

@@ -36,6 +36,7 @@ $activeTab = $active ?? ($tabs[0]['key'] ?? null);
                 $panelId = $tab['key'] . '-panel';
             @endphp
             <button
+                type="button"
                 role="tab"
                 id="{{ $tabId }}"
                 class="ex-tabs__tab {{ $isActive ? 'is-active' : '' }}"

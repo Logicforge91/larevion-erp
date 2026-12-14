@@ -37,7 +37,7 @@
     @if ($mode === 'register' && ! $module)
         <div class="en-workspace-grid" data-en-workspace-grid aria-label="Choose an account workspace">
             @foreach ($registrationModules as $key => $moduleOption)
-                <button type="button" data-en-workspace="{{ $key }}" onclick="window.location='{{ route('register', ['module' => $key], false) }}'">
+                <button type="button" data-en-workspace="{{ $key }}" data-href="{{ route('register', ['module' => $key], false) }}">
                     <svg class="icon" aria-hidden="true"><use href="#icon-{{ $moduleOption['icon'] }}"/></svg>
                     <span>{{ $moduleOption['label'] }}</span>
                 </button>
