@@ -13,11 +13,11 @@ class RateLimitServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('login', function (Request $request): Limit {
+            // One login entry point: throttle by credential + IP only, so
+            // legacy per-role URLs cannot multiply the allowance.
             $login = $request->input('login', $request->input('email', ''));
-            $module = $request->route('module', $request->input('module', 'auto'));
             $login = is_string($login) ? Str::transliterate(Str::lower(trim($login))) : '';
-            $module = is_string($module) ? $module : 'auto';
-            $key = hash('sha256', implode('|', [$module, $login, $request->ip()]));
+            $key = hash('sha256', implode('|', [$login, $request->ip()]));
 
             return Limit::perMinute(5)->by($key);
         });

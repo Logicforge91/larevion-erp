@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Auth\SessionTokenService;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
@@ -64,7 +65,7 @@ class PasswordResetService
             }
 
             $user->forceFill(['password' => $data['password'], 'remember_token' => Str::random(60)])->save();
-            DB::table('personal_access_tokens')->where('user_id', $user->id)->delete();
+            app(SessionTokenService::class)->revokeAllTokens($user);
             DB::table($table)->where('email', $user->getEmailForPasswordReset())->delete();
             event(new PasswordReset($user));
             $this->audit->record('auth.password_reset.completed', $user, null);

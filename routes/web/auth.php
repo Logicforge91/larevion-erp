@@ -3,6 +3,12 @@
 use App\Http\Controllers\AccountController;
 use Illuminate\Support\Facades\Route;
 
+/*
+ * Unified authentication boundary: one login entry point for every role.
+ * The `module` query value is only a preselection hint — after sign-in,
+ * the user's role determines the available workspace. Legacy per-role
+ * URLs live in legacy.php and redirect here.
+ */
 Route::get('/login', [AccountController::class, 'loginForm'])->name('login');
 Route::post('/login', [AccountController::class, 'authenticate'])->middleware('throttle:login')->name('login.store');
 Route::get('/register', [AccountController::class, 'registerForm'])->name('register');
@@ -17,15 +23,4 @@ Route::post('/login/challenge/recovery', [AccountController::class, 'verifyRecov
 Route::post('/logout', [AccountController::class, 'logout'])->middleware('auth')->name('account.logout');
 Route::patch('/account/profile', [AccountController::class, 'updateProfile'])->middleware('auth')->name('account.profile.update');
 
-// Legacy per-role login/register URLs remain as entry points: they render
-// the shared sign-in page with the workspace preselected. The homepage
-// portal cards and public pages link to these named routes.
-require __DIR__.'/auth/vendor.php';
-require __DIR__.'/auth/super-admin.php';
-require __DIR__.'/auth/school-admin.php';
-require __DIR__.'/auth/principal.php';
-require __DIR__.'/auth/teacher.php';
-require __DIR__.'/auth/student.php';
-require __DIR__.'/auth/parent.php';
-require __DIR__.'/auth/accountant.php';
-require __DIR__.'/auth/hr.php';
+require __DIR__.'/auth/legacy.php';

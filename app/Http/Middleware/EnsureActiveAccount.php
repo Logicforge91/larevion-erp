@@ -2,10 +2,11 @@
 
 namespace App\Http\Middleware;
 
-use App\Support\WorkspaceRegistry;
+use App\Auth\AccountStatePolicy;
+use App\Auth\SessionTokenService;
+use App\Auth\WorkspaceResolver;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureActiveAccount
@@ -15,16 +16,13 @@ class EnsureActiveAccount
      *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, AccountStatePolicy $accounts, SessionTokenService $sessions, WorkspaceResolver $workspaces): Response
     {
         $user = $request->user();
-        if ($user && ! $user->is_active) {
-            $loginRoute = WorkspaceRegistry::forRole($user->role)['login_route'] ?? 'login';
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+        if ($user && ! $accounts->isActive($user)) {
+            $sessions->logout($request);
 
-            return redirect()->to(route($loginRoute, [], false))->withErrors(['email' => 'This account has been disabled. Contact your administrator.']);
+            return redirect()->to($workspaces->loginUrlForRole($user->role))->withErrors(['login' => 'This account has been disabled. Contact your administrator.']);
         }
 
         return $next($request);

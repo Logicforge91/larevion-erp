@@ -128,10 +128,10 @@
                 <details class="public-school-portals">
                     <summary class="public-school-button public-school-button--quiet">Portal sign in <svg class="icon icon-sm"><use href="#icon-chevron" /></svg></summary>
                     <div class="public-school-portals__menu" aria-label="Choose a school portal">
-                        <a href="{{ route('parent.login', [], false) }}">Parent portal</a>
-                        <a href="{{ route('student.login', [], false) }}">Student portal</a>
-                        <a href="{{ route('teacher.login', [], false) }}">Teacher portal</a>
-                        <a href="{{ route('school-admin.login', [], false) }}">School team</a>
+                        <a href="{{ route('login', ['module' => 'parent'], false) }}">Parent portal</a>
+                        <a href="{{ route('login', ['module' => 'student'], false) }}">Student portal</a>
+                        <a href="{{ route('login', ['module' => 'teacher'], false) }}">Teacher portal</a>
+                        <a href="{{ route('login', ['module' => 'school_admin'], false) }}">School team</a>
                     </div>
                 </details>
                 <a class="public-school-button public-school-button--primary" href="{{ $enquiryUrl }}">Enquire now <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a>

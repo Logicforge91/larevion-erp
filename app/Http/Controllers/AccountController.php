@@ -2,136 +2,126 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Scopes\TenantScope;
+use App\Auth\AuthenticationException;
+use App\Auth\RegistrationService;
+use App\Auth\SessionTokenService;
+use App\Auth\UnifiedAuthenticator;
+use App\Auth\WorkspaceResolver;
 use App\Models\User;
 use App\Services\AuthenticationAuditService;
-use App\Services\AuthService;
-use App\Services\LoginAction;
-use App\Services\MfaService;
-use App\Services\OtpService;
 use App\Services\PasswordResetService;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
+/**
+ * Thin web adapter over the unified App\Auth module: the canonical
+ * `/login` entry for every role. The requested workspace is a hint used
+ * only to preselect the form; after authentication the user's role
+ * resolves the workspace (WorkspaceResolver).
+ */
 class AccountController extends Controller
 {
     public function loginForm(Request $request, ?string $module = null): View
     {
-        $module ??= $request->route('module');
+        $routeModule = $module ?? $request->route('module');
         $modules = WorkspaceRegistry::all();
-        $selectedModule = $module ? ($modules[$module] ?? null) : null;
-        abort_unless($module === null || is_array($selectedModule), 404);
+        abort_unless($routeModule === null || isset($modules[$routeModule]), 404);
+
+        $queryModule = $request->query('module');
+        $hint = $routeModule ?? (is_string($queryModule) && isset($modules[$queryModule]) ? $queryModule : null);
 
         return view('auth.index', [
             'mode' => 'login',
             'modules' => $modules,
             'registrationModules' => WorkspaceRegistry::publicRegistrationWorkspaces(),
-            'module' => $module,
-            'selectedModule' => $selectedModule,
+            'module' => $hint,
+            'selectedModule' => $hint ? ($modules[$hint] ?? null) : null,
         ]);
     }
 
     public function registerForm(Request $request, ?string $module = null): View
     {
-        $module ??= $request->route('module');
-        abort_unless($module === null, 403, 'Ask your administrator for an invitation to this workspace.');
-
         $modules = WorkspaceRegistry::all();
+        $routeModule = $module ?? $request->route('module');
+        abort_unless($routeModule === null || isset($modules[$routeModule]), 404);
+
+        $queryModule = $request->query('module');
+        $hint = $routeModule ?? (is_string($queryModule) && isset($modules[$queryModule]) ? $queryModule : null);
 
         return view('auth.index', [
             'mode' => 'register',
             'modules' => $modules,
             'registrationModules' => WorkspaceRegistry::publicRegistrationWorkspaces(),
-            'module' => $module,
-            'selectedModule' => null,
+            'module' => $hint,
+            'selectedModule' => $hint ? ($modules[$hint] ?? null) : null,
+            'invitationOnly' => $hint !== null && $hint !== 'vendor',
         ]);
     }
 
-    public function register(): never
+    public function register(Request $request, RegistrationService $registration, SessionTokenService $sessions): RedirectResponse
     {
-        abort(403, 'Ask your administrator for an invitation to this workspace.');
+        $moduleKeys = array_keys(WorkspaceRegistry::all());
+        $data = $request->validate([
+            'module' => ['nullable', Rule::in($moduleKeys)],
+        ]);
+
+        if (($data['module'] ?? null) !== 'vendor' && $request->query('module') !== 'vendor') {
+            abort(403, 'Ask your administrator for an invitation to this workspace.');
+        }
+
+        $vendor = $request->validate([
+            'business_name' => ['required', 'string', 'max:180'],
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()],
+            'terms' => ['accepted'],
+        ]);
+
+        $user = $registration->registerVendor($vendor);
+        $sessions->establishWebSession($request, $user);
+
+        return redirect()->route('vendor.dashboard')->with('status', 'Your vendor workspace is ready.');
     }
 
-    public function authenticate(Request $request, LoginAction $loginAction, AuthService $auth, OtpService $otp, ?string $module = null): RedirectResponse
+    public function authenticate(Request $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces): RedirectResponse
     {
-        $module ??= $request->route('module');
-        $loginModules = WorkspaceRegistry::all();
-        $allowedModules = $module ? [$module] : array_merge(['auto'], array_keys($loginModules));
+        $moduleKeys = array_keys(WorkspaceRegistry::all());
         $credentials = $request->validate([
             'login' => ['required_without:email', 'string', 'max:255'],
             'email' => ['required_without:login', 'nullable', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'school_slug' => ['nullable', 'string', 'max:150'],
-            'module' => [$module ? 'nullable' : 'required', Rule::in($allowedModules)],
+            'module' => ['nullable', Rule::in(array_merge(['auto'], $moduleKeys))],
         ]);
-        $selectedModuleKey = $module ?? $credentials['module'];
-        $selectedModule = $loginModules[$selectedModuleKey] ?? null;
-        $login = $credentials['login'] ?? $credentials['email'];
+
+        $hint = $credentials['module'] ?? null;
+        $hint = ($hint === null || $hint === 'auto') ? null : $hint;
+
         try {
-            $user = $loginAction->verifyCredentials($request, $login, $credentials['password'], $credentials['school_slug'] ?? null);
-        } catch (HttpException $exception) {
-            throw ValidationException::withMessages(['login' => $exception->getMessage()]);
+            $result = $authenticator->attempt(
+                $request,
+                $credentials['login'] ?? $credentials['email'],
+                $credentials['password'],
+                $credentials['school_slug'] ?? null,
+                moduleHint: $hint,
+                remember: $request->boolean('remember'),
+            );
+        } catch (AuthenticationException $exception) {
+            throw ValidationException::withMessages([$exception->field() => $exception->getMessage()]);
         }
 
-        if ($user->school_id && blank($credentials['school_slug'] ?? null)) {
-            throw ValidationException::withMessages(['school_slug' => 'Enter your school workspace slug to continue.']);
-        }
-
-        $sharedSchoolLogin = $request->routeIs('school-admin.login.store')
-            && in_array($user->role, ['school_owner', 'librarian', 'transport_manager'], true);
-        if ($sharedSchoolLogin) {
-            $selectedModuleKey = $user->role;
-            $selectedModule = $loginModules[$selectedModuleKey] ?? null;
-        }
-
-        if ($selectedModuleKey !== 'auto' && (! is_array($selectedModule) || $user->role !== $selectedModule['role'])) {
-            throw ValidationException::withMessages(['module' => 'This account does not have access to the selected workspace.']);
-        }
-
-        if (in_array($user->role, ['school_admin', 'school_owner', 'principal', 'teacher', 'student', 'parent', 'accountant', 'hr', 'librarian', 'transport_manager'], true) && blank($user->school_id)) {
-            throw ValidationException::withMessages(['login' => 'This account is not assigned to a school workspace. Contact your administrator.']);
-        }
-
-        if ($user->role === 'vendor' && ! $user->vendor()->exists()) {
-            throw ValidationException::withMessages(['login' => 'This account does not have a vendor workspace.']);
-        }
-
-        if ($user->mfa_enabled) {
-            $otp->send($user);
-            $request->session()->put('auth.pending_user_id', $user->id);
-            $request->session()->put('auth.pending_module', $selectedModuleKey);
-            $request->session()->put('auth.pending_remember', $request->boolean('remember'));
-
+        if ($result['mfa_required']) {
             return redirect()->to(route('auth.challenge', [], false));
         }
 
-        $auth->establish($request, $user, $request->boolean('remember'));
-
-        $intended = $request->query('intended', $request->session()->pull('url.intended'));
-        $intendedPath = is_string($intended) ? parse_url($intended, PHP_URL_PATH) : null;
-        $intendedHost = is_string($intended) ? parse_url($intended, PHP_URL_HOST) : null;
-        if (
-            is_string($intendedPath)
-            && str_starts_with($intendedPath, '/')
-            && ! str_starts_with($intendedPath, '//')
-            && ! str_contains($intendedPath, '\\')
-            && (! $intendedHost || $intendedHost === $request->getHost())
-            && $this->userCanAccessPath($user->role, $intendedPath, $user->school_id !== null)
-        ) {
-            $query = parse_url($intended, PHP_URL_QUERY);
-
-            return redirect($intendedPath.($query ? '?'.$query : ''));
-        }
-
-        return redirect($this->destinationForRole($user->role));
+        return $this->redirectAfterAuth($request, $result['user'], $workspaces);
     }
 
     public function challenge(): View
@@ -141,26 +131,32 @@ class AccountController extends Controller
         return view('auth.challenge');
     }
 
-    public function verifyOtp(Request $request, OtpService $otp, AuthService $auth): RedirectResponse
+    public function verifyOtp(Request $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces): RedirectResponse
     {
         $data = $request->validate(['code' => ['required', 'digits:6']]);
-        $user = $this->pendingUser($request);
-        if (! $otp->verify($user, $data['code'])) {
-            throw ValidationException::withMessages(['code' => 'That verification code is invalid or has expired.']);
+        $remember = (bool) $request->session()->get('auth.pending_remember', false);
+
+        try {
+            $result = $authenticator->completeMfaOtp($request, $data['code'], remember: $remember);
+        } catch (AuthenticationException $exception) {
+            throw ValidationException::withMessages([$exception->field() => $exception->getMessage()]);
         }
 
-        return $this->completeChallenge($request, $user, $auth);
+        return $this->redirectAfterAuth($request, $result['user'], $workspaces);
     }
 
-    public function verifyRecoveryCode(Request $request, MfaService $mfa, AuthService $auth): RedirectResponse
+    public function verifyRecoveryCode(Request $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces): RedirectResponse
     {
         $data = $request->validate(['recovery_code' => ['required', 'string', 'max:64']]);
-        $user = $this->pendingUser($request);
-        if (! $mfa->verifyRecoveryCode($user, $data['recovery_code'])) {
-            throw ValidationException::withMessages(['recovery_code' => 'That recovery code is invalid or has already been used.']);
+        $remember = (bool) $request->session()->get('auth.pending_remember', false);
+
+        try {
+            $result = $authenticator->completeMfaRecoveryCode($request, $data['recovery_code'], remember: $remember);
+        } catch (AuthenticationException $exception) {
+            throw ValidationException::withMessages([$exception->field() => $exception->getMessage()]);
         }
 
-        return $this->completeChallenge($request, $user, $auth);
+        return $this->redirectAfterAuth($request, $result['user'], $workspaces);
     }
 
     public function forgotPasswordForm(): View
@@ -211,27 +207,17 @@ class AccountController extends Controller
         return back()->with('status', 'Profile updated successfully.');
     }
 
-    private function pendingUser(Request $request): User
+    public function logout(Request $request, SessionTokenService $sessions, WorkspaceResolver $workspaces): RedirectResponse
     {
-        $userId = $request->session()->get('auth.pending_user_id');
-        abort_unless($userId, 403, 'Your sign-in request has expired.');
+        $role = $request->user()?->role;
+        $sessions->logout($request);
 
-        return User::withoutGlobalScope(TenantScope::class)->whereKey($userId)->where('is_active', true)->firstOrFail();
+        return redirect()->to($workspaces->loginUrlForRole($role))->with('status', 'You have been signed out.');
     }
 
-    private function completeChallenge(Request $request, User $user, AuthService $auth): RedirectResponse
+    private function redirectAfterAuth(Request $request, User $user, WorkspaceResolver $workspaces): RedirectResponse
     {
-        $pendingModule = $request->session()->get('auth.pending_module');
-        if (is_string($pendingModule) && $pendingModule !== 'auto') {
-            $pendingRole = WorkspaceRegistry::find($pendingModule)['role'] ?? null;
-            abort_unless($pendingRole && $user->role === $pendingRole, 403, 'This account does not have access to the selected workspace.');
-        }
-        $request->session()->forget('auth.pending_module');
-        $remember = (bool) $request->session()->pull('auth.pending_remember', false);
-        $request->session()->forget('auth.pending_user_id');
-        $auth->establish($request, $user, $remember);
-
-        $intended = $request->session()->pull('url.intended');
+        $intended = $request->query('intended', $request->session()->pull('url.intended'));
         $intendedPath = is_string($intended) ? parse_url($intended, PHP_URL_PATH) : null;
         $intendedHost = is_string($intended) ? parse_url($intended, PHP_URL_HOST) : null;
         if (
@@ -240,84 +226,13 @@ class AccountController extends Controller
             && ! str_starts_with($intendedPath, '//')
             && ! str_contains($intendedPath, '\\')
             && (! $intendedHost || $intendedHost === $request->getHost())
-            && $this->userCanAccessPath($user->role, $intendedPath, $user->school_id !== null)
+            && $workspaces->userCanAccessPath($user, $intendedPath)
         ) {
             $query = parse_url($intended, PHP_URL_QUERY);
 
             return redirect($intendedPath.($query ? '?'.$query : ''));
         }
 
-        return redirect($this->destinationForRole($user->role));
-    }
-
-    public function logout(Request $request): RedirectResponse
-    {
-        $loginRoute = $this->loginRouteForRole($request->user()?->role);
-        $apiTokenId = $request->session()->pull('api_token_id');
-        if ($apiTokenId && $request->user()) {
-            app(AuthenticationAuditService::class)->record('auth.logout', $request->user(), $request);
-            DB::table('personal_access_tokens')
-                ->where('id', $apiTokenId)
-                ->where('user_id', $request->user()->getKey())
-                ->delete();
-        }
-        Auth::guard()->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return redirect()->to(route($loginRoute, [], false))->with('status', 'You have been signed out.');
-    }
-
-    private function userCanAccessPath(string $role, string $path, bool $hasSchool): bool
-    {
-        if ($role === 'super_admin') {
-            return true;
-        }
-
-        $allowedPrefixes = ['/dashboard'];
-        $workspacePath = WorkspaceRegistry::forRole($role)['path'] ?? null;
-        // Legacy per-role homes (/workspace for school_admin/owner/librarian/
-        // transport fixes the /workspace prefix already covered above).
-        if (filled($workspacePath)) {
-            $allowedPrefixes[] = '/'.trim($workspacePath, '/');
-        }
-        if ($role !== 'student') {
-            $allowedPrefixes[] = '/marketplace';
-        }
-
-        if (str_starts_with($path, '/marketplace') && ! $hasSchool) {
-            return false;
-        }
-
-        foreach ($allowedPrefixes as $prefix) {
-            if ($path === $prefix || str_starts_with($path, $prefix.'/')) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function destinationForRole(string $role): string
-    {
-        // Single EduNexa dashboard for every ERP role. The marketplace vendor
-        // account (not one of the 11 ERP workspaces) keeps its own home.
-        if ($role === 'vendor') {
-            return route('vendor.dashboard', [], false);
-        }
-
-        if (WorkspaceRegistry::edunexaKeyForRole($role) !== null) {
-            return '/dashboard';
-        }
-
-        return route(WorkspaceRegistry::forRole($role)['home_route'] ?? 'platform.home', [], false);
-    }
-
-    private function loginRouteForRole(?string $role): string
-    {
-        // Single auth module: every ERP role signs out to the one /login page.
-        // Legacy per-role login URLs remain as entry points (they preselect
-        // the workspace), but the canonical sign-in page is shared.
-        return $role === 'vendor' ? 'vendor.login' : 'login';
+        return redirect($workspaces->destinationFor($user));
     }
 }

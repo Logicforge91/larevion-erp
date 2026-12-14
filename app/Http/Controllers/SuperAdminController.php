@@ -132,7 +132,7 @@ class SuperAdminController extends Controller
 
         $audit->record($request, 'platform.school.directory_created', $school);
 
-        return back()->with('status', "School {$school->name} created. The school administrator can sign in at ".route('school-admin.login', [], false).'.');
+        return back()->with('status', "School {$school->name} created. The school administrator can sign in at ".route('login', ['module' => 'school_admin'], false).'.');
     }
 
     public function updateSchool(Request $request, int $id, PlatformAuditService $audit): RedirectResponse

@@ -2,33 +2,26 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
-use App\Models\Vendor;
-use App\Support\WorkspaceRegistry;
+use App\Auth\RegistrationService;
+use App\Auth\SessionTokenService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\View\View;
 
+/**
+ * Compatibility wrapper for the legacy vendor registration endpoints.
+ * New registrations go through the canonical `/register?module=vendor`
+ * (AccountController) which lands here in RegistrationService; signing in
+ * is the unified `/login` like every other role.
+ */
 class VendorAuthController extends Controller
 {
-    public function registerForm(): View
+    public function registerForm(): RedirectResponse
     {
-        $modules = WorkspaceRegistry::all();
-
-        return view('auth.index', [
-            'mode' => 'register',
-            'modules' => $modules,
-            'registrationModules' => WorkspaceRegistry::publicRegistrationWorkspaces(),
-            'module' => 'vendor',
-            'selectedModule' => $modules['vendor'] ?? null,
-        ]);
+        return redirect()->to(route('register', ['module' => 'vendor'], false));
     }
 
-    public function register(Request $request): RedirectResponse
+    public function register(Request $request, RegistrationService $registration, SessionTokenService $sessions): RedirectResponse
     {
         $data = $request->validate([
             'business_name' => ['required', 'string', 'max:180'],
@@ -39,35 +32,8 @@ class VendorAuthController extends Controller
             'terms' => ['accepted'],
         ]);
 
-        $user = DB::transaction(function () use ($data): User {
-            $user = User::query()->create([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => $data['password'],
-                'role' => 'vendor',
-            ]);
-
-            $baseSlug = Str::slug($data['business_name']);
-            $slug = $baseSlug;
-            $suffix = 1;
-            while ($user->vendor()->where('slug', $slug)->exists() || Vendor::query()->where('slug', $slug)->exists()) {
-                $slug = $baseSlug.'-'.$suffix++;
-            }
-
-            $user->vendor()->create([
-                'business_name' => $data['business_name'],
-                'slug' => $slug,
-                'email' => $data['email'],
-                'phone' => $data['phone'] ?? null,
-                'status' => 'pending',
-            ]);
-
-            return $user;
-        });
-
-        $user->forceFill(['last_login_at' => now()])->save();
-        Auth::login($user);
-        $request->session()->regenerate();
+        $user = $registration->registerVendor($data);
+        $sessions->establishWebSession($request, $user);
 
         return redirect()->route('vendor.dashboard')->with('status', 'Your vendor workspace is ready.');
     }
