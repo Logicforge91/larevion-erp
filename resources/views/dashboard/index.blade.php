@@ -808,7 +808,7 @@
                     :is-current="$isCurrent"
                     :href="$isCurrent
                         ? route('dashboard.workspace', ['workspace' => $wsKey], false)
-                        : route($ws['legacy_login'], [], false)"
+                        : route('login', ['module' => $wsKey], false)"
                 />
             @endforeach
         </div>

@@ -15,24 +15,30 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AuthenticateAccessToken
 {
+    public function __construct(
+        private readonly SessionTokenService $sessions,
+        private readonly TenantResolutionService $tenants,
+        private readonly AccountStatePolicy $accounts,
+    ) {}
+
     /**
      * Handle an incoming request.
      *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next, SessionTokenService $sessions, TenantResolutionService $tenants, AccountStatePolicy $accounts): Response
+    public function handle(Request $request, Closure $next): Response
     {
         $plainToken = $request->bearerToken();
         if ($plainToken) {
-            $token = $sessions->findToken($plainToken);
+            $token = $this->sessions->findToken($plainToken);
             abort_unless($token, 401, 'Unauthenticated.');
             $user = User::withoutGlobalScope(TenantScope::class)->findOrFail($token->user_id);
-            abort_unless($accounts->isActive($user), 403, 'This account is suspended.');
+            abort_unless($this->accounts->isActive($user), 403, 'This account is suspended.');
             Auth::setUser($user);
             if ($token->tenant_id) {
-                app(TenantContext::class)->set($tenants->forTokenTenant($user, (int) $token->tenant_id));
+                app(TenantContext::class)->set($this->tenants->forTokenTenant($user, (int) $token->tenant_id));
             }
-            $sessions->touchToken((int) $token->id);
+            $this->sessions->touchToken((int) $token->id);
             $request->attributes->set('access_token_id', $token->id);
         } elseif (! $request->user()) {
             abort(401, 'Unauthenticated.');

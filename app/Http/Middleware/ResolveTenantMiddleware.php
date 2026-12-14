@@ -10,14 +10,16 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ResolveTenantMiddleware
 {
+    public function __construct(private readonly TenantResolutionService $resolver) {}
+
     /**
      * Handle an incoming request.
      *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next, TenantResolutionService $resolver): Response
+    public function handle(Request $request, Closure $next): Response
     {
-        $tenant = $resolver->resolveForAuthenticatedRequest($request);
+        $tenant = $this->resolver->resolveForAuthenticatedRequest($request);
         if (! $tenant && $request->user()?->role === 'super_admin') {
             return $next($request);
         }

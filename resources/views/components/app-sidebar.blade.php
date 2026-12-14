@@ -136,7 +136,7 @@
                             <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-check"/></svg>
                         </a>
                     @else
-                        <a class="ex-ws-option is-locked" href="{{ route($ws['legacy_login'], [], false) }}" role="menuitem" title="Sign in with a {{ $ws['label'] }} account to open this workspace">
+                        <a class="ex-ws-option is-locked" href="{{ route('login', ['module' => $wsKey], false) }}" role="menuitem" title="Sign in with a {{ $ws['label'] }} account to open this workspace">
                             <span class="ex-ws-icon" style="--ex-accent: {{ $ws['accent'] }}"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $ws['icon'] }}"/></svg></span>
                             <span class="ex-ws-option__copy"><strong>{{ $ws['label'] }}</strong><small>{{ $ws['tagline'] }}</small></span>
                             <span class="ex-ws-lock">Sign in</span>
