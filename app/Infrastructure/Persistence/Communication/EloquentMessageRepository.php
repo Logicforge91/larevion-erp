@@ -14,13 +14,14 @@ use App\Domain\Communication\ValueObjects\MessageType;
 use App\Domain\Shared\Kernel\Entity;
 use App\Domain\Shared\Kernel\EntityNotFoundException;
 use App\Infrastructure\Persistence\EloquentRepository;
+use App\Models\CommunicationMessage;
 use Illuminate\Database\Eloquent\Model;
 
 class EloquentMessageRepository extends EloquentRepository implements MessageRepository
 {
     public function __construct()
     {
-        parent::__construct(\App\Models\CommunicationMessage::class);
+        parent::__construct(CommunicationMessage::class);
     }
 
     public function findById(MessageId $id): ?Message
