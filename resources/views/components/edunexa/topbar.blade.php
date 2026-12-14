@@ -119,6 +119,37 @@ $breadcrumbs = $breadcrumbs ?? [];
         </div>
     </div>
 
+    <div class="ex-menu" data-ex-menu>
+        <button class="ex-icon-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Display preferences" title="Display preferences">
+            <svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg>
+        </button>
+        <div class="ex-menu-panel ex-display-panel" data-ex-menu-panel role="menu" hidden>
+            <div class="ex-menu-panel__head">Display <span>Preferences</span></div>
+            <div class="ex-display-panel__row">
+                <span><strong>Density</strong><small>Spacing of tables and controls</small></span>
+                <span class="ex-display-toggle" role="group" aria-label="Density">
+                    <button type="button" data-cc-density-btn="comfortable" aria-pressed="true">Comfortable</button>
+                    <button type="button" data-cc-density-btn="compact" aria-pressed="false">Compact</button>
+                </span>
+            </div>
+            <div class="ex-display-panel__row">
+                <span><strong>Motion</strong><small>Animation across the workspace</small></span>
+                <span class="ex-display-toggle" role="group" aria-label="Motion">
+                    <button type="button" data-cc-motion-btn="full" aria-pressed="true">Full</button>
+                    <button type="button" data-cc-motion-btn="reduced" aria-pressed="false">Reduced</button>
+                </span>
+            </div>
+            <div class="ex-display-panel__row">
+                <span><strong>Personal layout</strong><small>Recently used destinations and saved views</small></span>
+                <button class="ui-button ui-button--quiet ui-button--sm" type="button" data-cc-reset-layout>Reset</button>
+            </div>
+            <div class="ex-display-panel__row">
+                <span><strong>Command palette</strong><small>Jump to any module or action</small></span>
+                <kbd aria-hidden="true">⌘K</kbd>
+            </div>
+        </div>
+    </div>
+
     @if($showThemeToggle)
         <button class="ex-icon-btn" type="button" data-theme-toggle aria-label="Toggle colour theme" aria-pressed="false">
             <span data-theme-icon aria-hidden="true">☾</span>

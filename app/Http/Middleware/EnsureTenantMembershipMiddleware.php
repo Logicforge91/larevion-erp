@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Scopes\TenantScope;
+use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class EnsureTenantMembershipMiddleware
         $context = app(TenantContext::class);
         $user = $request->user();
         $tenantId = $context->id();
-        if ($user?->role === 'super_admin') {
+        if (app(PermissionService::class)->hasPlatformAccess($user)) {
             return $next($request);
         }
         abort_unless(

@@ -733,17 +733,17 @@
     </section>
 
     @if (count($attention) > 0)
-        <x-edunexa.alert variant="warning" :title="count($attention) . ' item' . (count($attention) === 1 ? '' : 's') . ' need attention'">
+        <x-ui.alert variant="warning" :title="count($attention) . ' item' . (count($attention) === 1 ? '' : 's') . ' need attention'">
             {{ $attention[0]['title'] }} — {{ $attention[0]['copy'] }}
             <a class="ex-section__link" href="{{ $attention[0]['href'] }}">Review now</a>
-        </x-edunexa.alert>
+        </x-ui.alert>
     @endif
 
     {{-- Key metrics (live, scoped data — never placeholders) --}}
     <section aria-label="Key metrics">
         <div class="ex-kpis">
             @forelse ($metrics as $metric)
-                <x-edunexa.kpi
+                <x-ui.kpi
                     :icon="$metric['icon'] ?? 'grid'"
                     :value="$metric['value'] ?? '—'"
                     :label="$metric['label']"
@@ -753,7 +753,7 @@
                     :animate="true"
                 />
             @empty
-                <x-edunexa.kpi
+                <x-ui.kpi
                     icon="grid"
                     value="—"
                     label="No metrics yet"
@@ -818,7 +818,7 @@
     <section class="ex-section">
         <div class="ex-grid-2">
             <div>
-                <x-edunexa.card>
+                <x-ui.card>
                     <x-slot name="header">
                         <h3>{{ $primaryItem['label'] ?? 'Workspace activity' }}</h3>
                         <p>Live records scoped to your role and school context.</p>
@@ -850,7 +850,7 @@
     </div>
 
 @elseif ($workspaceKey === 'school_owner')
-    <x-edunexa.list :items="collect($payload['branches'] ?? [])->map(function ($branch) {
+    <x-ui.list :items="collect($payload['branches'] ?? [])->map(function ($branch) {
         return [
             'icon' => 'branch',
             'title' => $branch['name'],
@@ -861,7 +861,7 @@
     })->values()->all()" emptyMessage="No campuses configured" emptyIcon="branch" />
 
 @elseif ($workspaceKey === 'teacher')
-    <x-edunexa.list :items="collect($payload['todayClasses'] ?? [])->map(function ($lesson) {
+    <x-ui.list :items="collect($payload['todayClasses'] ?? [])->map(function ($lesson) {
         return [
             'icon' => 'calendar',
             'title' => $lesson['subject'],
@@ -873,7 +873,7 @@
     })->values()->all()" emptyMessage="No classes today" emptyIcon="calendar" />
     @if (! empty($payload['myClasses']))
         <p style="margin:14px 0 4px;color:var(--ui-muted);font-size:12px;font-weight:700">MY CLASSES</p>
-        <x-edunexa.list :items="collect($payload['myClasses'])->map(function ($class) {
+        <x-ui.list :items="collect($payload['myClasses'])->map(function ($class) {
             return [
                 'icon' => 'school',
                 'title' => $class['name'],
@@ -885,7 +885,7 @@
     @endif
 
 @elseif ($workspaceKey === 'student')
-    <x-edunexa.list :items="collect($payload['dueHomework'] ?? [])->map(function ($task) {
+    <x-ui.list :items="collect($payload['dueHomework'] ?? [])->map(function ($task) {
         return [
             'icon' => 'book',
             'title' => $task['title'],
@@ -954,7 +954,7 @@
     </div>
 
 @elseif ($workspaceKey === 'hr')
-    <x-edunexa.list :items="collect($payload['leaveQueue'] ?? [])->map(function ($leave) {
+    <x-ui.list :items="collect($payload['leaveQueue'] ?? [])->map(function ($leave) {
         return [
             'icon' => 'calendar',
             'title' => $leave['who'] . ' · ' . $leave['type'],
@@ -965,7 +965,7 @@
     })->values()->all()" emptyMessage="Leave queue is clear" emptyIcon="check" />
     @if (! empty($payload['departments']))
         <p style="margin:14px 0 4px;color:var(--ui-muted);font-size:12px;font-weight:700">DEPARTMENTS</p>
-        <x-edunexa.list :items="collect($payload['departments'])->map(function ($department) {
+        <x-ui.list :items="collect($payload['departments'])->map(function ($department) {
             return [
                 'icon' => 'users',
                 'title' => $department['name'],
@@ -976,7 +976,7 @@
     @endif
 
 @elseif ($workspaceKey === 'librarian')
-    <x-edunexa.list :items="collect($payload['overdueList'] ?? [])->map(function ($row) {
+    <x-ui.list :items="collect($payload['overdueList'] ?? [])->map(function ($row) {
         return [
             'icon' => 'warning',
             'title' => $row['title'],
@@ -987,7 +987,7 @@
     })->values()->all()" emptyMessage="Nothing overdue" emptyIcon="book" />
 
 @elseif ($workspaceKey === 'transport_manager')
-    <x-edunexa.list :items="collect($payload['routes'] ?? [])->map(function ($row) {
+    <x-ui.list :items="collect($payload['routes'] ?? [])->map(function ($row) {
         return [
             'icon' => 'branch',
             'title' => $row['title'],
@@ -998,7 +998,7 @@
     })->values()->all()" emptyMessage="No routes configured" emptyIcon="branch" />
 
 @elseif ($workspaceKey === 'principal')
-    <x-edunexa.list :items="collect($payload['classes'] ?? [])->map(function ($class) {
+    <x-ui.list :items="collect($payload['classes'] ?? [])->map(function ($class) {
         return [
             'icon' => 'graduation',
             'title' => $class['name'],
@@ -1010,7 +1010,7 @@
 
 @else
     {{-- school_admin and any future workspace: latest applications / records --}}
-    <x-edunexa.list :items="collect($payload['activity'] ?? [])->map(function ($row) {
+    <x-ui.timeline :items="collect($payload['activity'] ?? [])->map(function ($row) {
         return [
             'icon' => $row['icon'] ?? 'report',
             'title' => $row['title'],
@@ -1022,12 +1022,12 @@
     })->values()->all()" emptyMessage="No recent records" emptyIcon="report" />
 @endif
                     </x-slot>
-                </x-edunexa.card>
+                </x-ui.card>
             </div>
 
             <div>
                 @if (! empty($chartData))
-                    <x-edunexa.card class="mb-4">
+                    <x-ui.card class="mb-4">
                         <x-slot name="header">
                             <h3>{{ $workspaceKey === 'platform' ? 'Schools by status' : 'Attendance trend' }}</h3>
                             <p>{{ $workspaceKey === 'platform' ? 'Platform-wide school lifecycle counts.' : 'Last five recorded days (present rate).' }}</p>
@@ -1044,18 +1044,18 @@
                                 @endforeach
                             </div>
                         </x-slot>
-                    </x-edunexa.card>
+                    </x-ui.card>
                 @endif
 
-                <x-edunexa.card>
+                <x-ui.card>
                     <x-slot name="header">
                         <h3>Recent activity</h3>
                         <p>Latest updates visible to your workspace.</p>
                     </x-slot>
                     <x-slot name="body">
-                        <x-edunexa.list>
+                        <x-ui.list>
                             @forelse ($activity as $row)
-                                <x-edunexa.list-item
+                                <x-ui.list-item
                                     :icon="$row['icon'] ?? 'bell'"
                                     :title="$row['title']"
                                     :description="$row['copy'] ?? ''"
@@ -1063,15 +1063,15 @@
                                     :tone="$row['tone'] ?? 'blue'"
                                 />
                             @empty
-                                <x-edunexa.empty-state
+                                <x-ui.empty-state
                                     icon="bell"
                                     title="No recent activity"
                                     description="Activity will appear here as records are created, submitted and approved in this workspace."
                                 />
                             @endforelse
-                        </x-edunexa.list>
+                        </x-ui.list>
                     </x-slot>
-                </x-edunexa.card>
+                </x-ui.card>
             </div>
         </div>
     </section>

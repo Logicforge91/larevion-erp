@@ -19,7 +19,7 @@
     </div>
 
 @elseif ($workspaceKey === 'school_owner')
-    <x-edunexa.list :items="collect($payload['branches'] ?? [])->map(function ($branch) {
+    <x-ui.list :items="collect($payload['branches'] ?? [])->map(function ($branch) {
         return [
             'icon' => 'branch',
             'title' => $branch['name'],
@@ -30,7 +30,7 @@
     })->values()->all()" emptyMessage="No campuses configured" emptyIcon="branch" />
 
 @elseif ($workspaceKey === 'teacher')
-    <x-edunexa.list :items="collect($payload['todayClasses'] ?? [])->map(function ($lesson) {
+    <x-ui.list :items="collect($payload['todayClasses'] ?? [])->map(function ($lesson) {
         return [
             'icon' => 'calendar',
             'title' => $lesson['subject'],
@@ -42,7 +42,7 @@
     })->values()->all()" emptyMessage="No classes today" emptyIcon="calendar" />
     @if (! empty($payload['myClasses']))
         <p style="margin:14px 0 4px;color:var(--ui-muted);font-size:12px;font-weight:700">MY CLASSES</p>
-        <x-edunexa.list :items="collect($payload['myClasses'])->map(function ($class) {
+        <x-ui.list :items="collect($payload['myClasses'])->map(function ($class) {
             return [
                 'icon' => 'school',
                 'title' => $class['name'],
@@ -54,7 +54,7 @@
     @endif
 
 @elseif ($workspaceKey === 'student')
-    <x-edunexa.list :items="collect($payload['dueHomework'] ?? [])->map(function ($task) {
+    <x-ui.list :items="collect($payload['dueHomework'] ?? [])->map(function ($task) {
         return [
             'icon' => 'book',
             'title' => $task['title'],
@@ -123,7 +123,7 @@
     </div>
 
 @elseif ($workspaceKey === 'hr')
-    <x-edunexa.list :items="collect($payload['leaveQueue'] ?? [])->map(function ($leave) {
+    <x-ui.list :items="collect($payload['leaveQueue'] ?? [])->map(function ($leave) {
         return [
             'icon' => 'calendar',
             'title' => $leave['who'] . ' · ' . $leave['type'],
@@ -134,7 +134,7 @@
     })->values()->all()" emptyMessage="Leave queue is clear" emptyIcon="check" />
     @if (! empty($payload['departments']))
         <p style="margin:14px 0 4px;color:var(--ui-muted);font-size:12px;font-weight:700">DEPARTMENTS</p>
-        <x-edunexa.list :items="collect($payload['departments'])->map(function ($department) {
+        <x-ui.list :items="collect($payload['departments'])->map(function ($department) {
             return [
                 'icon' => 'users',
                 'title' => $department['name'],
@@ -145,7 +145,7 @@
     @endif
 
 @elseif ($workspaceKey === 'librarian')
-    <x-edunexa.list :items="collect($payload['overdueList'] ?? [])->map(function ($row) {
+    <x-ui.list :items="collect($payload['overdueList'] ?? [])->map(function ($row) {
         return [
             'icon' => 'warning',
             'title' => $row['title'],
@@ -156,7 +156,7 @@
     })->values()->all()" emptyMessage="Nothing overdue" emptyIcon="book" />
 
 @elseif ($workspaceKey === 'transport_manager')
-    <x-edunexa.list :items="collect($payload['routes'] ?? [])->map(function ($row) {
+    <x-ui.list :items="collect($payload['routes'] ?? [])->map(function ($row) {
         return [
             'icon' => 'branch',
             'title' => $row['title'],
@@ -167,7 +167,7 @@
     })->values()->all()" emptyMessage="No routes configured" emptyIcon="branch" />
 
 @elseif ($workspaceKey === 'principal')
-    <x-edunexa.list :items="collect($payload['classes'] ?? [])->map(function ($class) {
+    <x-ui.list :items="collect($payload['classes'] ?? [])->map(function ($class) {
         return [
             'icon' => 'graduation',
             'title' => $class['name'],
@@ -179,7 +179,7 @@
 
 @else
     {{-- school_admin and any future workspace: latest applications / records --}}
-    <x-edunexa.list :items="collect($payload['activity'] ?? [])->map(function ($row) {
+    <x-ui.timeline :items="collect($payload['activity'] ?? [])->map(function ($row) {
         return [
             'icon' => $row['icon'] ?? 'report',
             'title' => $row['title'],

@@ -46,8 +46,7 @@ class EloquentPayrollRunRepository extends EloquentRepository implements Payroll
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderBy('period_start', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -59,8 +58,7 @@ class EloquentPayrollRunRepository extends EloquentRepository implements Payroll
             ->where('status', $status->value)
             ->orderBy('period_start', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -72,8 +70,7 @@ class EloquentPayrollRunRepository extends EloquentRepository implements Payroll
             ->whereBetween('period_start', [$startDate, $endDate])
             ->orderBy('period_start', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

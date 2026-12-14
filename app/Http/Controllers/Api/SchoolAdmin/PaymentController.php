@@ -143,7 +143,7 @@ class PaymentController extends ApiController
             return;
         }
 
-        abort_unless($permissions->allowsResource($request->user(), 'fees.collect', $student, 'branch'), 403, 'Permission denied for this student scope.');
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::authorizeOnlinePayment / fees collect', $student, 'branch'), 403, 'Permission denied for this student scope.');
     }
 
     public function requestRefund(RefundRequestRequest $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse

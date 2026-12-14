@@ -62,8 +62,7 @@ class EloquentLibraryMemberRepository extends EloquentRepository implements Libr
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderBy('member_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -75,8 +74,7 @@ class EloquentLibraryMemberRepository extends EloquentRepository implements Libr
             ->where('status', $status->value)
             ->orderBy('member_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -88,8 +86,7 @@ class EloquentLibraryMemberRepository extends EloquentRepository implements Libr
             ->where('member_type', $type->value)
             ->orderBy('member_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -101,8 +98,7 @@ class EloquentLibraryMemberRepository extends EloquentRepository implements Libr
             ->where('status', MemberStatus::ACTIVE)
             ->orderBy('member_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

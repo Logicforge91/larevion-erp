@@ -44,8 +44,7 @@ class EloquentAcademicClassRepository extends EloquentRepository implements Acad
     {
         return $this->modelClass::where('academic_term_id', $academicTermId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -55,8 +54,7 @@ class EloquentAcademicClassRepository extends EloquentRepository implements Acad
     {
         return $this->modelClass::where('tenant_id', $tenantId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -67,8 +65,7 @@ class EloquentAcademicClassRepository extends EloquentRepository implements Acad
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('grade_level', $gradeLevel)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

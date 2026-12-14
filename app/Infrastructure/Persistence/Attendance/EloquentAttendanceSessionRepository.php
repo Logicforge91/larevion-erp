@@ -46,8 +46,7 @@ class EloquentAttendanceSessionRepository extends EloquentRepository implements 
         return $this->modelClass::where('class_id', $classId)
             ->orderBy('session_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -58,8 +57,7 @@ class EloquentAttendanceSessionRepository extends EloquentRepository implements 
         return $this->modelClass::where('teacher_id', $teacherId)
             ->orderBy('session_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -71,8 +69,7 @@ class EloquentAttendanceSessionRepository extends EloquentRepository implements 
             ->whereBetween('session_date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
             ->orderBy('session_date')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -83,8 +80,7 @@ class EloquentAttendanceSessionRepository extends EloquentRepository implements 
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('status', $status->value)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findCurrentSession(string $classId, \DateTimeInterface $date): ?AttendanceSession

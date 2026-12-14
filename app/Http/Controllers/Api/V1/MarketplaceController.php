@@ -17,6 +17,7 @@ use App\Models\Vendor;
 use App\Models\VendorOrder;
 use App\Models\VendorProduct;
 use App\Services\MarketplaceOrderService;
+use App\Services\PermissionService;
 use App\Support\Money;
 use App\Support\TenantContext;
 use Carbon\CarbonImmutable;
@@ -219,7 +220,7 @@ class MarketplaceController extends Controller
 
     public function createSettlement(Request $request, int $vendor, MarketplaceOrderService $orders): JsonResponse
     {
-        abort_unless($request->user()->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         $data = $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after_or_equal:from']]);
 
         return response()->json(['data' => $orders->settleVendor(Vendor::query()->findOrFail($vendor), CarbonImmutable::parse($data['from']), CarbonImmutable::parse($data['to']), $request->user())], 201);

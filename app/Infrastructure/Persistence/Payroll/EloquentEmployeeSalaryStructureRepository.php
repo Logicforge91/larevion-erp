@@ -68,8 +68,7 @@ class EloquentEmployeeSalaryStructureRepository extends EloquentRepository imple
     {
         return $this->modelClass::where('tenant_id', $tenantId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -80,8 +79,7 @@ class EloquentEmployeeSalaryStructureRepository extends EloquentRepository imple
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('is_active', true)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

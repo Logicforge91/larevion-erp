@@ -8,5 +8,20 @@
         } catch {
             root.dataset.theme = 'light';
         }
+
+        // Calm Command Center preferences, applied pre-paint to avoid a
+        // density/motion flash: cc-density (comfortable|compact),
+        // cc-motion (full|reduced; defaults to the OS preference).
+        try {
+            const density = localStorage.getItem('cc-density');
+            root.dataset.density = density === 'compact' ? 'compact' : 'comfortable';
+            const motion = localStorage.getItem('cc-motion');
+            root.dataset.motion = ['full', 'reduced'].includes(motion)
+                ? motion
+                : (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full');
+        } catch {
+            root.dataset.density = 'comfortable';
+            root.dataset.motion = 'full';
+        }
     })();
 </script>

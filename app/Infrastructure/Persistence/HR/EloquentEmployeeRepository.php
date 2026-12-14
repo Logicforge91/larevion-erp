@@ -61,8 +61,7 @@ class EloquentEmployeeRepository extends EloquentRepository implements EmployeeR
     {
         return $this->modelClass::where('tenant_id', $tenantId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -72,8 +71,7 @@ class EloquentEmployeeRepository extends EloquentRepository implements EmployeeR
     {
         return $this->modelClass::where('department_id', $departmentId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -83,8 +81,7 @@ class EloquentEmployeeRepository extends EloquentRepository implements EmployeeR
     {
         return $this->modelClass::where('designation_id', $designationId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -95,8 +92,7 @@ class EloquentEmployeeRepository extends EloquentRepository implements EmployeeR
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('status', $status->value)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -106,8 +102,7 @@ class EloquentEmployeeRepository extends EloquentRepository implements EmployeeR
     {
         return $this->modelClass::where('reporting_manager_id', $managerId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

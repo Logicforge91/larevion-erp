@@ -55,8 +55,7 @@ class EloquentFeeInvoiceRepository extends EloquentRepository implements FeeInvo
         return $this->modelClass::where('student_id', $studentId)
             ->orderBy('issue_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -66,8 +65,7 @@ class EloquentFeeInvoiceRepository extends EloquentRepository implements FeeInvo
     {
         return $this->modelClass::where('tenant_id', $tenantId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -78,8 +76,7 @@ class EloquentFeeInvoiceRepository extends EloquentRepository implements FeeInvo
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('status', $status->value)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -90,8 +87,7 @@ class EloquentFeeInvoiceRepository extends EloquentRepository implements FeeInvo
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('status', InvoiceStatus::OVERDUE)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -102,8 +98,7 @@ class EloquentFeeInvoiceRepository extends EloquentRepository implements FeeInvo
         return $this->modelClass::where('tenant_id', $tenantId)
             ->whereBetween('issue_date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

@@ -42,7 +42,7 @@ $activeTab = $active ?? ($tabs[0]['key'] ?? null);
                 aria-selected="{{ $isActive ? 'true' : 'false' }}"
                 aria-controls="{{ $panelId }}"
                 data-tab="{{ $tab['key'] }}"
-                {{ $tab['disabled'] ? 'disabled aria-disabled="true"' : '' }}
+                {{ ($tab['disabled'] ?? false) ? 'disabled aria-disabled="true"' : '' }}
             >
                 @if(isset($tab['icon']))
                     <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $tab['icon'] }}"/></svg>
@@ -70,9 +70,9 @@ $activeTab = $active ?? ($tabs[0]['key'] ?? null);
                 id="{{ $panelId }}"
                 class="ex-tabs__panel {{ $isActive ? 'is-active' : '' }}"
                 aria-labelledby="{{ $tab['key'] }}-tab"
-                hidden="{{ !$isActive }}"
+                @hidden(! $isActive)
             >
-                @if(is_string($tab['content']))
+                @if(is_string($tab['content'] ?? null))
                     {{ $tab['content'] }}
                 @else
                     {{ $tab['content'] ?? '' }}
@@ -85,7 +85,7 @@ $activeTab = $active ?? ($tabs[0]['key'] ?? null);
 @push('scripts')
     <script>
         (() => {
-            const tabsContainers = document.querySelectorAll('.ex-tabs[data-initialized="false"]');
+            const tabsContainers = document.querySelectorAll('.ex-tabs:not([data-initialized])');
             tabsContainers.forEach(container => {
                 container.setAttribute('data-initialized', 'true');
                 

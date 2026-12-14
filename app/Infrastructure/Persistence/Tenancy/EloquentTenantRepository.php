@@ -68,8 +68,7 @@ class EloquentTenantRepository extends EloquentRepository implements TenantRepos
     {
         return $this->modelClass::where('status', Tenant::STATUS_ACTIVE)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -79,8 +78,7 @@ class EloquentTenantRepository extends EloquentRepository implements TenantRepos
     {
         return $this->modelClass::where('status', $status)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

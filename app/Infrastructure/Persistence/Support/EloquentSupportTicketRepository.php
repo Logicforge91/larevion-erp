@@ -53,8 +53,7 @@ class EloquentSupportTicketRepository extends EloquentRepository implements Supp
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findByStatus(string $tenantId, TicketStatus $status): array
@@ -63,8 +62,7 @@ class EloquentSupportTicketRepository extends EloquentRepository implements Supp
             ->where('status', $status->value)
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findByAssignee(string $assigneeId): array
@@ -72,8 +70,7 @@ class EloquentSupportTicketRepository extends EloquentRepository implements Supp
         return $this->modelClass::where('assignee_id', $assigneeId)
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findOpen(string $tenantId): array
@@ -83,8 +80,7 @@ class EloquentSupportTicketRepository extends EloquentRepository implements Supp
             ->orderByDesc('priority')
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

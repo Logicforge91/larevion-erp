@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class EnsureSchoolAccess
         $school = $school instanceof School
             ? $school
             : School::withoutGlobalScope(TenantScope::class)->with('tenant')->findOrFail($school);
-        abort_unless($school && ($user->role === 'super_admin' || (int) $user->school_id === (int) $school->getKey()), 403, 'You are not authorized for this school.');
+        abort_unless($school && (app(PermissionService::class)->hasPlatformAccess($user) || (int) $user->school_id === (int) $school->getKey()), 403, 'You are not authorized for this school.');
         $tenant = $school->tenant;
         abort_unless($tenant, 404, 'The school tenant could not be resolved.');
 

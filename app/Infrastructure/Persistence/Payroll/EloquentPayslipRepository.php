@@ -46,8 +46,7 @@ class EloquentPayslipRepository extends EloquentRepository implements PayslipRep
         return $this->modelClass::where('payroll_run_id', $payrollRunId)
             ->orderBy('employee_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -58,8 +57,7 @@ class EloquentPayslipRepository extends EloquentRepository implements PayslipRep
         return $this->modelClass::where('employee_id', $employeeId)
             ->orderBy('pay_period_start', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -71,8 +69,7 @@ class EloquentPayslipRepository extends EloquentRepository implements PayslipRep
             ->where('status', $status->value)
             ->orderBy('pay_period_start', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -84,8 +81,7 @@ class EloquentPayslipRepository extends EloquentRepository implements PayslipRep
             ->whereBetween('pay_period_start', [$startDate, $endDate])
             ->orderBy('pay_period_start', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

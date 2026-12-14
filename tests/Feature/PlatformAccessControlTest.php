@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\EnsureTenantMembershipMiddleware;
 use App\Http\Middleware\ResolveTenantMiddleware;
+use App\Http\Requests\StoreDocumentRequest;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -26,7 +27,7 @@ class PlatformAccessControlTest extends TestCase
         $this->patch("/super-admin/permissions/{$permission->id}", ['description' => 'Review archives'])->assertRedirect();
         $this->post('/super-admin/roles', ['name' => 'Archivist', 'slug' => 'archivist', 'permissions' => [$permission->id]])->assertRedirect();
         $role = Role::where('slug', 'archivist')->firstOrFail();
-        $this->get("/super-admin/roles-permissions?edit_role={$role->id}")->assertOk()->assertSee('archive.review')->assertSee('Save role');
+        $this->get("/super-admin/roles?edit_role={$role->id}")->assertOk()->assertSee('archive.review')->assertSee('Save role');
         $this->assertDatabaseHas('role_permissions', ['role_id' => $role->id, 'permission_id' => $permission->id]);
         $this->delete("/super-admin/permissions/{$permission->id}")->assertUnprocessable();
         $this->patch("/super-admin/roles/{$role->id}", ['name' => 'Archive reviewer'])->assertRedirect();
@@ -62,7 +63,7 @@ class PlatformAccessControlTest extends TestCase
         $beforeQuickActions = $menus->getMenuTree('teacher', 'quick_actions');
         $beforeStudentNav = $menus->getMenuTree('student', 'nav');
         $grants = $role->permissions()->orderBy('permissions.id')->pluck('permissions.id')->all();
-        $this->get("/super-admin/roles-permissions?edit_role={$role->id}")->assertOk()->assertSee('Sidebar menu for');
+        $this->get("/super-admin/roles?edit_role={$role->id}")->assertOk()->assertSee('Sidebar menu for');
         $this->patch("/super-admin/roles/{$role->id}/menus", ['placement' => 'nav'])->assertRedirect();
         $this->assertSame([], $menus->getMenuTree('teacher', 'nav'));
         $this->assertSame($beforeQuickActions, $menus->getMenuTree('teacher', 'quick_actions'));
@@ -87,6 +88,35 @@ class PlatformAccessControlTest extends TestCase
         $this->getJson('/test-marketplace-menu')->assertOk()->assertJsonMissing(['screen' => 'catalogue']);
         $this->withoutMiddleware([ResolveTenantMiddleware::class, EnsureTenantMembershipMiddleware::class]);
         $this->get('/marketplace/catalogue')->assertForbidden();
+    }
+
+    public function test_registered_endpoints_with_stored_requirements_run_permission_middleware(): void
+    {
+        $protected = DB::table('route_permission_requirements')->distinct()->pluck('endpoint')->flip();
+        foreach (Route::getRoutes() as $route) {
+            $endpoint = $route->methods()[0].' '.$route->uri();
+            if ($protected->has($endpoint)) {
+                $this->assertContains('permission', $route->middleware(), $endpoint);
+            }
+        }
+    }
+
+    public function test_document_upload_policy_can_be_changed_without_changing_the_request(): void
+    {
+        $actor = User::factory()->create(['role' => 'document_reviewer']);
+        $role = Role::create(['name' => 'Reviewer', 'slug' => $actor->role]);
+        $permission = Permission::create(['name' => 'review.submit', 'module' => 'review', 'action' => 'submit']);
+        $role->permissions()->attach($permission);
+        $request = new StoreDocumentRequest;
+        $request->setUserResolver(fn (): User => $actor);
+        $this->assertFalse($request->authorize());
+
+        $key = 'ACTION '.StoreDocumentRequest::class.'::authorize / documents upload';
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']))
+            ->patch('/super-admin/access/endpoint', ['endpoint' => $key, 'permissions' => [$permission->id]])->assertRedirect();
+        $this->assertTrue($request->authorize());
+        DB::table('route_permission_requirements')->where('endpoint', $key)->delete();
+        $this->assertFalse($request->authorize());
     }
 
     public function test_school_admin_cannot_manage_platform_access(): void

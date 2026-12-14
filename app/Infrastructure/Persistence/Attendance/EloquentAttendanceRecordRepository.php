@@ -45,8 +45,7 @@ class EloquentAttendanceRecordRepository extends EloquentRepository implements A
     {
         return $this->modelClass::where('session_id', $sessionId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -57,8 +56,7 @@ class EloquentAttendanceRecordRepository extends EloquentRepository implements A
         return $this->modelClass::where('student_id', $studentId)
             ->orderBy('created_at', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -69,8 +67,7 @@ class EloquentAttendanceRecordRepository extends EloquentRepository implements A
         return $this->modelClass::where('student_id', $studentId)
             ->where('session_id', $sessionId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -81,8 +78,7 @@ class EloquentAttendanceRecordRepository extends EloquentRepository implements A
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('status', $status->value)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findOrCreate(

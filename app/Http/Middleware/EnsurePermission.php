@@ -24,15 +24,13 @@ class EnsurePermission
      *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next, string ...$permissions): Response
+    public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
         abort_unless($user, 401);
-        if ($permissions === []) {
-            $endpoint = RoutePermissions::endpoint($request->route());
-            $permissions = RoutePermissions::requirements([$endpoint])[$endpoint] ?? [];
-            abort_if($permissions === [], 403, 'No permission policy configured.');
-        }
+        $endpoint = RoutePermissions::endpoint($request->route());
+        $permissions = RoutePermissions::requirements([$endpoint])[$endpoint] ?? [];
+        abort_if($permissions === [], 403, 'No permission policy configured.');
         foreach ($permissions as $permission) {
             $routeName = (string) $request->route()?->getName();
             $routeUri = (string) $request->route()?->uri();

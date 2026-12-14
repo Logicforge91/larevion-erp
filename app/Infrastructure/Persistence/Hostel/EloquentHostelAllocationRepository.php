@@ -53,8 +53,7 @@ class EloquentHostelAllocationRepository extends EloquentRepository implements H
         return $this->modelClass::where('hostel_id', $hostelId)
             ->orderBy('student_name')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -65,8 +64,7 @@ class EloquentHostelAllocationRepository extends EloquentRepository implements H
         return $this->modelClass::where('room_id', $roomId)
             ->orderBy('bed_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -77,8 +75,7 @@ class EloquentHostelAllocationRepository extends EloquentRepository implements H
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderBy('student_name')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -90,8 +87,7 @@ class EloquentHostelAllocationRepository extends EloquentRepository implements H
             ->where('status', $status->value)
             ->orderBy('student_name')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -103,8 +99,7 @@ class EloquentHostelAllocationRepository extends EloquentRepository implements H
             ->where('status', AllocationStatus::ACTIVE)
             ->orderBy('student_name')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model
