@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Hostel\Commands;
 
 use App\Application\Shared\Kernel\Command;
+use App\Application\Shared\Kernel\DTO;
 use App\Domain\Hostel\ValueObjects\HostelType;
-use App\Domain\Shared\Kernel\DTO;
 
 final class CreateHostelCommand implements Command
 {

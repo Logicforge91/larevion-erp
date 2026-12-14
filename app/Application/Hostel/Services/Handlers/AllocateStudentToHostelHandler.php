@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Hostel\Services\Handlers;
 
 use App\Application\Hostel\Commands\AllocateStudentToHostelCommand;
-use App\Application\Hostel\DTOs\HostelAllocationDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Hostel\Entities\HostelAllocation;
 use App\Domain\Hostel\Events\StudentAllocatedToHostel;
@@ -16,7 +17,7 @@ use App\Domain\Hostel\ValueObjects\HostelId;
 use App\Domain\Hostel\ValueObjects\RoomId;
 use App\Domain\Shared\Kernel\DomainEventBus;
 
-final class AllocateStudentToHostelHandler implements CommandHandler
+final class AllocateStudentToHostelHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly HostelAllocationRepository $repository,
@@ -25,8 +26,11 @@ final class AllocateStudentToHostelHandler implements CommandHandler
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(AllocateStudentToHostelCommand $command): HostelAllocationDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof AllocateStudentToHostelCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $hostel = $this->hostelRepository->findByIdOrFail(new HostelId($command->hostelId));
         $room = $this->roomRepository->findByIdOrFail(new RoomId($command->roomId));
 
@@ -83,7 +87,5 @@ final class AllocateStudentToHostelHandler implements CommandHandler
             roomId: $allocation->room_id,
             bedNumber: $allocation->bed_number,
         ));
-
-        return HostelAllocationDTO::fromEntity($allocation);
     }
 }

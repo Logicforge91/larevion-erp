@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Library\Services\Handlers;
 
 use App\Application\Library\Commands\IssueBookCommand;
-use App\Application\Library\DTOs\LibraryTransactionDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Library\Entities\LibraryTransaction;
 use App\Domain\Library\Events\BookIssued;
@@ -18,7 +19,7 @@ use App\Domain\Library\ValueObjects\TransactionType;
 use App\Domain\Shared\Kernel\DomainEventBus;
 use Illuminate\Support\Carbon;
 
-final class IssueBookHandler implements CommandHandler
+final class IssueBookHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly BookRepository $bookRepository,
@@ -27,8 +28,11 @@ final class IssueBookHandler implements CommandHandler
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(IssueBookCommand $command): LibraryTransactionDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof IssueBookCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $book = $this->bookRepository->findByIdOrFail(new BookId($command->bookId));
         $member = $this->memberRepository->findByIdOrFail(new LibraryMemberId($command->memberId));
 
@@ -36,11 +40,11 @@ final class IssueBookHandler implements CommandHandler
             throw new \InvalidArgumentException('Book or member does not belong to this tenant');
         }
 
-        if (!$book->isAvailable()) {
+        if (! $book->isAvailable()) {
             throw new \DomainException('Book is not available for issue');
         }
 
-        if (!$member->canBorrow()) {
+        if (! $member->canBorrow()) {
             throw new \DomainException('Member cannot borrow books at this time');
         }
 
@@ -76,7 +80,5 @@ final class IssueBookHandler implements CommandHandler
             issueDate: $transaction->issue_date,
             dueDate: $transaction->due_date,
         ));
-
-        return LibraryTransactionDTO::fromEntity($transaction);
     }
 }

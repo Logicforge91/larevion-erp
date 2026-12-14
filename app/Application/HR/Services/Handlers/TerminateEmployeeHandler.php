@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\HR\Services\Handlers;
 
 use App\Application\HR\Commands\TerminateEmployeeCommand;
-use App\Application\HR\DTOs\EmployeeDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\HR\Events\EmployeeTerminated;
 use App\Domain\HR\Repositories\EmployeeRepository;
@@ -13,15 +14,18 @@ use App\Domain\HR\ValueObjects\EmployeeId;
 use App\Domain\Shared\Kernel\DomainEventBus;
 use Illuminate\Support\Carbon;
 
-final class TerminateEmployeeHandler implements CommandHandler
+final class TerminateEmployeeHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly EmployeeRepository $employeeRepository,
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(TerminateEmployeeCommand $command): EmployeeDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof TerminateEmployeeCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $employee = $this->employeeRepository->findByIdOrFail(new EmployeeId($command->employeeId));
 
         if ($command->tenantId !== $employee->tenant_id) {
@@ -38,7 +42,5 @@ final class TerminateEmployeeHandler implements CommandHandler
             employeeNumber: $employee->employee_number,
             reason: $command->reason,
         ));
-
-        return EmployeeDTO::fromEntity($employee);
     }
 }

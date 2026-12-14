@@ -12,15 +12,15 @@ use Illuminate\Support\Str;
 final class EmployeeSalaryStructure extends Entity
 {
     public function __construct(
-        public readonly string $id,
-        public readonly string $tenant_id,
-        public readonly string $employee_id,
-        public readonly PayFrequency $pay_frequency,
-        public readonly Money $basic_salary,
-        public readonly array $components,
-        public readonly string $effective_from,
-        public readonly ?string $effective_to,
-        public readonly bool $is_active,
+        public string $id,
+        public string $tenant_id,
+        public string $employee_id,
+        public PayFrequency $pay_frequency,
+        public Money $basic_salary,
+        public array $components,
+        public string $effective_from,
+        public ?string $effective_to,
+        public bool $is_active,
     ) {}
 
     public static function create(array $data): self
@@ -38,7 +38,7 @@ final class EmployeeSalaryStructure extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
         if (isset($data['pay_frequency'])) {
             $this->pay_frequency = $data['pay_frequency'] instanceof PayFrequency ? $data['pay_frequency'] : new PayFrequency($data['pay_frequency']);

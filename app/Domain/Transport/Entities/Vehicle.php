@@ -12,31 +12,31 @@ use App\Domain\Transport\ValueObjects\VehicleType;
 final class Vehicle extends Entity
 {
     public function __construct(
-        public readonly VehicleId $id,
-        public readonly string $tenant_id,
-        public readonly string $registration_number,
-        public readonly string $vehicle_number,
-        public readonly string $model,
-        public readonly string $manufacturer,
-        public readonly int $year,
-        public readonly VehicleType $type,
-        public readonly int $seating_capacity,
-        public readonly string $fuel_type,
-        public readonly int $mileage,
-        public readonly VehicleStatus $status,
-        public readonly ?string $insurance_expiry_date,
-        public readonly ?string $fitness_expiry_date,
-        public readonly ?string $permit_expiry_date,
-        public readonly ?string $pollution_certificate_expiry,
-        public readonly ?string $driver_id,
-        public readonly ?string $driver_name,
-        public readonly ?string $driver_phone,
-        public readonly ?string $conductor_id,
-        public readonly ?string $conductor_name,
-        public readonly ?string $conductor_phone,
-        public readonly bool $has_gps,
-        public readonly bool $has_ac,
-        public readonly ?string $description,
+        public VehicleId $id,
+        public string $tenant_id,
+        public string $registration_number,
+        public string $vehicle_number,
+        public string $model,
+        public string $manufacturer,
+        public int $year,
+        public VehicleType $type,
+        public int $seating_capacity,
+        public string $fuel_type,
+        public int $mileage,
+        public VehicleStatus $status,
+        public ?string $insurance_expiry_date,
+        public ?string $fitness_expiry_date,
+        public ?string $permit_expiry_date,
+        public ?string $pollution_certificate_expiry,
+        public ?string $driver_id,
+        public ?string $driver_name,
+        public ?string $driver_phone,
+        public ?string $conductor_id,
+        public ?string $conductor_name,
+        public ?string $conductor_phone,
+        public bool $has_gps,
+        public bool $has_ac,
+        public ?string $description,
     ) {}
 
     public static function create(array $data): self
@@ -70,7 +70,7 @@ final class Vehicle extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
         if (isset($data['registration_number'])) {
             $this->registration_number = $data['registration_number'];

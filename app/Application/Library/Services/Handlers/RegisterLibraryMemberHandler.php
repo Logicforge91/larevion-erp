@@ -5,22 +5,26 @@ declare(strict_types=1);
 namespace App\Application\Library\Services\Handlers;
 
 use App\Application\Library\Commands\RegisterLibraryMemberCommand;
-use App\Application\Library\DTOs\LibraryMemberDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Library\Entities\LibraryMember;
 use App\Domain\Library\Events\MemberRegistered;
 use App\Domain\Library\Repositories\LibraryMemberRepository;
 use App\Domain\Shared\Kernel\DomainEventBus;
 
-final class RegisterLibraryMemberHandler implements CommandHandler
+final class RegisterLibraryMemberHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly LibraryMemberRepository $repository,
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(RegisterLibraryMemberCommand $command): LibraryMemberDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof RegisterLibraryMemberCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $member = LibraryMember::create([
             'tenant_id' => $command->tenantId,
             'member_number' => $command->memberNumber,
@@ -46,7 +50,5 @@ final class RegisterLibraryMemberHandler implements CommandHandler
             lastName: $member->last_name,
             memberType: $member->member_type->value,
         ));
-
-        return LibraryMemberDTO::fromEntity($member);
     }
 }

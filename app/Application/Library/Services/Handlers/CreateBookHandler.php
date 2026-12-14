@@ -5,22 +5,26 @@ declare(strict_types=1);
 namespace App\Application\Library\Services\Handlers;
 
 use App\Application\Library\Commands\CreateBookCommand;
-use App\Application\Library\DTOs\BookDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Library\Entities\Book;
 use App\Domain\Library\Events\BookAdded;
 use App\Domain\Library\Repositories\BookRepository;
 use App\Domain\Shared\Kernel\DomainEventBus;
 
-final class CreateBookHandler implements CommandHandler
+final class CreateBookHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly BookRepository $repository,
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(CreateBookCommand $command): BookDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof CreateBookCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $book = Book::create([
             'tenant_id' => $command->tenantId,
             'accession_number' => $command->accessionNumber,
@@ -52,7 +56,5 @@ final class CreateBookHandler implements CommandHandler
             title: $book->title,
             author: $book->author,
         ));
-
-        return BookDTO::fromEntity($book);
     }
 }

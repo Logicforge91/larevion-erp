@@ -6,12 +6,14 @@ namespace App\Application\Library\Services\Handlers;
 
 use App\Application\Library\DTOs\LibraryTransactionDTO;
 use App\Application\Library\Queries\ListLibraryTransactionsQuery;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Domain\Library\Repositories\LibraryTransactionRepository;
 use App\Domain\Library\ValueObjects\TransactionStatus;
 use App\Domain\Library\ValueObjects\TransactionType;
 
-final class ListLibraryTransactionsHandler implements QueryHandler
+final class ListLibraryTransactionsHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly LibraryTransactionRepository $repository,
@@ -20,8 +22,11 @@ final class ListLibraryTransactionsHandler implements QueryHandler
     /**
      * @return LibraryTransactionDTO[]
      */
-    public function handle(ListLibraryTransactionsQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListLibraryTransactionsQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->overdueOnly) {
             $transactions = $this->repository->findOverdue($query->tenantId);
         } elseif ($query->bookId) {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Payroll\Commands;
 
 use App\Application\Shared\Kernel\Command;
-use App\Domain\Shared\Kernel\DTO;
+use App\Application\Shared\Kernel\DTO;
 
 final class ProcessPayrollRunCommand implements Command
 {

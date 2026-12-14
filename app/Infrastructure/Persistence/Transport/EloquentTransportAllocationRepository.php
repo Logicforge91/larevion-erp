@@ -119,23 +119,23 @@ class EloquentTransportAllocationRepository extends EloquentRepository implement
 
     protected function toEntity(Model $model): TransportAllocation
     {
-        $allocation = new TransportAllocation([
-            'id' => $model->id,
-            'tenant_id' => $model->tenant_id,
-            'student_id' => $model->student_id,
-            'student_name' => $model->student_name,
-            'route_id' => $model->route_id,
-            'route_name' => $model->route_name,
-            'pickup_point' => $model->pickup_point,
-            'pickup_time' => $model->pickup_time,
-            'drop_point' => $model->drop_point,
-            'drop_time' => $model->drop_time,
-            'allocation_start_date' => $model->allocation_start_date,
-            'allocation_end_date' => $model->allocation_end_date,
-            'monthly_charge' => $model->monthly_charge,
-            'is_active' => $model->is_active,
-            'guardian_contacts' => $model->guardian_contacts ?? [],
-        ]);
+        $allocation = new TransportAllocation(
+            id: $model->id,
+            tenant_id: $model->tenant_id,
+            student_id: $model->student_id,
+            student_name: $model->student_name,
+            route_id: $model->route_id,
+            route_name: $model->route_name,
+            pickup_point: $model->pickup_point,
+            pickup_time: $model->pickup_time,
+            drop_point: $model->drop_point,
+            drop_time: $model->drop_time,
+            allocation_start_date: $model->allocation_start_date,
+            allocation_end_date: $model->allocation_end_date,
+            monthly_charge: $model->monthly_charge,
+            is_active: $model->is_active,
+            guardian_contacts: $model->guardian_contacts ?? [],
+        );
         $allocation->setRawAttributes($model->getAttributes(), true);
 
         return $allocation;

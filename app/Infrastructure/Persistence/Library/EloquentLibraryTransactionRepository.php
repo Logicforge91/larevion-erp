@@ -23,15 +23,17 @@ class EloquentLibraryTransactionRepository extends EloquentRepository implements
     public function findById(string $id): ?LibraryTransaction
     {
         $model = $this->modelClass::find($id);
+
         return $model ? $this->toEntity($model) : null;
     }
 
     public function findByIdOrFail(string $id): LibraryTransaction
     {
         $model = $this->modelClass::find($id);
-        if (!$model) {
+        if (! $model) {
             throw new EntityNotFoundException(LibraryTransaction::class, $id);
         }
+
         return $this->toEntity($model);
     }
 
@@ -128,7 +130,7 @@ class EloquentLibraryTransactionRepository extends EloquentRepository implements
     protected function toModel(Entity $entity): Model
     {
         /** @var LibraryTransaction $entity */
-        $model = $this->modelClass::find($entity->id) ?? new $this->modelClass();
+        $model = $this->modelClass::find($entity->id) ?? new $this->modelClass;
         $model->id = $entity->id;
         $model->tenant_id = $entity->tenant_id;
         $model->book_id = $entity->book_id;
@@ -142,27 +144,29 @@ class EloquentLibraryTransactionRepository extends EloquentRepository implements
         $model->fine_paid = $entity->fine_paid;
         $model->notes = $entity->notes;
         $model->processed_by = $entity->processed_by;
+
         return $model;
     }
 
     protected function toEntity(Model $model): LibraryTransaction
     {
-        $transaction = new LibraryTransaction([
-            'id' => $model->id,
-            'tenant_id' => $model->tenant_id,
-            'book_id' => $model->book_id,
-            'member_id' => $model->member_id,
-            'type' => new TransactionType($model->type),
-            'status' => new TransactionStatus($model->status),
-            'issue_date' => $model->issue_date,
-            'due_date' => $model->due_date,
-            'return_date' => $model->return_date,
-            'fine_amount' => $model->fine_amount,
-            'fine_paid' => $model->fine_paid,
-            'notes' => $model->notes,
-            'processed_by' => $model->processed_by,
-        ]);
+        $transaction = new LibraryTransaction(
+            id: $model->id,
+            tenant_id: $model->tenant_id,
+            book_id: $model->book_id,
+            member_id: $model->member_id,
+            type: new TransactionType($model->type),
+            status: new TransactionStatus($model->status),
+            issue_date: $model->issue_date,
+            due_date: $model->due_date,
+            return_date: $model->return_date,
+            fine_amount: $model->fine_amount,
+            fine_paid: $model->fine_paid,
+            notes: $model->notes,
+            processed_by: $model->processed_by,
+        );
         $transaction->setRawAttributes($model->getAttributes(), true);
+
         return $transaction;
     }
 }

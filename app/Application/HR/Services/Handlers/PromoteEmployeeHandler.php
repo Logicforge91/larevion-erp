@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\HR\Services\Handlers;
 
 use App\Application\HR\Commands\PromoteEmployeeCommand;
-use App\Application\HR\DTOs\EmployeeDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\HR\Events\EmployeePromoted;
 use App\Domain\HR\Repositories\DesignationRepository;
@@ -14,7 +15,7 @@ use App\Domain\HR\ValueObjects\DesignationId;
 use App\Domain\HR\ValueObjects\EmployeeId;
 use App\Domain\Shared\Kernel\DomainEventBus;
 
-final class PromoteEmployeeHandler implements CommandHandler
+final class PromoteEmployeeHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly EmployeeRepository $employeeRepository,
@@ -22,8 +23,11 @@ final class PromoteEmployeeHandler implements CommandHandler
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(PromoteEmployeeCommand $command): EmployeeDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof PromoteEmployeeCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $employee = $this->employeeRepository->findByIdOrFail(new EmployeeId($command->employeeId));
 
         if ($command->tenantId !== $employee->tenant_id) {
@@ -51,7 +55,5 @@ final class PromoteEmployeeHandler implements CommandHandler
             oldSalary: $oldSalary,
             newSalary: $command->newSalary,
         ));
-
-        return EmployeeDTO::fromEntity($employee);
     }
 }

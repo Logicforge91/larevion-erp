@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace App\Application\Payroll\Services\Handlers;
 
 use App\Application\Payroll\Commands\CreateSalaryComponentCommand;
-use App\Application\Payroll\DTOs\SalaryComponentDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Payroll\Entities\SalaryComponent;
 use App\Domain\Payroll\Repositories\SalaryComponentRepository;
 
-final class CreateSalaryComponentHandler implements CommandHandler
+final class CreateSalaryComponentHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly SalaryComponentRepository $repository,
     ) {}
 
-    public function handle(CreateSalaryComponentCommand $command): SalaryComponentDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof CreateSalaryComponentCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $component = SalaryComponent::create([
             'tenant_id' => $command->tenantId,
             'code' => $command->code,
@@ -31,7 +35,5 @@ final class CreateSalaryComponentHandler implements CommandHandler
         ]);
 
         $this->repository->save($component);
-
-        return SalaryComponentDTO::fromEntity($component);
     }
 }

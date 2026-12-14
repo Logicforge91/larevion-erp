@@ -6,11 +6,13 @@ namespace App\Application\Payroll\Services\Handlers;
 
 use App\Application\Payroll\DTOs\PayslipDTO;
 use App\Application\Payroll\Queries\ListPayslipsQuery;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Domain\Payroll\Repositories\PayslipRepository;
 use App\Domain\Payroll\ValueObjects\PayslipStatus;
 
-final class ListPayslipsHandler implements QueryHandler
+final class ListPayslipsHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly PayslipRepository $repository,
@@ -19,8 +21,11 @@ final class ListPayslipsHandler implements QueryHandler
     /**
      * @return PayslipDTO[]
      */
-    public function handle(ListPayslipsQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListPayslipsQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->payrollRunId) {
             $payslips = $this->repository->findByPayrollRun($query->payrollRunId);
         } elseif ($query->employeeId) {

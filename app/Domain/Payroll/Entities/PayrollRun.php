@@ -15,19 +15,19 @@ use Illuminate\Support\Carbon;
 final class PayrollRun extends AggregateRoot
 {
     public function __construct(
-        public readonly PayrollRunId $id,
-        public readonly string $tenant_id,
-        public readonly string $name,
-        public readonly string $period_start,
-        public readonly string $period_end,
-        public readonly PayrollStatus $status,
-        public readonly array $employee_ids,
-        public readonly ?string $processed_by,
-        public readonly ?string $processed_at,
-        public readonly Money $total_gross,
-        public readonly Money $total_deductions,
-        public readonly Money $total_net,
-        public readonly int $employee_count,
+        public PayrollRunId $id,
+        public string $tenant_id,
+        public string $name,
+        public string $period_start,
+        public string $period_end,
+        public PayrollStatus $status,
+        public array $employee_ids,
+        public ?string $processed_by,
+        public ?string $processed_at,
+        public Money $total_gross,
+        public Money $total_deductions,
+        public Money $total_net,
+        public int $employee_count,
     ) {}
 
     public static function create(array $data): self
