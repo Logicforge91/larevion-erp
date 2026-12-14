@@ -34,6 +34,8 @@ use App\Services\RoleService;
 use App\Services\SchoolApprovalService;
 use App\Services\SchoolOnboardingService;
 use App\Services\TenantProvisioningService;
+use App\Support\DashboardShell;
+use App\Support\PortalNavigation;
 use App\Support\SchoolWorkspace;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
@@ -46,7 +48,7 @@ use Illuminate\View\View;
 
 class SuperAdminController extends Controller
 {
-    public function __construct(private readonly SchoolWorkspace $workspace) {}
+    public function __construct(private readonly SchoolWorkspace $workspace, private readonly DashboardShell $shell, private readonly PortalNavigation $portalNavigation) {}
 
     public function storeSchool(Request $request, SchoolOnboardingService $onboarding, PlatformAuditService $audit): RedirectResponse
     {
@@ -742,7 +744,29 @@ class SuperAdminController extends Controller
             $vendorOptions = Vendor::query()->orderBy('business_name')->get(['id', 'business_name']);
         }
 
+        $sidebarGroups = $this->portalNavigation->groups('platform_menu', $request);
+        $supportItem = collect($sidebarGroups)->pluck('items')->collapse()->firstWhere('key', 'support-tickets');
+
         return view('super-admin.module', [
+            'shell' => DashboardShell::flatten($this->shell->build($request, [
+                'workspace' => WorkspaceRegistry::edunexaWorkspace('platform'),
+                'workspaceKey' => 'platform',
+                'groups' => $sidebarGroups,
+                'activeKey' => $module,
+                'brand' => ['name' => 'Larevion', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
+                'contextLabel' => 'Workspace',
+                'contextTitle' => 'Platform workspace',
+                'contextSubtitle' => 'Super Admin portal',
+                'userRoleLabel' => 'Platform administrator',
+                'showLogout' => true,
+                'ariaLabel' => 'Super Admin navigation',
+                'support' => $supportItem ? ['title' => 'Need a hand?', 'copy' => 'Open support workspace', 'href' => $supportItem['href'], 'label' => 'Support tickets'] : null,
+                'school' => null,
+                'resolveSchool' => false,
+                'notifications' => [],
+                'tasks' => [],
+                'breadcrumbs' => [['label' => 'Super Admin'], ['label' => $pages[$module]['eyebrow']], ['label' => $pages[$module]['title']]],
+            ])),
             'module' => $module,
             'page' => $pages[$module],
             'school' => $school,

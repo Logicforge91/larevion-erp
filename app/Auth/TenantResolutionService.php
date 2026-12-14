@@ -136,6 +136,9 @@ class TenantResolutionService
         $this->context->set($tenant);
         if ($request->hasSession()) {
             $request->session()->put('tenant_id', $tenant->getKey());
+            if ($sessionTokenId = $request->session()->get('api_token_id')) {
+                app(SessionTokenService::class)->retargetTokenTenant((int) $sessionTokenId, (int) $user->getKey(), (int) $tenant->getKey());
+            }
         }
         if ($tokenId = $request->attributes->get('access_token_id')) {
             app(SessionTokenService::class)->retargetTokenTenant((int) $tokenId, (int) $user->getKey(), (int) $tenant->getKey());

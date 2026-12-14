@@ -200,3 +200,8 @@ if (searchInput) {
         });
     });
 }
+
+/* Tenant/school switchers in the shell top bar submit on change. */
+document.querySelectorAll('[data-ex-auto-submit]').forEach((select) => {
+    select.addEventListener('change', () => select.form?.requestSubmit());
+});

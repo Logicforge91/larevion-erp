@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Services\GuardianService;
 use App\Services\RoleDashboardService;
+use App\Support\DashboardShell;
 use App\Support\SchoolWorkspace;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,6 +40,7 @@ class UnifiedDashboardController extends Controller
         private readonly SchoolWorkspace $workspace,
         private readonly RoleDashboardService $roleDashboards,
         private readonly GuardianService $guardians,
+        private readonly DashboardShell $shell,
     ) {}
 
     public function index(Request $request, ?string $workspace = null): View
@@ -63,27 +65,26 @@ class UnifiedDashboardController extends Controller
         ['nav' => $nav, 'quickActions' => $quickActions] = WorkspaceRegistry::navigation($workspaceConfig, $request);
         $primaryItem = collect($nav)->firstWhere('primary', true);
 
-        $attention = $this->attentionItems($payload, $nav);
-
-        return view('dashboard.index', [
-            'user' => $user,
+        $shell = DashboardShell::flatten($this->shell->build($request, [
             'workspace' => $workspaceConfig,
             'workspaceKey' => $selectedKey,
-            'workspaces' => WorkspaceRegistry::edunexaWorkspaces(),
-            'ownWorkspaceKey' => $ownKey,
             'nav' => $nav,
             'quickActions' => $quickActions,
+            'payload' => $payload,
+            'school' => $school,
+            'branchName' => $branchName,
+            'academicYearName' => $academicYear?->name ?: 'No academic year configured',
+        ]));
+
+        return view('dashboard.index', [
+            ...$shell,
+            'ownWorkspaceKey' => $ownKey,
             'primaryItem' => $primaryItem,
             'payload' => $payload,
             'metrics' => $payload['metrics'] ?? [],
             'activity' => $payload['activity'] ?? [],
-            'attention' => $attention,
-            'school' => $school,
-            'branchName' => $branchName,
-            'academicYearName' => $academicYear?->name ?: 'No academic year configured',
             'linkedStudents' => $linkedStudents,
             'selectedStudent' => $selectedStudent,
-            'initials' => $this->initials($user->name),
             'greeting' => $this->greeting(),
         ]);
     }
@@ -337,61 +338,6 @@ class UnifiedDashboardController extends Controller
         ])->values()->all();
 
         return $payload;
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     * @param  array<int, array<string, mixed>>  $nav
-     * @return array<int, array{title: string, copy: string, icon: string, tone: string, href: string}>
-     */
-    private function attentionItems(array $payload, array $nav): array
-    {
-        $items = [];
-        $primaryHref = collect($nav)->firstWhere('primary', true)['href'] ?? '#';
-
-        // Generic, truthful attention signals from live payloads only.
-        $leaveQueue = $payload['leaveQueue'] ?? [];
-        if (! empty($leaveQueue)) {
-            $items[] = [
-                'title' => count($leaveQueue).' leave request'.(count($leaveQueue) === 1 ? '' : 's').' awaiting a decision',
-                'copy' => 'Review and decide within your authorised scope.',
-                'icon' => 'calendar', 'tone' => 'orange', 'href' => $primaryHref,
-            ];
-        }
-        $overdue = $payload['overdueList'] ?? [];
-        if (! empty($overdue)) {
-            $items[] = [
-                'title' => count($overdue).' overdue library item'.(count($overdue) === 1 ? '' : 's'),
-                'copy' => 'Follow up with borrowers and assess any permitted fine via finance.',
-                'icon' => 'warning', 'tone' => 'red', 'href' => $primaryHref,
-            ];
-        }
-        $invoices = $payload['invoices'] ?? [];
-        $unpaid = collect($invoices)->where('tone', '!=', 'green')->count();
-        if ($unpaid > 0 && (request()->user()?->role === 'parent')) {
-            $items[] = [
-                'title' => $unpaid.' invoice'.($unpaid === 1 ? '' : 's').' with a balance due',
-                'copy' => 'Open fees & receipts to review itemised dues.',
-                'icon' => 'calculator', 'tone' => 'orange',
-                'href' => route('parent.screen', ['screen' => 'fees'], false),
-            ];
-        }
-        if (! empty($payload['recentSchools']) && (request()->user()?->role === 'super_admin')) {
-            $items[] = [
-                'title' => 'Platform health at a glance',
-                'copy' => ($payload['platformStats']['activeSchools'] ?? 0).' active schools · '.($payload['platformStats']['openTickets'] ?? 0).' open tickets · '.($payload['platformStats']['expiringSoon'] ?? 0).' renewals due soon.',
-                'icon' => 'chart', 'tone' => 'blue', 'href' => route('super-admin.schools', [], false),
-            ];
-        }
-
-        return $items;
-    }
-
-    private function initials(string $name): string
-    {
-        return collect(explode(' ', $name))->filter()
-            ->map(fn ($part) => strtoupper($part[0] ?? ''))
-            ->take(2)->implode('') ?: '—';
     }
 
     private function greeting(): string

@@ -1,28 +1,20 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#4F46E5">
-        <title>{{ $page['title'] }} — {{ config('app.name', 'Larevion') }}</title>
-        @include('partials.workspace-head', ['extraEntries' => ['resources/js/super-admin.js', 'resources/js/edunexa.js']])
-    </head>
-    <body class="management-page super-admin-portal super-admin-module-page">
-        <a class="skip-link" href="#main-content">Skip to main content</a>
-        @include('school-admin.partials.icons')
-        <div class="app-shell">
-        @php
-            $sidebarGroups = app(\App\Support\PortalNavigation::class)->groups('platform_menu', request());
-            $supportItem = collect($sidebarGroups)->pluck('items')->collapse()->firstWhere('key', 'support-tickets');
-        @endphp
-        <x-app-sidebar
-            brand-name="Larevion" brand-accent="" brand-descriptor="ERP CONTROL CENTER" brand-icon="school"
-            aria-label="Super Admin navigation"
-            :groups="$sidebarGroups" active-key="{{ $module }}"
-            context-label="Workspace" context-title="Platform workspace" context-subtitle="Super Admin portal"
-            user-role-label="Platform administrator" :show-logout="true"
-            :support="$supportItem ? ['title' => 'Need a hand?', 'copy' => 'Open support workspace', 'href' => $supportItem['href'], 'label' => 'Support tickets'] : null"
-        />
-            <div class="main-panel">
-            @include('super-admin.partials.header')
+@extends('layouts.edunexa')
+
+@section('title', $page['title'])
+
+@section('module-class', 'management-page super-admin-portal super-admin-module-page')
+
+@section('topbar')
+    @include('super-admin.partials.header')
+@endsection
+
+@push('vite')
+    @vite('resources/js/super-admin.js')
+@endpush
+
+@section('content')
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<div class="main-panel">
             <main class="management-content" id="main-content" tabindex="-1">
                 <x-ui.bootstrap-breadcrumbs :items="['Super Admin' => route('dashboard'), $page['eyebrow'] => null, $page['title'] => null]" />
                 <section class="management-heading"><div><p class="eyebrow">{{ $page['eyebrow'] }}</p><h1>{{ $page['title'] }}</h1><p>{{ $page['description'] }}</p></div>@if($page['action'])@if($module === 'tenants')<button class="ui-button ui-button--primary" type="button" data-modal-open="tenant-create-modal">{{ $page['action'] }}</button>@elseif($module === 'plans')<button class="ui-button ui-button--primary" type="button" data-modal-open="plan-create-modal">{{ $page['action'] }}</button>@elseif($module === 'branches')<button class="ui-button ui-button--primary" type="button" data-modal-open="branch-create" data-branch-create-open>{{ $page['action'] }}</button>@elseif($module === 'school-details')<button class="ui-button ui-button--primary" type="button" data-modal-open="school-edit-modal">{{ $page['action'] }}</button>@elseif($module === 'coupons')<button class="ui-button ui-button--primary" type="button" data-modal-open="coupon-create-modal">{{ $page['action'] }}</button>@elseif($module === 'categories')<button class="ui-button ui-button--primary" type="button" data-modal-open="category-create-modal">{{ $page['action'] }}</button>@elseif($module === 'commissions')<button class="ui-button ui-button--primary" type="button" data-modal-open="commission-create-modal">{{ $page['action'] }}</button>@elseif($module === 'users')<button class="ui-button ui-button--primary" type="button" data-modal-open="user-create-modal">{{ $page['action'] }}</button>@elseif($module === 'vendors')<a class="ui-button ui-button--primary" href="{{ route('register', ['module' => 'vendor'], false) }}">{{ $page['action'] }}</a>@elseif(str_starts_with($page['action'], 'Export'))<a class="ui-button ui-button--primary" href="#module-export">{{ $page['action'] }}</a>@endif @endif</section>
@@ -283,8 +275,8 @@
                     </section>
                 @endif
             </main>
-            </div>
-        </div>
+</div>
+
         @if ($module === 'school-details')
             <div class="ui-modal" id="school-edit-modal" data-super-admin-modal aria-hidden="true">
                 <div class="ui-modal__backdrop" data-modal-close></div>
@@ -404,6 +396,9 @@
             </div>
         @endif
         <x-ui.bootstrap-confirmation />
+@endsection
+
+@push('scripts')
         @include('super-admin.partials.scripts')
         <script>
             (() => {
@@ -529,6 +524,4 @@
                 });
             })();
         </script>
-        @include('partials.workspace-toast-flash')
-    </body>
-</html>
+@endpush

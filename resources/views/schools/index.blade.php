@@ -1,45 +1,19 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="theme-color" content="#4F46E5">
-        <title>Schools & branches — {{ config('app.name', 'Larevion') }}</title>
-        @include('partials.workspace-head', ['extraEntries' => ['resources/js/super-admin.js', 'resources/js/edunexa.js']])
-    </head>
-    <body class="management-page super-admin-portal schools-directory-page">
-        <a class="skip-link" href="#main-content">Skip to main content</a>
-        <svg aria-hidden="true" class="icon-sprite">
-            <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-            <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
-            <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-            <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-            <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></symbol>
-            <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 16-.8 4.8L8 20l11.5-11.5a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></symbol>
-            <symbol id="icon-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
-            <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-            <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
-            <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .2 2-2 1.2-1.5-1.3a7.8 7.8 0 0 1-2.1.9l-.4 1.9h-2.4l-.4-1.9a7.8 7.8 0 0 1-2.1-.9l-1.5 1.3-2-1.2.2-2a7.7 7.7 0 0 1-1.2-1.9l-1.8-.6v-2.4l1.8-.6c.3-.7.7-1.3 1.2-1.9l-.2-2 2-1.2 1.5 1.3a7.8 7.8 0 0 1 2.1-.9l.4-1.9h2.4l.4 1.9a7.8 7.8 0 0 1 2.1.9l1.5-1.3 2 1.2-.2 2c.5.6.9 1.2 1.2 1.9l1.8.6v2.4l-1.8.6a7.7 7.7 0 0 1-1.2 1.9Z"/></symbol>
-            <symbol id="icon-school" viewBox="0 0 24 24"><path d="m3 10 9-5 9 5-9 5-9-5Z"/><path d="M6 12v5.2c0 1.5 2.7 2.8 6 2.8s6-1.3 6-2.8V12M21 10v6"/></symbol>
-            <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></symbol>
-            <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
-            <symbol id="icon-branch" viewBox="0 0 24 24"><path d="M5 20V8M5 8h14M19 8v12M12 8v12"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="20" r="2"/></symbol>
-            <symbol id="icon-calculator" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M14 11h2M8 15h2M14 15h2M8 18h2M14 18h2"/></symbol>
-            <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01M16 17h.01"/></symbol>
-            <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="m7 15 3-3 3 2 5-6"/></symbol>
-            <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
-            <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
-            <symbol id="icon-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
-            <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
-            <symbol id="icon-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 0 1 4.6 1c0 1.7-2.3 2-2.3 3.5M12 16.5h.01"/></symbol>
-            <symbol id="icon-report" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></symbol>
-            <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.4-2.8 8.2-7 10-4.2-1.8-7-5.6-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
-            <symbol id="icon-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6"/><path d="M3 10c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/></symbol>
-            <symbol id="icon-tag" viewBox="0 0 24 24"><path d="M4 5v6l9 9 7-7-9-9H4Z"/><circle cx="8" cy="8" r="1"/></symbol>
-            <symbol id="icon-users" viewBox="0 0 24 24"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3"/><path d="M16 11a3 3 0 1 0-1.4-5.65M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35"/></symbol>
-            <symbol id="icon-sidebar" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M14 9h3M14 12h3M14 15h3"/></symbol>
-        </svg>
+@extends('layouts.edunexa')
 
+@section('title', 'Schools & branches')
+
+@section('module-class', 'management-page super-admin-portal schools-directory-page')
+
+@section('topbar')
+    @include('super-admin.partials.header')
+@endsection
+
+@push('vite')
+    @vite('resources/js/super-admin.js')
+@endpush
+
+@section('content')
+<a class="skip-link" href="#main-content">Skip to main content</a>
         @php
             $createSchoolErrors = $errors->getBag('createSchool');
             $retryCreateSchool = $createSchoolErrors->any();
@@ -50,23 +24,7 @@
                 return is_string($value) ? $value : $default;
             };
         @endphp
-
-        <div class="app-shell">
-            @php
-                $sidebarGroups = app(\App\Support\PortalNavigation::class)->groups('platform_menu', request());
-                $supportItem = collect($sidebarGroups)->pluck('items')->collapse()->firstWhere('key', 'support-tickets');
-            @endphp
-            <x-app-sidebar
-                brand-name="Larevion" brand-accent="" brand-descriptor="ERP CONTROL CENTER" brand-icon="school"
-                aria-label="Super Admin navigation"
-                :groups="$sidebarGroups" active-key="{{ $showCreateForm ? 'create-school' : 'schools' }}"
-                context-label="Workspace" context-title="Platform workspace" context-subtitle="Super Admin portal"
-                user-role-label="Platform administrator" :show-logout="true"
-                :support="$supportItem ? ['title' => 'Need a hand?', 'copy' => 'Open support workspace', 'href' => $supportItem['href'], 'label' => 'Support tickets'] : null"
-            />
-            <div class="main-panel">
-            @include('super-admin.partials.header')
-
+<div class="main-panel">
             <main class="management-content" id="main-content" tabindex="-1">
                 <x-ui.bootstrap-breadcrumbs :items="['Workspace' => route('dashboard'), 'Schools & branches' => null]" />
 
@@ -201,8 +159,7 @@
                     </div>
                 </section>
             </main>
-            </div>
-        </div>
+</div>
 
         <div class="ui-modal" data-confirm-modal aria-hidden="true">
             <div class="ui-modal__backdrop" data-confirm-cancel></div>
@@ -264,8 +221,9 @@
         </div>
 
         <form method="POST" action="{{ route('super-admin.schools.import') }}" enctype="multipart/form-data" data-import-form hidden>@csrf<input type="file" name="file" data-import-file></form>
+@endsection
 
-
+@push('scripts')
         @include('super-admin.partials.scripts')
 
         <script>
@@ -426,6 +384,4 @@
                 render();
             })();
         </script>
-        @include('partials.workspace-toast-flash')
-    </body>
-</html>
+@endpush

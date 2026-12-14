@@ -6,12 +6,21 @@ use App\Models\Branch;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
 use App\Models\Subscription;
+use App\Support\DashboardShell;
+use App\Support\PortalNavigation;
+use App\Support\WorkspaceRegistry;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Throwable;
 
 class SchoolManagementController extends Controller
 {
-    public function index(): View
+    public function __construct(
+        private readonly DashboardShell $shell,
+        private readonly PortalNavigation $portalNavigation,
+    ) {}
+
+    public function index(Request $request): View
     {
         $schools = [];
         $branchOptions = [];
@@ -76,16 +85,40 @@ class SchoolManagementController extends Controller
         $schoolLabel = $schoolCount === 1 ? 'school' : 'schools';
         $branchLabel = $branchCount === 1 ? 'branch' : 'branches';
 
-        return view('schools.index', compact(
-            'schools',
-            'statusLabels',
-            'branchOptions',
-            'schoolCount',
-            'planOptions',
-            'branchCount',
-            'recordLabel',
-            'schoolLabel',
-            'branchLabel',
-        ));
+        $sidebarGroups = $this->portalNavigation->groups('platform_menu', $request);
+        $supportItem = collect($sidebarGroups)->pluck('items')->collapse()->firstWhere('key', 'support-tickets');
+
+        return view('schools.index', [
+            'shell' => DashboardShell::flatten($this->shell->build($request, [
+                'workspace' => WorkspaceRegistry::edunexaWorkspace('platform'),
+                'workspaceKey' => 'platform',
+                'groups' => $sidebarGroups,
+                'activeKey' => $request->boolean('create') ? 'create-school' : 'schools',
+                'brand' => ['name' => 'Larevion', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
+                'contextLabel' => 'Workspace',
+                'contextTitle' => 'Platform workspace',
+                'contextSubtitle' => 'Super Admin portal',
+                'userRoleLabel' => 'Platform administrator',
+                'showLogout' => true,
+                'ariaLabel' => 'Super Admin navigation',
+                'support' => $supportItem ? ['title' => 'Need a hand?', 'copy' => 'Open support workspace', 'href' => $supportItem['href'], 'label' => 'Support tickets'] : null,
+                'school' => null,
+                'resolveSchool' => false,
+                'notifications' => [],
+                'tasks' => [],
+                'breadcrumbs' => [['label' => 'Workspace'], ['label' => 'Schools & branches']],
+            ])),
+            ...compact(
+                'schools',
+                'statusLabels',
+                'branchOptions',
+                'schoolCount',
+                'planOptions',
+                'branchCount',
+                'recordLabel',
+                'schoolLabel',
+                'branchLabel',
+            ),
+        ]);
     }
 }
