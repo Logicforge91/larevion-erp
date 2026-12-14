@@ -1,31 +1,272 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="theme-color" content="#0F172A">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="api-token" content="{{ session('api_token') }}">
-        <title>Fees &amp; Finance — {{ $school->name }} · {{ config('app.name', 'Larevion') }}</title>
-        <script>
-            (() => { try { const saved = localStorage.getItem('larevion-theme'); document.documentElement.dataset.theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (error) { document.documentElement.dataset.theme = 'light'; } })();
-        </script>
-        @if ($hasViteAssets)
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
-        @endif
-    </head>
-    <body class="erp-2026 school-admin-portal finance-module" data-school-id="{{ $school->getKey() }}">
-        <a class="skip-link" href="#main-content">Skip to main content</a>
-        @include('school-admin.partials.icons')
-        <div class="app-shell">
-            @include('school-admin.partials.sidebar')
-            <div class="overlay" id="schoolAdminOverlay"></div>
-            <div class="main-panel">
-                @include('school-admin.partials.header')
-                @include('finance.partials.' . $screen)
-            </div>
-        </div>
-        @include('school-admin.partials.scripts')
-        @include('finance.partials.scripts')
-    </body>
-</html>
+@extends('layouts.edunexa')
+
+@section('title')
+Fees &amp; Finance
+@endsection
+@section('module-class')
+erp-2026 school-admin-portal finance-module
+@endsection
+@section('content')
+@switch($screen)
+@case('accounts')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Accounts</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Accounting</div><h1>Accounts</h1><p>Review the chart of accounts and recent ledger activity.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Chart of accounts export prepared"><svg class="icon icon-sm"><use href="#icon-download"/></svg> Export ledger</button><button class="btn btn-primary" type="button" data-finance-toast="New account form opened"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Add account</button></div></section>
+    <section class="finance-account-summary"><article><span class="finance-stat-icon blue"><svg class="icon"><use href="#icon-calculator"/></svg></span><div><strong>{{ $accountSummary['cash'] }}</strong><small>Collected cash records</small><em>From fee transactions</em></div></article><article><span class="finance-stat-icon green"><svg class="icon"><use href="#icon-check"/></svg></span><div><strong>{{ $accountSummary['income'] }}</strong><small>Income recorded</small><em>Fees and posted income</em></div></article><article><span class="finance-stat-icon orange"><svg class="icon"><use href="#icon-report"/></svg></span><div><strong>{{ $accountSummary['expenses'] }}</strong><small>Expenses recorded</small><em>From finance records</em></div></article></section>
+    <section class="finance-account-layout"><article class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Chart of accounts</h2><p>Ledger accounts used by the school finance team.</p></div><span class="finance-count">{{ count($accounts) }} active accounts</span></div><div class="finance-table-wrap"><table class="data-table finance-table accounts-table"><thead><tr><th>Code</th><th>Account name</th><th>Type</th><th>Debit</th><th>Credit</th><th>Balance</th><th></th></tr></thead><tbody>@forelse ($accounts as $account)<tr><td class="finance-mono">{{ $account['code'] }}</td><td><strong>{{ $account['name'] }}</strong></td><td><span class="finance-account-type {{ $account['tone'] }}">{{ $account['type'] }}</span></td><td>{{ $account['debit'] }}</td><td>{{ $account['credit'] }}</td><td><strong>{{ $account['balance'] }}</strong></td><td><button class="finance-icon-button" type="button" data-finance-toast="Account detail opened" aria-label="Open {{ $account['name'] }}"><svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></td></tr>@empty<tr><td colspan="7">No chart of accounts configured.</td></tr>@endforelse</tbody></table></div></article><article class="module-card finance-ledger-card"><div class="module-card__heading"><div><h2>Recent ledger</h2><p>Operating account activity</p></div><button class="finance-icon-button" type="button" data-finance-toast="Ledger filters opened" aria-label="Filter ledger"><svg class="icon icon-sm"><use href="#icon-settings"/></svg></button></div><div class="finance-ledger-list">@forelse ($ledgerRows as $ledger)<div><span class="finance-ledger-date">{{ $ledger['date'] }}</span><strong>{{ $ledger['description'] }}</strong><small>{{ $ledger['reference'] }}</small><b class="{{ $ledger['direction'] === 'credit' ? 'is-success' : 'is-danger' }}">{{ $ledger['direction'] === 'credit' ? '+'.$ledger['credit'] : '-'.$ledger['debit'] }}</b></div>@empty<div class="listing-empty"><strong>No ledger activity</strong><span>Ledger transactions will appear when recorded.</span></div>@endforelse</div><a class="finance-text-link" href="{{ route('school-admin.finance.screen', ['screen' => 'reconciliation']) }}">Open full ledger <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></article></section>
+</main>
+@break
+@case('categories')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Fee categories</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Fee configuration</div><h1>Fee categories</h1><p>Define reusable fee items for structures, invoices and reports.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Fee category import opened"><svg class="icon icon-sm"><use href="#icon-upload"/></svg> Import categories</button><button class="btn btn-primary" type="button" data-finance-scroll-category><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Add category</button></div></section>
+    <section class="finance-list-layout"><article class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Configured fee categories</h2><p>Fee names are available to every branch unless restricted.</p></div><span class="finance-count">{{ count($feeCategories) }} categories</span></div><div class="finance-table-wrap"><table class="data-table finance-table"><thead><tr><th>Fee name</th><th>Type</th><th>Description</th><th>Used in</th><th>Status</th><th></th></tr></thead><tbody>@forelse ($feeCategories as $category)<tr><td><strong>{{ $category['name'] }}</strong></td><td>{{ $category['type'] }}</td><td>{{ $category['description'] }}</td><td>{{ $category['items'] }}</td><td><x-ui.badge :status=\"$category['tone']\">{{ $category['status'] }}</x-ui.badge></td><td><button class=\"finance-icon-button\" type=\"button\" data-finance-toast=\"Category editor opened\" aria-label=\"Edit {{ $category['name'] }}\"><svg class=\"icon icon-sm\"><use href=\"#icon-settings\"/></svg></button></td></tr>@empty<tr><td colspan=\"6\">No fee categories configured.</td></tr>@endforelse</tbody></table></div></article><aside class=\"module-card finance-side-card\"><div class=\"module-card__heading\"><div><h2>Quick create</h2><p>Add a new chargeable item.</p></div></div><form class=\"finance-form\" data-finance-category-form><label>Fee name<input type=\"text\" name=\"name\" placeholder=\"Example: Activity fee\" required></label><label>Code<input type=\"text\" name=\"code\" placeholder=\"ACTIVITY\" required></label><label>Description<textarea name=\"description\" rows=\"4\" placeholder=\"Describe what this fee covers\"></textarea></label><p class=\"form-error\" data-finance-form-error hidden></p><button class=\"btn btn-primary\" type=\"submit\">Save category</button></form><div class=\"finance-info-note\"><svg class=\"icon icon-sm\"><use href=\"#icon-report\"/></svg><span>Categories can be assigned to class-level structures or added as one-off charges.</span></div></aside></section>
+</main>
+@break
+@case('collection')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Fee collection</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Collections</div><h1>Fee collection</h1><p>Search students, review invoices and record payments securely.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Collection export prepared"><svg class="icon icon-sm"><use href="#icon-download"/></svg> Export collection</button><button class="btn btn-primary" type="button" data-finance-scroll-collection><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Record payment</button></div></section>
+    <section class="finance-collection-summary"><article><strong>{{ $collectionProgress['collected'] }}</strong><span>Collected from invoices</span></article><article><strong>{{ $outstandingSummary['invoices'] }}</strong><span>Invoices outstanding</span></article><article><strong>{{ $collectionProgress['overdue'] }}</strong><span>Overdue balance</span></article><article><strong>{{ $collectionProgress['rate'] }}%</strong><span>Collection rate</span></article></section>
+    <section class="finance-filter-card finance-search-card"><label class="finance-search-field"><span>Search student or invoice</span><div><svg class="icon icon-sm"><use href="#icon-search"/></svg><input type="search" placeholder="Name, admission number or invoice" data-finance-search></div></label><label>Class<select data-finance-class-filter><option value="">All classes</option>@foreach ($classOptions as $class)<option value="{{ $class }}">{{ $class }}</option>@endforeach</select></label><label>Status<select data-finance-status-filter><option value="">All statuses</option><option value="Paid">Paid</option><option value="Partial">Partial</option><option value="Overdue">Overdue</option></select></label><span class="finance-filter-status"><i></i> Live collection view</span></section>
+    <section class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Student fee balances</h2><p>Review invoices, balances and payment method options.</p></div><span class="finance-count">{{ count($collectionRows) }} records</span></div><div class="finance-table-wrap"><table class="data-table finance-table collection-table"><thead><tr><th>Student</th><th>Invoice</th><th>Total</th><th>Paid</th><th>Balance</th><th>Due date</th><th>Status</th><th>Action</th></tr></thead><tbody>@forelse ($collectionRows as $row)<tr data-finance-row data-search="{{ strtolower($row['student'].' '.$row['admission'].' '.$row['invoice'].' '.$row['class']) }}" data-class="{{ $row['class'] }}" data-status="{{ $row['status'] }}"><td><div class="finance-student"><span class="school-avatar">{{ $row['initials'] }}</span><span><strong>{{ $row['student'] }}</strong><small>{{ $row['admission'] }} · {{ $row['class'] }}</small></span></div></td><td><strong class="finance-mono">{{ $row['invoice'] }}</strong></td><td>{{ $row['total'] }}</td><td>{{ $row['paid'] }}</td><td><strong class="{{ $row['balance'] === '₹0.00' ? 'is-success' : 'is-danger' }}">{{ $row['balance'] }}</strong></td><td>{{ $row['due'] }}</td><td><x-ui.badge :status="$row['tone']">{{ $row['status'] }}</x-ui.badge></td><td><button class="finance-row-button" type="button" data-finance-record-payment data-invoice-id="{{ $row['id'] }}" data-student="{{ $row['student'] }}" data-invoice="{{ $row['invoice'] }}" data-balance="{{ $row['balance_value'] }}" @disabled($row['balance_value'] === '0.00')>Collect</button></td></tr>@empty<tr><td colspan="8">No invoice records found.</td></tr>@endforelse</tbody></table></div><div class="finance-table-footer"><span>Search and filters apply across active student invoices.</span><a href="{{ route('school-admin.finance.screen', ['screen' => 'outstanding']) }}">View outstanding fees <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div></section>
+</main>
+@break
+@case('dashboard')
+<main class="content school-admin-content finance-content dashboard-overview" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Fee management</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Financial operations</div><h1>Fee Management</h1><p>Track collections, balances and financial activity across {{ $school->name }}.</p></div><div class="heading-actions"><a class="btn btn-quiet" href="{{ route('school-admin.finance.screen', ['screen' => 'reports']) }}"><svg class="icon icon-sm"><use href="#icon-chart"/></svg> Financial reports</a><a class="btn btn-primary" href="{{ route('school-admin.finance.screen', ['screen' => 'collection']) }}"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Record payment</a></div></section>
+    <section class="finance-stat-grid" aria-label="Fee summary">@foreach ($feeSummary as $item)<article><span class="finance-stat-icon {{ $item['tone'] }}"><svg class="icon"><use href="#icon-{{ $item['icon'] }}"/></svg></span><div><strong>{{ $item['value'] }}</strong><small>{{ $item['label'] }}</small><em>{{ $item['hint'] }}</em></div></article>@endforeach</section>
+    <section class="finance-dashboard-grid"><article class="module-card finance-progress-card"><div class="module-card__heading"><div><h2>Collection progress</h2><p>Current invoice data · All branches</p></div><span class="finance-period">Live</span></div><div class="finance-progress-layout"><div class="finance-ring"><div><strong>{{ $collectionProgress['rate'] }}%</strong><small>Collected</small></div></div><div class="finance-progress-copy"><div><span>Collected</span><strong>{{ $collectionProgress['collected'] }}</strong></div><div><span>Outstanding</span><strong>{{ $collectionProgress['outstanding'] }}</strong></div><div><span>Overdue</span><strong class="is-danger">{{ $collectionProgress['overdue'] }}</strong></div><div class="finance-progress-track"><span></span></div><small>Calculated from stored invoices and payments.</small></div></div></article><article class="module-card finance-breakdown-card"><div class="module-card__heading"><div><h2>Fee collection by category</h2><p>Categories derived from invoice items.</p></div><button class="finance-icon-button" type="button" data-finance-toast="Category breakdown opened" aria-label="Open fee category breakdown"><svg class="icon icon-sm"><use href="#icon-settings"/></svg></button></div><div class="finance-category-bars">@forelse ($feeCategoryBars as $category)<div><span><b>{{ $category['name'] }}</b><em>{{ $category['amount'] }}</em></span><i><u></u></i></div>@empty<div class="empty-state"><strong>No fee categories recorded</strong><span>Add itemized invoices to see the breakdown.</span></div>@endforelse</div><a class="finance-text-link" href="{{ route('school-admin.finance.screen', ['screen' => 'categories']) }}">Manage fee categories <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></article></section>
+    <section class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Recent fee transactions</h2><p>Latest receipts and payment activity.</p></div><a class="finance-text-link" href="{{ route('school-admin.finance.screen', ['screen' => 'collection']) }}">View all collection <svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></a></div><div class="finance-table-wrap"><table class="data-table finance-table"><thead><tr><th>Receipt</th><th>Student</th><th>Amount</th><th>Method</th><th>Date</th><th>Status</th><th></th></tr></thead><tbody>@foreach ($feeTransactions as $transaction)<tr><td><strong class="finance-mono">{{ $transaction['receipt'] }}</strong></td><td>{{ $transaction['student'] }}</td><td><strong>{{ $transaction['amount'] }}</strong></td><td>{{ $transaction['method'] }}</td><td>{{ $transaction['date'] }}</td><td><x-ui.badge :status="$transaction['tone']">{{ $transaction['status'] }}</x-ui.badge></td><td><a class="finance-row-link" href="{{ route('school-admin.finance.screen', ['screen' => 'receipt']) }}">View receipt <svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></a></td></tr>@endforeach</tbody></table>@if (blank($feeTransactions))<div class="empty-state"><strong>No fee transactions</strong><span>Recorded payments will appear here.</span></div>@endif</div><div class="finance-table-footer"><span>{{ $transactionCount }} transactions shown</span><a href="{{ route('school-admin.finance.screen', ['screen' => 'reconciliation']) }}">Reconcile payments <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div></section>
+</main>
+@break
+@case('expenses')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Expenses</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> General ledger</div><h1>Expenses</h1><p>Track vendor spend, approvals and supporting attachments.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Expense report exported"><svg class="icon icon-sm"><use href="#icon-download"/></svg> Export expenses</button><button class="btn btn-primary" type="button" data-finance-toast="Expense form opened"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Add expense</button></div></section>
+    <section class="finance-filter-card"><label>Date range<select><option>All dates</option></select></label><label>Category<select><option>All categories</option></select></label><label>Approval status<select><option>All statuses</option></select></label><span class="finance-filter-status"><i></i> {{ count($expenseRows) }} expense records</span></section>
+    <section class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Expense entries</h2><p>Vendor, category, amount and attachment status.</p></div><span class="finance-count">{{ count($expenseRows) }} recent entries</span></div><div class="finance-table-wrap"><table class="data-table finance-table expense-table"><thead><tr><th>Category</th><th>Vendor</th><th>Amount</th><th>Date</th><th>Reference</th><th>Status</th><th>Attachments</th><th></th></tr></thead><tbody>@forelse ($expenseRows as $expense)<tr><td><strong>{{ $expense['category'] }}</strong></td><td>{{ $expense['vendor'] }}</td><td><strong class="is-danger">{{ $expense['amount'] }}</strong></td><td>{{ $expense['date'] }}</td><td class="finance-mono">{{ $expense['reference'] }}</td><td><x-ui.badge :status="$expense['tone']">{{ $expense['status'] }}</x-ui.badge></td><td><span class="finance-attachment"><svg class="icon icon-sm"><use href="#icon-upload"/></svg> {{ $expense['attachments'] ?? 0 }} files</span></td><td><button class="finance-icon-button" type="button" data-finance-toast="Expense detail opened" aria-label="Open {{ $expense['reference'] }}"><svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></td></tr>@empty<tr><td colspan="8">No expense records found.</td></tr>@endforelse</tbody></table></div><div class="finance-table-footer"><span>Expenses require approval before they are posted to the ledger.</span><button class="finance-row-button" type="button" data-finance-toast="Expense approval queue opened">Review approvals</button></div></section>
+</main>
+@break
+@case('income')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Income</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> General ledger</div><h1>Income</h1><p>Record non-invoice income and review fee revenue posted to accounts.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Income report exported"><svg class="icon icon-sm"><use href="#icon-download"/></svg> Export income</button><button class="btn btn-primary" type="button" data-finance-toast="Income form opened"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Add income</button></div></section>
+    <section class="finance-filter-card"><label>Date range<select><option>All dates</option></select></label><label>Category<select><option>All categories</option></select></label><label>Account<select><option>All accounts</option></select></label><span class="finance-filter-status"><i></i> {{ count($incomeRows) }} income records</span></section>
+    <section class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Income entries</h2><p>Category, amount, date and reference for every income entry.</p></div><span class="finance-count">{{ count($incomeRows) }} recent entries</span></div><div class="finance-table-wrap"><table class="data-table finance-table"><thead><tr><th>Category</th><th>Reference</th><th>Amount</th><th>Date</th><th>Account</th><th>Status</th><th></th></tr></thead><tbody>@forelse ($incomeRows as $income)<tr><td><strong>{{ $income['category'] }}</strong></td><td class="finance-mono">{{ $income['reference'] }}</td><td><strong class="is-success">{{ $income['amount'] }}</strong></td><td>{{ $income['date'] }}</td><td>{{ $income['account'] }}</td><td><x-ui.badge :status="$income['tone']">{{ $income['status'] }}</x-ui.badge></td><td><button class="finance-icon-button" type="button" data-finance-toast="Income entry opened" aria-label="Open {{ $income['reference'] }}"><svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></td></tr>@empty<tr><td colspan="7">No income records found.</td></tr>@endforelse</tbody></table></div><div class="finance-table-footer"><span>Posted entries are included in account balances and financial reports.</span><button class="finance-row-button" type="button" data-finance-toast="Income draft saved">Save draft entry</button></div></section>
+</main>
+@break
+@case('invoice')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Invoices</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Billing</div><h1>Fee invoices</h1><p>Generate, send and track itemized student invoices.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Invoice import opened"><svg class="icon icon-sm"><use href="#icon-upload"/></svg> Import invoices</button><button class="btn btn-primary" type="button" data-finance-toast="Invoice generator opened"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Generate invoice</button></div></section>
+    <section class="finance-filter-card"><label class="finance-search-field"><span>Search invoices</span><div><svg class="icon icon-sm"><use href="#icon-search"/></svg><input type="search" placeholder="Invoice number or student" data-finance-search></div></label><label>Invoice period<select><option>All dates</option></select></label><label>Status<select data-finance-status-filter><option value="">All statuses</option><option value="paid">Paid</option><option value="partial">Partial</option><option value="overdue">Overdue</option></select></label><span class="finance-filter-status"><i></i> <span data-finance-visible-count>{{ count($invoices) }}</span> invoices</span></section>
+    <section class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Invoices</h2><p>Itemized charges, discounts, due dates and balances.</p></div><div class="finance-toolbar-actions"><button class="finance-row-button" type="button" data-finance-toast="Invoice reminder sent">Send reminders</button><button class="finance-row-button" type="button" data-finance-toast="Invoice export prepared">Export</button></div></div><div class="finance-table-wrap"><table class="data-table finance-table invoice-table"><thead><tr><th>Invoice</th><th>Student</th><th>Issued</th><th>Due</th><th>Amount</th><th>Balance</th><th>Status</th><th></th></tr></thead><tbody>@forelse ($invoices as $invoice)<tr data-finance-row data-search="{{ strtolower($invoice['number'].' '.$invoice['student'].' '.$invoice['class']) }}" data-status="{{ strtolower($invoice['status']) }}"><td><strong class="finance-mono">{{ $invoice['number'] }}</strong><small>{{ $invoice['class'] }}</small></td><td>{{ $invoice['student'] }}</td><td>{{ $invoice['issued'] }}</td><td>{{ $invoice['due'] }}</td><td><strong>{{ $invoice['amount'] }}</strong></td><td>{{ $invoice['balance'] }}</td><td><x-ui.badge :status="$invoice['tone']">{{ $invoice['status'] }}</x-ui.badge></td><td><button class="finance-icon-button" type="button" data-finance-view-invoice data-invoice-id="{{ $invoice['id'] }}" data-invoice="{{ $invoice['number'] }}" aria-label="Open {{ $invoice['number'] }}"><svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></td></tr>@empty<tr><td colspan="8">No invoice records found.</td></tr>@endforelse</tbody></table></div><div class="finance-table-footer"><span>Showing <strong data-finance-footer-count>{{ count($invoices) }}</strong> of {{ count($invoices) }} invoices</span><button class="finance-row-button" type="button" data-finance-toast="Next invoice page opened" @disabled(blank($invoices))>Next page <svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></div></section>
+</main>
+@break
+@case('outstanding')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Outstanding fees</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Collections</div><h1>Outstanding fees</h1><p>Monitor balances by class and send targeted payment reminders.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Ageing report exported"><svg class="icon icon-sm"><use href="#icon-download"/></svg> Export ageing</button><button class="btn btn-primary" type="button" data-finance-toast="Reminder composer opened"><svg class="icon icon-sm"><use href="#icon-bell"/></svg> Send reminders</button></div></section>
+    <section class="finance-stat-grid finance-outstanding-stats"><article><span class="finance-stat-icon orange"><svg class="icon"><use href="#icon-report"/></svg></span><div><strong>{{ $collectionProgress['outstanding'] }}</strong><small>Total outstanding</small><em>{{ $outstandingSummary['invoices'] }} open invoices</em></div></article><article><span class="finance-stat-icon red"><svg class="icon"><use href="#icon-warning"/></svg></span><div><strong>{{ $collectionProgress['overdue'] }}</strong><small>Overdue balance</small><em>{{ $outstandingSummary['overdueInvoices'] }} invoices past due</em></div></article><article><span class="finance-stat-icon blue"><svg class="icon"><use href="#icon-users"/></svg></span><div><strong>{{ $outstandingSummary['students'] }}</strong><small>Students affected</small><em>From stored invoice balances</em></div></article><article><span class="finance-stat-icon green"><svg class="icon"><use href="#icon-check"/></svg></span><div><strong>{{ $collectionProgress['rate'] }}%</strong><small>Collection rate</small><em>Calculated from invoice totals</em></div></article></section>
+    <section class="finance-filter-card"><label>Branch<select><option>All branches</option>@foreach ($branchOptions as $branch)<option>{{ $branch }}</option>@endforeach</select></label><label>Class<select><option>All classes</option>@foreach ($classOptions as $class)<option>{{ $class }}</option>@endforeach</select></label><label>Ageing<select><option>All balances</option><option>Due this month</option><option>Overdue</option></select></label><span class="finance-filter-status"><i></i> Based on stored invoice data</span></section>
+    <section class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Outstanding by class</h2><p>Balances, overdue amounts and collection completion.</p></div><span class="finance-count">{{ count($outstandingRows) }} classes</span></div><div class="finance-table-wrap"><table class="data-table finance-table outstanding-table"><thead><tr><th>Class</th><th>Students with balance</th><th>Open invoices</th><th>Amount due</th><th>Overdue</th><th>Collection rate</th><th>Action</th></tr></thead><tbody>@forelse ($outstandingRows as $row)<tr><td><strong>{{ $row['class'] }}</strong></td><td>{{ $row['students'] }}</td><td>{{ $row['invoices'] }}</td><td><strong>{{ $row['due'] }}</strong></td><td><strong class="is-danger">{{ $row['overdue'] }}</strong></td><td><div class="finance-rate"><span><i class="{{ $row['tone'] }}"></i></span><b>{{ $row['rate'] }}</b></div></td><td><button class="finance-row-button" type="button" data-finance-toast="Class reminder list opened">View students <svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></td></tr>@empty<tr><td colspan="7">No outstanding balances found.</td></tr>@endforelse</tbody></table></div><div class="finance-table-footer"><span>Reminders are logged in each student’s communication history.</span><button class="finance-row-button" type="button" data-finance-toast="Reminder batch sent">Send class reminders</button></div></section>
+</main>
+@break
+@case('receipt')
+<main class="content school-admin-content finance-content finance-receipt-page" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Payment receipt</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Billing</div><h1>Payment receipt</h1><p>Preview and download a branded receipt for the selected payment.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-print><svg class="icon icon-sm"><use href="#icon-report"/></svg> Print receipt</button><button class="btn btn-primary" type="button" data-finance-download><svg class="icon icon-sm"><use href="#icon-download"/></svg> Download PDF</button></div></section>
+    <section class="finance-filter-card finance-receipt-selector"><label>Receipt number<select><option>{{ $receipt['number'] }}</option>@foreach ($feeTransactions as $transaction)<option>{{ $transaction['receipt'] }} · {{ $transaction['student'] }}</option>@endforeach</select></label><label>Payment date<input type="date" value="{{ $receipt['date'] !== '—' ? IlluminateSupportCarbon::parse($receipt['date'])->format('Y-m-d') : '' }}"></label><span class="finance-filter-status"><i></i> {{ $receipt['status'] }}</span></section>
+    <article class="payment-receipt" data-finance-receipt><header><div class="receipt-school-mark">{{ collect(explode(' ', $school->name))->filter()->map(fn ($word) => strtoupper($word[0]))->take(2)->implode('') }}</div><div><h2>{{ $school->name }}</h2><p>Official payment receipt</p><small>{{ $school->address ?: 'School address not configured' }} · {{ $school->email ?: 'Email not configured' }}</small></div><div class="receipt-number"><span>Receipt no.</span><strong>{{ $receipt['number'] }}</strong><small>{{ $receipt['date'] }}</small></div></header><section class="receipt-student"><div><span>Received from</span><strong>{{ $receipt['student'] }}</strong><small>{{ $receipt['admission'] }} · Class {{ $receipt['class'] }}</small></div><div><span>Payment method</span><strong>{{ $receipt['method'] }}</strong><small>Reference {{ $receipt['reference'] }}</small></div><div><span>Payment status</span><strong class="is-success">{{ $receipt['status'] }}</strong><small>Finance verification status</small></div></section><section class="receipt-items"><div class="receipt-section-heading"><h3>Payment details</h3><span>{{ $academicYear }}</span></div><table><thead><tr><th>Description</th><th>Amount</th></tr></thead><tbody>@forelse ($receipt['items'] as $item)<tr><td>{{ $item['name'] }}</td><td><strong>{{ $item['amount'] }}</strong></td></tr>@empty<tr><td colspan="2">No itemized payment data recorded.</td></tr>@endforelse</tbody><tfoot><tr><td>Total paid</td><td><strong>{{ $receipt['amount'] }}</strong></td></tr></tfoot></table></section><section class="receipt-note"><svg class="icon icon-sm"><use href="#icon-check"/></svg><span>This receipt reflects the payment record currently stored for {{ $school->name }}.</span></section><footer><span>Generated by {{ config('app.name', 'Larevion') }}</span><span>{{ $school->phone ?: 'School phone not configured' }}</span></footer></article>
+</main>
+@break
+@case('reconciliation')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Bank reconciliation</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Accounting</div><h1>Bank reconciliation</h1><p>Match bank transactions with ERP payments and identify exceptions.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Bank statement upload opened"><svg class="icon icon-sm"><use href="#icon-upload"/></svg> Import statement</button><button class="btn btn-primary" type="button" data-finance-toast="Matching rules applied"><svg class="icon icon-sm"><use href="#icon-check"/></svg> Auto-match</button></div></section>
+    <section class="finance-reconcile-summary"><article><strong>{{ $reconciliationSummary['matched'] }}</strong><span>Matched transactions</span><em>From stored reconciliation records</em></article><article><strong>{{ $reconciliationSummary['unmatched'] }}</strong><span>Unmatched bank entries</span><em>Needs review</em></article><article><strong>{{ $reconciliationSummary['missing'] }}</strong><span>Missing in bank</span><em>Calculated from imported data</em></article><article><strong>{{ $reconciliationSummary['rate'] }}%</strong><span>Reconciliation rate</span><em>Calculated from imported data</em></article></section>
+    <section class="finance-filter-card"><label>Bank account<select><option>All accounts</option></select></label><label>Statement period<select><option>All periods</option></select></label><label>Match status<select><option>All transactions</option><option>Matched</option><option>Unmatched</option></select></label><span class="finance-filter-status"><i></i> {{ count($reconciliationRows) }} reconciliation records</span></section>
+    <section class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Bank and ERP transactions</h2><p>Match by amount, date and payment reference.</p></div><span class="finance-count">{{ count($reconciliationRows) }} transactions</span></div><div class="finance-table-wrap"><table class="data-table finance-table reconcile-table"><thead><tr><th>Date</th><th>Bank transaction</th><th>ERP transaction</th><th>Reference</th><th>Match status</th><th>Action</th></tr></thead><tbody>@forelse ($reconciliationRows as $row)<tr><td>{{ $row['date'] }}</td><td><strong>{{ $row['bank'] }}</strong></td><td><strong>{{ $row['erp'] }}</strong></td><td class="finance-mono">{{ $row['reference'] }}</td><td><x-ui.badge :status="$row['tone']">{{ $row['status'] }}</x-ui.badge></td><td><button class="finance-row-button" type="button" data-finance-toast="Transaction matching drawer opened">Review <svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></td></tr>@empty<tr><td colspan="6">No reconciliation records found.</td></tr>@endforelse</tbody></table></div><div class="finance-table-footer"><span>Imported statements will appear here for matching.</span><button class="finance-row-button" type="button" data-finance-toast="Reconciliation saved">Save reconciliation</button></div></section>
+</main>
+@break
+@case('refunds')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Refund requests</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Financial approvals</div><h1>Refund requests</h1><p>Review refund amounts, reasons and supporting documents before approval.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Refund report exported"><svg class="icon icon-sm"><use href="#icon-download"/></svg> Export requests</button><button class="btn btn-primary" type="button" data-finance-toast="Refund request form opened"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> New refund request</button></div></section>
+    <section class="finance-review-stats"><article><strong>{{ collect($refunds)->where('tone', 'pending')->count() }}</strong><span>Pending approval</span><em>From stored refund requests</em></article><article><strong>{{ collect($refunds)->where('tone', 'approved')->count() }}</strong><span>Approved</span><em>From stored refund requests</em></article><article><strong>{{ collect($refunds)->filter(fn ($refund) => ($refund['documents'] ?? 0) === 0)->count() }}</strong><span>Need documents</span><em>Follow-up required</em></article><article><strong>{{ count($refunds) }}</strong><span>Total requests</span><em>Across stored records</em></article></section>
+    <section class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Refund requests</h2><p>Every request includes an approval trail and document record.</p></div><div class="finance-toolbar-actions"><button class="finance-row-button" type="button" data-finance-toast="Pending filter applied">Pending only</button><button class="finance-row-button" type="button" data-finance-toast="Refund list exported">Export</button></div></div><div class="finance-table-wrap"><table class="data-table finance-table refund-table"><thead><tr><th>Request</th><th>Student</th><th>Reason</th><th>Amount</th><th>Requested</th><th>Documents</th><th>Status</th><th>Action</th></tr></thead><tbody>@forelse ($refunds as $refund)<tr><td><strong class="finance-mono">{{ $refund['request'] }}</strong></td><td>{{ $refund['student'] }}</td><td>{{ $refund['reason'] }}</td><td><strong>{{ $refund['amount'] }}</strong></td><td>{{ $refund['requested'] }}</td><td>{{ $refund['documents'] }}</td><td><x-ui.badge :status="$refund['tone']">{{ $refund['status'] }}</x-ui.badge></td><td><div class="finance-row-actions"><button class="finance-row-button" type="button" data-finance-toast="Refund review opened">Review</button>@if ($refund['tone'] === 'pending')<button class="finance-row-button finance-row-button--approve" type="button" data-finance-toast="Refund approved">Approve</button>@endif</div></td></tr>@empty<tr><td colspan="8">No refund requests found.</td></tr>@endforelse</tbody></table></div></section>
+</main>
+@break
+@case('reports')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Financial reports</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Reporting</div><h1>Financial reports</h1><p>Generate fee, income, expense and branch reports for any reporting period.</p></div><div class="heading-actions"><button class="btn btn-primary" type="button" data-finance-toast="Custom report builder opened"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Build report</button></div></section>
+    <section class="finance-report-filter"><label>Date from<input type="date"></label><label>Date to<input type="date"></label><label>Branch<select><option>All branches</option>@foreach ($branchOptions as $branch)<option>{{ $branch }}</option>@endforeach</select></label><label>Account<select><option>All accounts</option></select></label><button class="btn btn-primary" type="button" data-finance-toast="Report filters applied">Apply filters</button></section>
+    <section class="finance-report-kpis"><article><span>Income recorded</span><strong>{{ $accountSummary['income'] }}</strong><small>Fees and posted income</small></article><article><span>Fee collection</span><strong>{{ $collectionProgress['collected'] }}</strong><small>From stored transactions</small></article><article><span>Expenses</span><strong>{{ $accountSummary['expenses'] }}</strong><small>From finance records</small></article><article><span>Outstanding</span><strong>{{ $collectionProgress['outstanding'] }}</strong><small>Across stored invoices</small></article></section>
+    <section class="finance-report-layout"><article class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Available reports</h2><p>Download or schedule recurring reports.</p></div><span class="finance-count">{{ count($reportRows) }} templates</span></div><div class="finance-report-list">@forelse ($reportRows as $report)<div><span class="finance-report-icon {{ $report['tone'] }}"><svg class="icon icon-sm"><use href="#icon-chart"/></svg></span><div><strong>{{ $report['name'] }}</strong><small>{{ $report['description'] }}</small><em>Updated {{ $report['updated'] }} · {{ $report['format'] }}</em></div><button class="finance-row-button" type="button" data-finance-toast="{{ $report['name'] }} download prepared"><svg class="icon icon-sm"><use href="#icon-download"/></svg> Download</button></div>@empty<div class="listing-empty"><strong>No financial report templates</strong><span>Report definitions will appear after they are configured.</span></div>@endforelse</div></article><aside class="module-card finance-schedule-card"><div class="module-card__heading"><div><h2>Scheduled reports</h2><p>Automate delivery to your finance team.</p></div><button class="finance-icon-button" type="button" data-finance-toast="Schedule settings opened" aria-label="Schedule report settings"><svg class="icon icon-sm"><use href="#icon-settings"/></svg></button></div><div class="listing-empty"><strong>No scheduled reports</strong><span>Configure a schedule to automate delivery.</span></div><button class="btn btn-quiet" type="button" data-finance-toast="Report schedule created"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Add schedule</button></aside></section>
+</main>
+@break
+@case('scholarships')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Scholarships</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Financial support</div><h1>Scholarships</h1><p>Manage eligibility, discounts and approval status for student support.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Scholarship policy opened"><svg class="icon icon-sm"><use href="#icon-report"/></svg> View policy</button><button class="btn btn-primary" type="button" data-finance-toast="Scholarship application opened"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Add scholarship</button></div></section>
+    <section class="finance-review-stats"><article><strong>{{ collect($scholarships)->where('tone', 'approved')->count() }}</strong><span>Active awards</span><em>From stored scholarship records</em></article><article><strong>{{ $scholarshipDiscountTotal }}</strong><span>Discount granted</span><em>Fixed-value awards recorded</em></article><article><strong>{{ collect($scholarships)->where('tone', 'pending')->count() }}</strong><span>Pending review</span><em>From stored scholarship records</em></article><article><strong>{{ count($scholarships) }}</strong><span>Total records</span><em>From stored scholarship records</em></article></section>
+    <section class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Scholarship awards</h2><p>Eligibility criteria and discounts are recorded against each student.</p></div><span class="finance-count">{{ count($scholarships) }} records</span></div><div class="finance-table-wrap"><table class="data-table finance-table"><thead><tr><th>Student</th><th>Class</th><th>Scholarship</th><th>Eligibility</th><th>Discount</th><th>Annual value</th><th>Status</th><th></th></tr></thead><tbody>@forelse ($scholarships as $scholarship)<tr><td><div class="finance-student"><span class="school-avatar">{{ $scholarship['initials'] }}</span><strong>{{ $scholarship['student'] }}</strong></div></td><td>{{ $scholarship['class'] }}</td><td>{{ $scholarship['type'] }}</td><td>{{ $scholarship['eligibility'] }}</td><td><strong>{{ $scholarship['discount'] }}</strong></td><td>{{ $scholarship['amount'] }}</td><td><x-ui.badge :status="$scholarship['tone']">{{ $scholarship['status'] }}</x-ui.badge></td><td><button class="finance-icon-button" type="button" data-finance-toast="Scholarship detail opened" aria-label="Open scholarship for {{ $scholarship['student'] }}"><svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></td></tr>@empty<tr><td colspan="8">No scholarship records found.</td></tr>@endforelse</tbody></table></div><div class="finance-table-footer"><span>Scholarship approvals are included in the audit log.</span><button class="finance-row-button" type="button" data-finance-toast="Scholarship approval queue opened">Review approvals</button></div></section>
+</main>
+@break
+@case('structure')
+<main class="content school-admin-content finance-content" id="main-content" tabindex="-1">
+    <div class="finance-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.finance.index') }}">Fees &amp; Finance</a><span>/</span><strong>Fee structure</strong></div>
+    <section class="page-heading finance-page-heading"><div><div class="eyebrow"><i></i> Fee configuration</div><h1>Fee structure</h1><p>Set academic-year charges, class scope, instalments and optional items.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-finance-toast="Fee structure copied"><svg class="icon icon-sm"><use href="#icon-report"/></svg> Copy structure</button><button class="btn btn-primary" type="button" data-finance-toast="Fee structure form opened"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Create structure</button></div></section>
+    <section class="finance-filter-card"><label>Academic year<select><option>{{ $academicYear }}</option></select></label><label>Branch<select><option>All branches</option>@foreach ($branchOptions as $branch)<option>{{ $branch }}</option>@endforeach</select></label><label>Status<select><option>All statuses</option><option>Published</option><option>Draft</option></select></label><span class="finance-filter-status"><i></i> {{ count($feeStructures) }} configured structures</span></section>
+    <section class="module-card finance-table-card"><div class="module-card__heading"><div><h2>Academic fee structures</h2><p>Class-level fee structures used when generating invoices.</p></div><span class="finance-count">{{ count($feeStructures) }} structures</span></div><div class="finance-table-wrap"><table class="data-table finance-table"><thead><tr><th>Structure</th><th>Academic year</th><th>Classes</th><th>Fee items</th><th>Total amount</th><th>Billing</th><th>Status</th><th></th></tr></thead><tbody>@forelse ($feeStructures as $structure)<tr><td><strong>{{ $structure['name'] }}</strong></td><td>{{ $structure['year'] }}</td><td>{{ $structure['classes'] }}</td><td>{{ $structure['items'] }}</td><td><strong>{{ $structure['amount'] }}</strong></td><td>{{ $structure['billing'] }}</td><td><x-ui.badge :status="$structure['tone']">{{ $structure['status'] }}</x-ui.badge></td><td><button class="finance-icon-button" type="button" data-finance-toast="Fee structure editor opened" aria-label="Edit {{ $structure['name'] }}"><svg class="icon icon-sm"><use href="#icon-settings"/></svg></button></td></tr>@empty<tr><td colspan="8">No fee structures configured.</td></tr>@endforelse</tbody></table></div><div class="finance-table-footer"><span>Structures can be published to selected branches after approval.</span><button class="finance-row-button" type="button" data-finance-toast="Bulk publish confirmation opened">Bulk publish</button></div></section>
+</main>
+@break
+@endswitch
+<script>
+    (() => {
+        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+
+        document.querySelectorAll('[data-finance-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.financeToast)));
+        document.querySelectorAll('[data-finance-print]').forEach((button) => button.addEventListener('click', () => window.print()));
+        document.querySelectorAll('[data-finance-download]').forEach((button) => button.addEventListener('click', () => { toast('Receipt PDF prepared for download'); window.setTimeout(() => window.print(), 250); }));
+
+        const schoolId = document.body.dataset.schoolId;
+        const apiBase = schoolId ? `/api/v1/schools/${schoolId}` : null;
+        const apiRequest = async (path, options = {}) => {
+            if (!apiBase) throw new Error('No school workspace is selected.');
+
+            const apiToken = document.querySelector('meta[name="api-token"]')?.content;
+            const response = await fetch(`${apiBase}${path}`, {
+                credentials: 'same-origin',
+                ...options,
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                    ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}),
+                    ...(options.headers ?? {}),
+                },
+            });
+            const payload = await window.LarevionUI.readApiResponse(response, 'The finance request failed.');
+
+            return payload.data ?? payload;
+        };
+
+        const closeModal = (modal) => {
+            modal?.remove();
+            document.body.classList.remove('modal-open');
+        };
+
+        const createModal = (title, content) => {
+            const modal = document.createElement('div');
+            modal.className = 'ui-modal is-open';
+            modal.setAttribute('aria-hidden', 'false');
+            modal.innerHTML = `<div class="ui-modal__backdrop" data-finance-modal-close></div><div class="ui-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="finance-action-title"><div class="ui-modal__header"><div><p class="eyebrow">Finance action</p><h2 id="finance-action-title"></h2></div><button class="ui-button ui-button--icon" type="button" data-finance-modal-close aria-label="Close form">×</button></div>${content}</div>`;
+            modal.querySelector('h2').textContent = title;
+            modal.querySelectorAll('[data-finance-modal-close]').forEach((button) => button.addEventListener('click', () => closeModal(modal)));
+            document.body.appendChild(modal);
+            document.body.classList.add('modal-open');
+            return modal;
+        };
+
+        const openPaymentModal = (button) => {
+            const modal = createModal(`Record payment · ${button.dataset.invoice}`, '<form class="finance-form" data-finance-payment-form><p class="modal-copy" data-finance-payment-copy></p><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Receipt number<input name="receipt_number" type="text" required></label><label>Payment method<select name="payment_method" required><option value="cash">Cash</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="online">Online</option><option value="upi">UPI</option></select></label><label>Reference<input name="reference" type="text" maxlength="120" placeholder="Optional transaction reference"></label><p class="form-error" data-finance-form-error hidden></p><div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-finance-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">Record payment</button></div></form>');
+            const form = modal.querySelector('[data-finance-payment-form]');
+            modal.querySelector('[data-finance-payment-copy]').textContent = `${button.dataset.student} has an outstanding balance of ${button.dataset.balance}. The payment will be recorded against this invoice and audited.`;
+            const amount = form.querySelector('[name="amount"]');
+            amount.max = button.dataset.balance;
+            amount.value = button.dataset.balance;
+            form.querySelector('[name="receipt_number"]').value = `RCPT-${Date.now()}`;
+            amount.focus();
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const submit = form.querySelector('button[type="submit"]');
+                const error = form.querySelector('[data-finance-form-error]');
+                submit.disabled = true;
+                error.hidden = true;
+                try {
+                    await apiRequest(`/fee-invoices/${button.dataset.invoiceId}/payments`, { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+                    closeModal(modal);
+                    toast('Payment recorded successfully.', 'success');
+                    window.setTimeout(() => window.location.reload(), 650);
+                } catch (requestError) {
+                    error.textContent = requestError.message;
+                    error.hidden = false;
+                    submit.disabled = false;
+                }
+            });
+        };
+
+        document.querySelectorAll('[data-finance-record-payment]').forEach((button) => button.addEventListener('click', () => openPaymentModal(button)));
+        document.querySelector('[data-finance-scroll-collection]')?.addEventListener('click', () => {
+            const firstInvoice = document.querySelector('[data-finance-record-payment]:not(:disabled)');
+            if (!firstInvoice) {
+                toast('There are no invoices with an outstanding balance.');
+                return;
+            }
+            firstInvoice.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            window.setTimeout(() => firstInvoice.focus(), 400);
+        });
+
+        const categoryForm = document.querySelector('[data-finance-category-form]');
+        categoryForm?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const submit = categoryForm.querySelector('button[type="submit"]');
+            const error = categoryForm.querySelector('[data-finance-form-error]');
+            submit.disabled = true;
+            error.hidden = true;
+            try {
+                const values = Object.fromEntries(new FormData(categoryForm));
+                await apiRequest('/fee-categories', { method: 'POST', body: JSON.stringify({ ...values, is_active: true }) });
+                toast('Fee category saved successfully.', 'success');
+                window.setTimeout(() => window.location.reload(), 650);
+            } catch (requestError) {
+                error.textContent = requestError.message;
+                error.hidden = false;
+                submit.disabled = false;
+            }
+        });
+        document.querySelector('[data-finance-scroll-category]')?.addEventListener('click', () => {
+            categoryForm?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            categoryForm?.querySelector('[name="name"]')?.focus();
+        });
+
+        document.querySelectorAll('[data-finance-view-invoice]').forEach((button) => button.addEventListener('click', async () => {
+            const modal = createModal(`Invoice ${button.dataset.invoice}`, '<p class="modal-copy" data-finance-invoice-state>Loading invoice details…</p>');
+            try {
+                const invoice = await apiRequest(`/fee-invoices/${button.dataset.invoiceId}`);
+                const details = modal.querySelector('[data-finance-invoice-state]');
+                details.textContent = `${invoice.student?.name ?? 'Student'}\nDue ${invoice.due_date ?? '—'}\nTotal ${invoice.total} · Paid ${invoice.amount_paid} · Outstanding ${invoice.outstanding}\nStatus ${invoice.status_label}`;
+            } catch (requestError) {
+                modal.querySelector('[data-finance-invoice-state]').textContent = requestError.message;
+            }
+        }));
+
+        const search = document.querySelector('[data-finance-search]');
+        const classFilter = document.querySelector('[data-finance-class-filter]');
+        const statusFilter = document.querySelector('[data-finance-status-filter]');
+        const rows = [...document.querySelectorAll('[data-finance-row]')];
+        const visibleCount = document.querySelector('[data-finance-visible-count]');
+        const footerCount = document.querySelector('[data-finance-footer-count]');
+        const applyFilters = () => {
+            const term = search?.value.trim().toLowerCase() || '';
+            const className = classFilter?.value.trim().toLowerCase() || '';
+            const status = statusFilter?.value.trim().toLowerCase() || '';
+            let visible = 0;
+            rows.forEach((row) => {
+                const show = (!term || row.dataset.search?.includes(term)) && (!className || row.dataset.class?.trim().toLowerCase() === className) && (!status || row.dataset.status?.trim().toLowerCase() === status);
+                row.hidden = !show;
+                if (show) visible += 1;
+            });
+            if (visibleCount) visibleCount.textContent = visible;
+            if (footerCount) footerCount.textContent = visible;
+        };
+        search?.addEventListener('input', applyFilters);
+        classFilter?.addEventListener('change', applyFilters);
+        statusFilter?.addEventListener('change', applyFilters);
+    })();
+</script>
+@endsection

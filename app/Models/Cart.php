@@ -4,9 +4,9 @@ namespace App\Models;
 
 use App\Models\Scopes\TenantScope;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Model;
 
 #[ScopedBy([TenantScope::class])]
 class Cart extends Model
@@ -18,9 +18,18 @@ class Cart extends Model
         return ['expires_at' => 'datetime'];
     }
 
-    public function school(): BelongsTo { return $this->belongsTo(School::class); }
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
+    }
 
-    public function buyer(): BelongsTo { return $this->belongsTo(User::class, 'buyer_user_id'); }
+    public function buyer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'buyer_user_id');
+    }
 
-    public function items(): HasMany { return $this->hasMany(CartItem::class); }
+    public function items(): HasMany
+    {
+        return $this->hasMany(CartItem::class);
+    }
 }

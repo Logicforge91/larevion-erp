@@ -1,0 +1,5 @@
+<section>
+    <div class="portal-breadcrumb"><a href="{{ route('dashboard') }}">Teacher Portal</a><i>/</i><strong>My classes</strong></div>
+    <section class="portal-screen-heading"><div><span class="portal-eyebrow">{{ $data['academicYear'] ?? now()->year }} academic year</span><h1>My classes</h1><p>{{ $screenMeta['description'] }}</p></div></section>
+    <section class="portal-teacher-card-grid">@forelse ($data['classes'] as $class)<article class="portal-teacher-class-card portal-teacher-class-card--{{ $class['tone'] }}"><span class="portal-teacher-class-card__icon"><svg class="icon"><use href="#icon-school"/></svg></span><span><small>{{ $class['subject'] }}</small><h2>{{ $class['name'] }}</h2><p>{{ $class['students'] }} · {{ $class['room'] }}</p></span><div class="portal-teacher-class-card__footer"><span><small>Syllabus progress</small><strong>{{ $class['progress'] }}</strong></span></div></article>@empty<div class="portal-empty-state"><strong>No classes assigned</strong><span>Your authorized classes and subjects will appear here.</span></div>@endforelse</section>
+</section>

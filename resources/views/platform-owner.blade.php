@@ -26,5 +26,6 @@
         <section class="platform-owner-cta"><div><span class="platform-owner-eyebrow">RESTRICTED ADMINISTRATION</span><h2>Continue to Super Admin.</h2><p>Sign-in is restricted to authorized platform administrator accounts.</p></div><a class="ui-button ui-button--primary" href="{{ route('super-admin.login', [], false) }}">Super Admin sign in <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></section>
     </main>
     <footer class="platform-owner-footer"><a class="platform-owner-footer__brand" href="{{ route('platform.owner.home', [], false) }}">{{ config('app.name', 'Larevion') }} <span>Platform</span></a><span>© {{ $currentYear }} {{ config('app.name', 'Larevion') }}</span><nav aria-label="Footer links"><a href="{{ route('home', [], false) }}">School portals</a><a href="{{ route('super-admin.login', [], false) }}">Super Admin sign in</a></nav></footer>
+    @include('partials.workspace-toast-flash')
 </body>
 </html>

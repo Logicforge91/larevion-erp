@@ -103,6 +103,21 @@ class Student extends Model
         return $this->hasMany(StudentMedicalRecord::class);
     }
 
+    public function clinicVisits(): HasMany
+    {
+        return $this->hasMany(ClinicVisit::class);
+    }
+
+    public function healthIncidents(): HasMany
+    {
+        return $this->hasMany(HealthIncident::class);
+    }
+
+    public function emergencyContacts(): HasMany
+    {
+        return $this->hasMany(EmergencyContact::class);
+    }
+
     public function transfers(): HasMany
     {
         return $this->hasMany(StudentTransfer::class);

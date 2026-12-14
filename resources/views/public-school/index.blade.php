@@ -69,7 +69,7 @@
             @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
     </head>
-    <body class="public-school-site public-school-site--2026" style="--school-primary: {{ $primaryColor }}; --school-secondary: {{ $secondaryColor }};">
+    <body class="public-school-site public-school-site--2026">
         @include('school-admin.partials.icons')
 
         @php
@@ -257,5 +257,6 @@
         </main>
 
         <footer class="public-school-footer public-school-footer--2026"><a href="{{ $homeUrl }}"><span class="public-school-footer__mark">{{ $initials }}</span><span><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'Larevion') }}</small></span></a><span>© {{ now()->year }} {{ $schoolName }}</span><a href="{{ route('home', [], false) }}">{{ config('app.name', 'Larevion') }} School OS <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a></footer>
+        @include('partials.workspace-toast-flash')
     </body>
 </html>

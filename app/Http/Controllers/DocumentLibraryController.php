@@ -13,7 +13,6 @@ use App\Services\IdCardService;
 use App\Services\PaymentReceiptPdfService;
 use App\Services\PermissionService;
 use App\Services\TenantService;
-use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,7 +25,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentLibraryController extends Controller
 {
-    public function __construct(private readonly SchoolWorkspace $workspace, private readonly SchoolAdminNavigation $navigation) {}
+    public function __construct(private readonly SchoolWorkspace $workspace) {}
 
     public function index(Request $request, PermissionService $permissions): View
     {
@@ -75,7 +74,7 @@ class DocumentLibraryController extends Controller
             'certificateTemplates' => $templates->where('type', 'certificate')->where('status', 'active'),
             'certificates' => $certificates,
             'receipts' => $receipts,
-            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+
             'activeSidebarKey' => 'certificates',
         ]);
     }
@@ -211,7 +210,7 @@ class DocumentLibraryController extends Controller
         $school = $this->workspace->current();
         $permissions = app(PermissionService::class);
         abort_unless($permissions->allows($request->user(), 'certificates.generate'), 403);
-        $data = $request->validate(['student_id' => ['required', 'integer', 'exists:students,id'], 'template_id' => ['nullable', 'integer', 'exists:document_templates,id'], 'certificate_type' => ['required', 'string', 'max:50', 'alpha_dash'], 'idempotency_key' => ['nullable', 'string', 'max:100', 'alpha_dash']]);
+        $data = $request->validate(['student_id' => ['required', 'integer', 'exists:students,id'], 'template_id' => ['nullable', 'integer', 'exists:document_templates,id'], 'certificate_type' => ['required', 'string', 'max:50', 'alpha_dash'], 'issued_on' => ['nullable', 'date'], 'idempotency_key' => ['nullable', 'string', 'max:100', 'alpha_dash']]);
         $student = $school->students()->findOrFail($data['student_id']);
         abort_unless($permissions->allowsResource($request->user(), 'certificates.generate', $student, 'branch'), 403);
         $data['idempotency_key'] = $data['idempotency_key'] ?? 'cert-'.Str::uuid();

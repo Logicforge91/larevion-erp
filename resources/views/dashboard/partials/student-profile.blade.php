@@ -1,0 +1,6 @@
+<section>
+    <div class="portal-breadcrumb"><a href="{{ route('dashboard') }}">Student Portal</a><i>/</i><strong>Profile</strong></div>
+    <section class="portal-screen-heading"><div><span class="portal-eyebrow">Authorized details</span><h1>Profile</h1><p>{{ $screenMeta['description'] }}</p></div></section>
+    <section class="portal-profile-hero"><span class="portal-profile-hero__avatar">{{ $portal['initials'] }}</span><span><small>Student account</small><h2>{{ $portal['name'] }}</h2><p>{{ $parentData['student']['class'] }} · {{ $parentData['student']['school'] }}</p></span><span class="portal-identity-status"><i></i>{{ $parentData['student']['status'] }}</span></section>
+    <section class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Personal and academic information</span><h2>Authorized details</h2></div></div><div class="portal-info-grid">@foreach ($data['details'] as $item)<div><small>{{ $item['label'] }}</small><strong>{{ $item['value'] }}</strong></div>@endforeach</div></section><section class="portal-info-strip"><span class="portal-info-strip__icon"><svg class="icon icon-sm"><use href="#icon-check"/></svg></span><span><strong>Read-only student profile</strong><small>{{ $data['access'] }}</small></span></section>
+</section>

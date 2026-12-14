@@ -51,6 +51,7 @@ class SchoolManagementController extends Controller
                     'plan' => $plans->get($school->id)?->plan?->name ?: '—',
                     'status' => $school->status ?: 'inactive',
                     'updated' => optional($school->updated_at)->format('d M Y, H:i') ?: '—',
+                    'updated_timestamp' => $school->updated_at?->getTimestamp() ?? 0,
                 ])
                 ->map(fn (array $school): array => [...$school, 'can_delete' => $school['delete_reason'] === null])
                 ->values()

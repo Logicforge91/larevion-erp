@@ -264,6 +264,9 @@ class VendorController extends Controller
         abort_unless($module !== null, 404);
         $vendor = $request->attributes->get('vendor');
         $config = $this->catalog()[$module];
+        $sidebarGroups = $this->navigation->visibleGroups();
+        $visibleScreens = collect($sidebarGroups)->pluck('items')->collapse()->pluck('children')->collapse();
+        abort_unless($visibleScreens->contains('screen', $screen), 403);
 
         return view('vendor.index', [
             'vendor' => ['name' => $vendor->business_name, 'initials' => collect(explode(' ', $vendor->business_name))->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode(''), 'schools' => $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->count(), 'products' => $vendor->products()->count()],
@@ -279,7 +282,7 @@ class VendorController extends Controller
             'availableSchools' => School::withoutGlobalScope(TenantScope::class)->whereIn('status', ['active', 'approved'])->whereDoesntHave('vendorAssignments', fn ($query) => $query->withoutGlobalScope(TenantScope::class)->where('vendor_id', $vendor->getKey()))->orderBy('name')->get(['id', 'name']),
             'catalogueSchools' => $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)->select(['id', 'name'])])->get(),
             'detailBlocks' => $this->detailBlocks($vendor),
-            'sidebarGroups' => $this->navigation->visibleGroups(),
+            'sidebarGroups' => $sidebarGroups,
             'activeSidebarKey' => $module,
         ]);
     }

@@ -158,6 +158,65 @@ class PermissionService
         return false;
     }
 
+    /**
+     * Fetch permissions for navigation in a bounded number of queries.
+     *
+     * @param  list<string>  $permissions
+     * @return list<string>
+     */
+    public function allowedNavigationPermissions(User $user, array $permissions): array
+    {
+        $permissions = array_values(array_unique($permissions));
+        if ($permissions === [] || $user->role === 'super_admin') {
+            return $permissions;
+        }
+
+        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
+        $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
+        $roleIds = $tenantId
+            ? DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id')
+            : collect();
+        if ($legacyRoleId) {
+            $roleIds->push($legacyRoleId);
+        }
+
+        $grants = DB::table('role_permissions')
+            ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->whereIn('role_permissions.role_id', $roleIds)
+            ->whereIn('permissions.name', $permissions);
+
+        if (! $tenantId) {
+            return $grants->distinct()->pluck('permissions.name')->all();
+        }
+
+        $granted = $grants->leftJoin('role_scopes', 'role_scopes.role_id', '=', 'role_permissions.role_id')
+            ->where(function ($query) use ($user): void {
+                $query->whereNull('role_scopes.role_id')
+                    ->orWhereIn('role_scopes.scope_type', ['branch', 'class', 'resource'])
+                    ->orWhere(function ($query) use ($user): void {
+                        $query->where('role_scopes.scope_type', 'school')
+                            ->where(function ($query) use ($user): void {
+                                $query->whereNull('role_scopes.scope_id');
+                                if ($user->school_id !== null) {
+                                    $query->orWhere('role_scopes.scope_id', $user->school_id);
+                                }
+                            });
+                    });
+            })
+            ->distinct()->pluck('permissions.name')->flip();
+
+        $overrides = DB::table('user_permissions')
+            ->join('permissions', 'permissions.id', '=', 'user_permissions.permission_id')
+            ->where('user_permissions.tenant_id', $tenantId)
+            ->where('user_permissions.user_id', $user->id)
+            ->whereIn('permissions.name', $permissions)
+            ->pluck('user_permissions.allowed', 'permissions.name');
+
+        return array_values(array_filter($permissions, fn (string $permission): bool => $overrides->has($permission)
+            ? (bool) $overrides->get($permission)
+            : $granted->has($permission)));
+    }
+
     public function allows(User $user, string $permission, ?string $scopeType = null, ?int $scopeId = null): bool
     {
         if ($user->role === 'super_admin') {
@@ -176,22 +235,9 @@ class PermissionService
                 ->where('permission_id', $permissionId)
                 ->exists();
         }
-        $cacheKey = 'rbac:'.$tenantId.':user:'.$user->id;
-        $grants = Cache::remember($cacheKey, now()->addMinutes(5), function () use ($user, $tenantId): array {
-            $roleIds = DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id');
-            $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
-            if ($legacyRoleId) {
-                $roleIds->push($legacyRoleId);
-            }
-
-            return DB::table('role_permissions')->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')->whereIn('role_permissions.role_id', $roleIds)->pluck('permissions.name')->unique()->values()->all();
-        });
         $override = DB::table('user_permissions')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('permission_id', $permissionId)->value('allowed');
         if ($override !== null) {
             return (bool) $override;
-        }
-        if (! in_array($permission, $grants, true)) {
-            return false;
         }
         $roleIds = DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id');
         $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');

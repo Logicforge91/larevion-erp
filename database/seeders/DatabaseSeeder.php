@@ -11,6 +11,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(DemoCredentialsSeeder::class);
+        $this->call([
+            WorkspaceMenuSeeder::class,
+            // DemoCredentialsSeeder::class,
+        ]);
     }
 }
