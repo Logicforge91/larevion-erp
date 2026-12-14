@@ -1,22 +1,29 @@
 <?php
 
-use App\Http\Controllers\LegacyAuthController;
-use App\Http\Controllers\VendorAuthController;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
- * Compatibility routes for legacy per-role authentication URLs.
+ * Phase 4 compatibility layer — DELETE this file (and config/legacy.php)
+ * after one clean telemetry release cycle. See config/legacy.php.
  *
- * Each legacy URL redirects into the unified boundary (/login or
- * /register with `?module=...` preselected) and records telemetry
- * (auth.compatibility_redirect audit event + log line). Route names are
- * preserved so existing links keep resolving during migration. Remove a
- * route only after telemetry confirms it is unused.
+ * Nothing here is registered unless LEGACY_COMPATIBILITY_REDIRECTS=true.
+ * The deprecated controllers (LegacyAuthController, VendorAuthController)
+ * were removed in Phase 4; in compatibility mode these closures preserve
+ * the historical redirect behaviour without them, and
+ * TrackLegacyRouteUsage records every hit. With the flag off (the
+ * shipped default) legacy URLs 404.
  *
- * Exception: POST /vendor/register stays functional (it is the only
- * public self-registration payload; a redirect would drop it) and now
- * registers through the same RegistrationService/SessionTokenService.
+ * Note: POST /vendor/register historically stayed functional. In
+ * compatibility mode it now redirects to the canonical vendor form
+ * (payload must be re-submitted at /register?module=vendor), matching the
+ * GET endpoints; canonical vendor registration is POST /register.
  */
+
+if (! config('legacy.compatibility_redirects', false)) {
+    return;
+}
 
 $legacyModules = [
     // url prefix => [workspace module key, has register route]
@@ -34,30 +41,43 @@ $legacyModules = [
     'vendor' => ['vendor', true],
 ];
 
+$redirectTo = function (Request $request, string $module, string $kind): RedirectResponse {
+    $query = ['module' => $module];
+    foreach (['intended', 'school_slug'] as $key) {
+        $value = $request->query($key);
+        if (is_string($value) && $value !== '') {
+            $query[$key] = $value;
+        }
+    }
+
+    return redirect()->to(route($kind, $query, false));
+};
+
 foreach ($legacyModules as $prefix => [$module, $hasRegister]) {
-    Route::get("/{$prefix}/login", [LegacyAuthController::class, 'login'])
-        ->defaults('module', $module)
+    Route::match(['GET', 'HEAD', 'POST'], "/{$prefix}/login", fn (Request $request) => $redirectTo($request, $module, 'login'))
         ->name("{$prefix}.login");
-    Route::post("/{$prefix}/login", [LegacyAuthController::class, 'login'])
-        ->defaults('module', $module)
+    Route::post("/{$prefix}/login", fn (Request $request) => $redirectTo($request, $module, 'login'))
         ->middleware('throttle:login')
         ->name("{$prefix}.login.store");
 
     if ($hasRegister) {
-        Route::get("/{$prefix}/register", [LegacyAuthController::class, 'register'])
-            ->defaults('module', $module)
+        Route::get("/{$prefix}/register", fn (Request $request) => $redirectTo($request, $module, 'register'))
             ->name("{$prefix}.register");
         if ($prefix !== 'vendor') {
-            Route::post("/{$prefix}/register", [LegacyAuthController::class, 'register'])
-                ->defaults('module', $module)
+            Route::post("/{$prefix}/register", fn (Request $request) => $redirectTo($request, $module, 'register'))
                 ->middleware('throttle:5,1')
                 ->name("{$prefix}.register.store");
         }
     }
 }
 
-// Vendor registration: GET redirects to the canonical form; POST remains
-// functional as the compatibility registration endpoint.
-Route::post('/vendor/register', [VendorAuthController::class, 'register'])
+Route::post('/vendor/register', fn (Request $request) => $redirectTo($request, 'vendor', 'register'))
     ->middleware('throttle:10,1')
     ->name('vendor.register.store');
+
+// Dashboard aliases (canonical: /dashboard, /dashboard/{workspace}).
+Route::middleware(['auth'])->group(function (): void {
+    Route::redirect('/workspace', '/dashboard')->name('school-admin.dashboard');
+    Route::get('/platform', fn (): RedirectResponse => redirect()->to(route('dashboard.workspace', ['workspace' => 'platform'], false)))
+        ->name('platform.home');
+});

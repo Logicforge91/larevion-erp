@@ -91,7 +91,7 @@
     $resolvedInitials = $initials ?? $userInitials ?? ($userName
         ? collect(explode(' ', $userName))->filter()->map(fn ($part) => strtoupper($part[0] ?? ''))->take(2)->implode('')
         : null);
-    $userHref ??= $workspace['legacy_home'] ?? 'dashboard';
+    $userHref ??= $workspace['home_route'] ?? 'dashboard';
 @endphp
 
 <aside class="ex-sidebar {{ $collapsed ? 'ex-sidebar-collapsed' : '' }}" id="{{ $id }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">

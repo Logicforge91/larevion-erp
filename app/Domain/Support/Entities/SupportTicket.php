@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 final class SupportTicket extends Entity
 {
     public function __construct(
-        public readonly TicketId $id,
+        public TicketId $id,
         public readonly string $tenant_id,
         public ?string $school_id,
         public ?string $ticket_number,

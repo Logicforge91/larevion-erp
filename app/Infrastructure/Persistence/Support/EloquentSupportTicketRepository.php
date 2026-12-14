@@ -90,8 +90,12 @@ class EloquentSupportTicketRepository extends EloquentRepository implements Supp
     protected function toModel(Entity $entity): Model
     {
         /** @var SupportTicket $entity */
-        $model = $this->modelClass::find($entity->id->value) ?? new $this->modelClass;
-        $model->id = $entity->id->value;
+        $model = $entity->id->value !== '0'
+            ? $this->modelClass::find($entity->id->value) ?? new $this->modelClass
+            : new $this->modelClass;
+        if ($entity->id->value !== '0') {
+            $model->id = $entity->id->value;
+        }
         $model->tenant_id = $entity->tenant_id;
         $model->school_id = $entity->school_id;
         $model->ticket_number = $entity->ticket_number;

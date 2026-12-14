@@ -89,12 +89,10 @@ return [
             'icon' => 'shield',
             'accent' => '#174B80',
             'path' => 'platform',
-            'home_route' => 'platform.home',
+            'home_route' => 'dashboard',
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'platform.home',
-            'legacy_login' => 'super-admin.login',
         ],
 
         'school_owner' => [
@@ -111,8 +109,6 @@ return [
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'dashboard',
-            'legacy_login' => 'school-owner.login',
         ],
 
         'school_admin' => [
@@ -129,8 +125,6 @@ return [
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'dashboard',
-            'legacy_login' => 'school-admin.login',
         ],
 
         'principal' => [
@@ -147,8 +141,6 @@ return [
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'dashboard',
-            'legacy_login' => 'principal.login',
         ],
 
         'teacher' => [
@@ -165,8 +157,6 @@ return [
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'dashboard',
-            'legacy_login' => 'teacher.login',
         ],
 
         'student' => [
@@ -183,8 +173,6 @@ return [
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'dashboard',
-            'legacy_login' => 'student.login',
         ],
 
         'parent' => [
@@ -201,8 +189,6 @@ return [
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'dashboard',
-            'legacy_login' => 'parent.login',
         ],
 
         'accountant' => [
@@ -219,8 +205,6 @@ return [
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'dashboard',
-            'legacy_login' => 'accountant.login',
         ],
 
         'hr' => [
@@ -237,8 +221,6 @@ return [
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'dashboard',
-            'legacy_login' => 'hr.login',
         ],
 
         'librarian' => [
@@ -255,8 +237,6 @@ return [
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'dashboard',
-            'legacy_login' => 'librarian.login',
         ],
 
         'transport_manager' => [
@@ -273,8 +253,6 @@ return [
             'login_route' => 'login',
             'register_route' => 'register',
             'public' => false,
-            'legacy_home' => 'dashboard',
-            'legacy_login' => 'transport-manager.login',
         ],
     ],
 ];

@@ -10,7 +10,7 @@ use App\Domain\Support\ValueObjects\ReplyId;
 final class SupportTicketReply extends Entity
 {
     public function __construct(
-        public readonly ReplyId $id,
+        public ReplyId $id,
         public readonly string $ticket_id,
         public string $author_id,
         public string $body,

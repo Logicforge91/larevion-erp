@@ -137,9 +137,9 @@ $breadcrumbs = $breadcrumbs ?? [];
             </button>
             <div class="ex-menu-panel" data-ex-menu-panel role="menu" hidden>
                 <div class="ex-menu-panel__head">{{ $user->name }} <span>{{ $workspace['label'] }}</span></div>
-                <a class="ex-menu-item" href="{{ route($workspace['legacy_home'] ?? 'dashboard', [], false) }}" role="menuitem">
+                <a class="ex-menu-item" href="{{ route($workspace['home_route'] ?? 'dashboard', [], false) }}" role="menuitem">
                     <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-student"/></svg></span>
-                    <span class="ex-menu-item__copy"><strong>My workspace</strong><small>Classic {{ $workspace['label'] }} home</small></span>
+                    <span class="ex-menu-item__copy"><strong>My workspace</strong><small>Open {{ $workspace['label'] }} home</small></span>
                 </a>
                 <a class="ex-menu-item" href="{{ route('password.request', [], false) }}" role="menuitem">
                     <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></span>

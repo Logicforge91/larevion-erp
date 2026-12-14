@@ -11,7 +11,7 @@ final class TicketId extends ValueObject
 {
     public function __construct(public readonly string $value)
     {
-        if (! Str::isUuid($value)) {
+        if (! ctype_digit($value) && ! Str::isUuid($value)) {
             throw new \InvalidArgumentException("Invalid ticket ID: {$value}");
         }
     }
@@ -28,7 +28,7 @@ final class TicketId extends ValueObject
 
     public static function generate(): self
     {
-        return new self(Str::uuid()->toString());
+        return new self('0');
     }
 
     public static function fromString(string $id): self

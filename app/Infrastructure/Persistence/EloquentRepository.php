@@ -46,11 +46,14 @@ abstract class EloquentRepository implements Repository
 
     public function save(Entity $entity): void
     {
-        $model = $entity instanceof Model ? $entity : $this->toModel($entity);
+        $model = $this->toModel($entity);
         $model->save();
 
-        if ($entity !== $model) {
-            $entity->setRawAttributes($model->getAttributes());
+        if ($entity !== $model && $entity instanceof Model) {
+            if ($entity->getAttributes() === []) {
+                $entity->setRawAttributes($model->getAttributes());
+            }
+            $this->syncEntityId($entity, $model);
         }
 
         $this->dispatchDomainEvents($entity);
@@ -58,8 +61,32 @@ abstract class EloquentRepository implements Repository
 
     public function delete(Entity $entity): void
     {
-        $model = $entity instanceof Model ? $entity : $this->toModel($entity);
+        $model = $this->toModel($entity);
         $model->delete();
+    }
+
+    /**
+     * Sync a database-generated identifier back to a typed ID property
+     * (promoted-constructor entities) when it differs from the model's key.
+     */
+    protected function syncEntityId(Entity $entity, Model $model): void
+    {
+        try {
+            $reflection = new \ReflectionObject($entity);
+            if (! $reflection->hasProperty('id')) {
+                return;
+            }
+            $property = $reflection->getProperty('id');
+            $property->setAccessible(true);
+            $current = $property->getValue($entity);
+            $key = (string) $model->getKey();
+            if (is_object($current) && isset($current->value) && (string) $current->value !== $key) {
+                $idClass = $current::class;
+                $property->setValue($entity, new $idClass($key));
+            }
+        } catch (\Throwable $e) {
+            // Readonly or otherwise immutable ID properties keep their value.
+        }
     }
 
     public function exists(string $id): bool

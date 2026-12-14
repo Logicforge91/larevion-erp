@@ -58,8 +58,12 @@ class EloquentSupportTicketReplyRepository extends EloquentRepository implements
     protected function toModel(Entity $entity): Model
     {
         /** @var SupportTicketReply $entity */
-        $model = $this->modelClass::find($entity->id->value) ?? new $this->modelClass;
-        $model->id = $entity->id->value;
+        $model = $entity->id->value !== '0'
+            ? $this->modelClass::find($entity->id->value) ?? new $this->modelClass
+            : new $this->modelClass;
+        if ($entity->id->value !== '0') {
+            $model->id = $entity->id->value;
+        }
         $model->support_ticket_id = $entity->ticket_id;
         $model->author_id = $entity->author_id;
         $model->body = $entity->body;
