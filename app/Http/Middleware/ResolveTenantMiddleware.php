@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Auth\TenantResolutionService;
+use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class ResolveTenantMiddleware
     public function handle(Request $request, Closure $next): Response
     {
         $tenant = $this->resolver->resolveForAuthenticatedRequest($request);
-        if (! $tenant && $request->user()?->role === 'super_admin') {
+        if (! $tenant && app(PermissionService::class)->hasPlatformAccess($request->user())) {
             return $next($request);
         }
         abort_unless($tenant, 404, 'Workspace not found.');

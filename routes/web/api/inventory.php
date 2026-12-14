@@ -3,7 +3,7 @@
 use App\Http\Controllers\Api\V1\InventoryManagementController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1/inventory')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+Route::prefix('api/v1/inventory')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member', 'permission'])->group(function (): void {
     Route::get('/dashboard', [InventoryManagementController::class, 'dashboard']);
 
     Route::get('/categories', [InventoryManagementController::class, 'categories']);

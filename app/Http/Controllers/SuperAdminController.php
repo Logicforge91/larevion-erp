@@ -29,6 +29,7 @@ use App\Models\VendorProduct;
 use App\Models\VendorSchoolAssignment;
 use App\Models\VendorSettlement;
 use App\Repositories\TenantRepository;
+use App\Services\PermissionService;
 use App\Services\PlatformAuditService;
 use App\Services\RoleService;
 use App\Services\SchoolApprovalService;
@@ -712,7 +713,7 @@ class SuperAdminController extends Controller
         } elseif ($module === 'refunds') {
             $moduleRows = RefundRequest::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(100)->get();
         } elseif (in_array($module, ['roles', 'permissions', 'roles-permissions'], true)) {
-            abort_unless($request->user()->role === 'super_admin', 403);
+            abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
             $moduleRows = Role::withoutGlobalScope(TenantScope::class)->with('tenant')->orderBy('name')->get();
             $permissions = Permission::query()->orderBy('module')->orderBy('name')->get();
             $accessTenants = Tenant::query()->orderBy('name')->get(['id', 'name']);

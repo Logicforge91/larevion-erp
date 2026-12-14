@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
+use App\Services\PermissionService;
 use Illuminate\Http\Request;
 use Throwable;
 
@@ -257,7 +258,7 @@ class DashboardShell
                 'href' => route('parent.screen', ['screen' => 'fees'], false),
             ];
         }
-        if (! empty($payload['recentSchools']) && $user?->role === 'super_admin') {
+        if (! empty($payload['recentSchools']) && app(PermissionService::class)->hasPlatformAccess($user)) {
             $notifications[] = [
                 'kind' => 'notification',
                 'title' => 'Platform health at a glance',
@@ -328,7 +329,7 @@ class DashboardShell
             return [];
         }
         try {
-            if ($user->role === 'super_admin') {
+            if (app(PermissionService::class)->hasPlatformAccess($user)) {
                 return School::withoutGlobalScope(TenantScope::class)
                     ->orderBy('name')
                     ->limit(200)

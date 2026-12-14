@@ -7,6 +7,7 @@ use App\Models\School;
 use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Services\MarketplaceOrderService;
+use App\Services\PermissionService;
 use App\Support\DashboardShell;
 use App\Support\MarketplaceNavigation;
 use App\Support\Money;
@@ -54,7 +55,7 @@ class MarketplaceController extends Controller
         $this->authorizeMarketplaceUser($request);
         $school = $this->workspace->current();
         $user = $request->user();
-        abort_unless($user && $school->exists && ($user->role === 'super_admin' || (int) $user->school_id === (int) $school->id), 403, 'Sign in with a school account to place an order.');
+        abort_unless($user && $school->exists && (app(PermissionService::class)->hasPlatformAccess($user) || (int) $user->school_id === (int) $school->id), 403, 'Sign in with a school account to place an order.');
         $data = $request->validate([
             'delivery_address' => ['required', 'string', 'max:2000'],
             'payment_method' => ['required', 'in:invoice,bank_transfer,online'],
@@ -143,7 +144,7 @@ class MarketplaceController extends Controller
     private function authorizeMarketplaceUser(Request $request): void
     {
         abort_unless(
-            in_array($request->user()?->role, ['super_admin', 'school_admin', 'principal', 'accountant', 'parent'], true),
+            app(PermissionService::class)->allowsForAction($request->user(), __METHOD__),
             403,
             'The marketplace is available only to authorized adult buyers.',
         );

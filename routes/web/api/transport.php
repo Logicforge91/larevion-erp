@@ -3,7 +3,7 @@
 use App\Http\Controllers\Api\V1\TransportManagementController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1/transport')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+Route::prefix('api/v1/transport')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member', 'permission'])->group(function (): void {
     Route::get('/dashboard', [TransportManagementController::class, 'dashboard']);
     Route::get('/tracking', [TransportManagementController::class, 'tracking']);
 

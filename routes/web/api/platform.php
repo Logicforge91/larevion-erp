@@ -51,17 +51,17 @@ Route::prefix('api/v1')->group(function (): void {
         });
     });
     Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
-        Route::get('/roles', [RoleController::class, 'index']);
-        Route::post('/roles', [RoleController::class, 'store']);
-        Route::patch('/roles/{id}', [RoleController::class, 'update'])->whereNumber('id');
-        Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->whereNumber('id');
-        Route::put('/roles/{id}/permissions', [RoleController::class, 'permissions'])->whereNumber('id');
-        Route::put('/roles/{id}/scopes', [RoleController::class, 'scopes'])->whereNumber('id');
-        Route::put('/users/{id}/roles', [RoleController::class, 'assignUserRoles'])->whereNumber('id');
-        Route::get('/users/{id}/permissions', [RoleController::class, 'userPermissions'])->whereNumber('id');
-        Route::get('/permissions', [PermissionController::class, 'index']);
+        Route::get('/roles', [RoleController::class, 'index'])->middleware('permission');
+        Route::post('/roles', [RoleController::class, 'store'])->middleware('permission');
+        Route::patch('/roles/{id}', [RoleController::class, 'update'])->middleware('permission')->whereNumber('id');
+        Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->middleware('permission')->whereNumber('id');
+        Route::put('/roles/{id}/permissions', [RoleController::class, 'permissions'])->middleware('permission')->whereNumber('id');
+        Route::put('/roles/{id}/scopes', [RoleController::class, 'scopes'])->middleware('permission')->whereNumber('id');
+        Route::put('/users/{id}/roles', [RoleController::class, 'assignUserRoles'])->middleware('permission')->whereNumber('id');
+        Route::get('/users/{id}/permissions', [RoleController::class, 'userPermissions'])->middleware('permission')->whereNumber('id');
+        Route::get('/permissions', [PermissionController::class, 'index'])->middleware('permission');
     });
-    Route::prefix('platform/tenants')->middleware(['auth.token', 'auth', 'role:super_admin'])->group(function (): void {
+    Route::prefix('platform/tenants')->middleware(['auth.token', 'auth', 'platform.access'])->group(function (): void {
         Route::get('/', [TenantController::class, 'index']);
         Route::post('/', [TenantController::class, 'store']);
         Route::get('/{tenant}', [TenantController::class, 'show']);
@@ -72,7 +72,7 @@ Route::prefix('api/v1')->group(function (): void {
         Route::post('/{tenant}/terminate', [TenantController::class, 'terminate']);
         Route::get('/{tenant}/export', [TenantController::class, 'export']);
     });
-    Route::middleware(['auth.token', 'auth', 'role:super_admin'])->group(function (): void {
+    Route::middleware(['auth.token', 'auth', 'platform.access'])->group(function (): void {
         Route::get('/platform/dashboard', [PlatformAdminController::class, 'dashboard']);
         Route::get('/platform/schools', [ApiSchoolManagementController::class, 'platformSchools']);
         Route::patch('/platform/schools/{id}', [ApiSchoolManagementController::class, 'update'])->whereNumber('id');
@@ -122,10 +122,10 @@ Route::prefix('api/v1')->group(function (): void {
         Route::post('/subscriptions/{id}/cancel', [SubscriptionController::class, 'cancel'])->whereNumber('id');
         Route::get('/subscription/usage', [SubscriptionController::class, 'usage']);
         Route::get('/subscription/invoices', [SubscriptionController::class, 'invoices']);
-        Route::get('/branches', [ApiSchoolManagementController::class, 'branches']);
+        Route::get('/branches', [ApiSchoolManagementController::class, 'branches'])->middleware('permission');
         Route::post('/branches', [ApiSchoolManagementController::class, 'storeBranch'])->middleware(['permission', 'subscription.limit:limit.branches']);
-        Route::patch('/branches/{id}', [ApiSchoolManagementController::class, 'updateBranch'])->whereNumber('id');
-        Route::delete('/branches/{id}', [ApiSchoolManagementController::class, 'destroyBranch'])->whereNumber('id');
+        Route::patch('/branches/{id}', [ApiSchoolManagementController::class, 'updateBranch'])->middleware('permission')->whereNumber('id');
+        Route::delete('/branches/{id}', [ApiSchoolManagementController::class, 'destroyBranch'])->middleware('permission')->whereNumber('id');
     });
     Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
         Route::get('/tenant/settings', [TenantSettingsController::class, 'index']);
@@ -134,58 +134,58 @@ Route::prefix('api/v1')->group(function (): void {
 });
 
 Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
-    Route::get('/api/v1/documents', [DocumentManagementController::class, 'index']);
-    Route::post('/api/v1/documents', [DocumentManagementController::class, 'store']);
-    Route::get('/api/v1/documents/{id}/download', [DocumentManagementController::class, 'download'])->whereNumber('id');
-    Route::post('/api/v1/documents/{id}/review', [DocumentManagementController::class, 'review'])->whereNumber('id');
-    Route::post('/api/v1/documents/{id}/versions', [DocumentManagementController::class, 'addVersion'])->whereNumber('id');
-    Route::get('/api/v1/documents/{id}/versions', [DocumentManagementController::class, 'versions'])->whereNumber('id');
-    Route::get('/api/v1/certificate-templates', [DocumentManagementController::class, 'templates']);
-    Route::post('/api/v1/certificate-templates', [DocumentManagementController::class, 'storeTemplate']);
-    Route::patch('/api/v1/certificate-templates/{id}', [DocumentManagementController::class, 'updateTemplate'])->whereNumber('id');
-    Route::post('/api/v1/certificates/generate', [DocumentManagementController::class, 'generate']);
-    Route::get('/api/v1/certificates/{id}/download', [DocumentManagementController::class, 'downloadCertificate'])->whereNumber('id');
+    Route::get('/api/v1/documents', [DocumentManagementController::class, 'index'])->middleware('permission');
+    Route::post('/api/v1/documents', [DocumentManagementController::class, 'store'])->middleware('permission');
+    Route::get('/api/v1/documents/{id}/download', [DocumentManagementController::class, 'download'])->middleware('permission')->whereNumber('id');
+    Route::post('/api/v1/documents/{id}/review', [DocumentManagementController::class, 'review'])->middleware('permission')->whereNumber('id');
+    Route::post('/api/v1/documents/{id}/versions', [DocumentManagementController::class, 'addVersion'])->middleware('permission')->whereNumber('id');
+    Route::get('/api/v1/documents/{id}/versions', [DocumentManagementController::class, 'versions'])->middleware('permission')->whereNumber('id');
+    Route::get('/api/v1/certificate-templates', [DocumentManagementController::class, 'templates'])->middleware('permission');
+    Route::post('/api/v1/certificate-templates', [DocumentManagementController::class, 'storeTemplate'])->middleware('permission');
+    Route::patch('/api/v1/certificate-templates/{id}', [DocumentManagementController::class, 'updateTemplate'])->middleware('permission')->whereNumber('id');
+    Route::post('/api/v1/certificates/generate', [DocumentManagementController::class, 'generate'])->middleware('permission');
+    Route::get('/api/v1/certificates/{id}/download', [DocumentManagementController::class, 'downloadCertificate'])->middleware('permission')->whereNumber('id');
 });
 
 Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
-    Route::get('/school-configuration', [SchoolConfigurationController::class, 'show']);
-    Route::put('/school-configuration', [SchoolConfigurationController::class, 'update']);
-    Route::get('/academic-years', [AcademicManagementController::class, 'years']);
-    Route::post('/academic-years', [AcademicManagementController::class, 'storeYear']);
-    Route::patch('/academic-years/{id}', [AcademicManagementController::class, 'updateYear'])->whereNumber('id');
-    Route::post('/academic-years/{id}/activate', [AcademicManagementController::class, 'activateYear'])->whereNumber('id');
-    Route::post('/academic-years/{id}/close', [AcademicManagementController::class, 'closeYear'])->whereNumber('id');
-    Route::post('/academic-years/{id}/prepare-next', [AcademicManagementController::class, 'prepareNextYear'])->whereNumber('id');
-    Route::get('/academic-terms', [AcademicManagementController::class, 'terms']);
-    Route::post('/academic-terms', [AcademicManagementController::class, 'storeTerm']);
-    Route::patch('/academic-terms/{id}', [AcademicManagementController::class, 'updateTerm'])->whereNumber('id');
-    Route::get('/classes', [AcademicManagementController::class, 'classes']);
-    Route::post('/classes', [AcademicManagementController::class, 'storeClass']);
-    Route::patch('/classes/{id}', [AcademicManagementController::class, 'updateClass'])->whereNumber('id');
-    Route::delete('/classes/{id}', [AcademicManagementController::class, 'destroyClass'])->whereNumber('id');
-    Route::get('/classes/{id}/sections', [AcademicManagementController::class, 'sections'])->whereNumber('id');
-    Route::post('/classes/{id}/sections', [AcademicManagementController::class, 'storeSection'])->whereNumber('id');
-    Route::patch('/sections/{id}', [AcademicManagementController::class, 'updateSection'])->whereNumber('id');
-    Route::delete('/sections/{id}', [AcademicManagementController::class, 'destroySection'])->whereNumber('id');
-    Route::get('/subjects', [AcademicManagementController::class, 'subjects']);
-    Route::post('/subjects', [AcademicManagementController::class, 'storeSubject']);
-    Route::patch('/subjects/{id}', [AcademicManagementController::class, 'updateSubject'])->whereNumber('id');
-    Route::delete('/subjects/{id}', [AcademicManagementController::class, 'destroySubject'])->whereNumber('id');
-    Route::put('/classes/{id}/subjects', [AcademicManagementController::class, 'mapSubjects'])->whereNumber('id');
-    Route::get('/teacher-allocations', [AcademicManagementController::class, 'allocations']);
-    Route::post('/teacher-allocations', [AcademicManagementController::class, 'allocateTeacher']);
-    Route::patch('/teacher-allocations/{id}', [AcademicManagementController::class, 'updateAllocation'])->whereNumber('id');
-    Route::delete('/teacher-allocations/{id}', [AcademicManagementController::class, 'destroyAllocation'])->whereNumber('id');
-    Route::get('/curriculums', [AcademicManagementController::class, 'curriculums']);
-    Route::post('/curriculums', [AcademicManagementController::class, 'storeCurriculum']);
-    Route::post('/curriculums/{id}/topics', [AcademicManagementController::class, 'storeSyllabusTopic'])->whereNumber('id');
-    Route::patch('/curriculum-topics/{id}', [AcademicManagementController::class, 'updateSyllabusTopic'])->whereNumber('id');
-    Route::delete('/curriculum-topics/{id}', [AcademicManagementController::class, 'destroySyllabusTopic'])->whereNumber('id');
-    Route::get('/holidays', [AcademicManagementController::class, 'holidays']);
-    Route::post('/holidays', [AcademicManagementController::class, 'storeHoliday']);
-    Route::patch('/holidays/{id}', [AcademicManagementController::class, 'updateHoliday'])->whereNumber('id');
-    Route::delete('/holidays/{id}', [AcademicManagementController::class, 'destroyHoliday'])->whereNumber('id');
-    Route::get('/academic-calendar', [AcademicManagementController::class, 'calendar']);
+    Route::get('/school-configuration', [SchoolConfigurationController::class, 'show'])->middleware('permission');
+    Route::put('/school-configuration', [SchoolConfigurationController::class, 'update'])->middleware('permission');
+    Route::get('/academic-years', [AcademicManagementController::class, 'years'])->middleware('permission');
+    Route::post('/academic-years', [AcademicManagementController::class, 'storeYear'])->middleware('permission');
+    Route::patch('/academic-years/{id}', [AcademicManagementController::class, 'updateYear'])->middleware('permission')->whereNumber('id');
+    Route::post('/academic-years/{id}/activate', [AcademicManagementController::class, 'activateYear'])->middleware('permission')->whereNumber('id');
+    Route::post('/academic-years/{id}/close', [AcademicManagementController::class, 'closeYear'])->middleware('permission')->whereNumber('id');
+    Route::post('/academic-years/{id}/prepare-next', [AcademicManagementController::class, 'prepareNextYear'])->middleware('permission')->whereNumber('id');
+    Route::get('/academic-terms', [AcademicManagementController::class, 'terms'])->middleware('permission');
+    Route::post('/academic-terms', [AcademicManagementController::class, 'storeTerm'])->middleware('permission');
+    Route::patch('/academic-terms/{id}', [AcademicManagementController::class, 'updateTerm'])->middleware('permission')->whereNumber('id');
+    Route::get('/classes', [AcademicManagementController::class, 'classes'])->middleware('permission');
+    Route::post('/classes', [AcademicManagementController::class, 'storeClass'])->middleware('permission');
+    Route::patch('/classes/{id}', [AcademicManagementController::class, 'updateClass'])->middleware('permission')->whereNumber('id');
+    Route::delete('/classes/{id}', [AcademicManagementController::class, 'destroyClass'])->middleware('permission')->whereNumber('id');
+    Route::get('/classes/{id}/sections', [AcademicManagementController::class, 'sections'])->middleware('permission')->whereNumber('id');
+    Route::post('/classes/{id}/sections', [AcademicManagementController::class, 'storeSection'])->middleware('permission')->whereNumber('id');
+    Route::patch('/sections/{id}', [AcademicManagementController::class, 'updateSection'])->middleware('permission')->whereNumber('id');
+    Route::delete('/sections/{id}', [AcademicManagementController::class, 'destroySection'])->middleware('permission')->whereNumber('id');
+    Route::get('/subjects', [AcademicManagementController::class, 'subjects'])->middleware('permission');
+    Route::post('/subjects', [AcademicManagementController::class, 'storeSubject'])->middleware('permission');
+    Route::patch('/subjects/{id}', [AcademicManagementController::class, 'updateSubject'])->middleware('permission')->whereNumber('id');
+    Route::delete('/subjects/{id}', [AcademicManagementController::class, 'destroySubject'])->middleware('permission')->whereNumber('id');
+    Route::put('/classes/{id}/subjects', [AcademicManagementController::class, 'mapSubjects'])->middleware('permission')->whereNumber('id');
+    Route::get('/teacher-allocations', [AcademicManagementController::class, 'allocations'])->middleware('permission');
+    Route::post('/teacher-allocations', [AcademicManagementController::class, 'allocateTeacher'])->middleware('permission');
+    Route::patch('/teacher-allocations/{id}', [AcademicManagementController::class, 'updateAllocation'])->middleware('permission')->whereNumber('id');
+    Route::delete('/teacher-allocations/{id}', [AcademicManagementController::class, 'destroyAllocation'])->middleware('permission')->whereNumber('id');
+    Route::get('/curriculums', [AcademicManagementController::class, 'curriculums'])->middleware('permission');
+    Route::post('/curriculums', [AcademicManagementController::class, 'storeCurriculum'])->middleware('permission');
+    Route::post('/curriculums/{id}/topics', [AcademicManagementController::class, 'storeSyllabusTopic'])->middleware('permission')->whereNumber('id');
+    Route::patch('/curriculum-topics/{id}', [AcademicManagementController::class, 'updateSyllabusTopic'])->middleware('permission')->whereNumber('id');
+    Route::delete('/curriculum-topics/{id}', [AcademicManagementController::class, 'destroySyllabusTopic'])->middleware('permission')->whereNumber('id');
+    Route::get('/holidays', [AcademicManagementController::class, 'holidays'])->middleware('permission');
+    Route::post('/holidays', [AcademicManagementController::class, 'storeHoliday'])->middleware('permission');
+    Route::patch('/holidays/{id}', [AcademicManagementController::class, 'updateHoliday'])->middleware('permission')->whereNumber('id');
+    Route::delete('/holidays/{id}', [AcademicManagementController::class, 'destroyHoliday'])->middleware('permission')->whereNumber('id');
+    Route::get('/academic-calendar', [AcademicManagementController::class, 'calendar'])->middleware('permission');
 });
 
 Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {

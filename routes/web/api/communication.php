@@ -3,7 +3,7 @@
 use App\Http\Controllers\Api\V1\CommunicationManagementController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1/communication')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+Route::prefix('api/v1/communication')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member', 'permission'])->group(function (): void {
     Route::get('/dashboard', [CommunicationManagementController::class, 'dashboard']);
     Route::get('/recipient-preview', [CommunicationManagementController::class, 'recipientPreview']);
 

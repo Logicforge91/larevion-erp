@@ -3,7 +3,7 @@
 use App\Http\Controllers\Api\V1\HrManagementController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1/hr')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+Route::prefix('api/v1/hr')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member', 'permission'])->group(function (): void {
     Route::get('/dashboard', [HrManagementController::class, 'dashboard']);
 
     Route::get('/employees', [HrManagementController::class, 'employees']);

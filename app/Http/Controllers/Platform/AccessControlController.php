@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Scopes\TenantScope;
+use App\Services\PermissionService;
 use App\Services\PlatformAuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ class AccessControlController extends Controller
 {
     public function saveRole(Request $request, PlatformAuditService $audit, ?int $id = null): RedirectResponse
     {
-        abort_unless($request->user()->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         $role = DB::transaction(function () use ($request, $audit, $id): Role {
             $role = $id === null ? new Role : Role::withoutGlobalScope(TenantScope::class)->lockForUpdate()->findOrFail($id);
             $rules = [
@@ -42,7 +43,7 @@ class AccessControlController extends Controller
 
     public function updateMenus(Request $request, int $id, PlatformAuditService $audit): RedirectResponse
     {
-        abort_unless($request->user()->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         $data = $request->validate([
             'placement' => ['required', Rule::in(['nav', 'quick_actions', 'platform_menu', 'marketplace', 'vendor'])],
             'items' => ['sometimes', 'array'],
@@ -72,7 +73,7 @@ class AccessControlController extends Controller
 
     public function deleteRole(Request $request, int $id, PlatformAuditService $audit): RedirectResponse
     {
-        abort_unless($request->user()->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         DB::transaction(function () use ($request, $id, $audit): void {
             $role = Role::withoutGlobalScope(TenantScope::class)->lockForUpdate()->findOrFail($id);
             abort_if($role->is_system || $role->slug === 'super_admin', 403);
@@ -86,7 +87,7 @@ class AccessControlController extends Controller
 
     public function savePermission(Request $request, PlatformAuditService $audit, ?int $id = null): RedirectResponse
     {
-        abort_unless($request->user()->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         $permission = DB::transaction(function () use ($request, $audit, $id): Permission {
             $permission = $id === null ? new Permission : Permission::query()->lockForUpdate()->findOrFail($id);
             $rules = ['description' => ['nullable', 'string', 'max:2000']];
@@ -108,7 +109,7 @@ class AccessControlController extends Controller
 
     public function updateMenuPermission(Request $request, PlatformAuditService $audit): RedirectResponse
     {
-        abort_unless($request->user()->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         $data = $request->validate([
             'item_id' => ['required', 'integer', 'exists:workspace_menu_items,id'],
             'permission_id' => ['present', 'nullable', 'integer', 'exists:permissions,id'],
@@ -123,7 +124,7 @@ class AccessControlController extends Controller
 
     public function updateEndpoint(Request $request, PlatformAuditService $audit): RedirectResponse
     {
-        abort_unless($request->user()->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         $data = $request->validate([
             'endpoint' => ['required', 'string', 'exists:route_permission_requirements,endpoint'],
             'permissions' => ['required', 'array', 'min:1'],
@@ -145,7 +146,7 @@ class AccessControlController extends Controller
 
     public function deletePermission(Request $request, int $id, PlatformAuditService $audit): RedirectResponse
     {
-        abort_unless($request->user()->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         DB::transaction(function () use ($request, $id, $audit): void {
             $permission = Permission::query()->lockForUpdate()->findOrFail($id);
             abort_if(DB::table('workspace_menu_items')->where('permission_id', $id)->exists() || DB::table('route_permission_requirements')->where('permission_id', $id)->exists() || DB::table('role_permissions')->where('permission_id', $id)->exists() || DB::table('user_permissions')->where('permission_id', $id)->exists(), 422, 'Remove endpoint mappings, grants and overrides before deleting this permission.');

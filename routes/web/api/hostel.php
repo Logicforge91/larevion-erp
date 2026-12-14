@@ -3,7 +3,7 @@
 use App\Http\Controllers\Api\V1\HostelManagementController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1/hostel')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+Route::prefix('api/v1/hostel')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member', 'permission'])->group(function (): void {
     Route::get('/dashboard', [HostelManagementController::class, 'dashboard']);
 
     Route::get('/hostels', [HostelManagementController::class, 'hostels']);

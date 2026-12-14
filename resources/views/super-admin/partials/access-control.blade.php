@@ -105,9 +105,9 @@
     @endif
 </section>
 <section class="module-card">
-    <h2>Endpoint permissions</h2>
+    <h2>Access requirements</h2>
     <form method="GET" action="{{ route('super-admin.module', ['module' => 'permissions']) }}">
-        <label>Protected action<select name="endpoint" required>
+        <label>Route, module or action<select name="endpoint" required>
             <option value="">Choose an action</option>
             @foreach ($endpoints as $option)
                 <option @selected($endpoint === $option)>{{ $option }}</option>

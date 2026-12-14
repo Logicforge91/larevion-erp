@@ -116,7 +116,7 @@ class SchoolManagementController extends Controller
                 'users' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class),
             ])
             ->findOrFail($id);
-        $this->authorizeSchool($request->user(), $school, 'schools.view', $permissions, $context);
+        $this->authorizeSchool($request->user(), $school, __CLASS__.'::show / schools view', $permissions, $context);
 
         return response()->json(['data' => $school]);
     }
@@ -124,7 +124,7 @@ class SchoolManagementController extends Controller
     public function update(Request $request, string $id, PermissionService $permissions, SchoolApprovalService $approvals, TenantContext $context, PlatformAuditService $audit): JsonResponse
     {
         $school = School::withoutGlobalScope(TenantScope::class)->findOrFail($id);
-        $this->authorizeSchool($request->user(), $school, 'schools.update', $permissions, $context);
+        $this->authorizeSchool($request->user(), $school, __CLASS__.'::update / schools update', $permissions, $context);
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:180'],
             'address' => ['sometimes', 'nullable', 'string', 'max:2000'],
@@ -141,7 +141,7 @@ class SchoolManagementController extends Controller
             $audit->record($request, 'platform.school.updated', $school, ['fields' => array_keys($data)]);
         }
         if ($status) {
-            abort_unless($request->user()->role === 'super_admin', 403, 'Only platform admins can change school status.');
+            abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403, 'Only platform admins can change school status.');
             $school = $approvals->changeStatus($school, $status);
             $audit->record($request, 'platform.school.status_changed', $school, ['status' => $status]);
         }
@@ -156,7 +156,7 @@ class SchoolManagementController extends Controller
     public function branding(Request $request, string $id, PermissionService $permissions, TenantService $tenants, TenantContext $context): JsonResponse
     {
         $school = School::withoutGlobalScope(TenantScope::class)->findOrFail($id);
-        $this->authorizeSchool($request->user(), $school, 'schools.branding.update', $permissions, $context);
+        $this->authorizeSchool($request->user(), $school, __CLASS__.'::branding / schools branding update', $permissions, $context);
         abort_unless($school->tenant, 409, 'The school must be provisioned before its branding can be changed.');
         $data = $request->validate([
             'primary_color' => ['sometimes', 'regex:/^#[0-9A-Fa-f]{6}$/'],
@@ -218,12 +218,12 @@ class SchoolManagementController extends Controller
 
     private function authorizeSchool(User $user, School $school, string $permission, PermissionService $permissions, TenantContext $context): void
     {
-        if ($user->role === 'super_admin') {
+        if (app(PermissionService::class)->hasPlatformAccess($user)) {
             return;
         }
         $activeTenantId = $context->id() ?? $user->school?->tenant_id;
         abort_unless($school->tenant_id && (int) $school->tenant_id === (int) $activeTenantId && $user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $school->tenant_id)->where('status', 'active')->exists(), 403, 'You are not a member of this school tenant.');
-        abort_unless($permissions->allows($user, $permission), 403, 'Permission denied.');
+        abort_unless($permissions->allowsForAction($user, $permission), 403, 'Permission denied.');
     }
 
     private function currentSchool(User $user, TenantContext $context): School

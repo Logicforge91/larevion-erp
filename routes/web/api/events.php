@@ -3,7 +3,7 @@
 use App\Http\Controllers\Api\V1\EventsManagementController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1/events')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+Route::prefix('api/v1/events')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member', 'permission'])->group(function (): void {
     Route::get('/dashboard', [EventsManagementController::class, 'dashboard']);
 
     Route::get('/events', [EventsManagementController::class, 'events']);

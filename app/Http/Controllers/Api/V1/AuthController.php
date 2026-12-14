@@ -18,6 +18,7 @@ use App\Services\PasswordResetService;
 use App\Services\PermissionService;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -31,11 +32,11 @@ class AuthController extends Controller
 {
     public function invite(Request $request, InvitationService $invitations, PermissionService $permissions, TenantResolutionService $tenants): JsonResponse
     {
-        abort_unless($permissions->allows($request->user(), 'users.invite'), 403, 'Permission denied.');
+        abort_unless($permissions->allowsForAction($request->user(), __CLASS__.'::invite / users invite'), 403, 'Permission denied.');
         $invitableRoles = WorkspaceRegistry::invitableRoles();
         $data = $request->validate(['email' => ['required', 'email'], 'role' => ['required', Rule::in($invitableRoles)]]);
-        abort_if($data['role'] === 'super_admin' && $request->user()->role !== 'super_admin', 403, 'Only a platform administrator can invite a platform administrator.');
-        abort_if($request->user()->role !== 'super_admin' && $data['role'] === 'school_admin', 403, 'Only a platform administrator can invite a school administrator.');
+        abort_if($data['role'] === 'super_admin' && ! app(PermissionService::class)->hasPlatformAccess($request->user()), 403, 'Only a platform administrator can invite a platform administrator.');
+        abort_if(! app(PermissionService::class)->hasPlatformAccess($request->user()) && $data['role'] === 'school_admin', 403, 'Only a platform administrator can invite a school administrator.');
         $tenantId = $data['role'] === 'super_admin'
             ? null
             : $tenants->tenantIdForUser($request->user());
@@ -61,7 +62,7 @@ class AuthController extends Controller
         return response()->json(['data' => ['user' => $user], 'message' => 'Account created. Verify your email before signing in.'], 201);
     }
 
-    public function verifyEmail(Request $request, string $id, string $hash): JsonResponse
+    public function verifyEmail(Request $request, string $id, string $hash): JsonResponse|RedirectResponse
     {
         $user = User::withoutGlobalScope(TenantScope::class)->findOrFail($id);
         abort_unless(hash_equals(sha1($user->getEmailForVerification()), $hash), 403);

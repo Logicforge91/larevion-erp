@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\AuthenticationAuditService;
 use App\Services\InvitationService;
 use App\Services\PasswordResetService;
+use App\Services\PermissionService;
 use App\Services\SchoolOnboardingService;
 use App\Services\SubscriptionService;
 use App\Support\TenantContext;
@@ -489,7 +490,7 @@ class AccountController extends Controller
 
     private function canManageSubscription(User $user, Tenant $tenant): bool
     {
-        return $user->role === 'super_admin'
+        return app(PermissionService::class)->hasPlatformAccess($user)
             || TenantMembership::withoutGlobalScope(TenantScope::class)
                 ->where('tenant_id', $tenant->id)
                 ->where('user_id', $user->id)

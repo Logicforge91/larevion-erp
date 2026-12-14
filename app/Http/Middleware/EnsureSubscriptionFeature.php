@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Branch;
 use App\Models\School;
 use App\Models\Tenant;
+use App\Services\PermissionService;
 use App\Services\SubscriptionService;
 use App\Support\TenantContext;
 use Closure;
@@ -21,7 +22,7 @@ class EnsureSubscriptionFeature
      */
     public function handle(Request $request, Closure $next, string $feature): Response
     {
-        if ($request->user()?->role === 'super_admin') {
+        if (app(PermissionService::class)->hasPlatformAccess($request->user())) {
             return $next($request);
         }
 

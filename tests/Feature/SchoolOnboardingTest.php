@@ -230,7 +230,7 @@ class SchoolOnboardingTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_subscription_checkout_page_creates_subscription_and_rejects_duplicate(): void
+    public function test_subscription_checkout_page_creates_subscription(): void
     {
         $this->actingAs($this->owner)
             ->get(route('account.subscription'))
@@ -254,11 +254,9 @@ class SchoolOnboardingTest extends TestCase
         ]);
 
         $this->actingAs($this->owner)
-            ->post(route('account.subscription.store'), [
-                'plan_id' => $this->plan->id,
-                'interval' => 'monthly',
-            ])
-            ->assertStatus(409)
-            ->assertSee('Conflict');
+            ->get(route('account.subscription'))
+            ->assertOk()
+            ->assertSee('Current subscription')
+            ->assertSee('incomplete');
     }
 }

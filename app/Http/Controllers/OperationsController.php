@@ -152,7 +152,7 @@ class OperationsController extends Controller
         if ($module === 'settings' && $screen === 'roles-permissions') {
             $user = auth()->user();
             $permissions = app(PermissionService::class);
-            $target = $user instanceof User && $permissions->allowsAnyScope($user, 'roles.view')
+            $target = $user instanceof User && $permissions->allowsAnyScopeForAction($user, __CLASS__.'::show / roles view')
                 ? 'roles'
                 : 'permissions';
             abort_unless($user instanceof User && $permissions->allowsAnyScope($user, $target.'.view'), 403, 'Permission denied.');
@@ -278,7 +278,7 @@ class OperationsController extends Controller
 
     public function storeUser(Request $request): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'users.invite');
+        $this->authorizeUserManagement($request, __CLASS__.'::storeUser / users invite');
         $school = $this->workspace->current();
         abort_unless($school->exists, 403, 'Select an active school workspace before creating users.');
         $tenant = Tenant::query()->findOrFail($school->tenant_id);
@@ -315,7 +315,7 @@ class OperationsController extends Controller
 
     public function storeBranch(Request $request, AuditService $audit, SubscriptionService $subscriptions): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'settings.update');
+        $this->authorizeUserManagement($request, __CLASS__.'::storeBranch / settings update');
         $school = $this->workspace->current();
         abort_unless($school->exists, 403, 'Select an active school workspace before creating a branch.');
         $tenant = Tenant::query()->findOrFail($school->tenant_id);
@@ -334,7 +334,7 @@ class OperationsController extends Controller
 
     public function updateBranch(Request $request, int $branch, AuditService $audit): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'settings.update');
+        $this->authorizeUserManagement($request, __CLASS__.'::updateBranch / settings update');
         $school = $this->workspace->current();
         $record = $school->branches()->findOrFail($branch);
         $data = $request->validate([
@@ -352,7 +352,7 @@ class OperationsController extends Controller
 
     public function destroyBranch(Request $request, int $branch, AuditService $audit): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'settings.update');
+        $this->authorizeUserManagement($request, __CLASS__.'::destroyBranch / settings update');
         $school = $this->workspace->current();
         $record = $school->branches()->findOrFail($branch);
         abort_if($record->students()->exists(), 422, 'Move the branch students before deleting this branch.');
@@ -364,7 +364,7 @@ class OperationsController extends Controller
 
     public function storeDepartment(Request $request, AuditService $audit): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'settings.update');
+        $this->authorizeUserManagement($request, __CLASS__.'::storeDepartment / settings update');
         $school = $this->workspace->current();
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -379,7 +379,7 @@ class OperationsController extends Controller
 
     public function updateDepartment(Request $request, int $department, AuditService $audit): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'settings.update');
+        $this->authorizeUserManagement($request, __CLASS__.'::updateDepartment / settings update');
         $school = $this->workspace->current();
         $record = $school->departments()->findOrFail($department);
         $data = $request->validate([
@@ -396,7 +396,7 @@ class OperationsController extends Controller
 
     public function destroyDepartment(Request $request, int $department, AuditService $audit): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'settings.update');
+        $this->authorizeUserManagement($request, __CLASS__.'::destroyDepartment / settings update');
         $school = $this->workspace->current();
         $record = $school->departments()->findOrFail($department);
         abort_if($record->users()->exists(), 422, 'Move employees out of this department before deleting it.');
@@ -408,7 +408,7 @@ class OperationsController extends Controller
 
     public function updateSchoolProfile(Request $request, SettingsService $settings, AuditService $audit): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'settings.update');
+        $this->authorizeUserManagement($request, __CLASS__.'::updateSchoolProfile / settings update');
         $school = $this->workspace->current();
         $data = $request->validate([
             'name' => ['required', 'string', 'max:180'],
@@ -435,7 +435,7 @@ class OperationsController extends Controller
 
     public function updateBranding(Request $request, AuditService $audit): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'settings.update');
+        $this->authorizeUserManagement($request, __CLASS__.'::updateBranding / settings update');
         $school = $this->workspace->current();
         $data = $request->validate([
             'primary_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
@@ -553,7 +553,7 @@ class OperationsController extends Controller
 
     public function updateSchoolSettings(Request $request, string $screen, SettingsService $settings, SchoolConfigurationService $configuration, AuditService $audit): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'settings.update');
+        $this->authorizeUserManagement($request, __CLASS__.'::updateSchoolSettings / settings update');
         $school = $this->workspace->current();
         $rules = match ($screen) {
             'general' => ['timezone' => ['required', 'timezone'], 'language' => ['required', Rule::in(array_keys(self::LANGUAGE_OPTIONS))], 'currency' => ['required', 'string', 'size:3']],
@@ -583,11 +583,11 @@ class OperationsController extends Controller
 
     public function updateUserStatus(Request $request, User $user): RedirectResponse
     {
-        $this->authorizeUserManagement($request, 'settings.update');
+        $this->authorizeUserManagement($request, __CLASS__.'::updateUserStatus / settings update');
         $school = $this->workspace->current();
         abort_unless((int) $user->school_id === (int) $school->getKey(), 404);
         abort_if($request->user()->is($user), 422, 'You cannot disable your own account.');
-        abort_if($user->role === 'school_admin' && $request->user()->role !== 'super_admin', 403);
+        abort_if($user->role === 'school_admin' && ! app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
 
         $data = $request->validate(['is_active' => ['required', 'boolean']]);
         if (! $data['is_active'] && $user->role === 'school_admin') {
@@ -602,7 +602,7 @@ class OperationsController extends Controller
 
     public function createRole(Request $request, RoleService $roles): RedirectResponse
     {
-        abort_unless(app(PermissionService::class)->allows($request->user(), 'roles.manage'), 403, 'Permission denied.');
+        abort_unless(app(PermissionService::class)->allowsForAction($request->user(), __CLASS__.'::createRole / roles manage'), 403, 'Permission denied.');
         $school = $this->workspace->current();
         $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:1000']]);
         $roles->create(Tenant::query()->findOrFail($school->tenant_id), $data, $request->user());
@@ -612,7 +612,7 @@ class OperationsController extends Controller
 
     public function updateRolePermissions(Request $request, Role $role, RoleService $roles): RedirectResponse
     {
-        abort_unless(app(PermissionService::class)->allows($request->user(), 'roles.manage'), 403, 'Permission denied.');
+        abort_unless(app(PermissionService::class)->allowsForAction($request->user(), __CLASS__.'::updateRolePermissions / roles manage'), 403, 'Permission denied.');
         $school = $this->workspace->current();
         $tenant = Tenant::query()->findOrFail($school->tenant_id);
         $role = Role::query()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->findOrFail($role->getKey());
@@ -624,7 +624,7 @@ class OperationsController extends Controller
 
     public function assignUserRoles(Request $request, User $user, RoleService $roles): RedirectResponse
     {
-        abort_unless(app(PermissionService::class)->allows($request->user(), 'users.assign_roles'), 403, 'Permission denied.');
+        abort_unless(app(PermissionService::class)->allowsForAction($request->user(), __CLASS__.'::assignUserRoles / users assign roles'), 403, 'Permission denied.');
         $school = $this->workspace->current();
         abort_unless((int) $user->school_id === (int) $school->getKey(), 404);
         $tenant = Tenant::query()->findOrFail($school->tenant_id);
@@ -1020,10 +1020,10 @@ class OperationsController extends Controller
 
         $user = auth()->user();
         $permissionService = app(PermissionService::class);
-        $canManageRoles = $user instanceof User && $permissionService->allows($user, 'roles.manage');
-        $canAssignRoles = $user instanceof User && $permissionService->allows($user, 'users.assign_roles');
-        $canViewRoles = $user instanceof User && $permissionService->allowsAnyScope($user, 'roles.view');
-        $canViewPermissions = $user instanceof User && $permissionService->allowsAnyScope($user, 'permissions.view');
+        $canManageRoles = $user instanceof User && $permissionService->allowsForAction($user, __CLASS__.'::render / roles manage');
+        $canAssignRoles = $user instanceof User && $permissionService->allowsForAction($user, __CLASS__.'::render / users assign roles');
+        $canViewRoles = $user instanceof User && $permissionService->allowsAnyScopeForAction($user, __CLASS__.'::render / roles view');
+        $canViewPermissions = $user instanceof User && $permissionService->allowsAnyScopeForAction($user, __CLASS__.'::render / permissions view');
 
         $recordStatuses = WorkspaceRecord::STATUSES;
         $rowStatusOptions = collect($rows)
@@ -1225,7 +1225,7 @@ class OperationsController extends Controller
         }
 
         $canManageUsers = auth()->user() instanceof User
-            && app(PermissionService::class)->allows(auth()->user(), 'settings.update');
+            && app(PermissionService::class)->allowsForAction(auth()->user(), __CLASS__.'::rows / settings update');
 
         try {
             return match (true) {
@@ -1486,7 +1486,7 @@ class OperationsController extends Controller
                     'status' => $user->is_active ? 'Active' : 'Disabled',
                     'can_disable' => $canManageUsers
                         && ! auth()->user()->is($user)
-                        && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
+                        && ($user->role !== 'school_admin' || app(PermissionService::class)->hasPlatformAccess(auth()->user())),
                 ])->all(),
                 $module === 'hr' && $screen === 'departments' => $school->departments()->withCount(['users' => fn ($query) => $query->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])])->orderBy('name')->limit(100)->get()->map(fn (Department $department): array => [
                     'id' => $department->id,
@@ -1554,7 +1554,7 @@ class OperationsController extends Controller
                     'status' => $user->is_active ? 'Active' : 'Disabled',
                     'can_disable' => $canManageUsers
                         && ! auth()->user()->is($user)
-                        && ($user->role !== 'school_admin' || auth()->user()->role === 'super_admin'),
+                        && ($user->role !== 'school_admin' || app(PermissionService::class)->hasPlatformAccess(auth()->user())),
                     'role_ids' => DB::table('user_roles')->where('tenant_id', $school->tenant_id)->where('user_id', $user->id)->pluck('role_id')->map(fn ($id): int => (int) $id)->all(),
                     'role_slug' => $user->role,
                 ])->all(),
@@ -2000,8 +2000,8 @@ class OperationsController extends Controller
     private function authorizeRecordAction(Request $request, string $module, string $action): void
     {
         abort_unless($request->user(), 401);
-        $permission = $module === 'settings' ? 'settings.update' : $module.'.'.$action;
-        abort_unless(app(PermissionService::class)->allowsAnyScope($request->user(), $permission), 403, 'Permission denied.');
+        $permission = 'Record '.$module.' / '.$action;
+        abort_unless(app(PermissionService::class)->allowsAnyScopeForAction($request->user(), $permission), 403, 'Permission denied.');
     }
 
     private function settingsSections(bool $canViewRoles = true, bool $canViewPermissions = true): array
@@ -2045,6 +2045,6 @@ class OperationsController extends Controller
     {
         abort_unless($request->user(), 401);
         abort_unless(in_array($request->user()->role, ['school_admin', 'school_owner', 'super_admin'], true), 403);
-        abort_unless(app(PermissionService::class)->allows($request->user(), $permission), 403, 'Permission denied.');
+        abort_unless(app(PermissionService::class)->allowsForAction($request->user(), $permission), 403, 'Permission denied.');
     }
 }

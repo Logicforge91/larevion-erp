@@ -3,7 +3,7 @@
 use App\Http\Controllers\Api\V1\FrontOfficeManagementController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1/front-office')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->group(function (): void {
+Route::prefix('api/v1/front-office')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member', 'permission'])->group(function (): void {
     Route::get('/dashboard', [FrontOfficeManagementController::class, 'dashboard']);
 
     Route::get('/enquiries', [FrontOfficeManagementController::class, 'enquiries']);
