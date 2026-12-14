@@ -21,6 +21,7 @@ Route::get('/login/challenge', [AccountController::class, 'challenge'])->name('a
 Route::post('/login/challenge/otp', [AccountController::class, 'verifyOtp'])->middleware('throttle:5,1')->name('auth.challenge.otp');
 Route::post('/login/challenge/recovery', [AccountController::class, 'verifyRecoveryCode'])->middleware('throttle:5,1')->name('auth.challenge.recovery');
 Route::post('/logout', [AccountController::class, 'logout'])->middleware('auth')->name('account.logout');
+Route::post('/tenant/switch', [AccountController::class, 'switchTenant'])->middleware('auth')->name('dashboard.tenant.switch');
 Route::patch('/account/profile', [AccountController::class, 'updateProfile'])->middleware('auth')->name('account.profile.update');
 
 require __DIR__.'/auth/legacy.php';

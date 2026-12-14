@@ -107,15 +107,18 @@ class TenantResolutionService
     }
 
     /**
-     * Tenant bound to a bearer token, validated against the token owner's
-     * membership (platform administrators are exempt, as before).
+     * Tenant bound to a bearer token. The token's tenant was resolved at
+     * sign-in by this same service, so it is accepted when the user is an
+     * active member of it or when it is the tenant of the user's assigned
+     * school (the web session path accepts the same school assignment).
+     * Platform administrators are exempt.
      */
     public function forTokenTenant(User $user, int $tenantId): Tenant
     {
         $tenant = Tenant::query()->findOrFail($tenantId);
         if ($user->role !== 'super_admin') {
             abort_unless(
-                $this->isActiveMember($user, $tenantId),
+                $this->isActiveMember($user, $tenantId) || $this->tenantForSchoolId($user->school_id)?->is($tenant),
                 403,
                 'This session is no longer active for the selected workspace.',
             );
@@ -133,6 +136,9 @@ class TenantResolutionService
         $this->context->set($tenant);
         if ($request->hasSession()) {
             $request->session()->put('tenant_id', $tenant->getKey());
+            if ($sessionTokenId = $request->session()->get('api_token_id')) {
+                app(SessionTokenService::class)->retargetTokenTenant((int) $sessionTokenId, (int) $user->getKey(), (int) $tenant->getKey());
+            }
         }
         if ($tokenId = $request->attributes->get('access_token_id')) {
             app(SessionTokenService::class)->retargetTokenTenant((int) $tokenId, (int) $user->getKey(), (int) $tenant->getKey());

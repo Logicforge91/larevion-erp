@@ -7,6 +7,7 @@ use App\Models\School;
 use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Services\MarketplaceOrderService;
+use App\Support\DashboardShell;
 use App\Support\MarketplaceNavigation;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
@@ -19,7 +20,7 @@ use Illuminate\View\View;
 
 class MarketplaceController extends Controller
 {
-    public function __construct(private readonly MarketplaceNavigation $navigation, private readonly SchoolWorkspace $workspace, private readonly MarketplaceOrderService $orders) {}
+    public function __construct(private readonly MarketplaceNavigation $navigation, private readonly SchoolWorkspace $workspace, private readonly MarketplaceOrderService $orders, private readonly DashboardShell $shell) {}
 
     public static function screens(): array
     {
@@ -106,7 +107,22 @@ class MarketplaceController extends Controller
             ? Order::query()->where('school_id', $school->id)->where('buyer_user_id', $request->user()->id)->latest()->get()->map(fn (Order $order): array => ['number' => $order->order_number, 'status' => ucfirst($order->status), 'amount' => '₹'.number_format($order->total_minor / 100, 2)])->all()
             : [];
 
+        $supportItem = collect($navigationGroups)->pluck('items')->collapse()->firstWhere('screen', 'support');
+
         return view('marketplace.index', [
+            'shell' => DashboardShell::flatten($this->shell->build($request, [
+                'groups' => $navigationGroups,
+                'activeKey' => $screen,
+                'badges' => ['cart' => count($cartItems)],
+                'brand' => ['name' => 'Larevion', 'accent' => '', 'descriptor' => 'School marketplace', 'icon' => 'store'],
+                'contextLabel' => 'Purchasing for',
+                'contextTitle' => $school->name ?: 'School workspace',
+                'showUser' => false,
+                'ariaLabel' => 'Marketplace navigation',
+                'support' => $supportItem ? ['title' => 'Need help?', 'copy' => 'Marketplace support is online', 'href' => $supportItem['href'], 'label' => 'Contact support'] : null,
+                'school' => $school,
+                'breadcrumbs' => [['label' => 'EduNexa'], ['label' => 'Marketplace'], ['label' => $screens[$screen]['title'] ?? $screen]],
+            ])),
             'screen' => $screen,
             'screenConfig' => $screens[$screen],
             'navigationGroups' => $navigationGroups,

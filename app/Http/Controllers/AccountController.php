@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Auth\AuthenticationException;
 use App\Auth\RegistrationService;
 use App\Auth\SessionTokenService;
+use App\Auth\TenantResolutionService;
 use App\Auth\UnifiedAuthenticator;
 use App\Auth\WorkspaceResolver;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AuthenticationAuditService;
 use App\Services\PasswordResetService;
@@ -205,6 +207,14 @@ class AccountController extends Controller
         $audit->record('profile.updated', $user, $request, ['fields' => ['name', 'email']]);
 
         return back()->with('status', 'Profile updated successfully.');
+    }
+
+    public function switchTenant(Request $request, TenantResolutionService $tenants): RedirectResponse
+    {
+        $data = $request->validate(['tenant_id' => ['required', 'integer', 'exists:tenants,id']]);
+        $tenants->switchTenant($request, Tenant::query()->findOrFail($data['tenant_id']));
+
+        return redirect()->back(fallback: '/dashboard')->with('status', 'Workspace switched.');
     }
 
     public function logout(Request $request, SessionTokenService $sessions, WorkspaceResolver $workspaces): RedirectResponse

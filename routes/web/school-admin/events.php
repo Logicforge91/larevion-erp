@@ -18,7 +18,7 @@ Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin
     Route::post('/workspace/modules/events/participants', [EventsController::class, 'storeParticipant'])
         ->middleware('permission')->name('school-admin.events.participants.store');
     Route::post('/workspace/modules/events/events/{event}/participants', [EventsController::class, 'addParticipant'])
-        ->whereNumber('event')->middleware('permission')->name('school-admin.events.participants.store');
+        ->whereNumber('event')->middleware('permission')->name('school-admin.events.events.participants.store');
     Route::post('/workspace/modules/events/participants/{participant}/status', [EventsController::class, 'updateParticipantStatus'])
         ->whereNumber('participant')->middleware('permission')->name('school-admin.events.participants.status');
     Route::post('/workspace/modules/events/participants/{participant}/attendance', [EventsController::class, 'markAttendance'])

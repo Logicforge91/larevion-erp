@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Services\MenuService;
-use App\Services\PermissionService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -13,8 +12,7 @@ class WorkspaceRegistry
     public static function all(): array
     {
         // The 11 EduNexa ERP workspaces plus the marketplace vendor
-        // workspace, which keeps its own sign-in entry point
-        // (/vendor/login) even though it is not one of the 11.
+        // workspace (same unified sign-in; it is not one of the 11).
         $vendor = config('edunexa.vendor_workspace');
 
         $workspaces = config('edunexa.workspaces', []);
@@ -126,22 +124,15 @@ class WorkspaceRegistry
 
     public static function composeLayout(View $view): void
     {
-        if (isset($view->getData()['nav'])) {
+        $data = $view->getData();
+        if (isset($data['shell']) || isset($data['nav'])) {
             return;
         }
-        $user = auth()->user();
-        $workspace = self::edunexaWorkspaceForRole($user->role);
-        abort_unless($workspace, 403);
-        $request = request();
-        $view->with([
-            'user' => $user,
-            'workspace' => $workspace,
-            'workspaceKey' => $workspace['key'],
-            'workspaces' => self::edunexaWorkspaces(),
-            'initials' => str($user->name)->substr(0, 1)->upper(),
-            ...self::navigation($workspace, $request),
-            'attention' => [],
-        ]);
+        $shell = app(DashboardShell::class)->build(request());
+        abort_unless($shell['workspace'] !== null, 403);
+        // Fill only missing variables: explicit controller data (e.g. a
+        // page-specific school) always wins over shell defaults.
+        $view->with(array_diff_key(DashboardShell::flatten($shell), $data));
     }
 
     /**
@@ -151,6 +142,7 @@ class WorkspaceRegistry
     public static function navigation(array $workspace, Request $request): array
     {
         $menuService = app(MenuService::class);
+
         return $menuService->getWorkspaceNavigation($workspace['role'], $request);
     }
 }

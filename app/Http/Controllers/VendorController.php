@@ -14,8 +14,10 @@ use App\Models\VendorProductSchoolMapping;
 use App\Models\VendorSchoolAssignment;
 use App\Services\MarketplaceOrderService;
 use App\Services\PlatformAuditService;
+use App\Support\DashboardShell;
 use App\Support\Money;
 use App\Support\VendorNavigation;
+use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +25,7 @@ use Illuminate\View\View;
 
 class VendorController extends Controller
 {
-    public function __construct(private readonly VendorNavigation $navigation, private readonly MarketplaceOrderService $orders) {}
+    public function __construct(private readonly VendorNavigation $navigation, private readonly MarketplaceOrderService $orders, private readonly DashboardShell $shell) {}
 
     public static function screens(): array
     {
@@ -268,8 +270,31 @@ class VendorController extends Controller
         $visibleScreens = collect($sidebarGroups)->pluck('items')->collapse()->pluck('children')->collapse();
         abort_unless($visibleScreens->contains('screen', $screen), 403);
 
+        $vendorView = ['name' => $vendor->business_name, 'initials' => collect(explode(' ', $vendor->business_name))->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode(''), 'schools' => $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->count(), 'products' => $vendor->products()->count()];
+        $supportItem = collect($sidebarGroups)->pluck('items')->collapse()->pluck('children')->collapse()->firstWhere('screen', 'customer-support');
+
         return view('vendor.index', [
-            'vendor' => ['name' => $vendor->business_name, 'initials' => collect(explode(' ', $vendor->business_name))->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode(''), 'schools' => $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->where('status', 'active')->count(), 'products' => $vendor->products()->count()],
+            'shell' => DashboardShell::flatten($this->shell->build($request, [
+                'workspace' => WorkspaceRegistry::all()['vendor'] ?? null,
+                'workspaceKey' => 'vendor',
+                'groups' => $sidebarGroups,
+                'activeKey' => $module,
+                'brand' => ['name' => 'larevion', 'accent' => 'market', 'descriptor' => 'School ERP', 'icon' => 'marketplace'],
+                'contextLabel' => 'Vendor Portal',
+                'contextTitle' => $vendorView['name'],
+                'contextSubtitle' => $vendorView['schools'].' schools',
+                'userName' => $vendorView['name'],
+                'userRoleLabel' => 'Vendor administrator',
+                'userInitials' => $vendorView['initials'],
+                'ariaLabel' => 'Vendor Portal navigation',
+                'support' => $supportItem ? ['title' => 'Need a hand?', 'copy' => 'Vendor guidance, fulfilment tips and marketplace support.', 'href' => $supportItem['href'], 'label' => 'Open support'] : null,
+                'school' => null,
+                'resolveSchool' => false,
+                'notifications' => [],
+                'tasks' => [],
+                'breadcrumbs' => [['label' => 'EduNexa'], ['label' => $config['label'] ?? 'Vendor']],
+            ])),
+            'vendor' => $vendorView,
             'module' => $module,
             'screen' => $screen,
             'moduleConfig' => $config,
