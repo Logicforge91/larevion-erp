@@ -18,12 +18,12 @@ use App\Models\SupportTicket;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\TenantContext;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class SupportModuleTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     private Tenant $tenant;
 

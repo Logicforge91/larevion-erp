@@ -71,7 +71,11 @@ class LegacyRemovalTest extends TestCase
     public function test_deprecated_classes_and_views_are_removed(): void
     {
         foreach (config('legacy.deprecated_classes', []) as $class) {
-            $this->assertFalse(class_exists($class), "Deprecated class {$class} still exists");
+            // Assert on the source file rather than class_exists(): a stale
+            // optimized classmap would still try to include the deleted file.
+            $relative = str($class)->after('App\\')->replace('\\', DIRECTORY_SEPARATOR)->append('.php');
+
+            $this->assertFileDoesNotExist(app_path((string) $relative), "Deprecated class {$class} still exists");
         }
 
         $this->assertFileDoesNotExist(resource_path('views/ui-kit.blade.php'));
