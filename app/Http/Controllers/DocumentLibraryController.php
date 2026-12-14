@@ -210,7 +210,7 @@ class DocumentLibraryController extends Controller
         $school = $this->workspace->current();
         $permissions = app(PermissionService::class);
         abort_unless($permissions->allows($request->user(), 'certificates.generate'), 403);
-        $data = $request->validate(['student_id' => ['required', 'integer', 'exists:students,id'], 'template_id' => ['nullable', 'integer', 'exists:document_templates,id'], 'certificate_type' => ['required', 'string', 'max:50', 'alpha_dash'], 'idempotency_key' => ['nullable', 'string', 'max:100', 'alpha_dash']]);
+        $data = $request->validate(['student_id' => ['required', 'integer', 'exists:students,id'], 'template_id' => ['nullable', 'integer', 'exists:document_templates,id'], 'certificate_type' => ['required', 'string', 'max:50', 'alpha_dash'], 'issued_on' => ['nullable', 'date'], 'idempotency_key' => ['nullable', 'string', 'max:100', 'alpha_dash']]);
         $student = $school->students()->findOrFail($data['student_id']);
         abort_unless($permissions->allowsResource($request->user(), 'certificates.generate', $student, 'branch'), 403);
         $data['idempotency_key'] = $data['idempotency_key'] ?? 'cert-'.Str::uuid();

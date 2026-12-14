@@ -11,11 +11,13 @@ use App\Models\BookCopy;
 use App\Models\BookLoan;
 use App\Models\BookReservation;
 use App\Models\Branch;
+use App\Models\Certificate;
 use App\Models\ClinicVisit;
 use App\Models\CommunicationMessage;
 use App\Models\CorrespondenceRecord;
 use App\Models\Department;
 use App\Models\Designation;
+use App\Models\DocumentTemplate;
 use App\Models\EmergencyContact;
 use App\Models\EmployeeCertification;
 use App\Models\EmployeeOffboarding;
@@ -979,6 +981,21 @@ class OperationsController extends Controller
             }
         }
 
+        $certTemplates = collect();
+        $certificates = collect();
+        $certStudents = collect();
+        if (in_array($module, ['certificates', 'id-cards'], true) && $school->exists) {
+            try {
+                $certTemplates = DocumentTemplate::query()->where('school_id', $school->getKey())->latest()->limit(200)->get();
+                $certificates = Certificate::query()->where('school_id', $school->getKey())->with(['student', 'template', 'generator'])->latest()->limit(200)->get();
+                $certStudents = Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(300)->get();
+            } catch (Throwable) {
+                $certTemplates = collect();
+                $certificates = collect();
+                $certStudents = collect();
+            }
+        }
+
         $columns = $module === 'settings' && $screen === 'users'
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
@@ -1132,6 +1149,9 @@ class OperationsController extends Controller
             'hdReplies' => $hdReplies,
             'hdAttachments' => $hdAttachments,
             'hdUsers' => $hdUsers,
+            'certTemplates' => $certTemplates,
+            'certificates' => $certificates,
+            'certStudents' => $certStudents,
 
             'activeSidebarKey' => $module === 'payroll' ? 'hr' : $module,
         ]);
@@ -1320,6 +1340,62 @@ class OperationsController extends Controller
                     'owner' => ucfirst($participant->participant_type),
                     'updated' => optional($participant->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($participant->status),
+                ])->all(),
+                $module === 'certificates' && $screen === 'templates' => DocumentTemplate::query()->where('school_id', $school->getKey())->latest()->limit(100)->get()->map(fn (DocumentTemplate $template): array => [
+                    'id' => $template->id,
+                    'name' => $template->name,
+                    'detail' => $template->code.' · v'.$template->version,
+                    'owner' => ucfirst(str_replace('-', ' ', $template->type)),
+                    'updated' => optional($template->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($template->status),
+                ])->all(),
+                $module === 'certificates' && $screen === 'student-selection' => Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(100)->get()->map(fn (Student $student): array => [
+                    'id' => $student->id,
+                    'name' => $student->full_name,
+                    'detail' => $student->admission_number,
+                    'owner' => trim(($student->class_name ?? '').' '.($student->section ?? '')),
+                    'updated' => optional($student->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($student->status),
+                ])->all(),
+                $module === 'certificates' && $screen === 'preview' => Certificate::query()->where('school_id', $school->getKey())->with(['student', 'template'])->latest()->limit(100)->get()->map(fn (Certificate $certificate): array => [
+                    'id' => $certificate->id,
+                    'name' => $certificate->certificate_number,
+                    'detail' => ($certificate->student?->full_name ?? 'Student').' · '.ucfirst(str_replace('_', ' ', $certificate->certificate_type)),
+                    'owner' => $certificate->template?->name ?: 'Standard',
+                    'updated' => optional($certificate->generated_at ?? $certificate->created_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($certificate->status),
+                ])->all(),
+                $module === 'certificates' && $screen === 'generation' => Certificate::query()->where('school_id', $school->getKey())->with(['student', 'generator'])->latest()->limit(100)->get()->map(fn (Certificate $certificate): array => [
+                    'id' => $certificate->id,
+                    'name' => $certificate->certificate_number,
+                    'detail' => ($certificate->student?->full_name ?? 'Student').' · '.($certificate->certificate_type),
+                    'owner' => $certificate->generator?->name ?: '—',
+                    'updated' => optional($certificate->issued_on)->format('d M Y') ?: '—',
+                    'status' => ucfirst($certificate->status),
+                ])->all(),
+                $module === 'id-cards' && $screen === 'templates' => DocumentTemplate::query()->where('school_id', $school->getKey())->where('type', 'id-card')->latest()->limit(100)->get()->map(fn (DocumentTemplate $template): array => [
+                    'id' => $template->id,
+                    'name' => $template->name,
+                    'detail' => $template->code.' · v'.$template->version,
+                    'owner' => 'ID card',
+                    'updated' => optional($template->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($template->status),
+                ])->all(),
+                $module === 'id-cards' && $screen === 'bulk-generation' => Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(100)->get()->map(fn (Student $student): array => [
+                    'id' => $student->id,
+                    'name' => $student->full_name,
+                    'detail' => $student->admission_number,
+                    'owner' => trim(($student->class_name ?? '').' '.($student->section ?? '')),
+                    'updated' => optional($student->updated_at)->format('d M Y') ?: '—',
+                    'status' => ucfirst($student->status),
+                ])->all(),
+                $module === 'id-cards' && $screen === 'printing' => Student::query()->where('school_id', $school->getKey())->orderBy('first_name')->limit(100)->get()->map(fn (Student $student): array => [
+                    'id' => $student->id,
+                    'name' => $student->full_name,
+                    'detail' => $student->admission_number.' · '.trim(($student->class_name ?? '').' '.($student->section ?? '')),
+                    'owner' => 'ID card',
+                    'updated' => optional($student->updated_at)->format('d M Y') ?: '—',
+                    'status' => 'Ready',
                 ])->all(),
                 $module === 'help-desk' && $screen === 'tickets' => SupportTicket::query()->where('school_id', $school->getKey())->with(['requester', 'assignee'])->withCount(['replies', 'attachments'])->latest()->limit(100)->get()->map(fn (SupportTicket $ticket): array => [
                     'id' => $ticket->id,
@@ -1812,6 +1888,13 @@ class OperationsController extends Controller
             'help-desk|replies',
             'help-desk|attachments',
             'help-desk|resolution',
+            'certificates|templates',
+            'certificates|student-selection',
+            'certificates|preview',
+            'certificates|generation',
+            'id-cards|templates',
+            'id-cards|bulk-generation',
+            'id-cards|printing',
             'hr|employee-list',
             'hr|create-employee',
             'hr|departments',
