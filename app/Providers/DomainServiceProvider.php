@@ -88,6 +88,38 @@ use App\Application\Identity\Queries\FindUserByEmailQuery;
 use App\Application\Identity\Queries\GetUserQuery;
 use App\Application\Identity\Services\UserCommandHandler;
 use App\Application\Identity\Services\UserQueryHandler;
+use App\Application\Payroll\Commands\ApprovePayslipCommand;
+use App\Application\Payroll\Commands\CreateEmployeeSalaryStructureCommand;
+use App\Application\Payroll\Commands\CreatePayrollRunCommand;
+use App\Application\Payroll\Commands\CreateSalaryComponentCommand;
+use App\Application\Payroll\Commands\MarkPayslipPaidCommand;
+use App\Application\Payroll\Commands\ProcessPayrollRunCommand;
+use App\Application\Payroll\Commands\UpdateEmployeeSalaryStructureCommand;
+use App\Application\Payroll\Commands\UpdateSalaryComponentCommand;
+use App\Application\Payroll\Queries\GetEmployeeSalaryStructureQuery;
+use App\Application\Payroll\Queries\GetPayrollRunQuery;
+use App\Application\Payroll\Queries\GetPayslipQuery;
+use App\Application\Payroll\Queries\GetSalaryComponentQuery;
+use App\Application\Payroll\Queries\ListEmployeeSalaryStructuresQuery;
+use App\Application\Payroll\Queries\ListPayrollRunsQuery;
+use App\Application\Payroll\Queries\ListPayslipsQuery;
+use App\Application\Payroll\Queries\ListSalaryComponentsQuery;
+use App\Application\Payroll\Services\Handlers\ApprovePayslipHandler;
+use App\Application\Payroll\Services\Handlers\CreateEmployeeSalaryStructureHandler;
+use App\Application\Payroll\Services\Handlers\CreatePayrollRunHandler;
+use App\Application\Payroll\Services\Handlers\CreateSalaryComponentHandler;
+use App\Application\Payroll\Services\Handlers\GetEmployeeSalaryStructureHandler;
+use App\Application\Payroll\Services\Handlers\GetPayrollRunHandler;
+use App\Application\Payroll\Services\Handlers\GetPayslipHandler;
+use App\Application\Payroll\Services\Handlers\GetSalaryComponentHandler;
+use App\Application\Payroll\Services\Handlers\ListEmployeeSalaryStructuresHandler;
+use App\Application\Payroll\Services\Handlers\ListPayrollRunsHandler;
+use App\Application\Payroll\Services\Handlers\ListPayslipsHandler;
+use App\Application\Payroll\Services\Handlers\ListSalaryComponentsHandler;
+use App\Application\Payroll\Services\Handlers\MarkPayslipPaidHandler;
+use App\Application\Payroll\Services\Handlers\ProcessPayrollRunHandler;
+use App\Application\Payroll\Services\Handlers\UpdateEmployeeSalaryStructureHandler;
+use App\Application\Payroll\Services\Handlers\UpdateSalaryComponentHandler;
 use App\Application\Shared\Kernel\CommandBus;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Application\Shared\Kernel\QueryBus;
@@ -126,6 +158,10 @@ use App\Domain\HR\Repositories\LeaveApplicationRepository;
 use App\Domain\Identity\Repositories\PermissionRepository;
 use App\Domain\Identity\Repositories\RoleRepository;
 use App\Domain\Identity\Repositories\UserRepository;
+use App\Domain\Payroll\Repositories\EmployeeSalaryStructureRepository;
+use App\Domain\Payroll\Repositories\PayrollRunRepository;
+use App\Domain\Payroll\Repositories\PayslipRepository;
+use App\Domain\Payroll\Repositories\SalaryComponentRepository;
 use App\Domain\Students\Repositories\StudentRepository;
 use App\Domain\Tenancy\Repositories\TenantRepository;
 use App\Infrastructure\Persistence\Academics\EloquentAcademicClassRepository;
@@ -147,6 +183,10 @@ use App\Infrastructure\Persistence\HR\EloquentLeaveApplicationRepository;
 use App\Infrastructure\Persistence\Identity\EloquentPermissionRepository;
 use App\Infrastructure\Persistence\Identity\EloquentRoleRepository;
 use App\Infrastructure\Persistence\Identity\EloquentUserRepository;
+use App\Infrastructure\Persistence\Payroll\EloquentEmployeeSalaryStructureRepository;
+use App\Infrastructure\Persistence\Payroll\EloquentPayrollRunRepository;
+use App\Infrastructure\Persistence\Payroll\EloquentPayslipRepository;
+use App\Infrastructure\Persistence\Payroll\EloquentSalaryComponentRepository;
 use App\Infrastructure\Persistence\Students\EloquentStudentRepository;
 use App\Infrastructure\Persistence\Tenancy\EloquentTenantRepository;
 use Illuminate\Support\ServiceProvider;
@@ -178,6 +218,12 @@ class DomainServiceProvider extends ServiceProvider
         $this->app->bind(DepartmentRepository::class, EloquentDepartmentRepository::class);
         $this->app->bind(DesignationRepository::class, EloquentDesignationRepository::class);
         $this->app->bind(LeaveApplicationRepository::class, EloquentLeaveApplicationRepository::class);
+
+        // Payroll Repository bindings
+        $this->app->bind(SalaryComponentRepository::class, EloquentSalaryComponentRepository::class);
+        $this->app->bind(EmployeeSalaryStructureRepository::class, EloquentEmployeeSalaryStructureRepository::class);
+        $this->app->bind(PayrollRunRepository::class, EloquentPayrollRunRepository::class);
+        $this->app->bind(PayslipRepository::class, EloquentPayslipRepository::class);
 
         // Bind command/query handlers
         $this->app->bind(CommandHandler::class.'_'.CreateUserCommand::class, UserCommandHandler::class);
@@ -254,6 +300,24 @@ class DomainServiceProvider extends ServiceProvider
         $this->app->bind(QueryHandler::class.'_'.ListDesignationsQuery::class, ListDesignationsHandler::class);
         $this->app->bind(QueryHandler::class.'_'.GetLeaveApplicationQuery::class, GetLeaveApplicationHandler::class);
         $this->app->bind(QueryHandler::class.'_'.ListLeaveApplicationsQuery::class, ListLeaveApplicationsHandler::class);
+
+        // Payroll Command/Query Handler bindings
+        $this->app->bind(CommandHandler::class.'_'.CreateSalaryComponentCommand::class, CreateSalaryComponentHandler::class);
+        $this->app->bind(CommandHandler::class.'_'.UpdateSalaryComponentCommand::class, UpdateSalaryComponentHandler::class);
+        $this->app->bind(CommandHandler::class.'_'.CreateEmployeeSalaryStructureCommand::class, CreateEmployeeSalaryStructureHandler::class);
+        $this->app->bind(CommandHandler::class.'_'.UpdateEmployeeSalaryStructureCommand::class, UpdateEmployeeSalaryStructureHandler::class);
+        $this->app->bind(CommandHandler::class.'_'.CreatePayrollRunCommand::class, CreatePayrollRunHandler::class);
+        $this->app->bind(CommandHandler::class.'_'.ProcessPayrollRunCommand::class, ProcessPayrollRunHandler::class);
+        $this->app->bind(CommandHandler::class.'_'.ApprovePayslipCommand::class, ApprovePayslipHandler::class);
+        $this->app->bind(CommandHandler::class.'_'.MarkPayslipPaidCommand::class, MarkPayslipPaidHandler::class);
+        $this->app->bind(QueryHandler::class.'_'.GetSalaryComponentQuery::class, GetSalaryComponentHandler::class);
+        $this->app->bind(QueryHandler::class.'_'.ListSalaryComponentsQuery::class, ListSalaryComponentsHandler::class);
+        $this->app->bind(QueryHandler::class.'_'.GetEmployeeSalaryStructureQuery::class, GetEmployeeSalaryStructureHandler::class);
+        $this->app->bind(QueryHandler::class.'_'.ListEmployeeSalaryStructuresQuery::class, ListEmployeeSalaryStructuresHandler::class);
+        $this->app->bind(QueryHandler::class.'_'.GetPayrollRunQuery::class, GetPayrollRunHandler::class);
+        $this->app->bind(QueryHandler::class.'_'.ListPayrollRunsQuery::class, ListPayrollRunsHandler::class);
+        $this->app->bind(QueryHandler::class.'_'.GetPayslipQuery::class, GetPayslipHandler::class);
+        $this->app->bind(QueryHandler::class.'_'.ListPayslipsQuery::class, ListPayslipsHandler::class);
 
         $this->app->singleton(CommandBus::class);
         $this->app->singleton(QueryBus::class);
