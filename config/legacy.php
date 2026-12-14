@@ -1,5 +1,15 @@
 <?php
 
+use App\Http\Controllers\LegacyAuthController;
+use App\Http\Controllers\UiKitController;
+use App\Http\Controllers\VendorAuthController;
+use App\Services\AuthService;
+use App\Services\LoginAction;
+use App\Services\MfaService;
+use App\Services\OtpService;
+use App\Services\SessionService;
+use App\Services\TenantResolver;
+
 /*
 |--------------------------------------------------------------------------
 | Phase 4 legacy-removal compatibility flag
@@ -50,14 +60,14 @@ return [
     ],
 
     'deprecated_classes' => [
-        App\Http\Controllers\LegacyAuthController::class,
-        App\Http\Controllers\VendorAuthController::class,
-        App\Http\Controllers\UiKitController::class,
-        App\Services\AuthService::class,
-        App\Services\LoginAction::class,
-        App\Services\MfaService::class,
-        App\Services\OtpService::class,
-        App\Services\SessionService::class,
-        App\Services\TenantResolver::class,
+        LegacyAuthController::class,
+        VendorAuthController::class,
+        UiKitController::class,
+        AuthService::class,
+        LoginAction::class,
+        MfaService::class,
+        OtpService::class,
+        SessionService::class,
+        TenantResolver::class,
     ],
 ];

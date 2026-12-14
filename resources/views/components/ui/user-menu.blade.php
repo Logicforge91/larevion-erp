@@ -14,7 +14,7 @@ $dropdownId = 'user-menu-' . uniqid();
 
 <div class="ex-menu" data-dropdown>
     <button class="ex-user-btn" type="button" data-dropdown-trigger aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">
-        <x-edunexa.avatar :src="$avatar" :name="$name" size="sm" />
+        <x-ui.avatar :src="$avatar" :name="$name" size="sm" />
         <span class="ex-user-btn__copy">
             <strong>{{ $name }}</strong>
             @if($workspace)

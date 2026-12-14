@@ -53,8 +53,7 @@ class EloquentFeeStructureRepository extends EloquentRepository implements FeeSt
     {
         return $this->modelClass::where('tenant_id', $tenantId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -65,8 +64,7 @@ class EloquentFeeStructureRepository extends EloquentRepository implements FeeSt
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('is_active', true)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -78,8 +76,7 @@ class EloquentFeeStructureRepository extends EloquentRepository implements FeeSt
             ->where('applicable_for', $applicableFor)
             ->where('is_active', true)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

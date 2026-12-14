@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -148,7 +149,7 @@ class LegacyRemovalTest extends TestCase
 
     public function test_menu_items_do_not_use_deprecated_route_names(): void
     {
-        $routes = \Illuminate\Support\Facades\DB::table('workspace_menu_items')->pluck('route')->unique();
+        $routes = DB::table('workspace_menu_items')->pluck('route')->unique();
 
         foreach ($routes as $routeName) {
             $this->assertNotContains((string) $routeName, $this->deprecatedRouteNames());

@@ -39,14 +39,14 @@
         <meta name="description" content="{{ $seoDescription }}">
         <link rel="canonical" href="{{ request()->url() }}">
         <meta property="og:type" content="website">
-        <meta property="og:title" content="{{ $schoolName }} · {{ config('app.name', 'Larevion') }}">
+        <meta property="og:title" content="{{ $schoolName }} · {{ config('app.name', 'Edunexa') }}">
         <meta property="og:description" content="{{ $seoDescription }}">
         <meta property="og:url" content="{{ request()->url() }}">
         <meta name="twitter:card" content="summary_large_image">
         @if ($logoPath)
             <meta property="og:image" content="{{ asset($logoPath) }}">
         @endif
-        <title>{{ $schoolName }} · {{ config('app.name', 'Larevion') }}</title>
+        <title>{{ $schoolName }} · {{ config('app.name', 'Edunexa') }}</title>
         <script type="application/ld+json">
             {!! json_encode($schoolSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}
         </script>

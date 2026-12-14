@@ -58,7 +58,7 @@ class EloquentUserRepository extends EloquentRepository implements UserRepositor
             });
         }
 
-        return $query->get()->map(fn ($m) => $this->toEntity($m))->toArray();
+        return $query->get()->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -76,7 +76,7 @@ class EloquentUserRepository extends EloquentRepository implements UserRepositor
             });
         }
 
-        return $query->get()->map(fn ($m) => $this->toEntity($m))->toArray();
+        return $query->get()->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

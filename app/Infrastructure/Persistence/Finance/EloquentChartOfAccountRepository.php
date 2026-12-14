@@ -54,8 +54,7 @@ class EloquentChartOfAccountRepository extends EloquentRepository implements Cha
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderBy('code')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -67,8 +66,7 @@ class EloquentChartOfAccountRepository extends EloquentRepository implements Cha
             ->where('type', $type)
             ->orderBy('code')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -80,8 +78,7 @@ class EloquentChartOfAccountRepository extends EloquentRepository implements Cha
             ->where('parent_id', $parentId)
             ->orderBy('code')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

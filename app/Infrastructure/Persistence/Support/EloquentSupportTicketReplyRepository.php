@@ -42,8 +42,7 @@ class EloquentSupportTicketReplyRepository extends EloquentRepository implements
         return $this->modelClass::where('support_ticket_id', $ticketId->value)
             ->orderBy('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findByAuthor(string $authorId): array
@@ -51,8 +50,7 @@ class EloquentSupportTicketReplyRepository extends EloquentRepository implements
         return $this->modelClass::where('author_id', $authorId)
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

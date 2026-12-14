@@ -13,6 +13,7 @@ use App\Models\VendorProduct;
 use App\Models\VendorProductSchoolMapping;
 use App\Models\VendorSchoolAssignment;
 use App\Services\MarketplaceOrderService;
+use App\Services\PermissionService;
 use App\Services\PlatformAuditService;
 use App\Support\DashboardShell;
 use App\Support\Money;
@@ -201,7 +202,7 @@ class VendorController extends Controller
 
     public function approveSchoolAssignment(Request $request, string $assignment, PlatformAuditService $audit): RedirectResponse
     {
-        abort_unless($request->user()?->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         $assignment = VendorSchoolAssignment::withoutGlobalScope(TenantScope::class)->findOrFail($assignment);
         abort_unless($assignment->status === 'pending', 422, 'Only pending school assignments can be approved.');
         $assignment->update(['status' => 'active', 'approved_by' => $request->user()->getKey(), 'approved_at' => now()]);
@@ -212,7 +213,7 @@ class VendorController extends Controller
 
     public function rejectSchoolAssignment(Request $request, string $assignment, PlatformAuditService $audit): RedirectResponse
     {
-        abort_unless($request->user()?->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         $assignment = VendorSchoolAssignment::withoutGlobalScope(TenantScope::class)->findOrFail($assignment);
         abort_unless($assignment->status === 'pending', 422, 'Only pending school assignments can be rejected.');
         $assignment->update(['status' => 'rejected', 'approved_by' => $request->user()->getKey(), 'approved_at' => null]);

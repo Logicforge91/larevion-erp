@@ -48,8 +48,7 @@ class EloquentRoleRepository extends EloquentRepository implements RoleRepositor
     {
         return $this->modelClass::where('guard_name', $guardName)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

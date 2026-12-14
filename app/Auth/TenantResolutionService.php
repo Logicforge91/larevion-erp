@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Models\User;
 use App\Services\AuthenticationAuditService;
+use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -116,7 +117,7 @@ class TenantResolutionService
     public function forTokenTenant(User $user, int $tenantId): Tenant
     {
         $tenant = Tenant::query()->findOrFail($tenantId);
-        if ($user->role !== 'super_admin') {
+        if (! app(PermissionService::class)->hasPlatformAccess($user)) {
             abort_unless(
                 $this->isActiveMember($user, $tenantId) || $this->tenantForSchoolId($user->school_id)?->is($tenant),
                 403,

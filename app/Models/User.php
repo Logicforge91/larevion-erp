@@ -38,6 +38,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_login_at' => 'datetime',
             'mfa_secret' => 'encrypted',
             'mfa_enabled' => 'boolean',
+            'preferences' => 'array',
         ];
     }
 

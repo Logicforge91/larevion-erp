@@ -53,8 +53,7 @@ class EloquentDepartmentRepository extends EloquentRepository implements Departm
     {
         return $this->modelClass::where('tenant_id', $tenantId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -65,8 +64,7 @@ class EloquentDepartmentRepository extends EloquentRepository implements Departm
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('is_active', true)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -77,8 +75,7 @@ class EloquentDepartmentRepository extends EloquentRepository implements Departm
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('parent_id', $parentId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

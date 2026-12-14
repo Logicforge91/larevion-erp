@@ -51,7 +51,7 @@ class FinanceController extends ApiController
         $data = $request->validated();
         $student = $school->students()->findOrFail($data['student_id']);
         abort_if(isset($data['branch_id']) && $student->branch_id && (int) $data['branch_id'] !== (int) $student->branch_id, 422, 'Invoice branch must match the student branch.');
-        abort_unless($permissions->allowsResource($request->user(), 'fees.collect', $student, 'branch'), 403, 'Permission denied for this student scope.');
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::store / fees collect', $student, 'branch'), 403, 'Permission denied for this student scope.');
         $subtotalMinor = Money::toMinor($data['subtotal']);
         $discountMinor = Money::toMinor($data['discount'] ?? 0);
         abort_if($discountMinor > $subtotalMinor, 422, 'Discount cannot exceed subtotal.');

@@ -15,12 +15,12 @@ $registerTimetableRoutes = static function (): void {
     Route::get('/timetables', [TimetableManagementController::class, 'timetables'])->middleware('permission');
     Route::post('/timetables', [TimetableManagementController::class, 'storeTimetable'])->middleware('permission');
     Route::post('/timetables/generate', [TimetableManagementController::class, 'generate'])->middleware('permission');
-    Route::get('/timetables/classes/{id}', [TimetableManagementController::class, 'classTimetable'])->whereNumber('id')->middleware('permission');
-    Route::get('/timetables/teachers/{id}', [TimetableManagementController::class, 'teacherTimetable'])->whereNumber('id')->middleware('permission');
-    Route::put('/timetables/{id}', [TimetableManagementController::class, 'updateEntries'])->whereNumber('id')->middleware('permission');
-    Route::post('/timetables/{id}/validate', [TimetableManagementController::class, 'validateTimetable'])->whereNumber('id')->middleware('permission');
-    Route::get('/timetables/{id}/versions', [TimetableManagementController::class, 'versions'])->whereNumber('id')->middleware('permission');
-    Route::post('/timetables/{id}/publish', [TimetableManagementController::class, 'publish'])->whereNumber('id')->middleware('permission');
+    Route::get('/timetables/classes/{id}', [TimetableManagementController::class, 'classTimetable'])->middleware('permission')->whereNumber('id');
+    Route::get('/timetables/teachers/{id}', [TimetableManagementController::class, 'teacherTimetable'])->middleware('permission')->whereNumber('id');
+    Route::put('/timetables/{id}', [TimetableManagementController::class, 'updateEntries'])->middleware('permission')->whereNumber('id');
+    Route::post('/timetables/{id}/validate', [TimetableManagementController::class, 'validateTimetable'])->middleware('permission')->whereNumber('id');
+    Route::get('/timetables/{id}/versions', [TimetableManagementController::class, 'versions'])->middleware('permission')->whereNumber('id');
+    Route::post('/timetables/{id}/publish', [TimetableManagementController::class, 'publish'])->middleware('permission')->whereNumber('id');
     Route::post('/teacher-substitutions', [TimetableManagementController::class, 'substitutions'])->middleware('permission');
 };
 

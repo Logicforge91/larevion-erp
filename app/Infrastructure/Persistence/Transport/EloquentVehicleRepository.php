@@ -55,8 +55,7 @@ class EloquentVehicleRepository extends EloquentRepository implements VehicleRep
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderBy('vehicle_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -68,8 +67,7 @@ class EloquentVehicleRepository extends EloquentRepository implements VehicleRep
             ->where('status', $status->value)
             ->orderBy('vehicle_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -81,8 +79,7 @@ class EloquentVehicleRepository extends EloquentRepository implements VehicleRep
             ->where('type', $type->value)
             ->orderBy('vehicle_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -94,8 +91,7 @@ class EloquentVehicleRepository extends EloquentRepository implements VehicleRep
             ->where('status', VehicleStatus::ACTIVE)
             ->orderBy('vehicle_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

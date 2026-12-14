@@ -54,8 +54,7 @@ class EloquentHostelRepository extends EloquentRepository implements HostelRepos
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderBy('name')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -67,8 +66,7 @@ class EloquentHostelRepository extends EloquentRepository implements HostelRepos
             ->where('is_active', true)
             ->orderBy('name')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -80,8 +78,7 @@ class EloquentHostelRepository extends EloquentRepository implements HostelRepos
             ->where('type', $type->value)
             ->orderBy('name')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findByWarden(string $wardenId): ?Hostel

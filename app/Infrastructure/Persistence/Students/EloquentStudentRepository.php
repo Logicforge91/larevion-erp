@@ -74,8 +74,7 @@ class EloquentStudentRepository extends EloquentRepository implements StudentRep
     {
         return $this->modelClass::where('tenant_id', $tenantId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -86,8 +85,7 @@ class EloquentStudentRepository extends EloquentRepository implements StudentRep
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('status', $status->value)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -98,8 +96,7 @@ class EloquentStudentRepository extends EloquentRepository implements StudentRep
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('current_class_id', $classId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -110,8 +107,7 @@ class EloquentStudentRepository extends EloquentRepository implements StudentRep
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('current_section_id', $sectionId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function existsByAdmissionNumber(string $tenantId, string $admissionNumber): bool

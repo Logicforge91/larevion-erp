@@ -75,5 +75,5 @@ Route::view('/help-center', 'website-page', [
 Route::get('/platform-owner', [HomeController::class, 'platformOwner'])->name('platform.owner.home');
 
 Route::redirect('/schools', '/super-admin/schools')
-    ->middleware(['auth', 'role:super_admin'])
+    ->middleware(['auth', 'platform.access'])
     ->name('schools.index');

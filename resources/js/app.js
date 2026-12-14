@@ -187,10 +187,6 @@ document.querySelectorAll('[data-flash-toast]').forEach((notice) => {
 });
 
 document.querySelectorAll('form[data-confirm]').forEach((form) => {
-    if (form.closest('.super-admin-module-page')) {
-        return;
-    }
-
     form.addEventListener('submit', async (event) => {
         if (form.dataset.confirmed === 'true') {
             return;

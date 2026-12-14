@@ -50,7 +50,7 @@ class AttendanceController extends ApiController
         $data = $request->validated();
         $student = $school->students()->findOrFail($data['student_id']);
         abort_if(isset($data['branch_id']) && $student->branch_id && (int) $data['branch_id'] !== (int) $student->branch_id, 422, 'Attendance branch must match the student branch.');
-        abort_unless($permissions->allowsResource($request->user(), 'attendance.create', $student, 'branch'), 403, 'Permission denied for this student scope.');
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::store / attendance create', $student, 'branch'), 403, 'Permission denied for this student scope.');
         $record = DB::transaction(function () use ($school, $student, $data): AttendanceRecord {
             return AttendanceRecord::updateOrCreate(
                 ['student_id' => $student->getKey(), 'attendance_date' => $data['attendance_date'], 'period' => $data['period'] ?? 'full-day'],

@@ -14,13 +14,14 @@ use App\Domain\Communication\ValueObjects\MessageType;
 use App\Domain\Shared\Kernel\Entity;
 use App\Domain\Shared\Kernel\EntityNotFoundException;
 use App\Infrastructure\Persistence\EloquentRepository;
+use App\Models\CommunicationMessage;
 use Illuminate\Database\Eloquent\Model;
 
 class EloquentMessageRepository extends EloquentRepository implements MessageRepository
 {
     public function __construct()
     {
-        parent::__construct(\App\Models\CommunicationMessage::class);
+        parent::__construct(CommunicationMessage::class);
     }
 
     public function findById(MessageId $id): ?Message
@@ -45,8 +46,7 @@ class EloquentMessageRepository extends EloquentRepository implements MessageRep
         return $this->modelClass::where('school_id', $tenantId)
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findByStatus(string $tenantId, MessageStatus $status): array
@@ -55,8 +55,7 @@ class EloquentMessageRepository extends EloquentRepository implements MessageRep
             ->where('status', $status->value)
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findByChannel(string $tenantId, ChannelType $channel): array
@@ -65,8 +64,7 @@ class EloquentMessageRepository extends EloquentRepository implements MessageRep
             ->where('channel', $channel->value)
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findScheduled(string $tenantId): array
@@ -75,8 +73,7 @@ class EloquentMessageRepository extends EloquentRepository implements MessageRep
             ->where('status', MessageStatus::SCHEDULED)
             ->orderBy('scheduled_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

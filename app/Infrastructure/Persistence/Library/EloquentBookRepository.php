@@ -64,8 +64,7 @@ class EloquentBookRepository extends EloquentRepository implements BookRepositor
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderBy('title')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -77,8 +76,7 @@ class EloquentBookRepository extends EloquentRepository implements BookRepositor
             ->where('status', $status->value)
             ->orderBy('title')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -90,8 +88,7 @@ class EloquentBookRepository extends EloquentRepository implements BookRepositor
             ->where('category', $category->value)
             ->orderBy('title')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -108,8 +105,7 @@ class EloquentBookRepository extends EloquentRepository implements BookRepositor
             })
             ->orderBy('title')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -122,8 +118,7 @@ class EloquentBookRepository extends EloquentRepository implements BookRepositor
             ->where('copies_available', '>', 0)
             ->orderBy('title')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

@@ -44,8 +44,7 @@ class EloquentAcademicYearRepository extends EloquentRepository implements Acade
     {
         return $this->modelClass::where('tenant_id', $tenantId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findActiveByTenant(string $tenantId): ?AcademicYear

@@ -45,8 +45,7 @@ class EloquentAdmissionApplicationRepository extends EloquentRepository implemen
     {
         return $this->modelClass::where('tenant_id', $tenantId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -57,8 +56,7 @@ class EloquentAdmissionApplicationRepository extends EloquentRepository implemen
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('status', $status->value)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -69,8 +67,7 @@ class EloquentAdmissionApplicationRepository extends EloquentRepository implemen
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('student_email', $email)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -81,8 +78,7 @@ class EloquentAdmissionApplicationRepository extends EloquentRepository implemen
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('status', ApplicationStatus::PENDING)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

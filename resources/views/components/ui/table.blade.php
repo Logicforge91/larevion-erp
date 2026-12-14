@@ -15,6 +15,7 @@
     'checkboxes' => false,
     'checkboxName' => 'selected',
     'selected' => [],
+    'bulkActions' => [],
 ])
 
 <?php
@@ -29,7 +30,7 @@ $attributes = $attributes->except(['class'])->merge(
 );
 ?>
 
-<div {{ $attributes }}>
+<div {{ $attributes }} data-cc-bulk-scope>
     @if(count($data) > 0)
         <table class="ex-table" role="grid">
             <thead>
@@ -84,7 +85,7 @@ $attributes = $attributes->except(['class'])->merge(
                                     $formatted = $display($value, $row);
                                 @endphp
                                 @if($column['badge'])
-                                    <x-edunexa.badge :variant="$column['badge']['variant']($value, $row) ?? 'default'" :dot="$column['badge']['dot'] ?? false" :icon="$column['badge']['icon'] ?? null">{{ $formatted }}</x-edunexa.badge>
+                                    <x-ui.badge :variant="$column['badge']['variant']($value, $row) ?? 'default'" :dot="$column['badge']['dot'] ?? false" :icon="$column['badge']['icon'] ?? null">{{ $formatted }}</x-ui.badge>
                                 @elseif($column['icon'])
                                     <span class="ex-table-cell-icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $column['icon'] }}"/></svg></span>
                                     <span>{{ $formatted }}</span>
@@ -115,6 +116,9 @@ $attributes = $attributes->except(['class'])->merge(
                 @endforeach
             </tbody>
         </table>
+        @if($checkboxes && !empty($bulkActions))
+            <x-ui.bulk-bar :actions="$bulkActions" />
+        @endif
     @else
         <div class="ex-empty" role="status">
             <span class="ex-empty__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $emptyIcon }}"/></svg></span>

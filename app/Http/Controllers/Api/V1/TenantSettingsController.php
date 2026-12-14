@@ -14,7 +14,7 @@ class TenantSettingsController extends Controller
     public function index(TenantContext $context, Request $request, PermissionService $permissions): JsonResponse
     {
         abort_unless($context->get(), 404, 'Tenant context is required.');
-        abort_unless($permissions->allows($request->user(), 'tenant.settings.view'), 403, 'Permission denied.');
+        abort_unless($permissions->allowsForAction($request->user(), __CLASS__.'::index / tenant settings view'), 403, 'Permission denied.');
 
         return response()->json(['data' => $context->get()->settings()->orderBy('key')->get()->mapWithKeys(fn (TenantSetting $setting): array => [$setting->key => $setting->is_sensitive ? ['configured' => filled($setting->value)] : $setting->value])]);
     }
@@ -22,7 +22,7 @@ class TenantSettingsController extends Controller
     public function update(Request $request, TenantContext $context, PermissionService $permissions): JsonResponse
     {
         abort_unless($context->get(), 404, 'Tenant context is required.');
-        abort_unless($permissions->allows($request->user(), 'tenant.settings.update'), 403, 'Permission denied.');
+        abort_unless($permissions->allowsForAction($request->user(), __CLASS__.'::update / tenant settings update'), 403, 'Permission denied.');
         $data = $request->validate(['settings' => ['required', 'array', 'min:1'], 'settings.*.key' => ['required', 'string', 'max:100'], 'settings.*.value' => ['nullable'], 'settings.*.is_sensitive' => ['sometimes', 'boolean']]);
         $tenant = $context->get();
         foreach ($data['settings'] as $setting) {
