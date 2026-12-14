@@ -11,21 +11,21 @@ use Illuminate\Support\Str;
 final class TransportAllocation extends Entity
 {
     public function __construct(
-        public readonly string $id,
-        public readonly string $tenant_id,
-        public readonly string $student_id,
-        public readonly string $student_name,
-        public readonly string $route_id,
-        public readonly string $route_name,
-        public readonly string $pickup_point,
-        public readonly string $pickup_time,
-        public readonly string $drop_point,
-        public readonly string $drop_time,
-        public readonly string $allocation_start_date,
-        public readonly ?string $allocation_end_date,
-        public readonly int $monthly_charge,
-        public readonly bool $is_active,
-        public readonly array $guardian_contacts,
+        public string $id,
+        public string $tenant_id,
+        public string $student_id,
+        public string $student_name,
+        public string $route_id,
+        public string $route_name,
+        public string $pickup_point,
+        public string $pickup_time,
+        public string $drop_point,
+        public string $drop_time,
+        public string $allocation_start_date,
+        public ?string $allocation_end_date,
+        public int $monthly_charge,
+        public bool $is_active,
+        public array $guardian_contacts,
     ) {}
 
     public static function create(array $data): self
@@ -49,7 +49,7 @@ final class TransportAllocation extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
         if (isset($data['pickup_point'])) {
             $this->pickup_point = $data['pickup_point'];

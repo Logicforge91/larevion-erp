@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Application\Payroll\Commands;
 
 use App\Application\Shared\Kernel\Command;
+use App\Application\Shared\Kernel\DTO;
 use App\Domain\Payroll\ValueObjects\Money;
 use App\Domain\Payroll\ValueObjects\PayFrequency;
-use App\Domain\Shared\Kernel\DTO;
 
 final class CreateEmployeeSalaryStructureCommand implements Command
 {

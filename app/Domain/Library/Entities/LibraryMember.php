@@ -13,24 +13,24 @@ use Illuminate\Support\Carbon;
 final class LibraryMember extends Entity
 {
     public function __construct(
-        public readonly LibraryMemberId $id,
-        public readonly string $tenant_id,
-        public readonly string $member_number,
-        public readonly string $user_id,
-        public readonly string $first_name,
-        public readonly string $last_name,
-        public readonly string $email,
-        public readonly string $phone,
-        public readonly MemberType $member_type,
-        public readonly string $class_or_department,
-        public readonly MemberStatus $status,
-        public readonly string $membership_start_date,
-        public readonly string|null $membership_expiry_date,
-        public readonly int $books_issued,
-        public readonly int $max_books_allowed,
-        public readonly int $total_fine,
-        public readonly int $fine_paid,
-        public readonly array $borrowing_history,
+        public LibraryMemberId $id,
+        public string $tenant_id,
+        public string $member_number,
+        public string $user_id,
+        public string $first_name,
+        public string $last_name,
+        public string $email,
+        public string $phone,
+        public MemberType $member_type,
+        public string $class_or_department,
+        public MemberStatus $status,
+        public string $membership_start_date,
+        public ?string $membership_expiry_date,
+        public int $books_issued,
+        public int $max_books_allowed,
+        public int $total_fine,
+        public int $fine_paid,
+        public array $borrowing_history,
     ) {}
 
     public static function create(array $data): self
@@ -59,24 +59,38 @@ final class LibraryMember extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
-        if (isset($data['first_name'])) $this->first_name = $data['first_name'];
-        if (isset($data['last_name'])) $this->last_name = $data['last_name'];
-        if (isset($data['email'])) $this->email = $data['email'];
-        if (isset($data['phone'])) $this->phone = $data['phone'];
+        if (isset($data['first_name'])) {
+            $this->first_name = $data['first_name'];
+        }
+        if (isset($data['last_name'])) {
+            $this->last_name = $data['last_name'];
+        }
+        if (isset($data['email'])) {
+            $this->email = $data['email'];
+        }
+        if (isset($data['phone'])) {
+            $this->phone = $data['phone'];
+        }
         if (isset($data['member_type'])) {
             $this->member_type = $data['member_type'] instanceof MemberType ? $data['member_type'] : new MemberType($data['member_type']);
             $this->max_books_allowed = $this->member_type->getMaxBooksAllowed();
         }
-        if (isset($data['class_or_department'])) $this->class_or_department = $data['class_or_department'];
-        if (isset($data['status'])) $this->status = $data['status'] instanceof MemberStatus ? $data['status'] : new MemberStatus($data['status']);
-        if (isset($data['membership_expiry_date'])) $this->membership_expiry_date = $data['membership_expiry_date'];
+        if (isset($data['class_or_department'])) {
+            $this->class_or_department = $data['class_or_department'];
+        }
+        if (isset($data['status'])) {
+            $this->status = $data['status'] instanceof MemberStatus ? $data['status'] : new MemberStatus($data['status']);
+        }
+        if (isset($data['membership_expiry_date'])) {
+            $this->membership_expiry_date = $data['membership_expiry_date'];
+        }
     }
 
     public function issueBook(string $bookId, string $transactionId): void
     {
-        if (!$this->status->isActive()) {
+        if (! $this->status->isActive()) {
             throw new \DomainException('Member is not active');
         }
         if ($this->books_issued >= $this->max_books_allowed) {

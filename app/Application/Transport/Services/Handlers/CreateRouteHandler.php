@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Application\Transport\Services\Handlers;
 
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Application\Transport\Commands\CreateRouteCommand;
-use App\Application\Transport\DTOs\RouteDTO;
 use App\Domain\Shared\Kernel\DomainEventBus;
 use App\Domain\Transport\Entities\Route;
 use App\Domain\Transport\Events\RouteCreated;
@@ -14,7 +15,7 @@ use App\Domain\Transport\Repositories\RouteRepository;
 use App\Domain\Transport\Repositories\VehicleRepository;
 use App\Domain\Transport\ValueObjects\VehicleId;
 
-final class CreateRouteHandler implements CommandHandler
+final class CreateRouteHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly RouteRepository $repository,
@@ -22,8 +23,11 @@ final class CreateRouteHandler implements CommandHandler
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(CreateRouteCommand $command): RouteDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof CreateRouteCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $vehicle = $this->vehicleRepository->findByIdOrFail(new VehicleId($command->vehicleId));
 
         if ($command->tenantId !== $vehicle->tenant_id) {
@@ -56,7 +60,5 @@ final class CreateRouteHandler implements CommandHandler
             routeName: $route->route_name,
             vehicleId: $route->vehicle_id,
         ));
-
-        return RouteDTO::fromEntity($route);
     }
 }

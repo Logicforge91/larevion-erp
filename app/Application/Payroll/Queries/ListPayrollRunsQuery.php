@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Payroll\Queries;
 
+use App\Application\Shared\Kernel\DTO;
 use App\Application\Shared\Kernel\Query;
-use App\Domain\Shared\Kernel\DTO;
 
 final class ListPayrollRunsQuery implements Query
 {

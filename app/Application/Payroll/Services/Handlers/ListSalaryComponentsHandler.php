@@ -6,11 +6,13 @@ namespace App\Application\Payroll\Services\Handlers;
 
 use App\Application\Payroll\DTOs\SalaryComponentDTO;
 use App\Application\Payroll\Queries\ListSalaryComponentsQuery;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Domain\Payroll\Repositories\SalaryComponentRepository;
 use App\Domain\Payroll\ValueObjects\SalaryComponentType;
 
-final class ListSalaryComponentsHandler implements QueryHandler
+final class ListSalaryComponentsHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly SalaryComponentRepository $repository,
@@ -19,8 +21,11 @@ final class ListSalaryComponentsHandler implements QueryHandler
     /**
      * @return SalaryComponentDTO[]
      */
-    public function handle(ListSalaryComponentsQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListSalaryComponentsQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->type) {
             $components = $this->repository->findByType($query->tenantId, new SalaryComponentType($query->type));
         } elseif ($query->activeOnly) {

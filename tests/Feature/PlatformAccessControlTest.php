@@ -7,8 +7,8 @@ use App\Http\Middleware\ResolveTenantMiddleware;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\MenuService;
 use App\Support\PortalNavigation;
-use App\Support\WorkspaceRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -58,14 +58,15 @@ class PlatformAccessControlTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['role' => 'super_admin']));
         $role = Role::where('slug', 'teacher')->firstOrFail();
-        $before = WorkspaceRegistry::edunexaWorkspaces();
+        $menus = app(MenuService::class);
+        $beforeQuickActions = $menus->getMenuTree('teacher', 'quick_actions');
+        $beforeStudentNav = $menus->getMenuTree('student', 'nav');
         $grants = $role->permissions()->orderBy('permissions.id')->pluck('permissions.id')->all();
         $this->get("/super-admin/roles-permissions?edit_role={$role->id}")->assertOk()->assertSee('Sidebar menu for');
         $this->patch("/super-admin/roles/{$role->id}/menus", ['placement' => 'nav'])->assertRedirect();
-        $after = WorkspaceRegistry::edunexaWorkspaces();
-        $this->assertSame([], $after['teacher']['nav']);
-        $this->assertSame($before['teacher']['quick_actions'], $after['teacher']['quick_actions']);
-        $this->assertSame($before['student'], $after['student']);
+        $this->assertSame([], $menus->getMenuTree('teacher', 'nav'));
+        $this->assertSame($beforeQuickActions, $menus->getMenuTree('teacher', 'quick_actions'));
+        $this->assertSame($beforeStudentNav, $menus->getMenuTree('student', 'nav'));
         $this->assertSame($grants, $role->permissions()->orderBy('permissions.id')->pluck('permissions.id')->all());
     }
 

@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Library\Commands;
 
 use App\Application\Shared\Kernel\Command;
-use App\Domain\Library\ValueObjects\BookCategory;
-use App\Domain\Library\ValueObjects\BookStatus;
-use App\Domain\Shared\Kernel\DTO;
+use App\Application\Shared\Kernel\DTO;
 
 final class UpdateBookCommand implements Command
 {

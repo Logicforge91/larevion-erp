@@ -99,21 +99,21 @@ class EloquentPayrollRunRepository extends EloquentRepository implements Payroll
 
     protected function toEntity(Model $model): PayrollRun
     {
-        $run = new PayrollRun([
-            'id' => new PayrollRunId($model->id),
-            'tenant_id' => $model->tenant_id,
-            'name' => $model->name,
-            'period_start' => $model->period_start,
-            'period_end' => $model->period_end,
-            'status' => new PayrollStatus($model->status),
-            'employee_ids' => $model->employee_ids ?? [],
-            'processed_by' => $model->processed_by,
-            'processed_at' => $model->processed_at,
-            'total_gross' => new Money($model->total_gross),
-            'total_deductions' => new Money($model->total_deductions),
-            'total_net' => new Money($model->total_net),
-            'employee_count' => $model->employee_count,
-        ]);
+        $run = new PayrollRun(
+            id: new PayrollRunId($model->id),
+            tenant_id: $model->tenant_id,
+            name: $model->name,
+            period_start: $model->period_start,
+            period_end: $model->period_end,
+            status: new PayrollStatus($model->status),
+            employee_ids: $model->employee_ids ?? [],
+            processed_by: $model->processed_by,
+            processed_at: $model->processed_at,
+            total_gross: new Money($model->total_gross),
+            total_deductions: new Money($model->total_deductions),
+            total_net: new Money($model->total_net),
+            employee_count: $model->employee_count,
+        );
         $run->setRawAttributes($model->getAttributes(), true);
 
         return $run;

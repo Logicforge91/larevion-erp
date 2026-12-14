@@ -5,27 +5,31 @@ declare(strict_types=1);
 namespace App\Application\Hostel\Services\Handlers;
 
 use App\Application\Hostel\Commands\UpdateHostelCommand;
-use App\Application\Hostel\DTOs\HostelDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Hostel\Repositories\HostelRepository;
 use App\Domain\Hostel\ValueObjects\HostelId;
 use App\Domain\Hostel\ValueObjects\HostelType;
 
-final class UpdateHostelHandler implements CommandHandler
+final class UpdateHostelHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly HostelRepository $repository,
     ) {}
 
-    public function handle(UpdateHostelCommand $command): HostelDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof UpdateHostelCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $hostel = $this->repository->findByIdOrFail(new HostelId($command->hostelId));
 
         if ($command->tenantId !== $hostel->tenant_id) {
             throw new \InvalidArgumentException('Hostel does not belong to this tenant');
         }
 
-        $hostel->update([
+        $hostel->updateDetails([
             'name' => $command->name,
             'code' => $command->code,
             'description' => $command->description,
@@ -43,7 +47,5 @@ final class UpdateHostelHandler implements CommandHandler
         ]);
 
         $this->repository->save($hostel);
-
-        return HostelDTO::fromEntity($hostel);
     }
 }

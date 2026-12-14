@@ -126,24 +126,24 @@ class EloquentRoomRepository extends EloquentRepository implements RoomRepositor
 
     protected function toEntity(Model $model): Room
     {
-        $room = new Room([
-            'id' => new RoomId($model->id),
-            'tenant_id' => $model->tenant_id,
-            'hostel_id' => $model->hostel_id,
-            'room_number' => $model->room_number,
-            'room_name' => $model->room_name,
-            'floor' => $model->floor,
-            'total_beds' => $model->total_beds,
-            'occupied_beds' => $model->occupied_beds,
-            'available_beds' => $model->available_beds,
-            'status' => new RoomStatus($model->status),
-            'monthly_charge' => $model->monthly_charge,
-            'room_type' => $model->room_type,
-            'has_attached_bathroom' => $model->has_attached_bathroom,
-            'has_ac' => $model->has_ac,
-            'amenities' => $model->amenities ?? [],
-            'description' => $model->description,
-        ]);
+        $room = new Room(
+            id: new RoomId($model->id),
+            tenant_id: $model->tenant_id,
+            hostel_id: $model->hostel_id,
+            room_number: $model->room_number,
+            room_name: $model->room_name,
+            floor: $model->floor,
+            total_beds: $model->total_beds,
+            occupied_beds: $model->occupied_beds,
+            available_beds: $model->available_beds,
+            status: new RoomStatus($model->status),
+            monthly_charge: $model->monthly_charge,
+            room_type: $model->room_type,
+            has_attached_bathroom: $model->has_attached_bathroom,
+            has_ac: $model->has_ac,
+            amenities: $model->amenities ?? [],
+            description: $model->description,
+        );
         $room->setRawAttributes($model->getAttributes(), true);
 
         return $room;

@@ -4,28 +4,28 @@ declare(strict_types=1);
 
 namespace App\Domain\Library\Entities;
 
-use App\Domain\Library\ValueObjects\LibraryMemberId;
 use App\Domain\Library\ValueObjects\TransactionStatus;
 use App\Domain\Library\ValueObjects\TransactionType;
 use App\Domain\Shared\Kernel\Entity;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 final class LibraryTransaction extends Entity
 {
     public function __construct(
-        public readonly string $id,
-        public readonly string $tenant_id,
-        public readonly string $book_id,
-        public readonly string $member_id,
-        public readonly TransactionType $type,
-        public readonly TransactionStatus $status,
-        public readonly string $issue_date,
-        public readonly string|null $due_date,
-        public readonly string|null $return_date,
-        public readonly int $fine_amount,
-        public readonly int $fine_paid,
-        public readonly string|null $notes,
-        public readonly string|null $processed_by,
+        public string $id,
+        public string $tenant_id,
+        public string $book_id,
+        public string $member_id,
+        public TransactionType $type,
+        public TransactionStatus $status,
+        public string $issue_date,
+        public ?string $due_date,
+        public ?string $return_date,
+        public int $fine_amount,
+        public int $fine_paid,
+        public ?string $notes,
+        public ?string $processed_by,
     ) {}
 
     public static function create(array $data): self
@@ -35,13 +35,13 @@ final class LibraryTransaction extends Entity
 
         if ($type->equals(new TransactionType(TransactionType::ISSUE))) {
             $member = $data['member'] ?? null;
-            if ($member instanceof \App\Domain\Library\Entities\LibraryMember) {
+            if ($member instanceof LibraryMember) {
                 $dueDate = Carbon::parse($data['issue_date'])->addDays($member->member_type->getLoanPeriodDays())->toDateString();
             }
         }
 
         return new self(
-            id: $data['id'] ?? \Illuminate\Support\Str::uuid()->toString(),
+            id: $data['id'] ?? Str::uuid()->toString(),
             tenant_id: $data['tenant_id'],
             book_id: $data['book_id'],
             member_id: $data['member_id'],
@@ -98,17 +98,19 @@ final class LibraryTransaction extends Entity
 
     public function isOverdue(): bool
     {
-        if (!$this->due_date || $this->type->equals(new TransactionType(TransactionType::RETURN))) {
+        if (! $this->due_date || $this->type->equals(new TransactionType(TransactionType::RETURN))) {
             return false;
         }
+
         return Carbon::today()->gt(Carbon::parse($this->due_date)) && $this->status->equals(new TransactionStatus(TransactionStatus::PENDING));
     }
 
     public function getDaysOverdue(): int
     {
-        if (!$this->due_date) {
+        if (! $this->due_date) {
             return 0;
         }
+
         return max(0, Carbon::today()->diffInDays(Carbon::parse($this->due_date), false));
     }
 }

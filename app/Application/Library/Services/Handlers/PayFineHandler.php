@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Library\Services\Handlers;
 
 use App\Application\Library\Commands\PayFineCommand;
-use App\Application\Library\DTOs\LibraryTransactionDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Library\Events\FineCollected;
 use App\Domain\Library\Repositories\LibraryMemberRepository;
@@ -13,7 +14,7 @@ use App\Domain\Library\Repositories\LibraryTransactionRepository;
 use App\Domain\Library\ValueObjects\LibraryMemberId;
 use App\Domain\Shared\Kernel\DomainEventBus;
 
-final class PayFineHandler implements CommandHandler
+final class PayFineHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly LibraryTransactionRepository $transactionRepository,
@@ -21,8 +22,11 @@ final class PayFineHandler implements CommandHandler
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(PayFineCommand $command): LibraryTransactionDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof PayFineCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $transaction = $this->transactionRepository->findByIdOrFail($command->transactionId);
         $member = $this->memberRepository->findByIdOrFail(new LibraryMemberId($command->memberId));
 
@@ -47,7 +51,5 @@ final class PayFineHandler implements CommandHandler
             amount: $command->amount,
             totalOutstanding: $transaction->getOutstandingFine(),
         ));
-
-        return LibraryTransactionDTO::fromEntity($transaction);
     }
 }

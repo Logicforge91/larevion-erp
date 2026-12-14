@@ -124,25 +124,25 @@ class EloquentRouteRepository extends EloquentRepository implements RouteReposit
 
     protected function toEntity(Model $model): Route
     {
-        $route = new Route([
-            'id' => new RouteId($model->id),
-            'tenant_id' => $model->tenant_id,
-            'route_number' => $model->route_number,
-            'route_name' => $model->route_name,
-            'description' => $model->description,
-            'start_location' => $model->start_location,
-            'end_location' => $model->end_location,
-            'distance_km' => $model->distance_km,
-            'estimated_time_minutes' => $model->estimated_time_minutes,
-            'vehicle_id' => $model->vehicle_id,
-            'driver_id' => $model->driver_id,
-            'status' => new RouteStatus($model->status),
-            'morning_start_time' => $model->morning_start_time,
-            'evening_start_time' => $model->evening_start_time,
-            'stops' => $model->stops ?? [],
-            'total_students' => $model->total_students,
-            'monthly_charge' => $model->monthly_charge,
-        ]);
+        $route = new Route(
+            id: new RouteId($model->id),
+            tenant_id: $model->tenant_id,
+            route_number: $model->route_number,
+            route_name: $model->route_name,
+            description: $model->description,
+            start_location: $model->start_location,
+            end_location: $model->end_location,
+            distance_km: $model->distance_km,
+            estimated_time_minutes: $model->estimated_time_minutes,
+            vehicle_id: $model->vehicle_id,
+            driver_id: $model->driver_id,
+            status: new RouteStatus($model->status),
+            morning_start_time: $model->morning_start_time,
+            evening_start_time: $model->evening_start_time,
+            stops: $model->stops ?? [],
+            total_students: $model->total_students,
+            monthly_charge: $model->monthly_charge,
+        );
         $route->setRawAttributes($model->getAttributes(), true);
 
         return $route;

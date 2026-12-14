@@ -4,23 +4,27 @@ declare(strict_types=1);
 
 namespace App\Application\Transport\Services\Handlers;
 
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Application\Transport\Commands\CreateVehicleCommand;
-use App\Application\Transport\DTOs\VehicleDTO;
 use App\Domain\Shared\Kernel\DomainEventBus;
 use App\Domain\Transport\Entities\Vehicle;
 use App\Domain\Transport\Events\VehicleAdded;
 use App\Domain\Transport\Repositories\VehicleRepository;
 
-final class CreateVehicleHandler implements CommandHandler
+final class CreateVehicleHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly VehicleRepository $repository,
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(CreateVehicleCommand $command): VehicleDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof CreateVehicleCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $vehicle = Vehicle::create([
             'tenant_id' => $command->tenantId,
             'registration_number' => $command->registrationNumber,
@@ -55,7 +59,5 @@ final class CreateVehicleHandler implements CommandHandler
             registrationNumber: $vehicle->registration_number,
             model: $vehicle->model,
         ));
-
-        return VehicleDTO::fromEntity($vehicle);
     }
 }

@@ -11,16 +11,16 @@ use Illuminate\Support\Str;
 final class SalaryComponent extends Entity
 {
     public function __construct(
-        public readonly string $id,
-        public readonly string $tenant_id,
-        public readonly string $code,
-        public readonly string $name,
-        public readonly string $description,
-        public readonly SalaryComponentType $type,
-        public readonly bool $is_taxable,
-        public readonly bool $is_statutory,
-        public readonly int $display_order,
-        public readonly bool $is_active,
+        public string $id,
+        public string $tenant_id,
+        public string $code,
+        public string $name,
+        public string $description,
+        public SalaryComponentType $type,
+        public bool $is_taxable,
+        public bool $is_statutory,
+        public int $display_order,
+        public bool $is_active,
     ) {}
 
     public static function create(array $data): self
@@ -39,7 +39,7 @@ final class SalaryComponent extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
         if (isset($data['name'])) {
             $this->name = $data['name'];

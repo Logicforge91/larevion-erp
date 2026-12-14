@@ -6,12 +6,14 @@ namespace App\Application\Library\Services\Handlers;
 
 use App\Application\Library\DTOs\LibraryMemberDTO;
 use App\Application\Library\Queries\ListLibraryMembersQuery;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Domain\Library\Repositories\LibraryMemberRepository;
 use App\Domain\Library\ValueObjects\MemberStatus;
 use App\Domain\Library\ValueObjects\MemberType;
 
-final class ListLibraryMembersHandler implements QueryHandler
+final class ListLibraryMembersHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly LibraryMemberRepository $repository,
@@ -20,8 +22,11 @@ final class ListLibraryMembersHandler implements QueryHandler
     /**
      * @return LibraryMemberDTO[]
      */
-    public function handle(ListLibraryMembersQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListLibraryMembersQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->status) {
             $members = $this->repository->findByStatus($query->tenantId, new MemberStatus($query->status));
         } elseif ($query->type) {

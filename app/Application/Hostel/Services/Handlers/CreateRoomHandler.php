@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Hostel\Services\Handlers;
 
 use App\Application\Hostel\Commands\CreateRoomCommand;
-use App\Application\Hostel\DTOs\RoomDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Hostel\Entities\Room;
 use App\Domain\Hostel\Events\RoomCreated;
@@ -14,7 +15,7 @@ use App\Domain\Hostel\Repositories\RoomRepository;
 use App\Domain\Hostel\ValueObjects\HostelId;
 use App\Domain\Shared\Kernel\DomainEventBus;
 
-final class CreateRoomHandler implements CommandHandler
+final class CreateRoomHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly RoomRepository $repository,
@@ -22,8 +23,11 @@ final class CreateRoomHandler implements CommandHandler
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(CreateRoomCommand $command): RoomDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof CreateRoomCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $hostel = $this->hostelRepository->findByIdOrFail(new HostelId($command->hostelId));
 
         if ($command->tenantId !== $hostel->tenant_id) {
@@ -58,7 +62,5 @@ final class CreateRoomHandler implements CommandHandler
             roomNumber: $room->room_number,
             totalBeds: $room->total_beds,
         ));
-
-        return RoomDTO::fromEntity($room);
     }
 }

@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Library\Commands;
 
 use App\Application\Shared\Kernel\Command;
+use App\Application\Shared\Kernel\DTO;
 use App\Domain\Library\ValueObjects\BookCategory;
-use App\Domain\Library\ValueObjects\BookStatus;
-use App\Domain\Shared\Kernel\DTO;
 
 final class CreateBookCommand implements Command
 {
@@ -41,7 +40,7 @@ final class CreateBookCommand implements Command
             title: $dto->title ?? throw new \InvalidArgumentException('title is required'),
             author: $dto->author ?? throw new \InvalidArgumentException('author is required'),
             publisher: $dto->publisher ?? '',
-            publicationYear: $dto->publicationYear ?? (int)date('Y'),
+            publicationYear: $dto->publicationYear ?? (int) date('Y'),
             edition: $dto->edition ?? 1,
             category: new BookCategory($dto->category ?? BookCategory::OTHER),
             subject: $dto->subject ?? '',

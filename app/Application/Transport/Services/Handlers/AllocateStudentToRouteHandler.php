@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Application\Transport\Services\Handlers;
 
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Application\Transport\Commands\AllocateStudentToRouteCommand;
-use App\Application\Transport\DTOs\TransportAllocationDTO;
 use App\Domain\Shared\Kernel\DomainEventBus;
 use App\Domain\Transport\Entities\TransportAllocation;
 use App\Domain\Transport\Events\StudentAllocated;
@@ -14,7 +15,7 @@ use App\Domain\Transport\Repositories\RouteRepository;
 use App\Domain\Transport\Repositories\TransportAllocationRepository;
 use App\Domain\Transport\ValueObjects\RouteId;
 
-final class AllocateStudentToRouteHandler implements CommandHandler
+final class AllocateStudentToRouteHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly TransportAllocationRepository $repository,
@@ -22,8 +23,11 @@ final class AllocateStudentToRouteHandler implements CommandHandler
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(AllocateStudentToRouteCommand $command): TransportAllocationDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof AllocateStudentToRouteCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $route = $this->routeRepository->findByIdOrFail(new RouteId($command->routeId));
 
         if ($command->tenantId !== $route->tenant_id) {
@@ -61,7 +65,5 @@ final class AllocateStudentToRouteHandler implements CommandHandler
             routeId: $allocation->route_id,
             pickupPoint: $allocation->pickup_point,
         ));
-
-        return TransportAllocationDTO::fromEntity($allocation);
     }
 }

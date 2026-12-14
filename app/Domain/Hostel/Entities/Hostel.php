@@ -11,25 +11,25 @@ use App\Domain\Shared\Kernel\Entity;
 final class Hostel extends Entity
 {
     public function __construct(
-        public readonly HostelId $id,
-        public readonly string $tenant_id,
-        public readonly string $name,
-        public readonly string $code,
-        public readonly string $description,
-        public readonly HostelType $type,
-        public readonly string $address,
-        public readonly string $warden_id,
-        public readonly string $warden_name,
-        public readonly string $warden_phone,
-        public readonly ?string $warden_email,
-        public readonly int $total_rooms,
-        public readonly int $total_beds,
-        public readonly int $occupied_beds,
-        public readonly int $available_beds,
-        public readonly bool $is_active,
-        public readonly array $facilities,
-        public readonly ?string $building_name,
-        public readonly int $floors,
+        public HostelId $id,
+        public string $tenant_id,
+        public string $name,
+        public string $code,
+        public string $description,
+        public HostelType $type,
+        public string $address,
+        public string $warden_id,
+        public string $warden_name,
+        public string $warden_phone,
+        public ?string $warden_email,
+        public int $total_rooms,
+        public int $total_beds,
+        public int $occupied_beds,
+        public int $available_beds,
+        public bool $is_active,
+        public array $facilities,
+        public ?string $building_name,
+        public int $floors,
     ) {}
 
     public static function create(array $data): self
@@ -57,7 +57,7 @@ final class Hostel extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
         if (isset($data['name'])) {
             $this->name = $data['name'];

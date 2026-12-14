@@ -24,15 +24,17 @@ class EloquentBookRepository extends EloquentRepository implements BookRepositor
     public function findById(BookId $id): ?Book
     {
         $model = $this->modelClass::find($id->value);
+
         return $model ? $this->toEntity($model) : null;
     }
 
     public function findByIdOrFail(BookId $id): Book
     {
         $model = $this->modelClass::find($id->value);
-        if (!$model) {
+        if (! $model) {
             throw new EntityNotFoundException(Book::class, $id->value);
         }
+
         return $this->toEntity($model);
     }
 
@@ -41,6 +43,7 @@ class EloquentBookRepository extends EloquentRepository implements BookRepositor
         $model = $this->modelClass::where('tenant_id', $tenantId)
             ->where('accession_number', $accessionNumber)
             ->first();
+
         return $model ? $this->toEntity($model) : null;
     }
 
@@ -49,6 +52,7 @@ class EloquentBookRepository extends EloquentRepository implements BookRepositor
         $model = $this->modelClass::where('tenant_id', $tenantId)
             ->where('isbn', $isbn)
             ->first();
+
         return $model ? $this->toEntity($model) : null;
     }
 
@@ -125,7 +129,7 @@ class EloquentBookRepository extends EloquentRepository implements BookRepositor
     protected function toModel(Entity $entity): Model
     {
         /** @var Book $entity */
-        $model = $this->modelClass::find($entity->id->value) ?? new $this->modelClass();
+        $model = $this->modelClass::find($entity->id->value) ?? new $this->modelClass;
         $model->id = $entity->id->value;
         $model->tenant_id = $entity->tenant_id;
         $model->accession_number = $entity->accession_number;
@@ -147,35 +151,37 @@ class EloquentBookRepository extends EloquentRepository implements BookRepositor
         $model->price = $entity->price;
         $model->tags = $entity->tags;
         $model->description = $entity->description;
+
         return $model;
     }
 
     protected function toEntity(Model $model): Book
     {
-        $book = new Book([
-            'id' => new BookId($model->id),
-            'tenant_id' => $model->tenant_id,
-            'accession_number' => $model->accession_number,
-            'isbn' => $model->isbn,
-            'title' => $model->title,
-            'author' => $model->author,
-            'publisher' => $model->publisher,
-            'publication_year' => $model->publication_year,
-            'edition' => $model->edition,
-            'category' => new BookCategory($model->category),
-            'subject' => $model->subject,
-            'pages' => $model->pages,
-            'language' => $model->language,
-            'copies_total' => $model->copies_total,
-            'copies_available' => $model->copies_available,
-            'location' => $model->location,
-            'shelf_number' => $model->shelf_number,
-            'status' => new BookStatus($model->status),
-            'price' => $model->price,
-            'tags' => $model->tags ?? [],
-            'description' => $model->description,
-        ]);
+        $book = new Book(
+            id: new BookId($model->id),
+            tenant_id: $model->tenant_id,
+            accession_number: $model->accession_number,
+            isbn: $model->isbn,
+            title: $model->title,
+            author: $model->author,
+            publisher: $model->publisher,
+            publication_year: $model->publication_year,
+            edition: $model->edition,
+            category: new BookCategory($model->category),
+            subject: $model->subject,
+            pages: $model->pages,
+            language: $model->language,
+            copies_total: $model->copies_total,
+            copies_available: $model->copies_available,
+            location: $model->location,
+            shelf_number: $model->shelf_number,
+            status: new BookStatus($model->status),
+            price: $model->price,
+            tags: $model->tags ?? [],
+            description: $model->description,
+        );
         $book->setRawAttributes($model->getAttributes(), true);
+
         return $book;
     }
 }

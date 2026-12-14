@@ -6,10 +6,12 @@ namespace App\Application\Payroll\Services\Handlers;
 
 use App\Application\Payroll\DTOs\EmployeeSalaryStructureDTO;
 use App\Application\Payroll\Queries\ListEmployeeSalaryStructuresQuery;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Domain\Payroll\Repositories\EmployeeSalaryStructureRepository;
 
-final class ListEmployeeSalaryStructuresHandler implements QueryHandler
+final class ListEmployeeSalaryStructuresHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly EmployeeSalaryStructureRepository $repository,
@@ -18,8 +20,11 @@ final class ListEmployeeSalaryStructuresHandler implements QueryHandler
     /**
      * @return EmployeeSalaryStructureDTO[]
      */
-    public function handle(ListEmployeeSalaryStructuresQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListEmployeeSalaryStructuresQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->employeeId) {
             $structures = $this->repository->findByEmployee($query->employeeId);
         } elseif ($query->activeOnly) {

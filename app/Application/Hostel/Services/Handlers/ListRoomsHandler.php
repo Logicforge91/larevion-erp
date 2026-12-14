@@ -6,11 +6,13 @@ namespace App\Application\Hostel\Services\Handlers;
 
 use App\Application\Hostel\DTOs\RoomDTO;
 use App\Application\Hostel\Queries\ListRoomsQuery;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Domain\Hostel\Repositories\RoomRepository;
 use App\Domain\Hostel\ValueObjects\RoomStatus;
 
-final class ListRoomsHandler implements QueryHandler
+final class ListRoomsHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly RoomRepository $repository,
@@ -19,8 +21,11 @@ final class ListRoomsHandler implements QueryHandler
     /**
      * @return RoomDTO[]
      */
-    public function handle(ListRoomsQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListRoomsQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->hostelId) {
             $rooms = $this->repository->findByHostel($query->hostelId);
         } elseif ($query->status) {

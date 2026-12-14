@@ -10,7 +10,7 @@ erp-2026 school-admin-portal admission-module
 @switch($screen)
 @case('applications')
 <main class="content school-admin-content admission-content figma-listing-page figma-desktop-screen" id="main-content" tabindex="-1">
-    <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><strong>Admissions</strong></div>
+    <div class="admission-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>Admissions</strong></div>
     <section class="page-heading admission-page-heading">
         <div><h1>Admissions</h1><p>Manage admissions within your authorized workspace.</p></div>
         <div class="heading-actions"><button class="btn btn-quiet" type="button" data-export-admission>Export</button><a class="btn btn-primary" href="{{ route('school-admin.admissions.create') }}">New record</a></div>
@@ -47,14 +47,14 @@ erp-2026 school-admin-portal admission-module
     <aside class="figma-scope-notice">Access is scoped to your assigned school, campus and permissions.</aside>
 </main>
 <section class="figma-mobile-screen" aria-label="Admissions queue">
-    <header><a href="{{ route('school-admin.dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
+    <header><a href="{{ route('dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
     <div class="figma-mobile-content"><p class="figma-mobile-crumb">school admin / Mobile</p><h1>Admissions queue</h1><p class="figma-mobile-subtitle">Authorized sample workspace</p><label class="figma-mobile-search"><span class="sr-only">Search records</span><input type="search" placeholder="Search records" data-mobile-record-search></label><div class="figma-mobile-records">@foreach(array_slice($applications, 0, 3) as $application)<article data-mobile-record data-search="{{ strtolower($application['number'].' '.$application['name'].' '.$application['class']) }}"><strong>{{ $application['number'] }} · {{ $application['class'] }}</strong><span>View authorized details</span><a href="{{ route('school-admin.admissions.details', ['application' => $application['number']]) }}">View</a></article>@endforeach</div><a class="figma-mobile-primary" href="{{ count($applications) ? route('school-admin.admissions.details', ['application' => $applications[0]['number']]) : route('school-admin.admissions.index') }}">Review application</a><a class="figma-mobile-reference" href="#main-content">Desktop reference</a></div>
-    <nav><a class="is-active" href="{{ route('school-admin.dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
+    <nav><a class="is-active" href="{{ route('dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
 </section>
 @break
 @case('approvals')
 <main class="content school-admin-content admission-content" id="main-content" tabindex="-1">
-    <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><strong>Approvals</strong></div>
+    <div class="admission-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><strong>Approvals</strong></div>
     @if (session('status'))
         <div class="vendor-success-notice" role="status">{{ session('status') }}</div>
     @endif
@@ -70,7 +70,7 @@ erp-2026 school-admin-portal admission-module
 @break
 @case('create-enquiry')
 <main class="content school-admin-content admission-content" id="main-content" tabindex="-1">
-    <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><a href="{{ route('school-admin.admissions.screen', ['screen' => 'enquiries']) }}">Enquiries</a><span>/</span><strong>Create enquiry</strong></div>
+    <div class="admission-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><a href="{{ route('school-admin.admissions.screen', ['screen' => 'enquiries']) }}">Enquiries</a><span>/</span><strong>Create enquiry</strong></div>
     <section class="page-heading admission-page-heading"><div><div class="eyebrow"><i></i> Admission management</div><h1>Create enquiry</h1><p>Capture the family’s first conversation and schedule the next follow-up.</p></div></section>
     <form class="module-card admission-form-card admission-enquiry-form" method="POST" action="{{ route('school-admin.admissions.enquiries.store') }}">
         @csrf
@@ -93,7 +93,7 @@ erp-2026 school-admin-portal admission-module
 @break
 @case('create')
 <main class="content school-admin-content admission-content" id="main-content" tabindex="-1">
-    <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><strong>New application</strong></div>
+    <div class="admission-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><strong>New application</strong></div>
     <section class="page-heading admission-page-heading"><div><div class="eyebrow"><i></i> Admission registration</div><h1>Create application</h1><p>Complete the application in five steps. You can save a draft and return to it later.</p></div><div class="heading-actions"><span class="admission-config-note"><svg class="icon icon-sm"><use href="#icon-settings"/></svg> School-configured form</span></div></section>
 
     <form class="module-card admission-form-card" method="POST" action="{{ route('school-admin.admissions.applications.store') }}" enctype="multipart/form-data" data-admission-wizard novalidate>
@@ -143,7 +143,7 @@ erp-2026 school-admin-portal admission-module
 @break
 @case('dashboard')
 <main class="content school-admin-content admission-content dashboard-overview" id="main-content" tabindex="-1">
-    <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><strong>Admission</strong></div>
+    <div class="admission-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>Admission</strong></div>
     <section class="page-heading admission-page-heading">
         <div><div class="eyebrow"><i></i> Admissions workspace</div><h1>Admission dashboard</h1><p>Track enquiries, applications, approvals and available places across {{ $school->name }}.</p></div>
         <div class="heading-actions"><a class="btn btn-quiet" href="{{ route('school-admin.admissions.screen', ['screen' => 'enquiries']) }}">View enquiries</a><a class="btn btn-primary" href="{{ route('school-admin.admissions.create') }}"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> New application</a></div>
@@ -190,7 +190,7 @@ erp-2026 school-admin-portal admission-module
 @break
 @case('details')
 <main class="content school-admin-content admission-content figma-desktop-screen" id="main-content" tabindex="-1">
-    <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><a href="{{ route('school-admin.admissions.screen', ['screen' => 'applications']) }}">Applications</a><span>/</span><strong>{{ $application['number'] }}</strong></div>
+    <div class="admission-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><a href="{{ route('school-admin.admissions.screen', ['screen' => 'applications']) }}">Applications</a><span>/</span><strong>{{ $application['number'] }}</strong></div>
     @if (session('status'))
         <div class="vendor-success-notice" role="status">{{ session('status') }}</div>
     @endif
@@ -204,14 +204,14 @@ erp-2026 school-admin-portal admission-module
     </section>
 </main>
 <section class="figma-mobile-screen" aria-label="Admission review">
-    <header><a href="{{ route('school-admin.dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
+    <header><a href="{{ route('dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
     <div class="figma-mobile-content"><p class="figma-mobile-crumb">school admin / Mobile</p><h1>Admission review</h1><p class="figma-mobile-subtitle">Authorized sample workspace</p><div class="figma-mobile-details"><strong>Student · {{ $application['number'] }}</strong><strong>Grade · {{ $application['class'] }}{{ $application['section'] }}</strong><strong>Guardian · {{ filled($application['guardian']) ? 'Verified' : 'Pending' }}</strong><strong>Documents · {{ count($application['documents']) ? 'Reviewed' : 'Pending' }}</strong></div><a class="figma-mobile-primary" href="{{ route('school-admin.admissions.screen', ['screen' => 'approvals']) }}">Confirm enrollment</a><a class="figma-mobile-reference" href="#main-content">Desktop reference</a></div>
-    <nav><a class="is-active" href="{{ route('school-admin.dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
+    <nav><a class="is-active" href="{{ route('dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
 </section>
 @break
 @case('enquiries')
 <main class="content school-admin-content admission-content" id="main-content" tabindex="-1">
-    <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><strong>Enquiries</strong></div>
+    <div class="admission-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><strong>Enquiries</strong></div>
     <section class="page-heading admission-page-heading"><div><div class="eyebrow"><i></i> Admission management</div><h1>Enquiry list</h1><p>Capture every prospective family and keep follow-ups visible to the whole admissions team.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-export-admission>Export</button><a class="btn btn-primary" href="{{ route('school-admin.admissions.enquiries.create') }}"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Create enquiry</a></div></section>
 
     @if (session('status'))
@@ -232,14 +232,14 @@ erp-2026 school-admin-portal admission-module
 @break
 @case('receipt')
 <main class="content school-admin-content admission-content" id="main-content" tabindex="-1">
-    <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><a href="{{ route('school-admin.admissions.screen', ['screen' => 'applications']) }}">Applications</a><span>/</span><strong>Receipt</strong></div>
+    <div class="admission-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><a href="{{ route('school-admin.admissions.screen', ['screen' => 'applications']) }}">Applications</a><span>/</span><strong>Receipt</strong></div>
     <section class="page-heading admission-page-heading"><div><div class="eyebrow"><i></i> Admission receipt</div><h1>Application receipt</h1><p>Printable payment confirmation for {{ $application['name'] }}.</p></div><div class="heading-actions"><a class="btn btn-quiet" href="{{ route('school-admin.admissions.details', ['application' => $application['number']]) }}">Back to application</a><button class="btn btn-primary" type="button" data-print-receipt><svg class="icon icon-sm"><use href="#icon-download"/></svg> Print / download</button></div></section>
     <section class="admission-receipt-wrap"><article class="admission-receipt" id="admissionReceipt"><div class="admission-receipt__header"><div class="admission-receipt__brand"><span class="brand-mark"><svg class="icon"><use href="#icon-school"/></svg></span><span><strong>{{ $school->name }}</strong><small>Admissions office</small></span></div><div><span>Receipt number</span><strong>{{ $application['receipt_number'] }}</strong><small>{{ $application['submitted_at'] }}</small></div></div><div class="admission-receipt__status"><span>Payment status</span><x-ui.badge :status="$application['tone']">{{ $application['payment'] }}</x-ui.badge></div><div class="admission-receipt__grid"><div><span>Applicant</span><strong>{{ $application['name'] }}</strong><small>{{ $application['number'] }}</small></div><div><span>Guardian</span><strong>{{ $application['guardian'] }}</strong><small>{{ $application['phone'] }}</small></div><div><span>Class</span><strong>{{ $application['class'] }} · Section {{ $application['section'] }}</strong><small>Academic year configured for the school</small></div><div><span>Payment method</span><strong>{{ $application['payment_method'] }}</strong><small>Reference {{ $application['payment_reference'] }}</small></div></div><div class="admission-receipt__line-items"><div><span>Description</span><span>Amount</span></div><div><strong>Application fee</strong><strong>{{ $application['payment_amount'] }}</strong></div><div class="admission-receipt__total"><strong>Total recorded</strong><strong>{{ $application['payment_amount'] }}</strong></div></div><div class="admission-receipt__footer"><span>This receipt was generated by {{ config('app.name', 'Larevion') }} for {{ $school->name }}.</span><span>{{ $school->email ?: 'School contact not configured' }} · {{ $school->phone ?: 'Phone not configured' }}</span></div></article></section>
 </main>
 @break
 @case('waiting-list')
 <main class="content school-admin-content admission-content" id="main-content" tabindex="-1">
-    <div class="admission-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><strong>Waiting list</strong></div>
+    <div class="admission-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.admissions.index') }}">Admission</a><span>/</span><strong>Waiting list</strong></div>
     <section class="page-heading admission-page-heading"><div><div class="eyebrow"><i></i> Admission management</div><h1>Waiting list</h1><p>Prioritise families when places become available for each class.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-export-admission>Export list</button><a class="btn btn-primary" href="{{ route('school-admin.admissions.enquiries.create') }}"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Add to waiting list</a></div></section>
 
     <section class="module-card admission-list-card"><div class="module-toolbar"><label class="listing-search" for="waiting-search"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"/></svg><input id="waiting-search" type="search" placeholder="Search student or class" data-admission-search><kbd>/</kbd></label><div class="module-toolbar__actions"><select class="module-select"><option>All classes</option>@foreach ($classOptions as $class)<option>{{ $class }}</option>@endforeach</select><select class="module-select"><option>Sort by priority</option><option>Newest first</option><option>Highest score</option></select></div></div><div class="module-meta"><strong><span data-visible-count>{{ count($waitingList) }}</span> families waiting</strong><span>Priority is reviewed by the admissions committee</span></div><div class="module-table-wrap"><table class="data-table module-table admission-table" data-admission-table><thead><tr><th>Priority</th><th>Student</th><th>Preferred class</th><th>Assessment score</th><th>Added</th><th>Availability</th><th>Action</th></tr></thead><tbody>

@@ -12,24 +12,24 @@ use Illuminate\Support\Str;
 final class HostelAllocation extends Entity
 {
     public function __construct(
-        public readonly string $id,
-        public readonly string $tenant_id,
-        public readonly string $student_id,
-        public readonly string $student_name,
-        public readonly string $hostel_id,
-        public readonly string $hostel_name,
-        public readonly string $room_id,
-        public readonly string $room_number,
-        public readonly string $bed_number,
-        public readonly AllocationStatus $status,
-        public readonly string $allocation_start_date,
-        public readonly ?string $allocation_end_date,
-        public readonly int $monthly_charge,
-        public readonly int $security_deposit,
-        public readonly int $total_paid,
-        public readonly array $guardian_contacts,
-        public readonly ?string $medical_notes,
-        public readonly array $documents,
+        public string $id,
+        public string $tenant_id,
+        public string $student_id,
+        public string $student_name,
+        public string $hostel_id,
+        public string $hostel_name,
+        public string $room_id,
+        public string $room_number,
+        public string $bed_number,
+        public AllocationStatus $status,
+        public string $allocation_start_date,
+        public ?string $allocation_end_date,
+        public int $monthly_charge,
+        public int $security_deposit,
+        public int $total_paid,
+        public array $guardian_contacts,
+        public ?string $medical_notes,
+        public array $documents,
     ) {}
 
     public static function create(array $data): self
@@ -56,7 +56,7 @@ final class HostelAllocation extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
         if (isset($data['bed_number'])) {
             $this->bed_number = $data['bed_number'];

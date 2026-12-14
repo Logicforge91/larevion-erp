@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace App\Application\HR\Services\Handlers;
 
 use App\Application\HR\Commands\CreateDesignationCommand;
-use App\Application\HR\DTOs\DesignationDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\HR\Designation;
 use App\Domain\HR\Repositories\DesignationRepository;
 
-final class CreateDesignationHandler implements CommandHandler
+final class CreateDesignationHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly DesignationRepository $designationRepository,
     ) {}
 
-    public function handle(CreateDesignationCommand $command): DesignationDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof CreateDesignationCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $designation = Designation::create([
             'tenant_id' => $command->tenantId,
             'name' => $command->name,
@@ -30,7 +34,5 @@ final class CreateDesignationHandler implements CommandHandler
         ]);
 
         $this->designationRepository->save($designation);
-
-        return DesignationDTO::fromEntity($designation);
     }
 }
