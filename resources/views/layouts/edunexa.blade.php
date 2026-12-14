@@ -109,11 +109,11 @@
             @endif
 
             <div class="ex-content" id="ex-main-content" tabindex="-1" @unless(View::hasSection('module-class')) role="main" @endunless>
-                @hasSection('contextual-actions')
+                @if (View::hasSection('contextual-actions'))
                     <div class="ex-contextual-actions">
                         @yield('contextual-actions')
                     </div>
-                @endhasSection
+                @endif
                 @yield('content')
             </div>
         </div>

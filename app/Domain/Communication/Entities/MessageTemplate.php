@@ -35,7 +35,7 @@ final class MessageTemplate extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
         if (isset($data['name'])) {
             $this->name = $data['name'];

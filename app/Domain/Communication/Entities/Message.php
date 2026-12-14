@@ -48,7 +48,7 @@ final class Message extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
         if ($this->status->value === MessageStatus::SENT || $this->status->value === MessageStatus::CANCELLED) {
             throw new \DomainException('Sent or cancelled messages cannot be updated');
