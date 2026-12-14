@@ -1,0 +1,365 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\School;
+use App\Models\Scopes\TenantScope;
+use App\Models\User;
+use App\Services\PermissionService;
+use Illuminate\Http\Request;
+use Throwable;
+
+/**
+ * The one dashboard shell view-model.
+ *
+ * Every authenticated page (the unified dashboard, module screens and the
+ * migrated vendor/marketplace/platform pages) receives the same shell
+ * shape from here: workspace configuration, permission-filtered workspace
+ * navigation, contextual quick actions, a notifications + tasks feed,
+ * tenant/school switcher options with the current selection, brand and
+ * context card data, breadcrumbs and the signed-in user. Role dashboards
+ * are variations of this view-model (workspace config + payload), never
+ * separate shell implementations.
+ *
+ * Feed items share one shape: {kind, title, copy, icon, tone, href}.
+ * Tasks are actionable queues derived from the page payload;
+ * notifications are informational signals. Controllers may override
+ * either list explicitly via the `notifications`/`tasks` options.
+ */
+class DashboardShell
+{
+    public function __construct(
+        private readonly SchoolWorkspace $schools,
+        private readonly TenantContext $tenantContext,
+    ) {}
+
+    /**
+     * @param  array{
+     *     workspace?: array<string, mixed>|null,
+     *     workspaceKey?: string|null,
+     *     groups?: array<int, array<string, mixed>>|null,
+     *     nav?: array<int, array<string, mixed>>|null,
+     *     quickActions?: array<int, array<string, mixed>>|null,
+     *     activeKey?: string|null,
+     *     badges?: array<string, mixed>,
+     *     support?: array<string, mixed>|null,
+     *     brand?: array<string, mixed>,
+     *     contextLabel?: string|null,
+     *     contextTitle?: string|null,
+     *     contextSubtitle?: string|null,
+     *     payload?: array<string, mixed>|null,
+     *     notifications?: array<int, array<string, mixed>>|null,
+     *     tasks?: array<int, array<string, mixed>>|null,
+     *     breadcrumbs?: array<int, array<string, mixed>>|null,
+     *     school?: School|null,
+     *     resolveSchool?: bool,
+     *     collapsed?: bool,
+     *     userName?: string|null,
+     *     userRoleLabel?: string|null,
+     *     userInitials?: string|null,
+     *     showUser?: bool,
+     *     showLogout?: bool,
+     *     ariaLabel?: string|null
+     * }  $options
+     * @return array<string, mixed>
+     */
+    public function build(Request $request, array $options = []): array
+    {
+        /** @var User|null $user */
+        $user = $request->user();
+        $workspace = $options['workspace'] ?? $this->resolveWorkspace($user, $options['workspaceKey'] ?? null);
+        $workspaceKey = $options['workspaceKey'] ?? ($workspace['key'] ?? WorkspaceRegistry::edunexaKeyForRole($user?->role) ?? $user?->role);
+
+        $groups = $options['groups'] ?? [];
+        $nav = $options['nav'] ?? [];
+        $quickActions = $options['quickActions'] ?? [];
+        if ($groups === [] && $nav === [] && $workspace !== null) {
+            try {
+                ['nav' => $nav, 'quickActions' => $quickActions] = WorkspaceRegistry::navigation($workspace, $request);
+            } catch (Throwable) {
+                // Non-EduNexa workspaces (vendor) supply their own groups.
+                $nav = [];
+                $quickActions = [];
+            }
+        }
+
+        $school = array_key_exists('school', $options)
+            ? $options['school']
+            : $this->resolveSchool($user, $options['resolveSchool'] ?? true);
+        [$branchName, $academicYearName] = $this->contextNames($school, $options);
+
+        [$notifications, $tasks] = $this->feed($request, $user, $nav, $options);
+
+        $tenantOptions = $this->tenantOptions($user, $request);
+        $schoolOptions = $this->schoolOptions($user, $school);
+
+        return [
+            'workspace' => $workspace,
+            'workspaceKey' => $workspaceKey,
+            'workspaces' => in_array($workspaceKey, WorkspaceRegistry::edunexaKeys(), true) ? WorkspaceRegistry::edunexaWorkspaces() : [],
+            'user' => $user,
+            'initials' => $user ? $this->initials($user->name) : '—',
+            'nav' => $nav,
+            'groups' => $groups,
+            'activeKey' => $options['activeKey'] ?? null,
+            'badges' => $options['badges'] ?? [],
+            'quickActions' => $quickActions,
+            'notifications' => $notifications,
+            'tasks' => $tasks,
+            'feedCount' => count($notifications) + count($tasks),
+            'tenantOptions' => $tenantOptions,
+            'selectedTenantId' => $this->selectedTenantId($tenantOptions, $request),
+            'schoolOptions' => $schoolOptions,
+            'selectedSchoolId' => $school?->exists ? (int) $school->getKey() : null,
+            'school' => $school,
+            'branchName' => $branchName,
+            'academicYearName' => $academicYearName,
+            'contextLabel' => $options['contextLabel'] ?? null,
+            'contextTitle' => $options['contextTitle'] ?? null,
+            'contextSubtitle' => $options['contextSubtitle'] ?? null,
+            'brand' => array_merge([
+                'name' => 'Edu',
+                'accent' => 'Nexa',
+                'descriptor' => 'School ERP',
+                'icon' => null,
+                'href' => null,
+            ], $options['brand'] ?? []),
+            'support' => $options['support'] ?? null,
+            'breadcrumbs' => $options['breadcrumbs'] ?? [
+                ['label' => 'EduNexa'],
+                ['label' => $workspace['label'] ?? 'Dashboard'],
+            ],
+            'collapsed' => $options['collapsed'] ?? false,
+            'userName' => $options['userName'] ?? null,
+            'userRoleLabel' => $options['userRoleLabel'] ?? null,
+            'userInitials' => $options['userInitials'] ?? null,
+            'showUser' => $options['showUser'] ?? true,
+            'showLogout' => $options['showLogout'] ?? false,
+            'ariaLabel' => $options['ariaLabel'] ?? null,
+        ];
+    }
+
+    /**
+     * Flatten a shell into the legacy layout variables controllers and
+     * blades already consume (BC layer over the single view-model).
+     *
+     * @param  array<string, mixed>  $shell
+     * @return array<string, mixed>
+     */
+    public static function flatten(array $shell): array
+    {
+        $feed = [...($shell['tasks'] ?? []), ...($shell['notifications'] ?? [])];
+
+        $flat = [
+            ...$shell,
+            'attention' => $feed,
+        ];
+        $flat['shell'] = $flat;
+
+        return $flat;
+    }
+
+    private function resolveWorkspace(?User $user, ?string $workspaceKey): ?array
+    {
+        if ($user === null) {
+            return WorkspaceRegistry::edunexaWorkspace($workspaceKey);
+        }
+        if ($workspaceKey !== null) {
+            return WorkspaceRegistry::edunexaWorkspace($workspaceKey) ?? WorkspaceRegistry::all()[$workspaceKey] ?? null;
+        }
+        if ($user->role === 'vendor') {
+            return WorkspaceRegistry::all()['vendor'] ?? null;
+        }
+
+        return WorkspaceRegistry::edunexaWorkspaceForRole($user->role);
+    }
+
+    private function resolveSchool(?User $user, bool $resolve): ?School
+    {
+        if (! $resolve || $user === null || $user->role === 'vendor') {
+            return null;
+        }
+        try {
+            return $this->schools->current();
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array{0: string|null, 1: string|null}
+     */
+    private function contextNames(?School $school, array $options): array
+    {
+        $branchName = $options['branchName'] ?? null;
+        $academicYearName = $options['academicYearName'] ?? null;
+        if ($school === null || ! $school->exists) {
+            return [$branchName, $academicYearName];
+        }
+        try {
+            $branchId = $this->schools->selectedBranchId($school);
+            $branchName ??= $branchId ? ($school->branches()->whereKey($branchId)->value('name') ?: 'All branches') : 'All branches';
+            $academicYearName ??= $this->schools->academicYear($school)?->name ?: 'No academic year configured';
+        } catch (Throwable) {
+            $branchName ??= 'All branches';
+            $academicYearName ??= 'No academic year configured';
+        }
+
+        return [$branchName, $academicYearName];
+    }
+
+    /**
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>}
+     */
+    private function feed(Request $request, ?User $user, array $nav, array $options): array
+    {
+        if (array_key_exists('notifications', $options) || array_key_exists('tasks', $options)) {
+            return [
+                $options['notifications'] ?? [],
+                $options['tasks'] ?? [],
+            ];
+        }
+
+        $payload = $options['payload'] ?? null;
+        if (! is_array($payload)) {
+            return [[], []];
+        }
+
+        $primaryHref = collect($nav)->firstWhere('primary', true)['href'] ?? '#';
+        $notifications = [];
+        $tasks = [];
+
+        // Generic, truthful feed signals from live payloads only.
+        $leaveQueue = $payload['leaveQueue'] ?? [];
+        if (! empty($leaveQueue)) {
+            $tasks[] = [
+                'kind' => 'task',
+                'title' => count($leaveQueue).' leave request'.(count($leaveQueue) === 1 ? '' : 's').' awaiting a decision',
+                'copy' => 'Review and decide within your authorised scope.',
+                'icon' => 'calendar', 'tone' => 'orange', 'href' => $primaryHref,
+            ];
+        }
+        $overdue = $payload['overdueList'] ?? [];
+        if (! empty($overdue)) {
+            $tasks[] = [
+                'kind' => 'task',
+                'title' => count($overdue).' overdue library item'.(count($overdue) === 1 ? '' : 's'),
+                'copy' => 'Follow up with borrowers and assess any permitted fine via finance.',
+                'icon' => 'warning', 'tone' => 'red', 'href' => $primaryHref,
+            ];
+        }
+        $unpaid = collect($payload['invoices'] ?? [])->where('tone', '!=', 'green')->count();
+        if ($unpaid > 0 && $user?->role === 'parent') {
+            $notifications[] = [
+                'kind' => 'notification',
+                'title' => $unpaid.' invoice'.($unpaid === 1 ? '' : 's').' with a balance due',
+                'copy' => 'Open fees & receipts to review itemised dues.',
+                'icon' => 'calculator', 'tone' => 'orange',
+                'href' => route('parent.screen', ['screen' => 'fees'], false),
+            ];
+        }
+        if (! empty($payload['recentSchools']) && app(PermissionService::class)->hasPlatformAccess($user)) {
+            $notifications[] = [
+                'kind' => 'notification',
+                'title' => 'Platform health at a glance',
+                'copy' => ($payload['platformStats']['activeSchools'] ?? 0).' active schools · '.($payload['platformStats']['openTickets'] ?? 0).' open tickets · '.($payload['platformStats']['expiringSoon'] ?? 0).' renewals due soon.',
+                'icon' => 'chart', 'tone' => 'blue', 'href' => route('super-admin.schools', [], false),
+            ];
+        }
+
+        return [$notifications, $tasks];
+    }
+
+    /**
+     * @return list<array{id: int, name: string, selected: bool}>
+     */
+    private function tenantOptions(?User $user, Request $request): array
+    {
+        if ($user === null) {
+            return [];
+        }
+        try {
+            $memberships = $user->tenantMemberships()
+                ->withoutGlobalScope(TenantScope::class)
+                ->where('status', 'active')
+                ->with('tenant:id,name,slug,status')
+                ->orderBy('id')
+                ->get();
+        } catch (Throwable) {
+            return [];
+        }
+        $selectedId = $this->tenantContext->id()
+            ?? ($request->hasSession() ? $request->session()->get('tenant_id') : null);
+
+        return $memberships
+            ->filter(fn ($membership) => $membership->tenant !== null)
+            ->map(fn ($membership) => [
+                'id' => (int) $membership->tenant_id,
+                'name' => $membership->tenant->name,
+                'selected' => $selectedId !== null && (int) $selectedId === (int) $membership->tenant_id,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  list<array{id: int, name: string, selected: bool}>  $options
+     */
+    private function selectedTenantId(array $options, Request $request): ?int
+    {
+        foreach ($options as $option) {
+            if ($option['selected']) {
+                return $option['id'];
+            }
+        }
+
+        return $options[0]['id'] ?? null;
+    }
+
+    /**
+     * Schools the signed-in user may select through the existing
+     * ?school_id= mechanism (SchoolWorkspace): platform administrators may
+     * select any school; other users are bound to their assigned school.
+     *
+     * @return list<array{id: int, name: string, selected: bool}>
+     */
+    private function schoolOptions(?User $user, ?School $school): array
+    {
+        if ($user === null) {
+            return [];
+        }
+        try {
+            if (app(PermissionService::class)->hasPlatformAccess($user)) {
+                return School::withoutGlobalScope(TenantScope::class)
+                    ->orderBy('name')
+                    ->limit(200)
+                    ->get(['id', 'name'])
+                    ->map(fn (School $option) => [
+                        'id' => (int) $option->getKey(),
+                        'name' => $option->name,
+                        'selected' => $school?->exists && (int) $school->getKey() === (int) $option->getKey(),
+                    ])
+                    ->values()
+                    ->all();
+            }
+            if ($user->school_id && $user->school) {
+                return [[
+                    'id' => (int) $user->school_id,
+                    'name' => $user->school->name,
+                    'selected' => true,
+                ]];
+            }
+        } catch (Throwable) {
+            return [];
+        }
+
+        return [];
+    }
+
+    private function initials(string $name): string
+    {
+        return collect(explode(' ', $name))->filter()
+            ->map(fn ($part) => strtoupper($part[0] ?? ''))
+            ->take(2)->implode('') ?: '—';
+    }
+}

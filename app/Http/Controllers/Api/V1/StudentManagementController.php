@@ -43,15 +43,15 @@ class StudentManagementController extends Controller
         } elseif ($request->user()->role === 'student' || $request->user()->role === 'teacher') {
             $permissions->restrictStudentQuery($query, $request->user(), $school->id);
         } else {
-            $branchIds = $permissions->scopeIds($request->user(), 'students.view', 'branch');
+            $branchIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::index / students view', 'branch');
             if ($branchIds !== null) {
                 $query->whereIn('branch_id', $branchIds);
             }
-            $resourceIds = $permissions->scopeIds($request->user(), 'students.view', 'resource');
+            $resourceIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::index / students view', 'resource');
             if ($resourceIds !== null) {
                 $query->whereIn('id', $resourceIds);
             }
-            $classIds = $permissions->scopeIds($request->user(), 'students.view', 'class');
+            $classIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::index / students view', 'class');
             if ($classIds !== null) {
                 $classNames = DB::table('academic_classes')->where('school_id', $school->id)->whereIn('id', $classIds)->pluck('name');
                 $query->whereIn('class_name', $classNames);
@@ -112,7 +112,7 @@ class StudentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($id);
-        abort_unless($permissions->allowsResource($request->user(), 'students.update', $student, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::attachGuardian / students update', $student, 'branch'), 403);
         $data = $request->validate([
             'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $school->id)->where('role', 'parent')],
             'name' => ['required', 'string', 'max:150'],
@@ -142,7 +142,7 @@ class StudentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($id);
-        abort_unless($permissions->allowsResource($request->user(), 'students.update', $student, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::createEnrollment / students update', $student, 'branch'), 403);
         $data = $request->validate([
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->id)],
             'academic_year_id' => ['required', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $school->id)],
@@ -166,7 +166,7 @@ class StudentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($id);
-        abort_unless($permissions->allowsResource($request->user(), 'students.update', $student, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::uploadDocuments / students update', $student, 'branch'), 403);
         $data = $request->validate([
             'documents' => ['required', 'array', 'min:1', 'max:10'],
             'documents.*.type' => ['required', 'string', 'max:80', 'alpha_dash'],
@@ -234,7 +234,7 @@ class StudentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($id);
-        abort_unless($permissions->allowsResource($request->user(), 'students.update', $student, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::transfer / students update', $student, 'branch'), 403);
         $data = $request->validate([
             'to_school_id' => ['nullable', 'integer', Rule::exists('schools', 'id')->where('tenant_id', $school->tenant_id)],
             'to_branch_id' => ['nullable', 'integer'],
@@ -253,7 +253,7 @@ class StudentManagementController extends Controller
         $school = $this->school($request, $context);
         $transfer = $school->students()->findOrFail($id)->transfers()->findOrFail($request->route('transfer'));
         $student = $school->students()->findOrFail($id);
-        abort_unless($permissions->allowsResource($request->user(), 'students.update', $student, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::approveTransfer / students update', $student, 'branch'), 403);
 
         return new StudentResource($transfers->approve($school, $transfer, $request->user()));
     }
@@ -262,7 +262,7 @@ class StudentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($id);
-        abort_unless($permissions->allowsResource($request->user(), 'certificates.generate', $student, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::transferCertificate / certificates generate', $student, 'branch'), 403);
         $transferRecord = $student->transfers()->findOrFail($transfer);
         $data = $request->validate([
             'template_id' => ['nullable', 'integer', Rule::exists('document_templates', 'id')->where('school_id', $school->id)->where('type', 'certificate')->where('status', 'active')],
@@ -281,7 +281,7 @@ class StudentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($id);
-        abort_unless($permissions->allowsResource($request->user(), 'students.archive', $student, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::withdraw / students archive', $student, 'branch'), 403);
         $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
         $withdrawn = $students->archive($school, $student, $request->user(), $data['reason']);
         $audit->record($school, 'student.withdrawn', Student::class, $student->id, ['reason' => $data['reason']]);
@@ -295,7 +295,7 @@ class StudentManagementController extends Controller
         $data = $request->validate(['from_academic_year_id' => ['required', 'integer'], 'to_academic_year_id' => ['required', 'integer', 'different:from_academic_year_id']]);
 
         $preview = $promotions->preview($school, $data['from_academic_year_id'], $data['to_academic_year_id']);
-        $branchIds = $permissions->scopeIds($request->user(), 'students.update', 'branch');
+        $branchIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::previewPromotion / students update', 'branch');
         if ($branchIds !== null) {
             $preview = array_values(array_filter($preview, fn (array $student): bool => in_array($student['branch_id'], $branchIds, true)));
         }
@@ -316,7 +316,7 @@ class StudentManagementController extends Controller
         ]);
         foreach ($data['students'] as $item) {
             $student = $school->students()->findOrFail($item['student_id']);
-            abort_unless($permissions->allowsResource($request->user(), 'students.update', $student, 'branch'), 403, 'Permission denied for one or more students in this promotion.');
+            abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::executePromotion / students update', $student, 'branch'), 403, 'Permission denied for one or more students in this promotion.');
         }
         $results = $promotions->execute($school, $data['students'], $data['to_academic_year_id'], $request->user());
         $audit->record($school, 'students.promotion.executed', null, null, ['count' => count($results)]);
@@ -327,17 +327,21 @@ class StudentManagementController extends Controller
     public function import(Request $request, TenantContext $context, StudentService $students, StudentImportService $imports, PermissionService $permissions, SubscriptionService $subscriptions): JsonResponse
     {
         $school = $this->school($request, $context);
-        abort_unless($permissions->allows($request->user(), 'students.create'), 403);
+        abort_unless($permissions->allowsForAction($request->user(), __CLASS__.'::import / students create'), 403);
         $data = $request->validate(['file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'extensions:csv,txt,xlsx', 'max:10240']]);
         try {
             $import = $imports->read($data['file']);
         } catch (\RuntimeException $exception) {
-            abort(422, $exception->getMessage());
+            throw ValidationException::withMessages(['file' => $exception->getMessage()]);
         }
         $headers = $import['headers'];
         $requiredHeaders = ['first_name', 'last_name', 'date_of_birth', 'class_name', 'academic_year_id', 'branch_id'];
         $allowedHeaders = ['first_name', 'last_name', 'date_of_birth', 'gender', 'blood_group', 'admission_date', 'class_name', 'section', 'academic_year_id', 'branch_id', 'guardian_name', 'guardian_phone', 'guardian_email'];
-        abort_unless(array_diff($requiredHeaders, $headers) === [] && array_diff($headers, $allowedHeaders) === [], 422, 'The import columns must include: '.implode(', ', $requiredHeaders).'. Optional columns are: '.implode(', ', array_diff($allowedHeaders, $requiredHeaders)).'.');
+        if (array_diff($requiredHeaders, $headers) !== [] || array_diff($headers, $allowedHeaders) !== []) {
+            throw ValidationException::withMessages([
+                'file' => 'The import columns must include: '.implode(', ', $requiredHeaders).'. Optional columns are: '.implode(', ', array_diff($allowedHeaders, $requiredHeaders)).'.',
+            ]);
+        }
         $created = 0;
         $errors = [];
         foreach ($import['rows'] as $index => $item) {
@@ -359,7 +363,7 @@ class StudentManagementController extends Controller
                     'guardian_email' => ['nullable', 'email', 'max:150'],
                 ])->validate();
                 $candidate = new Student($validated + ['school_id' => $school->id]);
-                abort_unless($permissions->allowsResource($request->user(), 'students.create', $candidate, 'branch'), 403, 'Import contains a branch outside your permitted scope.');
+                abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::import / students create', $candidate, 'branch'), 403, 'Import contains a branch outside your permitted scope.');
                 $tenant = $context->get();
                 $subscriptions->assertWithinLimit($tenant, 'students', DB::table('students')->whereIn('school_id', $tenant->schools()->pluck('id'))->count());
                 $students->create($school, $validated, $request->user());
@@ -380,15 +384,15 @@ class StudentManagementController extends Controller
             $query = $guardians->accessibleStudents($school, $request->user())->orderBy('id');
         } else {
             $permissions = app(PermissionService::class);
-            $branchIds = $permissions->scopeIds($request->user(), 'students.export', 'branch');
+            $branchIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::export / students export', 'branch');
             if ($branchIds !== null) {
                 $query->whereIn('branch_id', $branchIds);
             }
-            $resourceIds = $permissions->scopeIds($request->user(), 'students.export', 'resource');
+            $resourceIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::export / students export', 'resource');
             if ($resourceIds !== null) {
                 $query->whereIn('id', $resourceIds);
             }
-            $classIds = $permissions->scopeIds($request->user(), 'students.export', 'class');
+            $classIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::export / students export', 'class');
             if ($classIds !== null) {
                 $query->whereIn('class_name', DB::table('academic_classes')->where('school_id', $school->id)->whereIn('id', $classIds)->pluck('name'));
             }

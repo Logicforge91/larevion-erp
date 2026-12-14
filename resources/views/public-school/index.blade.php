@@ -39,14 +39,14 @@
         <meta name="description" content="{{ $seoDescription }}">
         <link rel="canonical" href="{{ request()->url() }}">
         <meta property="og:type" content="website">
-        <meta property="og:title" content="{{ $schoolName }} · {{ config('app.name', 'Larevion') }}">
+        <meta property="og:title" content="{{ $schoolName }} · {{ config('app.name', 'Edunexa') }}">
         <meta property="og:description" content="{{ $seoDescription }}">
         <meta property="og:url" content="{{ request()->url() }}">
         <meta name="twitter:card" content="summary_large_image">
         @if ($logoPath)
             <meta property="og:image" content="{{ asset($logoPath) }}">
         @endif
-        <title>{{ $schoolName }} · {{ config('app.name', 'Larevion') }}</title>
+        <title>{{ $schoolName }} · {{ config('app.name', 'Edunexa') }}</title>
         <script type="application/ld+json">
             {!! json_encode($schoolSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}
         </script>
@@ -69,7 +69,7 @@
             @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
     </head>
-    <body class="public-school-site public-school-site--2026" style="--school-primary: {{ $primaryColor }}; --school-secondary: {{ $secondaryColor }};">
+    <body class="public-school-site public-school-site--2026">
         @include('school-admin.partials.icons')
 
         @php
@@ -128,10 +128,10 @@
                 <details class="public-school-portals">
                     <summary class="public-school-button public-school-button--quiet">Portal sign in <svg class="icon icon-sm"><use href="#icon-chevron" /></svg></summary>
                     <div class="public-school-portals__menu" aria-label="Choose a school portal">
-                        <a href="{{ route('parent.login', [], false) }}">Parent portal</a>
-                        <a href="{{ route('student.login', [], false) }}">Student portal</a>
-                        <a href="{{ route('teacher.login', [], false) }}">Teacher portal</a>
-                        <a href="{{ route('school-admin.login', [], false) }}">School team</a>
+                        <a href="{{ route('login', ['module' => 'parent'], false) }}">Parent portal</a>
+                        <a href="{{ route('login', ['module' => 'student'], false) }}">Student portal</a>
+                        <a href="{{ route('login', ['module' => 'teacher'], false) }}">Teacher portal</a>
+                        <a href="{{ route('login', ['module' => 'school_admin'], false) }}">School team</a>
                     </div>
                 </details>
                 <a class="public-school-button public-school-button--primary" href="{{ $enquiryUrl }}">Enquire now <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a>
@@ -257,5 +257,6 @@
         </main>
 
         <footer class="public-school-footer public-school-footer--2026"><a href="{{ $homeUrl }}"><span class="public-school-footer__mark">{{ $initials }}</span><span><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'Larevion') }}</small></span></a><span>© {{ now()->year }} {{ $schoolName }}</span><a href="{{ route('home', [], false) }}">{{ config('app.name', 'Larevion') }} School OS <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a></footer>
+        @include('partials.workspace-toast-flash')
     </body>
 </html>

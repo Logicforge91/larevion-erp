@@ -8,9 +8,7 @@ use Illuminate\Http\Request;
 
 class AuditService
 {
-    public function __construct(private readonly Request $request)
-    {
-    }
+    public function __construct(private readonly Request $request) {}
 
     public function record(School $school, string $action, ?string $entityType = null, ?int $entityId = null, array $metadata = []): AuditLog
     {

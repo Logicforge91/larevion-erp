@@ -4,7 +4,6 @@ namespace App\Models\Scopes;
 
 use App\Models\Role;
 use App\Models\School;
-use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;

@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Model;
 
 class VendorOrder extends Model
 {
@@ -15,13 +15,28 @@ class VendorOrder extends Model
         return ['subtotal_minor' => 'integer', 'commission_minor' => 'integer', 'vendor_total_minor' => 'integer', 'fulfilled_at' => 'datetime'];
     }
 
-    public function order(): BelongsTo { return $this->belongsTo(Order::class); }
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
 
-    public function vendor(): BelongsTo { return $this->belongsTo(Vendor::class); }
+    public function vendor(): BelongsTo
+    {
+        return $this->belongsTo(Vendor::class);
+    }
 
-    public function items(): HasMany { return $this->hasMany(OrderItem::class); }
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
 
-    public function shipments(): HasMany { return $this->hasMany(Shipment::class); }
+    public function shipments(): HasMany
+    {
+        return $this->hasMany(Shipment::class);
+    }
 
-    public function returns(): HasMany { return $this->hasMany(OrderReturn::class); }
+    public function returns(): HasMany
+    {
+        return $this->hasMany(OrderReturn::class);
+    }
 }

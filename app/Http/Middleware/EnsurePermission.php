@@ -12,6 +12,7 @@ use App\Models\Refund;
 use App\Models\RefundRequest;
 use App\Models\Student;
 use App\Services\PermissionService;
+use App\Support\RoutePermissions;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,10 +24,13 @@ class EnsurePermission
      *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next, string ...$permissions): Response
+    public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
         abort_unless($user, 401);
+        $endpoint = RoutePermissions::endpoint($request->route());
+        $permissions = RoutePermissions::requirements([$endpoint])[$endpoint] ?? [];
+        abort_if($permissions === [], 403, 'No permission policy configured.');
         foreach ($permissions as $permission) {
             $routeName = (string) $request->route()?->getName();
             $routeUri = (string) $request->route()?->uri();
@@ -60,7 +64,7 @@ class EnsurePermission
             ];
             foreach ($resourceRouteParameters as $parameter => [$modelClass, $permissionPrefix]) {
                 $resourceId = $request->route($parameter);
-                if ($resourceId && str_starts_with($permission, $permissionPrefix)) {
+                if ($resourceId) {
                     $resource = $resourceId instanceof $modelClass ? $resourceId : $modelClass::query()->findOrFail($resourceId);
                     abort_unless(app(PermissionService::class)->allowsResource($user, $permission, $resource, 'branch'), 403, 'Permission denied for this resource.');
 

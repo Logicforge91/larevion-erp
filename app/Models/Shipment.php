@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Shipment extends Model
 {
@@ -14,5 +14,8 @@ class Shipment extends Model
         return ['shipped_at' => 'datetime', 'delivered_at' => 'datetime', 'metadata' => 'array'];
     }
 
-    public function vendorOrder(): BelongsTo { return $this->belongsTo(VendorOrder::class); }
+    public function vendorOrder(): BelongsTo
+    {
+        return $this->belongsTo(VendorOrder::class);
+    }
 }

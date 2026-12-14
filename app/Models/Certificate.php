@@ -36,4 +36,14 @@ class Certificate extends Model
     {
         return $this->belongsTo(School::class);
     }
+
+    public function template(): BelongsTo
+    {
+        return $this->belongsTo(DocumentTemplate::class, 'document_template_id');
+    }
+
+    public function generator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'generated_by');
+    }
 }

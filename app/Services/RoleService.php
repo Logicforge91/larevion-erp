@@ -66,7 +66,7 @@ class RoleService
         abort_unless($user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->where('status', 'active')->exists(), 404, 'User is not a member of this tenant.');
         $roles = Role::query()->whereIn('id', $roleIds)->where(fn ($query) => $query->where('tenant_id', $tenant->id)->orWhereNull('tenant_id'))->get();
         abort_unless($roles->count() === count(array_unique($roleIds)), 422, 'A role is unavailable in this tenant.');
-        abort_if($actor->role !== 'super_admin' && $roles->contains(fn (Role $role): bool => $role->slug === 'super_admin'), 403, 'Only a platform administrator can assign the platform role.');
+        abort_if(! app(PermissionService::class)->hasPlatformAccess($actor) && $roles->contains(fn (Role $role): bool => $role->slug === 'super_admin'), 403, 'Only a platform administrator can assign the platform role.');
         DB::transaction(function () use ($tenant, $user, $roles, $actor): void {
             DB::table('user_roles')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->delete();
             foreach ($roles as $role) {

@@ -10,7 +10,6 @@ use App\Models\TeacherAvailability;
 use App\Models\Timetable;
 use App\Models\TimetableEntry;
 use App\Services\TimetableService;
-use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,7 +17,6 @@ use Illuminate\View\View;
 class TimetableController extends Controller
 {
     public function __construct(
-        private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
     ) {}
 
@@ -107,7 +105,7 @@ class TimetableController extends Controller
 
         return view('timetable.index', [
             'school' => $school, 'screen' => $screen, 'activeSidebarKey' => 'timetable', 'selectedTimetable' => $timetable,
-            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+
             'academicYear' => $academicYear,
             'academicYears' => $years, 'classes' => $classes, 'selectedClass' => $class, 'selectedSectionId' => $sectionId, 'selectedTeacherId' => $teacherId, 'selectedYearId' => $year?->id,
             'branches' => $school->exists ? $school->branches()->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect(), 'selectedBranchId' => $branchId,
