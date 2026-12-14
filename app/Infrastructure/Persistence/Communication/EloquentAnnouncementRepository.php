@@ -43,8 +43,7 @@ class EloquentAnnouncementRepository extends EloquentRepository implements Annou
         return $this->modelClass::where('school_id', $tenantId)
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findPublished(string $tenantId): array
@@ -53,8 +52,7 @@ class EloquentAnnouncementRepository extends EloquentRepository implements Annou
             ->where('status', AnnouncementStatus::PUBLISHED)
             ->orderByDesc('published_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findByAudience(string $tenantId, AudienceType $audience): array
@@ -63,8 +61,7 @@ class EloquentAnnouncementRepository extends EloquentRepository implements Annou
             ->where('audience', $audience->value)
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

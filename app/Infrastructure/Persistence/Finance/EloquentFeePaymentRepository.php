@@ -55,8 +55,7 @@ class EloquentFeePaymentRepository extends EloquentRepository implements FeePaym
     {
         return $this->modelClass::where('invoice_id', $invoiceId)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -67,8 +66,7 @@ class EloquentFeePaymentRepository extends EloquentRepository implements FeePaym
         return $this->modelClass::where('student_id', $studentId)
             ->orderBy('paid_at', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -79,8 +77,7 @@ class EloquentFeePaymentRepository extends EloquentRepository implements FeePaym
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('status', $status->value)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -91,8 +88,7 @@ class EloquentFeePaymentRepository extends EloquentRepository implements FeePaym
         return $this->modelClass::where('tenant_id', $tenantId)
             ->whereBetween('paid_at', [$startDate->format('Y-m-d H:i:s'), $endDate->format('Y-m-d H:i:s')])
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

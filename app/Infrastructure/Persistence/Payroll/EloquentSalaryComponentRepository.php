@@ -53,8 +53,7 @@ class EloquentSalaryComponentRepository extends EloquentRepository implements Sa
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderBy('display_order')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -66,8 +65,7 @@ class EloquentSalaryComponentRepository extends EloquentRepository implements Sa
             ->where('is_active', true)
             ->orderBy('display_order')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -79,8 +77,7 @@ class EloquentSalaryComponentRepository extends EloquentRepository implements Sa
             ->where('type', $type->value)
             ->orderBy('display_order')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

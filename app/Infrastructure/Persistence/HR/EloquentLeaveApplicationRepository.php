@@ -47,8 +47,7 @@ class EloquentLeaveApplicationRepository extends EloquentRepository implements L
         return $this->modelClass::where('employee_id', $employeeId)
             ->orderBy('start_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -59,8 +58,7 @@ class EloquentLeaveApplicationRepository extends EloquentRepository implements L
         return $this->modelClass::where('tenant_id', $tenantId)
             ->where('status', $status->value)
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -71,8 +69,7 @@ class EloquentLeaveApplicationRepository extends EloquentRepository implements L
         return $this->modelClass::where('tenant_id', $tenantId)
             ->whereBetween('start_date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -83,8 +80,7 @@ class EloquentLeaveApplicationRepository extends EloquentRepository implements L
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderBy('start_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

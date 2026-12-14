@@ -51,8 +51,7 @@ class EloquentMessageTemplateRepository extends EloquentRepository implements Me
         return $this->modelClass::where('school_id', $tenantId)
             ->orderBy('name')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     public function findActive(string $tenantId): array
@@ -61,8 +60,7 @@ class EloquentMessageTemplateRepository extends EloquentRepository implements Me
             ->where('is_active', true)
             ->orderBy('name')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

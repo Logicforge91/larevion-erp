@@ -55,8 +55,7 @@ class EloquentRoomRepository extends EloquentRepository implements RoomRepositor
         return $this->modelClass::where('hostel_id', $hostelId)
             ->orderBy('room_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -68,8 +67,7 @@ class EloquentRoomRepository extends EloquentRepository implements RoomRepositor
             ->where('status', $status->value)
             ->orderBy('room_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -83,8 +81,7 @@ class EloquentRoomRepository extends EloquentRepository implements RoomRepositor
             ->where('available_beds', '>', 0)
             ->orderBy('room_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -96,8 +93,7 @@ class EloquentRoomRepository extends EloquentRepository implements RoomRepositor
             ->where('floor', $floor)
             ->orderBy('room_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

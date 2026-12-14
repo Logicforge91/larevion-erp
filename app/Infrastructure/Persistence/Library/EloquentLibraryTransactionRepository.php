@@ -45,8 +45,7 @@ class EloquentLibraryTransactionRepository extends EloquentRepository implements
         return $this->modelClass::where('book_id', $bookId)
             ->orderBy('issue_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -57,8 +56,7 @@ class EloquentLibraryTransactionRepository extends EloquentRepository implements
         return $this->modelClass::where('member_id', $memberId)
             ->orderBy('issue_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -70,8 +68,7 @@ class EloquentLibraryTransactionRepository extends EloquentRepository implements
             ->where('status', $status->value)
             ->orderBy('issue_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -83,8 +80,7 @@ class EloquentLibraryTransactionRepository extends EloquentRepository implements
             ->where('type', $type->value)
             ->orderBy('issue_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -96,8 +92,7 @@ class EloquentLibraryTransactionRepository extends EloquentRepository implements
             ->whereBetween('issue_date', [$startDate, $endDate])
             ->orderBy('issue_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -109,8 +104,7 @@ class EloquentLibraryTransactionRepository extends EloquentRepository implements
             ->where('status', TransactionStatus::OVERDUE)
             ->orderBy('issue_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -123,8 +117,7 @@ class EloquentLibraryTransactionRepository extends EloquentRepository implements
             ->where('status', TransactionStatus::PENDING)
             ->orderBy('issue_date', 'desc')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model

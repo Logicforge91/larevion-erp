@@ -55,8 +55,7 @@ class EloquentRouteRepository extends EloquentRepository implements RouteReposit
         return $this->modelClass::where('tenant_id', $tenantId)
             ->orderBy('route_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -68,8 +67,7 @@ class EloquentRouteRepository extends EloquentRepository implements RouteReposit
             ->where('status', $status->value)
             ->orderBy('route_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -81,8 +79,7 @@ class EloquentRouteRepository extends EloquentRepository implements RouteReposit
             ->where('status', RouteStatus::ACTIVE)
             ->orderBy('route_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     /**
@@ -93,8 +90,7 @@ class EloquentRouteRepository extends EloquentRepository implements RouteReposit
         return $this->modelClass::where('vehicle_id', $vehicleId)
             ->orderBy('route_number')
             ->get()
-            ->map(fn ($m) => $this->toEntity($m))
-            ->toArray();
+            ->map(fn ($m) => $this->toEntity($m))->all();
     }
 
     protected function toModel(Entity $entity): Model
