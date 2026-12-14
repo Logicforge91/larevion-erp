@@ -69,6 +69,12 @@ class AuthController extends Controller
             $user->markEmailAsVerified();
         }
 
+        if (! $request->expectsJson()) {
+            $target = $request->user()?->is($user) ? route('account.profile') : route('login');
+
+            return redirect()->to($target)->with('status', 'Your email address has been verified. You can now sign in.');
+        }
+
         return response()->json(['message' => 'Email address verified.']);
     }
 

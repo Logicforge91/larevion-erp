@@ -26,7 +26,7 @@ class PlatformAccessControlTest extends TestCase
         $this->patch("/super-admin/permissions/{$permission->id}", ['description' => 'Review archives'])->assertRedirect();
         $this->post('/super-admin/roles', ['name' => 'Archivist', 'slug' => 'archivist', 'permissions' => [$permission->id]])->assertRedirect();
         $role = Role::where('slug', 'archivist')->firstOrFail();
-        $this->get("/super-admin/roles-permissions?edit_role={$role->id}")->assertOk()->assertSee('archive.review')->assertSee('Save role');
+        $this->get("/super-admin/roles?edit_role={$role->id}")->assertOk()->assertSee('archive.review')->assertSee('Save role');
         $this->assertDatabaseHas('role_permissions', ['role_id' => $role->id, 'permission_id' => $permission->id]);
         $this->delete("/super-admin/permissions/{$permission->id}")->assertUnprocessable();
         $this->patch("/super-admin/roles/{$role->id}", ['name' => 'Archive reviewer'])->assertRedirect();
@@ -62,7 +62,7 @@ class PlatformAccessControlTest extends TestCase
         $beforeQuickActions = $menus->getMenuTree('teacher', 'quick_actions');
         $beforeStudentNav = $menus->getMenuTree('student', 'nav');
         $grants = $role->permissions()->orderBy('permissions.id')->pluck('permissions.id')->all();
-        $this->get("/super-admin/roles-permissions?edit_role={$role->id}")->assertOk()->assertSee('Sidebar menu for');
+        $this->get("/super-admin/roles?edit_role={$role->id}")->assertOk()->assertSee('Sidebar menu for');
         $this->patch("/super-admin/roles/{$role->id}/menus", ['placement' => 'nav'])->assertRedirect();
         $this->assertSame([], $menus->getMenuTree('teacher', 'nav'));
         $this->assertSame($beforeQuickActions, $menus->getMenuTree('teacher', 'quick_actions'));

@@ -12,7 +12,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            WorkspaceMenuSeeder::class,
+            // WorkspaceMenuSeeder::class,
             DemoCredentialsSeeder::class,
         ]);
     }

@@ -11,3 +11,6 @@ hr	              hr.demo@larevion.test	            HrDemo@12345
 vendor	          vendor.demo@larevion.test      	Vendor@12345
 librarian	      librarian.demo@larevion.test	    Librarian@12345
 transport         transport.demo@larevion.test	    Transport@12345
+
+
+php artisan db:wipe

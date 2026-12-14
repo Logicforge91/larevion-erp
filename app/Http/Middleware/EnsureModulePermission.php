@@ -47,8 +47,18 @@ class EnsureModulePermission
         $screen = (string) $request->route('screen');
         $permissions = [self::permissionForModule($module)];
 
-        if ($module === 'settings' && in_array($screen, ['roles', 'permissions', 'roles-permissions'], true)) {
-            $permissions[] = 'roles.view';
+        if ($module === 'settings') {
+            // Roles and Permissions are separate screens with separate
+            // permissions; the legacy combined screen maps to Roles (the
+            // controller redirects it to the distinct screens).
+            $specific = match ($screen) {
+                'roles', 'roles-permissions' => 'roles.view',
+                'permissions' => 'permissions.view',
+                default => null,
+            };
+            if ($specific !== null) {
+                return [$specific];
+            }
         }
 
         return array_values(array_unique($permissions));

@@ -122,6 +122,8 @@
         </div>
     </div>
 
+    <x-ui.command-palette />
+
     @include('partials.workspace-toast-flash')
     @include('partials.role-dashboard-dialog', ['details' => $payload['details'] ?? []])
     @stack('scripts')

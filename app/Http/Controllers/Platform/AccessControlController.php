@@ -37,7 +37,7 @@ class AccessControlController extends Controller
             return $role;
         });
 
-        return redirect()->route('super-admin.module', ['module' => 'roles-permissions', 'edit_role' => $role->id])->with('status', 'Role saved.');
+        return redirect()->route('super-admin.module', ['module' => 'roles', 'edit_role' => $role->id])->with('status', 'Role saved.');
     }
 
     public function updateMenus(Request $request, int $id, PlatformAuditService $audit): RedirectResponse
@@ -67,7 +67,7 @@ class AccessControlController extends Controller
             $audit->record($request, 'platform.role.menus.updated', $role, ['placement' => $data['placement'], 'before' => $existing->keys()->all(), 'after' => $ordered]);
         });
 
-        return redirect()->route('super-admin.module', ['module' => 'roles-permissions', 'edit_role' => $id])->with('status', 'Workspace menu saved.');
+        return redirect()->route('super-admin.module', ['module' => 'roles', 'edit_role' => $id])->with('status', 'Workspace menu saved.');
     }
 
     public function deleteRole(Request $request, int $id, PlatformAuditService $audit): RedirectResponse
@@ -81,7 +81,7 @@ class AccessControlController extends Controller
             $role->delete();
         });
 
-        return redirect()->route('super-admin.module', ['module' => 'roles-permissions'])->with('status', 'Role deleted.');
+        return redirect()->route('super-admin.module', ['module' => 'roles'])->with('status', 'Role deleted.');
     }
 
     public function savePermission(Request $request, PlatformAuditService $audit, ?int $id = null): RedirectResponse
@@ -103,7 +103,7 @@ class AccessControlController extends Controller
             return $permission;
         });
 
-        return redirect()->route('super-admin.module', ['module' => 'roles-permissions', 'edit_permission' => $permission->id])->with('status', 'Permission saved.');
+        return redirect()->route('super-admin.module', ['module' => 'permissions', 'edit_permission' => $permission->id])->with('status', 'Permission saved.');
     }
 
     public function updateMenuPermission(Request $request, PlatformAuditService $audit): RedirectResponse
@@ -140,7 +140,7 @@ class AccessControlController extends Controller
             $audit->record($request, 'platform.endpoint.permissions.updated', null, ['endpoint' => $data['endpoint'], 'before' => $before, 'after' => $data['permissions']]);
         }, 3);
 
-        return redirect()->route('super-admin.module', ['module' => 'roles-permissions', 'endpoint' => $data['endpoint']])->with('status', 'Endpoint permissions saved.');
+        return redirect()->route('super-admin.module', ['module' => 'permissions', 'endpoint' => $data['endpoint']])->with('status', 'Endpoint permissions saved.');
     }
 
     public function deletePermission(Request $request, int $id, PlatformAuditService $audit): RedirectResponse
@@ -153,6 +153,6 @@ class AccessControlController extends Controller
             $permission->delete();
         });
 
-        return redirect()->route('super-admin.module', ['module' => 'roles-permissions'])->with('status', 'Permission deleted.');
+        return redirect()->route('super-admin.module', ['module' => 'permissions'])->with('status', 'Permission deleted.');
     }
 }

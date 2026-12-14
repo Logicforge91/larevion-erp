@@ -98,5 +98,5 @@ Route::middleware(['auth', 'role:super_admin'])->group(function (): void {
 Route::get('/super-admin/{module}', [SuperAdminController::class, 'show'])->middleware(['auth', 'role:super_admin'])->whereIn('module', [
     'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
     'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
-    'users', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
+    'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
 ])->name('super-admin.module');

@@ -26,17 +26,20 @@
         @endphp
 <div class="main-panel">
             <main class="management-content" id="main-content" tabindex="-1">
-                <x-ui.bootstrap-breadcrumbs :items="['Workspace' => route('dashboard'), 'Schools & branches' => null]" />
+                <x-ui.breadcrumb :items="['Workspace' => route('dashboard'), 'Schools & branches' => null]" />
 
                 @include('super-admin.partials.feedback')
 
-                <section class="management-heading schools-directory-heading" aria-labelledby="schools-directory-title">
-                    <div>
-                        <h1 id="schools-directory-title">Schools &amp; branches</h1>
-                        <p>Manage school records, branches, and subscription access.</p>
-                    </div>
-                    <x-ui.button icon="plus" data-open-create>Add school</x-ui.button>
-                </section>
+                <x-ui.page-header
+                    id="schools-directory-title"
+                    title="Schools & branches"
+                    description="Manage school records, branches, and subscription access."
+                    help="Use search and the advanced filters to narrow the directory. Saved views can be stored from any filter bar and are kept on this device. Select a school row to open its profile, branches and subscription."
+                >
+                    <x-slot name="actions">
+                        <x-ui.button icon="plus" data-open-create>Add school</x-ui.button>
+                    </x-slot>
+                </x-ui.page-header>
 
                 <section class="listing-shell" aria-labelledby="listing-title">
                     <div class="listing-shell__header">

@@ -1,6 +1,8 @@
+@php($accessSection = $accessSection ?? $module ?? 'roles')
+@if (in_array($accessSection, ['roles', 'roles-permissions'], true))
 <section class="module-card">
     <h2>Roles</h2>
-    <form method="GET" action="{{ route('super-admin.module', ['module' => 'roles-permissions']) }}">
+    <form method="GET" action="{{ route('super-admin.module', ['module' => 'roles']) }}">
         <label>Role to manage
             <select name="edit_role">
                 <option value="">New role</option>
@@ -75,9 +77,11 @@
         </form>
     @endif
 </section>
+@endif
+@if (in_array($accessSection, ['permissions', 'roles-permissions'], true))
 <section class="module-card">
     <h2>Permission catalogue</h2>
-    <form method="GET" action="{{ route('super-admin.module', ['module' => 'roles-permissions']) }}">
+    <form method="GET" action="{{ route('super-admin.module', ['module' => 'permissions']) }}">
         <label>Permission to manage<select name="edit_permission">
             <option value="">New permission</option>
             @foreach ($permissions as $permission)
@@ -102,7 +106,7 @@
 </section>
 <section class="module-card">
     <h2>Endpoint permissions</h2>
-    <form method="GET" action="{{ route('super-admin.module', ['module' => 'roles-permissions']) }}">
+    <form method="GET" action="{{ route('super-admin.module', ['module' => 'permissions']) }}">
         <label>Protected action<select name="endpoint" required>
             <option value="">Choose an action</option>
             @foreach ($endpoints as $option)
@@ -126,3 +130,4 @@
         </form>
     @endif
 </section>
+@endif

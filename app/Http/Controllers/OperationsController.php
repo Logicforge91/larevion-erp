@@ -147,8 +147,19 @@ class OperationsController extends Controller
         return $this->render($module, $this->moduleConfig($module)['default']);
     }
 
-    public function show(string $module, string $screen): View
+    public function show(string $module, string $screen): View|RedirectResponse
     {
+        if ($module === 'settings' && $screen === 'roles-permissions') {
+            $user = auth()->user();
+            $permissions = app(PermissionService::class);
+            $target = $user instanceof User && $permissions->allowsAnyScope($user, 'roles.view')
+                ? 'roles'
+                : 'permissions';
+            abort_unless($user instanceof User && $permissions->allowsAnyScope($user, $target.'.view'), 403, 'Permission denied.');
+
+            return redirect()->route('school-admin.operations.screen', ['module' => 'settings', 'screen' => $target]);
+        }
+
         return $this->render($module, $screen);
     }
 
@@ -1000,7 +1011,7 @@ class OperationsController extends Controller
             ? [['key' => 'name', 'label' => 'Name'], ['key' => 'detail', 'label' => 'Email'], ['key' => 'owner', 'label' => 'Role'], ['key' => 'updated', 'label' => 'Last sign-in'], ['key' => 'status', 'label' => 'Account']]
             : $this->columns($module);
 
-        $roleData = $module === 'settings' && in_array($screen, ['roles', 'permissions', 'roles-permissions', 'users'], true) ? $this->roleData($school) : ['roles' => [], 'permissions' => []];
+        $roleData = $module === 'settings' && in_array($screen, ['roles', 'permissions', 'users'], true) ? $this->roleData($school) : ['roles' => [], 'permissions' => []];
         $departments = $school->exists ? $school->departments()->orderBy('name')->get() : collect();
         $branding = $school->exists ? $school->branding : null;
         $schoolSettings = $school->exists
@@ -1008,8 +1019,11 @@ class OperationsController extends Controller
             : [];
 
         $user = auth()->user();
-        $canManageRoles = $user instanceof User && app(PermissionService::class)->allows($user, 'roles.manage');
-        $canAssignRoles = $user instanceof User && app(PermissionService::class)->allows($user, 'users.assign_roles');
+        $permissionService = app(PermissionService::class);
+        $canManageRoles = $user instanceof User && $permissionService->allows($user, 'roles.manage');
+        $canAssignRoles = $user instanceof User && $permissionService->allows($user, 'users.assign_roles');
+        $canViewRoles = $user instanceof User && $permissionService->allowsAnyScope($user, 'roles.view');
+        $canViewPermissions = $user instanceof User && $permissionService->allowsAnyScope($user, 'permissions.view');
 
         $recordStatuses = WorkspaceRecord::STATUSES;
         $rowStatusOptions = collect($rows)
@@ -1040,7 +1054,7 @@ class OperationsController extends Controller
             'detailBlocks' => $this->detailBlocks($module, $screen),
             'reportCategories' => [],
             'reportFilters' => [],
-            'settingsSections' => $this->settingsSections(),
+            'settingsSections' => $this->settingsSections($canViewRoles, $canViewPermissions),
             'permissionMatrix' => [],
             'roles' => $roleData['roles'],
             'permissions' => $roleData['permissions'],
@@ -1053,6 +1067,8 @@ class OperationsController extends Controller
             'schoolStartTime' => $schoolSettings['academic.school_start_time'] ?? '',
             'schoolEndTime' => $schoolSettings['academic.school_end_time'] ?? '',
             'canManageRoles' => $canManageRoles,
+            'canViewRoles' => $canViewRoles,
+            'canViewPermissions' => $canViewPermissions,
             'canAssignRoles' => $canAssignRoles,
             'genericCrud' => $this->usesGenericRecords($module, $screen),
             'recordStatuses' => $recordStatuses,
@@ -1175,7 +1191,7 @@ class OperationsController extends Controller
             'id-cards' => ['label' => 'ID cards', 'icon' => 'student', 'default' => 'templates', 'screens' => ['templates' => ['Template builder', 'form'], 'bulk-generation' => ['Bulk generation', 'workflow'], 'printing' => ['Printing', 'detail']]],
             'reports' => ['label' => 'Reports', 'icon' => 'chart', 'default' => 'categories', 'screens' => ['categories' => 'Report categories', 'filters' => ['Filters', 'form'], 'student-reports' => 'Student Reports', 'attendance-reports' => 'Attendance Reports', 'academic-reports' => 'Academic Reports', 'financial-reports' => 'Financial Reports', 'hr-payroll' => 'HR & Payroll', 'transport-reports' => 'Transport Reports', 'inventory-reports' => 'Inventory Reports', 'vendor-reports' => 'Vendor Reports', 'preview' => ['Preview', 'detail'], 'export' => ['PDF and Excel export', 'workflow']]],
             'help-desk' => ['label' => 'Help desk', 'icon' => 'question', 'default' => 'tickets', 'screens' => ['tickets' => 'Ticket list', 'create-ticket' => ['Create ticket', 'form'], 'replies' => ['Replies', 'detail'], 'attachments' => 'Attachments', 'resolution' => ['Resolution', 'workflow']]],
-            'settings' => ['label' => 'Settings', 'icon' => 'settings', 'default' => 'profile', 'screens' => ['profile' => ['Profile', 'form'], 'branding' => ['Branding', 'form'], 'branches' => 'Branch management', 'academic' => 'Academic settings', 'general' => 'General settings', 'roles-permissions' => 'Roles & permissions', 'roles' => 'Roles', 'permissions' => 'Permissions', 'users' => 'User management', 'payment' => 'Payment settings', 'notifications' => 'Notification settings', 'documents' => 'Document templates', 'custom-fields' => 'Custom fields', 'subscription' => 'Subscription', 'security' => 'Security', 'data-management' => 'Data management', 'audit-logs' => 'Audit logs', 'integrations' => 'Integrations']],
+            'settings' => ['label' => 'Settings', 'icon' => 'settings', 'default' => 'profile', 'screens' => ['profile' => ['Profile', 'form'], 'branding' => ['Branding', 'form'], 'branches' => 'Branch management', 'academic' => 'Academic settings', 'general' => 'General settings', 'roles' => 'Roles', 'permissions' => 'Permissions', 'users' => 'User management', 'payment' => 'Payment settings', 'notifications' => 'Notification settings', 'documents' => 'Document templates', 'custom-fields' => 'Custom fields', 'subscription' => 'Subscription', 'security' => 'Security', 'data-management' => 'Data management', 'audit-logs' => 'Audit logs', 'integrations' => 'Integrations']],
         ];
         abort_unless(isset($catalog[$module]), 404);
         $catalog[$module]['screens'] = collect($catalog[$module]['screens'])->mapWithKeys(fn ($screen, $key) => [$key => is_array($screen) ? self::screen($screen[0], $screen[1]) : self::screen($screen)])->all();
@@ -1909,7 +1925,6 @@ class OperationsController extends Controller
             'settings|branches',
             'settings|academic',
             'settings|general',
-            'settings|roles-permissions',
             'settings|roles',
             'settings|permissions',
             'settings|users',
@@ -1989,9 +2004,9 @@ class OperationsController extends Controller
         abort_unless(app(PermissionService::class)->allowsAnyScope($request->user(), $permission), 403, 'Permission denied.');
     }
 
-    private function settingsSections(): array
+    private function settingsSections(bool $canViewRoles = true, bool $canViewPermissions = true): array
     {
-        return [
+        $sections = [
             ['key' => 'profile', 'title' => 'School profile', 'description' => 'Contact details, address and operating timezone.', 'status' => 'Configured', 'icon' => 'school'],
             ['key' => 'branding', 'title' => 'Branding', 'description' => 'Logo and workspace colours used across portals.', 'status' => 'Configured', 'icon' => 'settings'],
             ['key' => 'branches', 'title' => 'Branches', 'description' => 'Create and maintain school branches.', 'status' => 'Live', 'icon' => 'branch'],
@@ -1999,10 +2014,19 @@ class OperationsController extends Controller
             ['key' => 'general', 'title' => 'General settings', 'description' => 'Language, timezone and currency defaults.', 'status' => 'Live', 'icon' => 'settings'],
             ['key' => 'notifications', 'title' => 'Notification settings', 'description' => 'Choose the channels used for school notices.', 'status' => 'Live', 'icon' => 'bell'],
             ['key' => 'security', 'title' => 'Security', 'description' => 'MFA and session protection defaults.', 'status' => 'Live', 'icon' => 'shield'],
-            ['key' => 'roles-permissions', 'title' => 'Roles & permissions', 'description' => 'Manage workspace access and module permissions.', 'status' => 'Protected', 'icon' => 'users'],
-            ['key' => 'users', 'title' => 'User management', 'description' => 'Invite and manage staff workspace accounts.', 'status' => 'Live', 'icon' => 'users'],
-            ['key' => 'audit-logs', 'title' => 'Audit logs', 'description' => 'Review configuration and access changes.', 'status' => 'Recorded', 'icon' => 'report'],
         ];
+
+        if ($canViewRoles) {
+            $sections[] = ['key' => 'roles', 'title' => 'Roles', 'description' => 'Manage workspace roles and who is assigned to them.', 'status' => 'Protected', 'icon' => 'users'];
+        }
+        if ($canViewPermissions) {
+            $sections[] = ['key' => 'permissions', 'title' => 'Permissions', 'description' => 'Manage module permissions granted to each role.', 'status' => 'Protected', 'icon' => 'shield'];
+        }
+
+        $sections[] = ['key' => 'users', 'title' => 'User management', 'description' => 'Invite and manage staff workspace accounts.', 'status' => 'Live', 'icon' => 'users'];
+        $sections[] = ['key' => 'audit-logs', 'title' => 'Audit logs', 'description' => 'Review configuration and access changes.', 'status' => 'Recorded', 'icon' => 'report'];
+
+        return $sections;
     }
 
     private function roleData($school): array

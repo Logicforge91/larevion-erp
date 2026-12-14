@@ -535,6 +535,17 @@ class SuperAdminController extends Controller
             return redirect()->route('super-admin.schools', ['create' => 1]);
         }
 
+        if ($module === 'roles-permissions') {
+            $target = $request->filled('edit_permission') || $request->filled('endpoint') ? 'permissions' : 'roles';
+            $query = array_filter([
+                'edit_role' => $request->query('edit_role'),
+                'edit_permission' => $request->query('edit_permission'),
+                'endpoint' => $request->query('endpoint'),
+            ], fn ($value): bool => $value !== null && $value !== '');
+
+            return redirect()->route('super-admin.module', ['module' => $target, ...$query]);
+        }
+
         $school = $module === 'school-details' && $request->filled('school_id')
             ? School::withoutGlobalScope(TenantScope::class)
                 ->with(['branches' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
@@ -574,6 +585,8 @@ class SuperAdminController extends Controller
             'returns' => ['eyebrow' => 'Marketplace', 'title' => 'Returns', 'description' => 'Review return requests, exchanges and supporting evidence.', 'action' => null],
             'refunds' => ['eyebrow' => 'Marketplace', 'title' => 'Refunds', 'description' => 'Review refund requests, payment references and approval status.', 'action' => null],
             'users' => ['eyebrow' => 'Administration', 'title' => 'Users', 'description' => 'Review platform users, workspace access, activation and suspension.', 'action' => 'Add user'],
+            'roles' => ['eyebrow' => 'Administration', 'title' => 'Roles', 'description' => 'Create and manage workspace roles, their permission grants and assigned menus.', 'action' => null],
+            'permissions' => ['eyebrow' => 'Administration', 'title' => 'Permissions', 'description' => 'Manage the permission catalogue and endpoint permission requirements.', 'action' => null],
             'roles-permissions' => ['eyebrow' => 'Administration', 'title' => 'Roles & permissions', 'description' => 'Review role, tenant, branch and record-level access policies.', 'action' => null],
             'support-tickets' => ['eyebrow' => 'Administration', 'title' => 'Support tickets', 'description' => 'Review school and vendor requests with status and priority context.', 'action' => null],
             'audit-logs' => ['eyebrow' => 'Administration', 'title' => 'Audit logs', 'description' => 'Trace platform changes by user, tenant, action and timestamp.', 'action' => 'Export audit log'],
@@ -698,7 +711,7 @@ class SuperAdminController extends Controller
             $moduleRows = OrderReturn::withoutGlobalScope(TenantScope::class)->with(['order', 'requester'])->latest()->limit(100)->get();
         } elseif ($module === 'refunds') {
             $moduleRows = RefundRequest::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(100)->get();
-        } elseif ($module === 'roles-permissions') {
+        } elseif (in_array($module, ['roles', 'permissions', 'roles-permissions'], true)) {
             abort_unless($request->user()->role === 'super_admin', 403);
             $moduleRows = Role::withoutGlobalScope(TenantScope::class)->with('tenant')->orderBy('name')->get();
             $permissions = Permission::query()->orderBy('module')->orderBy('name')->get();
@@ -777,7 +790,7 @@ class SuperAdminController extends Controller
             'plans' => $plans,
             'activePlanOptions' => $activePlanOptions,
             'moduleRows' => $moduleRows,
-            ...($module === 'roles-permissions' ? compact('permissions', 'accessTenants', 'editRole', 'editPermission', 'endpoints', 'endpoint', 'endpointPermissions', 'menuOptions', 'assignedMenus') : []),
+            ...((in_array($module, ['roles', 'permissions', 'roles-permissions'], true)) ? [...compact('permissions', 'accessTenants', 'editRole', 'editPermission', 'endpoints', 'endpoint', 'endpointPermissions', 'menuOptions', 'assignedMenus'), 'accessSection' => $module === 'roles-permissions' ? 'roles' : $module] : []),
             'subscriptionFilters' => $subscriptionFilters,
             'schoolOptions' => $schoolOptions,
             'vendorOptions' => $vendorOptions,
@@ -869,6 +882,8 @@ class SuperAdminController extends Controller
             'orders' => ['Order', 'School', 'Vendor', 'Status'],
             'returns', 'refunds' => ['Request', 'Order', 'Amount', 'Status'],
             'users' => ['User', 'Role', 'Tenant', 'Status'],
+            'roles' => ['Role', 'Modules', 'Scope', 'Status'],
+            'permissions' => ['Permission', 'Module', 'Action', 'Status'],
             'roles-permissions' => ['Role', 'Modules', 'Scope', 'Status'],
             'support-tickets' => ['Ticket', 'Requester', 'Priority', 'Status'],
             'audit-logs' => ['User', 'Action', 'Tenant', 'Timestamp'],

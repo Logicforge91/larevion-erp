@@ -13,6 +13,8 @@ class WorkspaceMenuSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->ensurePermissionsViewPermission();
+
         $permissions = Permission::pluck('id', 'name');
         $globalRoles = Role::whereNull('tenant_id')->pluck('id', 'slug');
 
@@ -20,7 +22,7 @@ class WorkspaceMenuSeeder extends Seeder
 
         foreach ($menuConfig as $roleSlug => $placements) {
             $roleId = $globalRoles[$roleSlug] ?? null;
-            if (!$roleId) {
+            if (! $roleId) {
                 continue;
             }
 
@@ -29,6 +31,22 @@ class WorkspaceMenuSeeder extends Seeder
                     $menuItem = $this->createOrGetMenuItem($item, $permissions);
                     $this->assignToRole($menuItem->id, $roleId, $placement, $position, $item['primary'] ?? false);
                 }
+            }
+        }
+    }
+
+    private function ensurePermissionsViewPermission(): void
+    {
+        $permission = Permission::firstOrCreate(
+            ['name' => 'permissions.view'],
+            ['module' => 'permissions', 'action' => 'view', 'description' => 'View the permission catalogue and endpoint permission mappings.']
+        );
+
+        $rolesViewId = Permission::where('name', 'roles.view')->value('id');
+        if ($rolesViewId) {
+            $roleIds = DB::table('role_permissions')->where('permission_id', $rolesViewId)->pluck('role_id');
+            foreach ($roleIds as $roleId) {
+                DB::table('role_permissions')->insertOrIgnore(['role_id' => $roleId, 'permission_id' => $permission->id]);
             }
         }
     }
@@ -57,6 +75,7 @@ class WorkspaceMenuSeeder extends Seeder
 
         if ($existing) {
             $existing->update($menuItemData);
+
             return $existing;
         }
 
@@ -88,14 +107,15 @@ class WorkspaceMenuSeeder extends Seeder
                     ['label' => 'Transactions', 'icon' => 'calculator', 'route' => 'super-admin.module', 'params' => ['module' => 'transactions'], 'sort_order' => 10],
                     ['label' => 'Coupons', 'icon' => 'tag', 'route' => 'super-admin.module', 'params' => ['module' => 'coupons'], 'sort_order' => 11],
                     ['label' => 'Users', 'icon' => 'users', 'route' => 'super-admin.module', 'params' => ['module' => 'users'], 'sort_order' => 12],
-                    ['label' => 'Roles & permissions', 'icon' => 'shield', 'route' => 'super-admin.module', 'params' => ['module' => 'roles-permissions'], 'sort_order' => 13],
-                    ['label' => 'Support tickets', 'icon' => 'question', 'route' => 'super-admin.module', 'params' => ['module' => 'support-tickets'], 'sort_order' => 14],
-                    ['label' => 'Vendor approvals', 'icon' => 'store', 'route' => 'super-admin.module', 'params' => ['module' => 'vendor-approvals'], 'sort_order' => 15],
-                    ['label' => 'Vendors', 'icon' => 'store', 'route' => 'super-admin.module', 'params' => ['module' => 'vendors'], 'sort_order' => 16],
-                    ['label' => 'Products & orders', 'icon' => 'marketplace', 'route' => 'super-admin.module', 'params' => ['module' => 'products'], 'sort_order' => 17],
-                    ['label' => 'Audit logs', 'icon' => 'report', 'route' => 'super-admin.module', 'params' => ['module' => 'audit-logs'], 'sort_order' => 18],
-                    ['label' => 'Notifications', 'icon' => 'bell', 'route' => 'super-admin.module', 'params' => ['module' => 'notifications'], 'sort_order' => 19],
-                    ['label' => 'Platform settings', 'icon' => 'settings', 'route' => 'super-admin.module', 'params' => ['module' => 'settings'], 'sort_order' => 20],
+                    ['label' => 'Roles', 'icon' => 'users', 'route' => 'super-admin.module', 'params' => ['module' => 'roles'], 'sort_order' => 13, 'permission' => 'roles.view', 'item_key' => 'roles'],
+                    ['label' => 'Permissions', 'icon' => 'shield', 'route' => 'super-admin.module', 'params' => ['module' => 'permissions'], 'sort_order' => 14, 'permission' => 'permissions.view', 'item_key' => 'permissions'],
+                    ['label' => 'Support tickets', 'icon' => 'question', 'route' => 'super-admin.module', 'params' => ['module' => 'support-tickets'], 'sort_order' => 15],
+                    ['label' => 'Vendor approvals', 'icon' => 'store', 'route' => 'super-admin.module', 'params' => ['module' => 'vendor-approvals'], 'sort_order' => 16],
+                    ['label' => 'Vendors', 'icon' => 'store', 'route' => 'super-admin.module', 'params' => ['module' => 'vendors'], 'sort_order' => 17],
+                    ['label' => 'Products & orders', 'icon' => 'marketplace', 'route' => 'super-admin.module', 'params' => ['module' => 'products'], 'sort_order' => 18],
+                    ['label' => 'Audit logs', 'icon' => 'report', 'route' => 'super-admin.module', 'params' => ['module' => 'audit-logs'], 'sort_order' => 19],
+                    ['label' => 'Notifications', 'icon' => 'bell', 'route' => 'super-admin.module', 'params' => ['module' => 'notifications'], 'sort_order' => 20],
+                    ['label' => 'Platform settings', 'icon' => 'settings', 'route' => 'super-admin.module', 'params' => ['module' => 'settings'], 'sort_order' => 21],
                 ],
                 'quick_actions' => [
                     ['label' => 'Onboard school', 'icon' => 'plus', 'route' => 'super-admin.module', 'params' => ['module' => 'create-school'], 'sort_order' => 1],
@@ -154,7 +174,9 @@ class WorkspaceMenuSeeder extends Seeder
                     ['label' => 'Events & calendar', 'icon' => 'calendar', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'events'], 'sort_order' => 22],
                     ['label' => 'Communication', 'icon' => 'bell', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'communication'], 'sort_order' => 23],
                     ['label' => 'Users & roles', 'icon' => 'users', 'route' => 'school-admin.users.index', 'sort_order' => 24],
-                    ['label' => 'Settings', 'icon' => 'settings', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'settings'], 'sort_order' => 25],
+                    ['label' => 'Roles', 'icon' => 'users', 'route' => 'school-admin.operations.screen', 'params' => ['module' => 'settings', 'screen' => 'roles'], 'sort_order' => 25, 'permission' => 'roles.view', 'item_key' => 'school-roles'],
+                    ['label' => 'Permissions', 'icon' => 'shield', 'route' => 'school-admin.operations.screen', 'params' => ['module' => 'settings', 'screen' => 'permissions'], 'sort_order' => 26, 'permission' => 'permissions.view', 'item_key' => 'school-permissions'],
+                    ['label' => 'Settings', 'icon' => 'settings', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'settings'], 'sort_order' => 27],
                 ],
                 'quick_actions' => [
                     ['label' => 'Add student', 'icon' => 'plus', 'route' => 'school-admin.students.create', 'sort_order' => 1],
