@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CertificateVerificationController;
 use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +26,18 @@ Route::view('/terms', 'website-page', [
         ['Contact and support', 'Contact the SchoolOS team with a question about a school subscription.', 'website.contact'],
     ],
 ])->name('website.terms');
+Route::view('/accessibility', 'website-page', [
+    'label' => 'Accessibility statement',
+    'title' => 'Accessibility at SchoolOS',
+    'summary' => 'We aim to make every SchoolOS workspace usable by everyone, including people who rely on assistive technology.',
+    'cards' => [
+        ['Keyboard navigation', 'All workspaces support full keyboard operation, visible focus, and skip-to-content links.', null],
+        ['Screen reader support', 'Pages use semantic landmarks, labels, and live regions for status messages.', null],
+        ['Report an issue', 'Tell us about an accessibility barrier and we will work to fix it.', 'website.contact'],
+    ],
+])->name('website.accessibility');
+Route::get('/status', [HomeController::class, 'status'])->name('website.status');
+Route::get('/certificates/verify/{code}', [CertificateVerificationController::class, 'show'])->name('certificate.verify');
 Route::view('/contact', 'website-enquiry', ['demo' => false])->name('website.contact');
 Route::view('/book-demo', 'website-enquiry', ['demo' => true])->name('website.demo');
 Route::post('/contact', [HomeController::class, 'submitEnquiry'])->middleware('throttle:5,1')->name('website.contact.store');

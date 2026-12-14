@@ -10153,3 +10153,43 @@ a.ui-button { display: inline-flex; align-items: center; justify-content: center
 .ex-display-toggle button { padding: 5px 10px; border: 0; background: transparent; color: var(--ui-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
 .ex-display-toggle button[aria-pressed="true"] { background: var(--ui-primary); color: #fff; }
 
+/* Hook classes emitted by shared components/sidebar without dedicated rules. */
+.ex-nav__section { margin-bottom: 4px; }
+.ex-nav__item { position: relative; }
+.ex-nav__children { display: grid; gap: 2px; margin: 2px 0 6px 14px; padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.14); }
+.ex-nav-link--child { padding-top: 7px; padding-bottom: 7px; font-size: 12.5px; }
+.ex-nav-link--parent { font-weight: 700; }
+.ui-card__actions { display: flex; align-items: center; gap: var(--ui-space-2); margin-left: auto; }
+.ui-page-header__meta { margin-top: var(--ui-space-2); color: var(--ui-muted); font-size: 13px; }
+.ex-select-multiple { min-height: 96px; }
+.ex-checkbox-text, .ex-radio-text { color: var(--ui-ink-soft); font-size: 13.5px; }
+.ex-table-cell-icon { display: inline-flex; align-items: center; color: var(--ui-muted); }
+.ex-kpi__trend--positive { color: var(--ui-green); }
+.ex-kpi__trend--negative { color: var(--ui-red); }
+.ex-alert-dismissible { position: relative; }
+html[data-density="compact"] .module-form input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+html[data-density="compact"] .module-form select,
+html[data-density="compact"] .module-form textarea {
+    min-height: var(--ui-control-h);
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+html[data-motion="reduced"] .ex-nav-link:hover,
+html[data-motion="reduced"] .ex-btn:hover,
+html[data-motion="reduced"] .ex-card:hover {
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body .ex-nav-link:hover, body .ex-btn:hover, body .ex-card:hover { transform: none; }
+}
+
+@media print {
+    .ex-sidebar, .ex-topbar, .ui-command-palette, .ui-bulk-bar, .ui-drawer, .ui-drawer-backdrop,
+    .ex-display-panel, [data-cc-palette] { display: none !important; }
+    .ex-main, .main-panel { margin-left: 0 !important; width: 100% !important; }
+    .document-print .toolbar, .document-print--receipt > button, .document-print--id-cards .toolbar { display: none !important; }
+}
+
+

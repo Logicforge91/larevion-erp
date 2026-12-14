@@ -176,7 +176,7 @@ $breadcrumbs = $breadcrumbs ?? [];
                     <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></span>
                     <span class="ex-menu-item__copy"><strong>Account security</strong><small>Password &amp; sign-in help</small></span>
                 </a>
-                <form method="POST" action="{{ route('account.logout', [], false) }}">
+                <form method="POST" action="{{ route('account.logout', [], false) }}" data-confirm="Sign out of your account?" data-confirm-action="Sign out">
                     @csrf
                     <button class="ex-menu-item" type="submit" role="menuitem">
                         <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></span>

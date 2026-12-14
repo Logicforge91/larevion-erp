@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\CertificateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class CertificateVerificationController extends Controller
 {
@@ -23,5 +24,15 @@ class CertificateVerificationController extends Controller
             'student_name' => $certificate->payload['student_name'] ?? null,
             'issued_on' => $certificate->issued_on->toDateString(),
         ]]);
+    }
+
+    public function show(string $code, CertificateService $certificates): View
+    {
+        $certificate = $certificates->verify($code);
+
+        return view('certificates.verify', [
+            'valid' => $certificate !== null,
+            'certificate' => $certificate,
+        ]);
     }
 }

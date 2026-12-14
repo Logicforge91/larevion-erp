@@ -7,6 +7,7 @@ use App\Services\SubscriptionService;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class HomeController extends Controller
@@ -87,6 +88,21 @@ class HomeController extends Controller
 
         return redirect()->route($demo ? 'website.demo' : 'website.contact')
             ->with('status', $demo ? 'Your demo request has been received.' : 'Your enquiry has been received.');
+    }
+
+    public function status(): View
+    {
+        try {
+            DB::connection()->getPdo();
+            $databaseOperational = true;
+        } catch (\Throwable) {
+            $databaseOperational = false;
+        }
+
+        return view('website.status', [
+            'databaseOperational' => $databaseOperational,
+            'checkedAt' => now(),
+        ]);
     }
 
     public function platformOwner(): View

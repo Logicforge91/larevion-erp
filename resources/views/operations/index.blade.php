@@ -2355,7 +2355,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                         <form method="POST" action="{{ route('school-admin.communication.announcements.publish', ['announcement' => $announcement->id]) }}" class="operations-inline-form">@csrf<button class="operations-row-button" type="submit">Publish</button></form>
                     @endif
                     @if ($announcement->status === \App\Models\Announcement::STATUS_PUBLISHED)
-                        <form method="POST" action="{{ route('school-admin.communication.announcements.archive', ['announcement' => $announcement->id]) }}" class="operations-inline-form">@csrf<button class="operations-row-button" type="submit">Archive</button></form>
+                        <form method="POST" action="{{ route('school-admin.communication.announcements.archive', ['announcement' => $announcement->id]) }}" class="operations-inline-form" data-confirm="Archive this announcement? It will no longer be shown to recipients." data-confirm-action="Archive">@csrf<button class="operations-row-button" type="submit">Archive</button></form>
                     @endif
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
                         <form method="POST" action="{{ route('school-admin.communication.announcements.update', ['announcement' => $announcement->id]) }}" class="operations-record-edit">@csrf @method('PATCH')
@@ -5587,7 +5587,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                         <form method="POST" action="{{ route('school-admin.communication.announcements.publish', ['announcement' => $announcement->id]) }}" class="operations-inline-form">@csrf<button class="operations-row-button" type="submit">Publish</button></form>
                     @endif
                     @if ($announcement->status === \App\Models\Announcement::STATUS_PUBLISHED)
-                        <form method="POST" action="{{ route('school-admin.communication.announcements.archive', ['announcement' => $announcement->id]) }}" class="operations-inline-form">@csrf<button class="operations-row-button" type="submit">Archive</button></form>
+                        <form method="POST" action="{{ route('school-admin.communication.announcements.archive', ['announcement' => $announcement->id]) }}" class="operations-inline-form" data-confirm="Archive this announcement? It will no longer be shown to recipients." data-confirm-action="Archive">@csrf<button class="operations-row-button" type="submit">Archive</button></form>
                     @endif
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
                         <form method="POST" action="{{ route('school-admin.communication.announcements.update', ['announcement' => $announcement->id]) }}" class="operations-record-edit">@csrf @method('PATCH')

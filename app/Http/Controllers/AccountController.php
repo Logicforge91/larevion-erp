@@ -287,9 +287,40 @@ class AccountController extends Controller
         return view('account.profile', ['user' => $request->user()]);
     }
 
-    public function security(Request $request): View
+    public function security(Request $request, SessionTokenService $sessions): View
     {
-        return view('account.security', ['user' => $request->user()]);
+        return view('account.security', [
+            'user' => $request->user(),
+            'accessSessions' => $sessions->forUser($request->user()),
+        ]);
+    }
+
+    public function enableMfa(Request $request, MfaChallengeService $mfa): RedirectResponse
+    {
+        $user = $request->user();
+        if ($user->mfa_enabled) {
+            return back()->with('status', 'Two-factor authentication is already enabled.');
+        }
+
+        $codes = $mfa->enable($user);
+
+        return back()->with('status', 'Two-factor authentication enabled. Save your recovery codes now — they are shown only once.')->with('mfa_recovery_codes', $codes);
+    }
+
+    public function revokeSession(Request $request, SessionTokenService $sessions): RedirectResponse
+    {
+        $data = $request->validate(['session_id' => ['required', 'string', 'max:255']]);
+        $sessions->revoke($request->user(), $data['session_id']);
+
+        return back()->with('status', 'Session signed out.');
+    }
+
+    public function revokeOtherSessions(Request $request, SessionTokenService $sessions): RedirectResponse
+    {
+        $tokenId = $request->session()->get('api_token_id');
+        $sessions->revokeOthers($request->user(), $request->session()->getId(), $tokenId ? (int) $tokenId : null);
+
+        return back()->with('status', 'All other sessions have been signed out.');
     }
 
     public function updatePassword(Request $request, AuthenticationAuditService $audit): RedirectResponse
