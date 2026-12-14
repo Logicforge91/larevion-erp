@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Application\Transport\Services\Handlers;
 
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Application\Transport\DTOs\RouteDTO;
 use App\Application\Transport\Queries\ListRoutesQuery;
 use App\Domain\Transport\Repositories\RouteRepository;
 use App\Domain\Transport\ValueObjects\RouteStatus;
 
-final class ListRoutesHandler implements QueryHandler
+final class ListRoutesHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly RouteRepository $repository,
@@ -19,8 +21,11 @@ final class ListRoutesHandler implements QueryHandler
     /**
      * @return RouteDTO[]
      */
-    public function handle(ListRoutesQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListRoutesQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->status) {
             $routes = $this->repository->findByStatus($query->tenantId, new RouteStatus($query->status));
         } elseif ($query->activeOnly) {

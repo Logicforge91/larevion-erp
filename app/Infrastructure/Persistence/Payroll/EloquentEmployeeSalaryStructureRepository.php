@@ -103,17 +103,17 @@ class EloquentEmployeeSalaryStructureRepository extends EloquentRepository imple
 
     protected function toEntity(Model $model): EmployeeSalaryStructure
     {
-        $structure = new EmployeeSalaryStructure([
-            'id' => $model->id,
-            'tenant_id' => $model->tenant_id,
-            'employee_id' => $model->employee_id,
-            'pay_frequency' => new PayFrequency($model->pay_frequency),
-            'basic_salary' => new Money($model->basic_salary),
-            'components' => $model->components ?? [],
-            'effective_from' => $model->effective_from,
-            'effective_to' => $model->effective_to,
-            'is_active' => $model->is_active,
-        ]);
+        $structure = new EmployeeSalaryStructure(
+            id: $model->id,
+            tenant_id: $model->tenant_id,
+            employee_id: $model->employee_id,
+            pay_frequency: new PayFrequency($model->pay_frequency),
+            basic_salary: new Money($model->basic_salary),
+            components: $model->components ?? [],
+            effective_from: $model->effective_from,
+            effective_to: $model->effective_to,
+            is_active: $model->is_active,
+        );
         $structure->setRawAttributes($model->getAttributes(), true);
 
         return $structure;

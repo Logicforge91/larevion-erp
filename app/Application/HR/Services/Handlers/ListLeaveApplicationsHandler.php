@@ -6,12 +6,14 @@ namespace App\Application\HR\Services\Handlers;
 
 use App\Application\HR\DTOs\LeaveApplicationDTO;
 use App\Application\HR\Queries\ListLeaveApplicationsQuery;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Domain\HR\Repositories\LeaveApplicationRepository;
 use App\Domain\HR\ValueObjects\LeaveStatus;
 use Illuminate\Support\Carbon;
 
-final class ListLeaveApplicationsHandler implements QueryHandler
+final class ListLeaveApplicationsHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly LeaveApplicationRepository $leaveApplicationRepository,
@@ -20,8 +22,11 @@ final class ListLeaveApplicationsHandler implements QueryHandler
     /**
      * @return LeaveApplicationDTO[]
      */
-    public function handle(ListLeaveApplicationsQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListLeaveApplicationsQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->employeeId) {
             $leaves = $this->leaveApplicationRepository->findByEmployee($query->employeeId);
         } elseif ($query->status) {

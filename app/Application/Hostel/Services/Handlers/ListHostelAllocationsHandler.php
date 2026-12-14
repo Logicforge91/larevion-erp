@@ -6,11 +6,13 @@ namespace App\Application\Hostel\Services\Handlers;
 
 use App\Application\Hostel\DTOs\HostelAllocationDTO;
 use App\Application\Hostel\Queries\ListHostelAllocationsQuery;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Domain\Hostel\Repositories\HostelAllocationRepository;
 use App\Domain\Hostel\ValueObjects\AllocationStatus;
 
-final class ListHostelAllocationsHandler implements QueryHandler
+final class ListHostelAllocationsHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly HostelAllocationRepository $repository,
@@ -19,8 +21,11 @@ final class ListHostelAllocationsHandler implements QueryHandler
     /**
      * @return HostelAllocationDTO[]
      */
-    public function handle(ListHostelAllocationsQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListHostelAllocationsQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->studentId) {
             $allocation = $this->repository->findByStudent($query->studentId);
             if (! $allocation) {

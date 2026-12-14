@@ -6,8 +6,9 @@ use Illuminate\Support\Facades\Route;
 /*
  * Unified authentication boundary: one login entry point for every role.
  * The `module` query value is only a preselection hint — after sign-in,
- * the user's role determines the available workspace. Legacy per-role
- * URLs live in legacy.php and redirect here.
+ * the user's role determines the available workspace. The deprecated
+ * per-role URLs were removed in Phase 4 (flag-gated compatibility
+ * redirects live in legacy.php, see config/legacy.php).
  */
 Route::get('/login', [AccountController::class, 'loginForm'])->name('login');
 Route::post('/login', [AccountController::class, 'authenticate'])->middleware('throttle:login')->name('login.store');

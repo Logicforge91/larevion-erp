@@ -10,14 +10,15 @@ use App\Models\Vendor;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 /**
  * Phase 2: one authentication module (App\Auth) behind one login entry
- * point for web and API. Roles resolve workspaces after authentication;
- * legacy per-role URLs redirect into the unified boundary with telemetry.
+ * point for web and API. Roles resolve workspaces after authentication.
+ * Phase 4: the deprecated per-role URLs were removed (flag-gated
+ * compatibility redirects in routes/web/auth/legacy.php, default off);
+ * canonical behaviour is asserted here and in LegacyRemovalTest.
  */
 class UnifiedAuthTest extends TestCase
 {
@@ -157,28 +158,26 @@ class UnifiedAuthTest extends TestCase
             ->assertStatus(422);
     }
 
-    public function test_legacy_login_urls_redirect_into_the_unified_boundary_with_telemetry(): void
+    public function test_deprecated_per_role_login_urls_are_removed_and_canonical_login_still_works(): void
     {
-        $this->get('/teacher/login')
-            ->assertRedirect(route('login', ['module' => 'teacher'], false));
-
-        $row = DB::table('audit_logs')->where('action', 'auth.compatibility_redirect')->orderByDesc('id')->first();
-        $this->assertNotNull($row);
-        $this->assertSame('teacher', json_decode((string) $row->metadata, true)['module'] ?? null);
-        $this->assertStringContainsString('teacher/login', (string) $row->metadata);
+        $this->get('/teacher/login')->assertNotFound();
+        $this->get('/super-admin/login')->assertNotFound();
 
         $teacher = $this->userFor('teacher');
         $this->post('/teacher/login', ['login' => $teacher->email, 'password' => 'password'])
-            ->assertRedirect(route('login', ['module' => 'teacher'], false));
+            ->assertNotFound();
         $this->assertGuest();
+
+        $this->get('/login?module=teacher')->assertOk();
+        $this->webLogin($teacher)->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($teacher);
     }
 
-    public function test_legacy_register_urls_redirect_to_the_unified_register(): void
+    public function test_deprecated_per_role_register_urls_are_removed(): void
     {
-        $this->get('/vendor/register')
-            ->assertRedirect(route('register', ['module' => 'vendor'], false));
-        $this->get('/teacher/register')
-            ->assertRedirect(route('register', ['module' => 'teacher'], false));
+        $this->get('/vendor/register')->assertNotFound();
+        $this->get('/teacher/register')->assertNotFound();
+        $this->post('/vendor/register')->assertNotFound();
 
         $this->get('/register?module=teacher')
             ->assertOk()
@@ -188,7 +187,7 @@ class UnifiedAuthTest extends TestCase
             ->assertSee('Business name', false);
     }
 
-    public function test_vendor_registration_works_at_the_unified_and_legacy_endpoints(): void
+    public function test_vendor_registration_works_at_the_unified_endpoint(): void
     {
         $payload = [
             'module' => 'vendor',
@@ -206,13 +205,7 @@ class UnifiedAuthTest extends TestCase
         $this->assertDatabaseHas('vendors', ['business_name' => 'Gamma Goods', 'status' => 'pending']);
         $this->post('/logout');
 
-        $legacy = $payload;
-        $legacy['business_name'] = 'Delta Goods';
-        $legacy['email'] = 'delta@example.test';
-        unset($legacy['module']);
-        $this->post('/vendor/register', $legacy)
-            ->assertRedirect(route('vendor.dashboard', [], false));
-        $this->assertDatabaseHas('vendors', ['business_name' => 'Delta Goods']);
+        $this->post('/vendor/register')->assertNotFound();
     }
 
     public function test_api_login_issues_one_token_and_reports_available_workspaces(): void

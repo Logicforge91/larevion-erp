@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\HR\Services\Handlers;
 
 use App\Application\HR\Commands\CreateEmployeeCommand;
-use App\Application\HR\DTOs\EmployeeDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\HR\Employee;
 use App\Domain\HR\Events\EmployeeHired;
@@ -14,15 +15,18 @@ use App\Domain\HR\ValueObjects\EmploymentStatus;
 use App\Domain\Shared\Kernel\DomainEventBus;
 use Illuminate\Support\Carbon;
 
-final class CreateEmployeeHandler implements CommandHandler
+final class CreateEmployeeHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly EmployeeRepository $employeeRepository,
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(CreateEmployeeCommand $command): EmployeeDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof CreateEmployeeCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $employee = Employee::create([
             'tenant_id' => $command->tenantId,
             'user_id' => $command->userId,
@@ -60,7 +64,5 @@ final class CreateEmployeeHandler implements CommandHandler
             lastName: $employee->lastName,
             email: $employee->email,
         ));
-
-        return EmployeeDTO::fromEntity($employee);
     }
 }

@@ -135,26 +135,26 @@ class EloquentHostelAllocationRepository extends EloquentRepository implements H
 
     protected function toEntity(Model $model): HostelAllocation
     {
-        $allocation = new HostelAllocation([
-            'id' => $model->id,
-            'tenant_id' => $model->tenant_id,
-            'student_id' => $model->student_id,
-            'student_name' => $model->student_name,
-            'hostel_id' => $model->hostel_id,
-            'hostel_name' => $model->hostel_name,
-            'room_id' => $model->room_id,
-            'room_number' => $model->room_number,
-            'bed_number' => $model->bed_number,
-            'status' => new AllocationStatus($model->status),
-            'allocation_start_date' => $model->allocation_start_date,
-            'allocation_end_date' => $model->allocation_end_date,
-            'monthly_charge' => $model->monthly_charge,
-            'security_deposit' => $model->security_deposit,
-            'total_paid' => $model->total_paid,
-            'guardian_contacts' => $model->guardian_contacts ?? [],
-            'medical_notes' => $model->medical_notes,
-            'documents' => $model->documents ?? [],
-        ]);
+        $allocation = new HostelAllocation(
+            id: $model->id,
+            tenant_id: $model->tenant_id,
+            student_id: $model->student_id,
+            student_name: $model->student_name,
+            hostel_id: $model->hostel_id,
+            hostel_name: $model->hostel_name,
+            room_id: $model->room_id,
+            room_number: $model->room_number,
+            bed_number: $model->bed_number,
+            status: new AllocationStatus($model->status),
+            allocation_start_date: $model->allocation_start_date,
+            allocation_end_date: $model->allocation_end_date,
+            monthly_charge: $model->monthly_charge,
+            security_deposit: $model->security_deposit,
+            total_paid: $model->total_paid,
+            guardian_contacts: $model->guardian_contacts ?? [],
+            medical_notes: $model->medical_notes,
+            documents: $model->documents ?? [],
+        );
         $allocation->setRawAttributes($model->getAttributes(), true);
 
         return $allocation;

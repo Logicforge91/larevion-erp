@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Payroll\Services\Handlers;
 
 use App\Application\Payroll\Commands\ProcessPayrollRunCommand;
-use App\Application\Payroll\DTOs\PayrollRunDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\HR\Repositories\EmployeeRepository;
 use App\Domain\HR\ValueObjects\EmployeeId;
@@ -20,7 +21,7 @@ use App\Domain\Payroll\ValueObjects\PayrollRunId;
 use App\Domain\Shared\Kernel\DomainEventBus;
 use Illuminate\Support\Carbon;
 
-final class ProcessPayrollRunHandler implements CommandHandler
+final class ProcessPayrollRunHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly PayrollRunRepository $payrollRunRepository,
@@ -30,8 +31,11 @@ final class ProcessPayrollRunHandler implements CommandHandler
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(ProcessPayrollRunCommand $command): PayrollRunDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof ProcessPayrollRunCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $payrollRun = $this->payrollRunRepository->findByIdOrFail(new PayrollRunId($command->payrollRunId));
 
         if ($command->tenantId !== $payrollRun->tenant_id) {
@@ -122,8 +126,6 @@ final class ProcessPayrollRunHandler implements CommandHandler
         ]);
 
         $this->payrollRunRepository->save($payrollRun);
-
-        return PayrollRunDTO::fromEntity($payrollRun);
     }
 
     private function calculateWorkingDays(string $start, string $end): int

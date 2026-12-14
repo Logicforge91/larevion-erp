@@ -13,7 +13,9 @@ use Tests\TestCase;
 /**
  * EduNexa single dashboard + single auth module.
  * Covers: one /dashboard entry for all 11 roles, workspace isolation,
- * and the unified login page (legacy per-role login URLs redirect into it).
+ * and the unified login page. Phase 4 removed the deprecated per-role
+ * login URLs and the /platform + /workspace aliases (see
+ * LegacyRemovalTest).
  */
 class UnifiedDashboardTest extends TestCase
 {
@@ -95,25 +97,26 @@ class UnifiedDashboardTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_platform_workspace_is_available_at_legacy_platform_url(): void
+    public function test_platform_workspace_is_available_at_the_canonical_dashboard_url(): void
     {
         $admin = $this->userFor('super_admin');
 
+        $this->actingAs($admin)->get('/platform')->assertNotFound();
+
         $this->actingAs($admin)
-            ->get('/platform')
+            ->get('/dashboard/platform')
             ->assertOk()
             ->assertSee('Platform', false);
     }
 
-    public function test_single_auth_module_renders_and_legacy_role_logins_still_work(): void
+    public function test_single_auth_module_renders_and_deprecated_role_logins_are_removed(): void
     {
         $this->get('/login')
             ->assertOk()
             ->assertSee('EduNexa', false)
             ->assertSee('Auto-detect', false);
 
-        $this->get('/teacher/login')
-            ->assertRedirect(route('login', ['module' => 'teacher'], false));
+        $this->get('/teacher/login')->assertNotFound();
 
         $this->get('/login?module=accountant')
             ->assertOk()

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Transport\Services\Handlers;
 
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Application\Transport\DTOs\VehicleDTO;
 use App\Application\Transport\Queries\ListVehiclesQuery;
@@ -11,7 +13,7 @@ use App\Domain\Transport\Repositories\VehicleRepository;
 use App\Domain\Transport\ValueObjects\VehicleStatus;
 use App\Domain\Transport\ValueObjects\VehicleType;
 
-final class ListVehiclesHandler implements QueryHandler
+final class ListVehiclesHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly VehicleRepository $repository,
@@ -20,8 +22,11 @@ final class ListVehiclesHandler implements QueryHandler
     /**
      * @return VehicleDTO[]
      */
-    public function handle(ListVehiclesQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListVehiclesQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->status) {
             $vehicles = $this->repository->findByStatus($query->tenantId, new VehicleStatus($query->status));
         } elseif ($query->type) {

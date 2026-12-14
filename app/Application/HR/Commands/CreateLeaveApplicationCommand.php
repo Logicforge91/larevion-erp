@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Application\HR\Commands;
 
 use App\Application\Shared\Kernel\Command;
+use App\Application\Shared\Kernel\DTO;
 use App\Domain\HR\ValueObjects\LeaveType;
-use App\Domain\Shared\Kernel\DTO;
 
 final class CreateLeaveApplicationCommand implements Command
 {

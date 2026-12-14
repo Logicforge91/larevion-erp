@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Library\Services\Handlers;
 
 use App\Application\Library\Commands\ReturnBookCommand;
-use App\Application\Library\DTOs\LibraryTransactionDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Library\Events\BookReturned;
 use App\Domain\Library\Repositories\BookRepository;
@@ -16,7 +17,7 @@ use App\Domain\Library\ValueObjects\LibraryMemberId;
 use App\Domain\Shared\Kernel\DomainEventBus;
 use Illuminate\Support\Carbon;
 
-final class ReturnBookHandler implements CommandHandler
+final class ReturnBookHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly BookRepository $bookRepository,
@@ -25,8 +26,11 @@ final class ReturnBookHandler implements CommandHandler
         private readonly DomainEventBus $eventBus,
     ) {}
 
-    public function handle(ReturnBookCommand $command): LibraryTransactionDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof ReturnBookCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $transaction = $this->transactionRepository->findByIdOrFail($command->transactionId);
         $book = $this->bookRepository->findByIdOrFail(new BookId($transaction->book_id));
         $member = $this->memberRepository->findByIdOrFail(new LibraryMemberId($transaction->member_id));
@@ -67,8 +71,6 @@ final class ReturnBookHandler implements CommandHandler
             fineAmount: $fineAmount,
             isOverdue: $isOverdue,
         ));
-
-        return LibraryTransactionDTO::fromEntity($transaction);
     }
 
     private function calculateFine(int $daysOverdue, int $bookPrice): int
@@ -76,6 +78,7 @@ final class ReturnBookHandler implements CommandHandler
         // Fine calculation: ₹10 per day, capped at book price
         $finePerDay = 10 * 100; // In paise (100 paise = ₹1)
         $fine = $daysOverdue * $finePerDay;
+
         return min($fine, $bookPrice);
     }
 }

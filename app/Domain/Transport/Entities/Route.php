@@ -11,23 +11,23 @@ use App\Domain\Transport\ValueObjects\RouteStatus;
 final class Route extends Entity
 {
     public function __construct(
-        public readonly RouteId $id,
-        public readonly string $tenant_id,
-        public readonly string $route_number,
-        public readonly string $route_name,
-        public readonly string $description,
-        public readonly string $start_location,
-        public readonly string $end_location,
-        public readonly float $distance_km,
-        public readonly int $estimated_time_minutes,
-        public readonly string $vehicle_id,
-        public readonly ?string $driver_id,
-        public readonly RouteStatus $status,
-        public readonly string $morning_start_time,
-        public readonly string $evening_start_time,
-        public readonly array $stops,
-        public readonly int $total_students,
-        public readonly int $monthly_charge,
+        public RouteId $id,
+        public string $tenant_id,
+        public string $route_number,
+        public string $route_name,
+        public string $description,
+        public string $start_location,
+        public string $end_location,
+        public float $distance_km,
+        public int $estimated_time_minutes,
+        public string $vehicle_id,
+        public ?string $driver_id,
+        public RouteStatus $status,
+        public string $morning_start_time,
+        public string $evening_start_time,
+        public array $stops,
+        public int $total_students,
+        public int $monthly_charge,
     ) {}
 
     public static function create(array $data): self
@@ -53,7 +53,7 @@ final class Route extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
         if (isset($data['route_name'])) {
             $this->route_name = $data['route_name'];

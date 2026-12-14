@@ -24,15 +24,17 @@ class EloquentLibraryMemberRepository extends EloquentRepository implements Libr
     public function findById(LibraryMemberId $id): ?LibraryMember
     {
         $model = $this->modelClass::find($id->value);
+
         return $model ? $this->toEntity($model) : null;
     }
 
     public function findByIdOrFail(LibraryMemberId $id): LibraryMember
     {
         $model = $this->modelClass::find($id->value);
-        if (!$model) {
+        if (! $model) {
             throw new EntityNotFoundException(LibraryMember::class, $id->value);
         }
+
         return $this->toEntity($model);
     }
 
@@ -41,12 +43,14 @@ class EloquentLibraryMemberRepository extends EloquentRepository implements Libr
         $model = $this->modelClass::where('tenant_id', $tenantId)
             ->where('member_number', $memberNumber)
             ->first();
+
         return $model ? $this->toEntity($model) : null;
     }
 
     public function findByUserId(string $userId): ?LibraryMember
     {
         $model = $this->modelClass::where('user_id', $userId)->first();
+
         return $model ? $this->toEntity($model) : null;
     }
 
@@ -104,7 +108,7 @@ class EloquentLibraryMemberRepository extends EloquentRepository implements Libr
     protected function toModel(Entity $entity): Model
     {
         /** @var LibraryMember $entity */
-        $model = $this->modelClass::find($entity->id->value) ?? new $this->modelClass();
+        $model = $this->modelClass::find($entity->id->value) ?? new $this->modelClass;
         $model->id = $entity->id->value;
         $model->tenant_id = $entity->tenant_id;
         $model->member_number = $entity->member_number;
@@ -123,32 +127,34 @@ class EloquentLibraryMemberRepository extends EloquentRepository implements Libr
         $model->total_fine = $entity->total_fine;
         $model->fine_paid = $entity->fine_paid;
         $model->borrowing_history = $entity->borrowing_history;
+
         return $model;
     }
 
     protected function toEntity(Model $model): LibraryMember
     {
-        $member = new LibraryMember([
-            'id' => new LibraryMemberId($model->id),
-            'tenant_id' => $model->tenant_id,
-            'member_number' => $model->member_number,
-            'user_id' => $model->user_id,
-            'first_name' => $model->first_name,
-            'last_name' => $model->last_name,
-            'email' => $model->email,
-            'phone' => $model->phone,
-            'member_type' => new MemberType($model->member_type),
-            'class_or_department' => $model->class_or_department,
-            'status' => new MemberStatus($model->status),
-            'membership_start_date' => $model->membership_start_date,
-            'membership_expiry_date' => $model->membership_expiry_date,
-            'books_issued' => $model->books_issued,
-            'max_books_allowed' => $model->max_books_allowed,
-            'total_fine' => $model->total_fine,
-            'fine_paid' => $model->fine_paid,
-            'borrowing_history' => $model->borrowing_history ?? [],
-        ]);
+        $member = new LibraryMember(
+            id: new LibraryMemberId($model->id),
+            tenant_id: $model->tenant_id,
+            member_number: $model->member_number,
+            user_id: $model->user_id,
+            first_name: $model->first_name,
+            last_name: $model->last_name,
+            email: $model->email,
+            phone: $model->phone,
+            member_type: new MemberType($model->member_type),
+            class_or_department: $model->class_or_department,
+            status: new MemberStatus($model->status),
+            membership_start_date: $model->membership_start_date,
+            membership_expiry_date: $model->membership_expiry_date,
+            books_issued: $model->books_issued,
+            max_books_allowed: $model->max_books_allowed,
+            total_fine: $model->total_fine,
+            fine_paid: $model->fine_paid,
+            borrowing_history: $model->borrowing_history ?? [],
+        );
         $member->setRawAttributes($model->getAttributes(), true);
+
         return $member;
     }
 }

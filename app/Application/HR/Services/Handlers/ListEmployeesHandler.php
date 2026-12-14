@@ -6,11 +6,13 @@ namespace App\Application\HR\Services\Handlers;
 
 use App\Application\HR\DTOs\EmployeeDTO;
 use App\Application\HR\Queries\ListEmployeesQuery;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Domain\HR\Repositories\EmployeeRepository;
 use App\Domain\HR\ValueObjects\EmploymentStatus;
 
-final class ListEmployeesHandler implements QueryHandler
+final class ListEmployeesHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly EmployeeRepository $employeeRepository,
@@ -19,8 +21,11 @@ final class ListEmployeesHandler implements QueryHandler
     /**
      * @return EmployeeDTO[]
      */
-    public function handle(ListEmployeesQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListEmployeesQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->departmentId) {
             $employees = $this->employeeRepository->findByDepartment($query->departmentId);
         } elseif ($query->designationId) {

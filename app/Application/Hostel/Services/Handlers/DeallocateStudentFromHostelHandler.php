@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Hostel\Services\Handlers;
 
 use App\Application\Hostel\Commands\DeallocateStudentFromHostelCommand;
-use App\Application\Hostel\DTOs\HostelAllocationDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Hostel\Repositories\HostelAllocationRepository;
 use App\Domain\Hostel\Repositories\HostelRepository;
@@ -13,7 +14,7 @@ use App\Domain\Hostel\Repositories\RoomRepository;
 use App\Domain\Hostel\ValueObjects\HostelId;
 use App\Domain\Hostel\ValueObjects\RoomId;
 
-final class DeallocateStudentFromHostelHandler implements CommandHandler
+final class DeallocateStudentFromHostelHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly HostelAllocationRepository $repository,
@@ -21,8 +22,11 @@ final class DeallocateStudentFromHostelHandler implements CommandHandler
         private readonly RoomRepository $roomRepository,
     ) {}
 
-    public function handle(DeallocateStudentFromHostelCommand $command): HostelAllocationDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof DeallocateStudentFromHostelCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $allocation = $this->repository->findByIdOrFail($command->allocationId);
 
         if ($command->tenantId !== $allocation->tenant_id) {
@@ -45,7 +49,5 @@ final class DeallocateStudentFromHostelHandler implements CommandHandler
 
         $hostel->vacateBed();
         $this->hostelRepository->save($hostel);
-
-        return HostelAllocationDTO::fromEntity($allocation);
     }
 }

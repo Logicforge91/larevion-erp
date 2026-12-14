@@ -6,11 +6,13 @@ namespace App\Application\Payroll\Services\Handlers;
 
 use App\Application\Payroll\DTOs\PayrollRunDTO;
 use App\Application\Payroll\Queries\ListPayrollRunsQuery;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Query;
 use App\Application\Shared\Kernel\QueryHandler;
 use App\Domain\Payroll\Repositories\PayrollRunRepository;
 use App\Domain\Payroll\ValueObjects\PayrollStatus;
 
-final class ListPayrollRunsHandler implements QueryHandler
+final class ListPayrollRunsHandler extends ApplicationService implements QueryHandler
 {
     public function __construct(
         private readonly PayrollRunRepository $repository,
@@ -19,8 +21,11 @@ final class ListPayrollRunsHandler implements QueryHandler
     /**
      * @return PayrollRunDTO[]
      */
-    public function handle(ListPayrollRunsQuery $query): array
+    public function handle(Query $query): mixed
     {
+        if (! $query instanceof ListPayrollRunsQuery) {
+            throw new \InvalidArgumentException('Unsupported query');
+        }
         if ($query->status) {
             $runs = $this->repository->findByStatus($query->tenantId, new PayrollStatus($query->status));
         } elseif ($query->startDate && $query->endDate) {

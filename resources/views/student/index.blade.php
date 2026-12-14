@@ -10,7 +10,7 @@ erp-2026 school-admin-portal student-module
 @switch($screen)
 @case('create')
 <main class="content school-admin-content student-content" id="main-content" tabindex="-1">
-    <div class="student-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.students.index') }}">Students</a><span>/</span><strong>Add Student</strong></div>
+    <div class="student-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.students.index') }}">Students</a><span>/</span><strong>Add Student</strong></div>
     <section class="page-heading student-page-heading"><div><div class="eyebrow"><i></i> Student management</div><h1>Add Student</h1><p>Create a learner profile and connect the academic, guardian and account details.</p></div></section>
 
     @if ($errors->any())
@@ -38,7 +38,7 @@ erp-2026 school-admin-portal student-module
 @break
 @case('guardians')
 <main class="content school-admin-content student-content figma-listing-page" id="main-content" tabindex="-1">
-    <div class="student-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><strong>Guardians</strong></div>
+    <div class="student-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>Guardians</strong></div>
     <section class="page-heading student-page-heading">
         <div><h1>Guardians</h1><p>Manage guardians within your authorized workspace.</p></div>
         <div class="heading-actions"><button class="btn btn-quiet" type="button" data-student-export>Export</button><button class="btn btn-primary" type="button">New record</button></div>
@@ -66,7 +66,7 @@ erp-2026 school-admin-portal student-module
 @break
 @case('list')
 <main class="content school-admin-content student-content figma-listing-page figma-desktop-screen" id="main-content" tabindex="-1">
-    <div class="student-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><strong>Students</strong></div>
+    <div class="student-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>Students</strong></div>
     @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
     <section class="page-heading student-page-heading">
         <div><h1>Students</h1><p>Manage students within your authorized workspace.</p></div>
@@ -104,14 +104,14 @@ erp-2026 school-admin-portal student-module
     <aside class="figma-scope-notice">Access is scoped to your assigned school, campus and permissions.</aside>
 </main>
 <section class="figma-mobile-screen" aria-label="Student directory">
-    <header><a href="{{ route('school-admin.dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
+    <header><a href="{{ route('dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
     <div class="figma-mobile-content"><p class="figma-mobile-crumb">school admin / Mobile</p><h1>Student directory</h1><p class="figma-mobile-subtitle">Authorized sample workspace</p><label class="figma-mobile-search"><span class="sr-only">Search records</span><input type="search" placeholder="Search records" data-mobile-record-search></label><div class="figma-mobile-records">@foreach(array_slice($students, 0, 3) as $student)<article data-mobile-record data-search="{{ strtolower($student['name'].' '.$student['admission_number'].' '.$student['class']) }}"><strong>{{ $student['name'] }} · {{ $student['class'] }}</strong><span>View authorized details</span><a href="{{ route('school-admin.students.show', ['admissionNumber' => $student['admission_number']]) }}">View</a></article>@endforeach</div><a class="figma-mobile-primary" href="{{ count($students) ? route('school-admin.students.show', ['admissionNumber' => $students[0]['admission_number']]) : route('school-admin.students.index') }}">View student</a><a class="figma-mobile-reference" href="#main-content">Desktop reference</a></div>
-    <nav><a class="is-active" href="{{ route('school-admin.dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
+    <nav><a class="is-active" href="{{ route('dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
 </section>
 @break
 @case('profile')
 <main class="content school-admin-content student-content figma-desktop-screen" id="main-content" tabindex="-1">
-    <div class="student-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.students.index') }}">Students</a><span>/</span><strong>{{ $student['name'] }}</strong></div>
+    <div class="student-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.students.index') }}">Students</a><span>/</span><strong>{{ $student['name'] }}</strong></div>
     <section class="page-heading student-page-heading"><div><div class="eyebrow"><i></i> Student profile</div><h1>{{ $student['name'] }}</h1><p>{{ $student['admission_number'] }} · {{ $student['class'] }} · Academic year {{ $student['academic_year'] }}</p></div><div class="heading-actions"><a class="btn btn-quiet" href="{{ route('school-admin.students.index') }}">Back to students</a><button class="btn btn-primary" type="button" data-edit-student>Edit student</button></div></section>
 
     <section class="student-profile-hero"><div class="student-profile-identity"><div class="student-profile-photo" aria-label="Student photo"><span>{{ $student['initials'] }}</span><small>Student photo</small></div><div><div class="student-profile-name-row"><h2>{{ $student['name'] }}</h2><x-ui.badge :status="$student['tone']">{{ $student['status'] }}</x-ui.badge></div><p>{{ $student['admission_number'] }} · {{ $student['class'] }} · Section {{ $student['section'] }}</p><span class="student-profile-meta">Roll number {{ $student['roll_number'] }} · {{ $student['academic_year'] }}</span></div></div><div class="student-profile-actions"><button type="button" data-print-student><svg class="icon icon-sm"><use href="#icon-report"/></svg> Print profile</button><button type="button" data-student-more aria-label="More student actions">•••</button></div></section>
@@ -147,9 +147,9 @@ erp-2026 school-admin-portal student-module
     </div></section>
 </main>
 <section class="figma-mobile-screen" aria-label="Student profile">
-    <header><a href="{{ route('school-admin.dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
+    <header><a href="{{ route('dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
     <div class="figma-mobile-content"><p class="figma-mobile-crumb">school admin / Mobile</p><h1>Student profile</h1><p class="figma-mobile-subtitle">Authorized sample workspace</p><div class="figma-mobile-details"><strong>Student · {{ $student['admission_number'] }}</strong><strong>Class · {{ $student['class'] }}</strong><strong>Academic year · {{ $student['academic_year'] }}</strong><strong>Guardian link · {{ filled($student['guardians']) ? 'Verified' : 'Pending' }}</strong></div><button class="figma-mobile-primary" type="button" data-mobile-profile>View profile</button><a class="figma-mobile-reference" href="#main-content">Desktop reference</a></div>
-    <nav><a class="is-active" href="{{ route('school-admin.dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
+    <nav><a class="is-active" href="{{ route('dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
 </section>
 @break
 @endswitch

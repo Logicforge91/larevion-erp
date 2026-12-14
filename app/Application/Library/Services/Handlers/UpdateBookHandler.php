@@ -5,28 +5,31 @@ declare(strict_types=1);
 namespace App\Application\Library\Services\Handlers;
 
 use App\Application\Library\Commands\UpdateBookCommand;
-use App\Application\Library\DTOs\BookDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Library\Repositories\BookRepository;
-use App\Domain\Library\ValueObjects\BookId;
 use App\Domain\Library\ValueObjects\BookCategory;
-use App\Domain\Library\ValueObjects\BookStatus;
+use App\Domain\Library\ValueObjects\BookId;
 
-final class UpdateBookHandler implements CommandHandler
+final class UpdateBookHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly BookRepository $repository,
     ) {}
 
-    public function handle(UpdateBookCommand $command): BookDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof UpdateBookCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $book = $this->repository->findByIdOrFail(new BookId($command->bookId));
 
         if ($command->tenantId !== $book->tenant_id) {
             throw new \InvalidArgumentException('Book does not belong to this tenant');
         }
 
-        $book->update([
+        $book->updateDetails([
             'title' => $command->title,
             'author' => $command->author,
             'publisher' => $command->publisher,
@@ -45,7 +48,5 @@ final class UpdateBookHandler implements CommandHandler
         ]);
 
         $this->repository->save($book);
-
-        return BookDTO::fromEntity($book);
     }
 }

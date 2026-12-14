@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Application\HR\Services\Handlers;
 
 use App\Application\HR\Commands\CreateLeaveApplicationCommand;
-use App\Application\HR\DTOs\LeaveApplicationDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\HR\LeaveApplication;
 use App\Domain\HR\Repositories\LeaveApplicationRepository;
@@ -13,14 +14,17 @@ use App\Domain\HR\ValueObjects\LeaveStatus;
 use App\Domain\HR\ValueObjects\LeaveType;
 use Illuminate\Support\Carbon;
 
-final class CreateLeaveApplicationHandler implements CommandHandler
+final class CreateLeaveApplicationHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly LeaveApplicationRepository $leaveApplicationRepository,
     ) {}
 
-    public function handle(CreateLeaveApplicationCommand $command): LeaveApplicationDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof CreateLeaveApplicationCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $startDate = Carbon::parse($command->startDate);
         $endDate = Carbon::parse($command->endDate);
 
@@ -44,7 +48,5 @@ final class CreateLeaveApplicationHandler implements CommandHandler
         ]);
 
         $this->leaveApplicationRepository->save($leaveApplication);
-
-        return LeaveApplicationDTO::fromEntity($leaveApplication);
     }
 }

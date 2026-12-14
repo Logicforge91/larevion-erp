@@ -5,26 +5,30 @@ declare(strict_types=1);
 namespace App\Application\Payroll\Services\Handlers;
 
 use App\Application\Payroll\Commands\UpdateSalaryComponentCommand;
-use App\Application\Payroll\DTOs\SalaryComponentDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Payroll\Repositories\SalaryComponentRepository;
 use App\Domain\Payroll\ValueObjects\SalaryComponentType;
 
-final class UpdateSalaryComponentHandler implements CommandHandler
+final class UpdateSalaryComponentHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly SalaryComponentRepository $repository,
     ) {}
 
-    public function handle(UpdateSalaryComponentCommand $command): SalaryComponentDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof UpdateSalaryComponentCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $component = $this->repository->findByIdOrFail($command->componentId);
 
         if ($command->tenantId !== $component->tenant_id) {
             throw new \InvalidArgumentException('Salary component does not belong to this tenant');
         }
 
-        $component->update([
+        $component->updateDetails([
             'name' => $command->name,
             'description' => $command->description,
             'type' => $command->type ? new SalaryComponentType($command->type) : null,
@@ -35,7 +39,5 @@ final class UpdateSalaryComponentHandler implements CommandHandler
         ]);
 
         $this->repository->save($component);
-
-        return SalaryComponentDTO::fromEntity($component);
     }
 }

@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace App\Application\Payroll\Services\Handlers;
 
 use App\Application\Payroll\Commands\ApprovePayslipCommand;
-use App\Application\Payroll\DTOs\PayslipDTO;
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Domain\Payroll\Repositories\PayslipRepository;
 use App\Domain\Payroll\ValueObjects\PayslipId;
 
-final class ApprovePayslipHandler implements CommandHandler
+final class ApprovePayslipHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly PayslipRepository $repository,
     ) {}
 
-    public function handle(ApprovePayslipCommand $command): PayslipDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof ApprovePayslipCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $payslip = $this->repository->findByIdOrFail(new PayslipId($command->payslipId));
 
         if ($command->tenantId !== $payslip->tenant_id) {
@@ -27,7 +31,5 @@ final class ApprovePayslipHandler implements CommandHandler
         $payslip->approve($command->approvedBy);
 
         $this->repository->save($payslip);
-
-        return PayslipDTO::fromEntity($payslip);
     }
 }

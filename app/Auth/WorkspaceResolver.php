@@ -97,7 +97,7 @@ class WorkspaceResolver
             return '/dashboard';
         }
 
-        $homeRoute = $this->workspaceForRole($user->role)['home_route'] ?? 'platform.home';
+        $homeRoute = $this->workspaceForRole($user->role)['home_route'] ?? 'dashboard';
 
         return route($homeRoute, [], false);
     }

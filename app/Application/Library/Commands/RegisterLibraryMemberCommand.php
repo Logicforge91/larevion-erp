@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Library\Commands;
 
 use App\Application\Shared\Kernel\Command;
+use App\Application\Shared\Kernel\DTO;
 use App\Domain\Library\ValueObjects\MemberType;
-use App\Domain\Shared\Kernel\DTO;
 
 final class RegisterLibraryMemberCommand implements Command
 {

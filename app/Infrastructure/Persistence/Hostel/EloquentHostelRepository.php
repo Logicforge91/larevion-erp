@@ -120,27 +120,27 @@ class EloquentHostelRepository extends EloquentRepository implements HostelRepos
 
     protected function toEntity(Model $model): Hostel
     {
-        $hostel = new Hostel([
-            'id' => new HostelId($model->id),
-            'tenant_id' => $model->tenant_id,
-            'name' => $model->name,
-            'code' => $model->code,
-            'description' => $model->description,
-            'type' => new HostelType($model->type),
-            'address' => $model->address,
-            'warden_id' => $model->warden_id,
-            'warden_name' => $model->warden_name,
-            'warden_phone' => $model->warden_phone,
-            'warden_email' => $model->warden_email,
-            'total_rooms' => $model->total_rooms,
-            'total_beds' => $model->total_beds,
-            'occupied_beds' => $model->occupied_beds,
-            'available_beds' => $model->available_beds,
-            'is_active' => $model->is_active,
-            'facilities' => $model->facilities ?? [],
-            'building_name' => $model->building_name,
-            'floors' => $model->floors,
-        ]);
+        $hostel = new Hostel(
+            id: new HostelId($model->id),
+            tenant_id: $model->tenant_id,
+            name: $model->name,
+            code: $model->code,
+            description: $model->description,
+            type: new HostelType($model->type),
+            address: $model->address,
+            warden_id: $model->warden_id,
+            warden_name: $model->warden_name,
+            warden_phone: $model->warden_phone,
+            warden_email: $model->warden_email,
+            total_rooms: $model->total_rooms,
+            total_beds: $model->total_beds,
+            occupied_beds: $model->occupied_beds,
+            available_beds: $model->available_beds,
+            is_active: $model->is_active,
+            facilities: $model->facilities ?? [],
+            building_name: $model->building_name,
+            floors: $model->floors,
+        );
         $hostel->setRawAttributes($model->getAttributes(), true);
 
         return $hostel;

@@ -12,6 +12,7 @@ use App\Http\Middleware\EnsureSubscriptionModule;
 use App\Http\Middleware\EnsureTenantMembershipMiddleware;
 use App\Http\Middleware\EnsureVendorAccess;
 use App\Http\Middleware\ResolveTenantMiddleware;
+use App\Http\Middleware\TrackLegacyRouteUsage;
 use App\Support\HttpErrorResponse;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -32,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->appendToGroup('web', AddPerformanceHeaders::class);
         $middleware->appendToGroup('web', EnsureActiveAccount::class);
+        $middleware->appendToGroup('web', TrackLegacyRouteUsage::class);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, AuthenticateAccessToken::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureSchoolAccess::class);
         $middleware->alias([

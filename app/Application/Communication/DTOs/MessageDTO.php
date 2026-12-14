@@ -32,7 +32,7 @@ final class MessageDTO extends DTO
         return new self(
             id: (string) $data['id'],
             tenantId: (string) ($data['tenant_id'] ?? $data['school_id']),
-            templateId: isset($data['template_id'] ?? $data['message_template_id']) ? (string) ($data['template_id'] ?? $data['message_template_id']) : null,
+            templateId: isset($data['template_id']) || isset($data['message_template_id']) ? (string) ($data['template_id'] ?? $data['message_template_id']) : null,
             subject: $data['subject'],
             body: $data['body'],
             type: $data['type'] ?? 'text',

@@ -103,18 +103,18 @@ class EloquentSalaryComponentRepository extends EloquentRepository implements Sa
 
     protected function toEntity(Model $model): SalaryComponent
     {
-        $component = new SalaryComponent([
-            'id' => $model->id,
-            'tenant_id' => $model->tenant_id,
-            'code' => $model->code,
-            'name' => $model->name,
-            'description' => $model->description,
-            'type' => new SalaryComponentType($model->type),
-            'is_taxable' => $model->is_taxable,
-            'is_statutory' => $model->is_statutory,
-            'display_order' => $model->display_order,
-            'is_active' => $model->is_active,
-        ]);
+        $component = new SalaryComponent(
+            id: $model->id,
+            tenant_id: $model->tenant_id,
+            code: $model->code,
+            name: $model->name,
+            description: $model->description,
+            type: new SalaryComponentType($model->type),
+            is_taxable: $model->is_taxable,
+            is_statutory: $model->is_statutory,
+            display_order: $model->display_order,
+            is_active: $model->is_active,
+        );
         $component->setRawAttributes($model->getAttributes(), true);
 
         return $component;

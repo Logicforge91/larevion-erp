@@ -8,7 +8,7 @@ erp-2026 school-admin-portal timetable-module
 @endsection
 @section('content')
 <main class="content school-admin-content timetable-content" id="main-content" tabindex="-1" data-timetable-id="{{ $selectedTimetable?->id }}" data-academic-year-id="{{ $selectedYearId }}" data-class-id="{{ $selectedClass?->id }}" data-branch-id="{{ $selectedBranchId }}">
-    <div class="timetable-breadcrumbs"><a href="{{ route('school-admin.dashboard') }}">School Admin</a><span>/</span><strong>{{ $screen === 'teacher' ? 'Teacher timetable' : ($screen === 'substitution' ? 'Substitutions' : 'Class timetable') }}</strong></div>
+    <div class="timetable-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>{{ $screen === 'teacher' ? 'Teacher timetable' : ($screen === 'substitution' ? 'Substitutions' : 'Class timetable') }}</strong></div>
     <section class="page-heading timetable-page-heading">
         <div><div class="eyebrow"><i></i> Timetable management</div><h1>{{ $screen === 'teacher' ? 'Teacher timetable' : ($screen === 'substitution' ? 'Substitution management' : 'Class timetable') }}</h1><p>{{ $screen === 'teacher' ? 'Review published teaching periods for your account.' : ($screen === 'substitution' ? 'Assign an eligible substitute to a published lesson.' : 'Build and publish conflict checked class schedules.') }}</p></div>
         <div class="heading-actions"><button class="btn btn-quiet" type="button" data-print-timetable>Print</button>@if ($screen === 'class' && $selectedClass && $academicYears->isNotEmpty() && $selectedTimetable?->status !== 'draft')<button class="btn btn-primary" type="button" data-generate-timetable>Generate draft</button>@endif</div>

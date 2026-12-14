@@ -4,29 +4,33 @@ declare(strict_types=1);
 
 namespace App\Application\Transport\Services\Handlers;
 
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Application\Transport\Commands\UpdateVehicleCommand;
-use App\Application\Transport\DTOs\VehicleDTO;
 use App\Domain\Transport\Repositories\VehicleRepository;
 use App\Domain\Transport\ValueObjects\VehicleId;
 use App\Domain\Transport\ValueObjects\VehicleStatus;
 use App\Domain\Transport\ValueObjects\VehicleType;
 
-final class UpdateVehicleHandler implements CommandHandler
+final class UpdateVehicleHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly VehicleRepository $repository,
     ) {}
 
-    public function handle(UpdateVehicleCommand $command): VehicleDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof UpdateVehicleCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $vehicle = $this->repository->findByIdOrFail(new VehicleId($command->vehicleId));
 
         if ($command->tenantId !== $vehicle->tenant_id) {
             throw new \InvalidArgumentException('Vehicle does not belong to this tenant');
         }
 
-        $vehicle->update([
+        $vehicle->updateDetails([
             'registration_number' => $command->registrationNumber,
             'vehicle_number' => $command->vehicleNumber,
             'model' => $command->model,
@@ -53,7 +57,5 @@ final class UpdateVehicleHandler implements CommandHandler
         ]);
 
         $this->repository->save($vehicle);
-
-        return VehicleDTO::fromEntity($vehicle);
     }
 }

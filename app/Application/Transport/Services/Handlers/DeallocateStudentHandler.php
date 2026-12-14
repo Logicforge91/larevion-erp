@@ -4,19 +4,23 @@ declare(strict_types=1);
 
 namespace App\Application\Transport\Services\Handlers;
 
+use App\Application\Shared\Kernel\ApplicationService;
+use App\Application\Shared\Kernel\Command;
 use App\Application\Shared\Kernel\CommandHandler;
 use App\Application\Transport\Commands\DeallocateStudentCommand;
-use App\Application\Transport\DTOs\TransportAllocationDTO;
 use App\Domain\Transport\Repositories\TransportAllocationRepository;
 
-final class DeallocateStudentHandler implements CommandHandler
+final class DeallocateStudentHandler extends ApplicationService implements CommandHandler
 {
     public function __construct(
         private readonly TransportAllocationRepository $repository,
     ) {}
 
-    public function handle(DeallocateStudentCommand $command): TransportAllocationDTO
+    public function handle(Command $command): void
     {
+        if (! $command instanceof DeallocateStudentCommand) {
+            throw new \InvalidArgumentException('Unsupported command');
+        }
         $allocation = $this->repository->findByIdOrFail($command->allocationId);
 
         if ($command->tenantId !== $allocation->tenant_id) {
@@ -30,7 +34,5 @@ final class DeallocateStudentHandler implements CommandHandler
         $allocation->deallocate($command->endDate);
 
         $this->repository->save($allocation);
-
-        return TransportAllocationDTO::fromEntity($allocation);
     }
 }

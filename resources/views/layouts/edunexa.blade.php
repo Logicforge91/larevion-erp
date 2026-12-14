@@ -13,7 +13,10 @@
     $attention = $shellData['attention'] ?? $attention ?? [...$tasks, ...$notifications];
     $user = $shellData['user'] ?? $user ?? null;
     $initials = $shellData['initials'] ?? $initials ?? '—';
-    $school = $shellData['school'] ?? $school ?? null;
+    $schoolValue = $shellData['school'] ?? $school ?? null;
+    // Page content often loops with a `$school` variable name; only a real
+    // School model may be treated as the shell school.
+    $school = $schoolValue instanceof \App\Models\School ? $schoolValue : null;
     $branchName = $shellData['branchName'] ?? $branchName ?? null;
     $academicYearName = $shellData['academicYearName'] ?? $academicYearName ?? null;
     $tenantOptions = $shellData['tenantOptions'] ?? $tenantOptions ?? [];
@@ -109,11 +112,11 @@
             @endif
 
             <div class="ex-content" id="ex-main-content" tabindex="-1" @unless(View::hasSection('module-class')) role="main" @endunless>
-                @hasSection('contextual-actions')
+                @if (View::hasSection('contextual-actions'))
                     <div class="ex-contextual-actions">
                         @yield('contextual-actions')
                     </div>
-                @endhasSection
+                @endif
                 @yield('content')
             </div>
         </div>

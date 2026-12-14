@@ -36,7 +36,7 @@ final class Announcement extends Entity
         );
     }
 
-    public function update(array $data): void
+    public function updateDetails(array $data): void
     {
         if (isset($data['title'])) {
             $this->title = $data['title'];
