@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProductImage extends Model
 {
@@ -14,7 +14,13 @@ class ProductImage extends Model
         return ['sort_order' => 'integer', 'is_primary' => 'boolean'];
     }
 
-    public function product(): BelongsTo { return $this->belongsTo(VendorProduct::class, 'vendor_product_id'); }
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(VendorProduct::class, 'vendor_product_id');
+    }
 
-    public function variant(): BelongsTo { return $this->belongsTo(ProductVariant::class, 'product_variant_id'); }
+    public function variant(): BelongsTo
+    {
+        return $this->belongsTo(ProductVariant::class, 'product_variant_id');
+    }
 }

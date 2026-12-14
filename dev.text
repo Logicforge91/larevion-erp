@@ -1,0 +1,16 @@
+Role	          Email	                            Password
+platform	      platform.demo@larevion.test	    Platform@12345
+school_owner	  schoolowner.demo@larevion.test	SchoolOwner@12345
+school_admin      schooladmin.demo@larevion.test	SchoolAdmin@12345
+principal	      principal.demo@larevion.test	    Principal@12345
+teacher	          teacher.demo@larevion.test	    Teacher@12345
+student	          student.demo@larevion.test	    Student@12345
+parent	          parent.demo@larevion.test	        Parent@12345
+accountant	      accountant.demo@larevion.test	    Accountant@12345
+hr	              hr.demo@larevion.test	            HrDemo@12345
+vendor	          vendor.demo@larevion.test      	Vendor@12345
+librarian	      librarian.demo@larevion.test	    Librarian@12345
+transport         transport.demo@larevion.test	    Transport@12345
+
+
+php artisan db:wipe

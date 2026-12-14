@@ -10,7 +10,6 @@ use App\Models\ReportCard;
 use App\Models\ResultItem;
 use App\Models\StudentMark;
 use App\Models\StudentResult;
-use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -18,7 +17,6 @@ use Illuminate\View\View;
 class ExaminationController extends Controller
 {
     public function __construct(
-        private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
     ) {}
 
@@ -52,7 +50,7 @@ class ExaminationController extends Controller
 
         return view('examination.index', [
             'school' => $school, 'screen' => $screen, 'activeSidebarKey' => 'examinations',
-            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+
             'academicYear' => $academicYear,
             'academicYearOptions' => $academicYears->pluck('name')->all(),
             'academicYearRecords' => $academicYears->map(fn ($year): array => ['id' => $year->getKey(), 'name' => $year->name, 'is_current' => $year->is_current])->all(),

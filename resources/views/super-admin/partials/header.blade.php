@@ -1,6 +1,6 @@
 <header class="management-topbar admin-topbar">
     <div class="admin-topbar__leading">
-        <button class="mobile-menu" id="superAdminOpen" type="button" aria-controls="superAdminSidebar" aria-expanded="false" aria-label="Open navigation">
+        <button class="mobile-menu" id="superAdminOpen" type="button" data-ex-mobile-toggle aria-controls="appSidebar" aria-expanded="false" aria-label="Open navigation">
             <svg class="ui-icon" aria-hidden="true"><use href="#icon-menu"/></svg>
         </button>
         <div class="admin-topbar__context">

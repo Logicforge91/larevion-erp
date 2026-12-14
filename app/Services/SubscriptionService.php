@@ -221,14 +221,32 @@ class SubscriptionService
 
     public function featureEnabled(Tenant $tenant, string $feature): bool
     {
-        $tenantFeatureEnabled = $tenant->features()->withoutGlobalScope(TenantScope::class)->where('feature', $feature)->value('enabled');
-        if ($tenantFeatureEnabled !== null && ! (bool) $tenantFeatureEnabled) {
-            return false;
+        return $this->enabledFeatures($tenant, [$feature]) !== [];
+    }
+
+    /**
+     * @param  list<string>  $features
+     * @return list<string>
+     */
+    public function enabledFeatures(Tenant $tenant, array $features): array
+    {
+        if ($features === []) {
+            return [];
+        }
+
+        $disabled = $tenant->features()->withoutGlobalScope(TenantScope::class)
+            ->whereIn('feature', $features)
+            ->where('enabled', false)
+            ->pluck('feature')->all();
+        $requested = array_diff($features, $disabled);
+        if ($requested === []) {
+            return [];
         }
 
         $subscription = Subscription::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->whereIn('status', ['trialing', 'active', 'grace_period'])->with('plan.features')->latest()->first();
+        $enabled = $subscription?->plan?->features->where('enabled', true)->pluck('feature')->all() ?? [];
 
-        return $subscription?->plan->features->contains(fn ($item): bool => $item->feature === $feature && $item->enabled) ?? false;
+        return array_values(array_intersect($requested, $enabled));
     }
 
     public function limitFor(Tenant $tenant, string $metric): ?int

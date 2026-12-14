@@ -17,7 +17,7 @@ class StoreDocumentTemplateRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user() !== null && app(PermissionService::class)->allows($this->user(), 'documents.manage_templates');
+        return $this->user() !== null && app(PermissionService::class)->allowsForAction($this->user(), __CLASS__.'::authorize / documents manage templates');
     }
 
     /**

@@ -7,6 +7,33 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Unified authentication module (App\Auth)
+    |--------------------------------------------------------------------------
+    |
+    | One module owns every sign-in concern for web and API: one login
+    | entry point (UnifiedAuthenticator), one session/token strategy
+    | (SessionTokenService: web session guard + personal access tokens),
+    | one tenant-resolution mechanism (TenantResolutionService), one
+    | role/workspace resolver (WorkspaceResolver), one MFA/OTP flow
+    | (MfaChallengeService), one account-state policy
+    | (AccountStatePolicy) and one logout/revocation path. Roles only
+    | determine the workspace opened after authentication; legacy
+    | per-role URLs redirect into this boundary (see routes/web/auth).
+    |
+    */
+
+    'unified' => [
+        'login_route' => 'login',
+        'token_ttl_days' => (int) env('AUTH_TOKEN_TTL_DAYS', 30),
+        'mfa_challenge_ttl_minutes' => (int) env('AUTH_MFA_CHALLENGE_TTL_MINUTES', 5),
+        'school_scoped_roles' => [
+            'school_admin', 'school_owner', 'principal', 'teacher', 'student', 'parent',
+            'accountant', 'hr', 'librarian', 'transport_manager',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Authentication Defaults
     |--------------------------------------------------------------------------
     |

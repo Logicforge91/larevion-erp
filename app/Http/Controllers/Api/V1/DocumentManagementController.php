@@ -37,7 +37,7 @@ class DocumentManagementController extends Controller
         }
         $documents = $query->paginate(min(max($request->integer('per_page', 25), 10), 100));
         $documents->getCollection()->transform(function (Document $document) use ($request, $permissions): array {
-            $this->authorizeDocument($request, $permissions, $document, 'documents.view');
+            $this->authorizeDocument($request, $permissions, $document, __CLASS__.'::index / documents view');
 
             return $document->only(['id', 'student_id', 'user_id', 'title', 'type', 'original_name', 'mime_type', 'size', 'status', 'current_version', 'expires_on', 'verified_at', 'created_at']) + [
                 'student' => $document->student?->only(['id', 'first_name', 'last_name', 'admission_number']),
@@ -53,16 +53,16 @@ class DocumentManagementController extends Controller
         $school = $this->school($request, $context);
         $student = isset($request->validated()['student_id']) ? $school->students()->findOrFail($request->validated()['student_id']) : null;
         if ($student) {
-            abort_unless($permissions->allowsResource($request->user(), 'documents.upload', $student, 'branch'), 403);
+            abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::store / documents upload', $student, 'branch'), 403);
         }
         if ($request->validated()['type'] === 'staff-record') {
-            abort_unless($request->user()->role === 'hr' || $permissions->allows($request->user(), 'hr.view'), 403);
+            abort_unless($request->user()->role === 'hr' || $permissions->allowsForAction($request->user(), __CLASS__.'::store / hr view'), 403);
         }
         if ($request->validated()['type'] === 'medical' && ! $student) {
             abort(422, 'Medical documents must be linked to an authorized student record.');
         }
         if ($request->validated()['type'] === 'medical' && $student) {
-            abort_unless($permissions->allowsResource($request->user(), 'students.medical.manage', $student, 'branch'), 403);
+            abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::store / students medical manage', $student, 'branch'), 403);
         }
         $document = $files->store($school, $request->file('file'), $request->validated(), $request->user());
 
@@ -73,7 +73,7 @@ class DocumentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $document = Document::query()->where('school_id', $school->id)->findOrFail($id);
-        $this->authorizeDocument($request, $permissions, $document, 'documents.view');
+        $this->authorizeDocument($request, $permissions, $document, __CLASS__.'::download / documents view');
         abort_unless(Storage::disk($document->disk)->exists($document->path), 404);
         FileAccessLog::query()->create([
             'tenant_id' => $school->tenant_id,
@@ -93,8 +93,8 @@ class DocumentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $document = Document::query()->where('school_id', $school->id)->findOrFail($id);
-        $this->authorizeDocument($request, $permissions, $document, 'documents.verify');
-        abort_unless($request->user()->role === 'super_admin' || $permissions->allowsResource($request->user(), 'documents.verify', $document, 'branch'), 403);
+        $this->authorizeDocument($request, $permissions, $document, __CLASS__.'::review / documents verify');
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()) || $permissions->allowsResourceForAction($request->user(), __CLASS__.'::review / documents verify', $document, 'branch'), 403);
         $data = $request->validate(['status' => ['required', 'in:verified,rejected'], 'review_note' => ['nullable', 'string', 'max:2000']]);
         $document->forceFill(['status' => $data['status'], 'verified_by' => $request->user()->id, 'verified_at' => now(), 'review_note' => $data['review_note'] ?? null])->save();
 
@@ -105,7 +105,7 @@ class DocumentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $document = Document::query()->where('school_id', $school->id)->findOrFail($id);
-        abort_unless($permissions->allowsResource($request->user(), 'documents.upload', $document, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::addVersion / documents upload', $document, 'branch'), 403);
         $data = $request->validate(['file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'extensions:pdf,jpg,jpeg,png', 'max:'.config('documents.max_size_kb', 10240)]]);
         $updated = $files->addVersion($document, $data['file'], $request->user());
 
@@ -116,7 +116,7 @@ class DocumentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $document = Document::query()->where('school_id', $school->id)->findOrFail($id);
-        $this->authorizeDocument($request, $permissions, $document, 'documents.view');
+        $this->authorizeDocument($request, $permissions, $document, __CLASS__.'::versions / documents view');
 
         return response()->json(['data' => $document->versions()->get(['id', 'version', 'original_name', 'mime_type', 'size', 'created_at'])]);
     }
@@ -158,7 +158,7 @@ class DocumentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($request->validated('student_id'));
-        abort_unless($permissions->allowsResource($request->user(), 'certificates.generate', $student, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::generate / certificates generate', $student, 'branch'), 403);
         $attributes = $request->validated();
         if (isset($attributes['template_id'])) {
             abort_unless(DocumentTemplate::query()->where('school_id', $school->id)->where('type', 'certificate')->where('status', 'active')->whereKey($attributes['template_id'])->exists(), 404);
@@ -178,7 +178,7 @@ class DocumentManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $certificate = Certificate::query()->where('school_id', $school->id)->findOrFail($id);
-        abort_unless($permissions->allowsResource($request->user(), 'certificates.view', $certificate, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::downloadCertificate / certificates view', $certificate, 'branch'), 403);
         abort_unless($certificate->path && Storage::disk($certificate->disk)->exists($certificate->path), 404);
         FileAccessLog::query()->create(['tenant_id' => $school->tenant_id, 'school_id' => $school->id, 'certificate_id' => $certificate->id, 'actor_id' => $request->user()->id, 'action' => 'certificate_download', 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500), 'created_at' => now()]);
 
@@ -199,16 +199,16 @@ class DocumentManagementController extends Controller
 
     private function authorizeDocument(Request $request, PermissionService $permissions, Document $document, string $permission): void
     {
-        if ($request->user()->role === 'super_admin') {
+        if (app(PermissionService::class)->hasPlatformAccess($request->user())) {
             return;
         }
-        abort_unless($permissions->allowsResource($request->user(), $permission, $document, 'branch'), 403);
+        abort_unless($permissions->allowsResourceForAction($request->user(), $permission, $document, 'branch'), 403);
         if ($document->type === 'medical') {
-            $medicalPermission = $permission === 'documents.upload' ? 'students.medical.manage' : 'students.medical.view';
-            abort_unless($permissions->allowsResource($request->user(), $medicalPermission, $document, 'branch'), 403);
+            $medicalPermission = __METHOD__.' / medical record';
+            abort_unless($permissions->allowsResourceForAction($request->user(), $medicalPermission, $document, 'branch'), 403);
         }
         if ($document->type === 'staff-record') {
-            abort_unless($request->user()->role === 'hr' || $permissions->allows($request->user(), 'hr.view'), 403);
+            abort_unless($request->user()->role === 'hr' || $permissions->allowsForAction($request->user(), __CLASS__.'::authorizeDocument / hr view'), 403);
         }
     }
 }

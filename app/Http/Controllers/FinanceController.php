@@ -15,7 +15,6 @@ use App\Models\RefundRequest;
 use App\Models\Scholarship;
 use App\Models\School;
 use App\Support\Money;
-use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
@@ -23,7 +22,6 @@ use Illuminate\View\View;
 class FinanceController extends Controller
 {
     public function __construct(
-        private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
     ) {}
 
@@ -61,7 +59,7 @@ class FinanceController extends Controller
             'school' => $school,
             'screen' => $screen,
             'activeSidebarKey' => 'finance',
-            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+
             'feeSummary' => [
                 ['label' => 'Total fees', 'value' => $this->money($billed, $school), 'hint' => 'Billed from invoices', 'tone' => 'indigo', 'icon' => 'calculator'],
                 ['label' => 'Collected', 'value' => $this->money($collected, $school), 'hint' => $billed > 0 ? $collectionRate.'% collected' : 'No payments recorded', 'tone' => 'green', 'icon' => 'check'],

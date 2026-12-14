@@ -13,7 +13,6 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\SubjectAllocation;
 use App\Models\User;
-use App\Support\SchoolAdminNavigation;
 use App\Support\SchoolWorkspace;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -22,7 +21,6 @@ use Illuminate\View\View;
 class AcademicController extends Controller
 {
     public function __construct(
-        private readonly SchoolAdminNavigation $navigation,
         private readonly SchoolWorkspace $workspace,
     ) {}
 
@@ -114,7 +112,7 @@ class AcademicController extends Controller
             'school' => $school,
             'screen' => $screen,
             'activeSidebarKey' => 'academics',
-            'sidebarGroups' => $this->navigation->visibleGroups($this->navigation->groups()),
+
             'years' => $this->years($years),
             'terms' => $screen === 'terms' ? $this->terms($school) : [],
             'classes' => $this->classes($classes, $activeStudentsByClass),
