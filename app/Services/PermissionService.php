@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Auth\TenantResolutionService;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\RoutePermissions;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -14,9 +16,61 @@ use Illuminate\Support\Facades\DB;
 
 class PermissionService
 {
+    public function hasPlatformAccess(?User $user): bool
+    {
+        return $user !== null && DB::table('roles')->whereNull('tenant_id')->where('slug', $user->role)->where('full_platform_access', true)->exists();
+    }
+
+    public function allowsForAction(User $user, string $action): bool
+    {
+        $required = $this->actionRequirements($action);
+
+        return $required !== [] && collect($required)->every(fn (string $permission): bool => $this->allows($user, $permission));
+    }
+
+    public function allowsAnyScopeForAction(User $user, string $action): bool
+    {
+        $required = $this->actionRequirements($action);
+
+        return $required !== [] && collect($required)->every(fn (string $permission): bool => $this->allowsAnyScope($user, $permission));
+    }
+
+    /** @return list<int>|null */
+    public function scopeIdsForAction(User $user, string $action, string $scopeType): ?array
+    {
+        $required = $this->actionRequirements($action);
+        if ($required === []) {
+            return [];
+        }
+        $allowed = null;
+        foreach ($required as $permission) {
+            $ids = $this->scopeIds($user, $permission, $scopeType);
+            if ($ids !== null) {
+                $allowed = $allowed === null ? $ids : array_values(array_intersect($allowed, $ids));
+            }
+        }
+
+        return $allowed;
+    }
+
+    public function allowsResourceForAction(User $user, string $action, Model $resource, string $scopeType = 'resource'): bool
+    {
+        $required = $this->actionRequirements($action);
+
+        return $required !== [] && collect($required)->every(fn (string $permission): bool => $this->allowsResource($user, $permission, $resource, $scopeType));
+    }
+
+    /** @return list<string> */
+    private function actionRequirements(string $action): array
+    {
+        $key = 'ACTION '.$action;
+
+        return RoutePermissions::requirements([$key])[$key] ?? [];
+    }
+
     public function allowsResource(User $user, string $permission, Model $resource, string $scopeType = 'resource'): bool
     {
-        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
         if (! $tenantId) {
             return false;
         }
@@ -27,7 +81,7 @@ class PermissionService
         if ($resource->getAttribute('tenant_id') && (int) $resource->getAttribute('tenant_id') !== $tenantId) {
             return false;
         }
-        if ($user->role === 'super_admin') {
+        if ($this->hasPlatformAccess($user)) {
             return true;
         }
         if ($resource->getAttribute('school_id') && (int) $resource->getAttribute('school_id') !== (int) $user->school_id) {
@@ -56,7 +110,7 @@ class PermissionService
         if (! $this->hasPermissionGrant($user, $permission, (int) $tenantId)) {
             return false;
         }
-        if ($user->role === 'super_admin') {
+        if ($this->hasPlatformAccess($user)) {
             return true;
         }
         if ($student && ! $this->canAccessStudentResource($user, $student, (int) $tenantId)) {
@@ -95,8 +149,8 @@ class PermissionService
 
     public function restrictStudentQuery(Builder $query, User $user, int $schoolId): void
     {
-        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
-        if (! $tenantId || $user->role === 'super_admin') {
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
+        if (! $tenantId || $this->hasPlatformAccess($user)) {
             return;
         }
 
@@ -145,7 +199,7 @@ class PermissionService
 
     public function allowsAnyScope(User $user, string $permission): bool
     {
-        if ($user->role === 'super_admin' || $this->allows($user, $permission)) {
+        if ($this->hasPlatformAccess($user) || $this->allows($user, $permission)) {
             return true;
         }
         foreach (['school', 'branch', 'class', 'resource'] as $scopeType) {
@@ -158,12 +212,71 @@ class PermissionService
         return false;
     }
 
+    /**
+     * Fetch permissions for navigation in a bounded number of queries.
+     *
+     * @param  list<string>  $permissions
+     * @return list<string>
+     */
+    public function allowedNavigationPermissions(User $user, array $permissions): array
+    {
+        $permissions = array_values(array_unique($permissions));
+        if ($permissions === [] || $this->hasPlatformAccess($user)) {
+            return $permissions;
+        }
+
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
+        $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
+        $roleIds = $tenantId
+            ? DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id')
+            : collect();
+        if ($legacyRoleId) {
+            $roleIds->push($legacyRoleId);
+        }
+
+        $grants = DB::table('role_permissions')
+            ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->whereIn('role_permissions.role_id', $roleIds)
+            ->whereIn('permissions.name', $permissions);
+
+        if (! $tenantId) {
+            return $grants->distinct()->pluck('permissions.name')->all();
+        }
+
+        $granted = $grants->leftJoin('role_scopes', 'role_scopes.role_id', '=', 'role_permissions.role_id')
+            ->where(function ($query) use ($user): void {
+                $query->whereNull('role_scopes.role_id')
+                    ->orWhereIn('role_scopes.scope_type', ['branch', 'class', 'resource'])
+                    ->orWhere(function ($query) use ($user): void {
+                        $query->where('role_scopes.scope_type', 'school')
+                            ->where(function ($query) use ($user): void {
+                                $query->whereNull('role_scopes.scope_id');
+                                if ($user->school_id !== null) {
+                                    $query->orWhere('role_scopes.scope_id', $user->school_id);
+                                }
+                            });
+                    });
+            })
+            ->distinct()->pluck('permissions.name')->flip();
+
+        $overrides = DB::table('user_permissions')
+            ->join('permissions', 'permissions.id', '=', 'user_permissions.permission_id')
+            ->where('user_permissions.tenant_id', $tenantId)
+            ->where('user_permissions.user_id', $user->id)
+            ->whereIn('permissions.name', $permissions)
+            ->pluck('user_permissions.allowed', 'permissions.name');
+
+        return array_values(array_filter($permissions, fn (string $permission): bool => $overrides->has($permission)
+            ? (bool) $overrides->get($permission)
+            : $granted->has($permission)));
+    }
+
     public function allows(User $user, string $permission, ?string $scopeType = null, ?int $scopeId = null): bool
     {
-        if ($user->role === 'super_admin') {
+        if ($this->hasPlatformAccess($user)) {
             return true;
         }
-        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
         $permissionId = Permission::query()->where('name', $permission)->value('id');
         if (! $permissionId) {
             return false;
@@ -176,22 +289,9 @@ class PermissionService
                 ->where('permission_id', $permissionId)
                 ->exists();
         }
-        $cacheKey = 'rbac:'.$tenantId.':user:'.$user->id;
-        $grants = Cache::remember($cacheKey, now()->addMinutes(5), function () use ($user, $tenantId): array {
-            $roleIds = DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id');
-            $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
-            if ($legacyRoleId) {
-                $roleIds->push($legacyRoleId);
-            }
-
-            return DB::table('role_permissions')->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')->whereIn('role_permissions.role_id', $roleIds)->pluck('permissions.name')->unique()->values()->all();
-        });
         $override = DB::table('user_permissions')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('permission_id', $permissionId)->value('allowed');
         if ($override !== null) {
             return (bool) $override;
-        }
-        if (! in_array($permission, $grants, true)) {
-            return false;
         }
         $roleIds = DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id');
         $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
@@ -228,10 +328,10 @@ class PermissionService
 
     public function scopeIds(User $user, string $permission, string $scopeType): ?array
     {
-        if ($user->role === 'super_admin') {
+        if ($this->hasPlatformAccess($user)) {
             return null;
         }
-        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
         $permissionId = Permission::query()->where('name', $permission)->value('id');
         if (! $tenantId || ! $permissionId) {
             return [];
@@ -274,7 +374,7 @@ class PermissionService
 
     private function hasPermissionGrant(User $user, string $permission, int $tenantId): bool
     {
-        if ($user->role === 'super_admin') {
+        if ($this->hasPlatformAccess($user)) {
             return true;
         }
         $permissionId = Permission::query()->where('name', $permission)->value('id');
@@ -301,7 +401,7 @@ class PermissionService
 
     private function allowsForTenant(User $user, int $tenantId, string $permission): bool
     {
-        if ($user->role === 'super_admin') {
+        if ($this->hasPlatformAccess($user)) {
             return true;
         }
         $oldTenant = app(TenantContext::class)->get();

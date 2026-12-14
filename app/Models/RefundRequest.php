@@ -5,10 +5,10 @@ namespace App\Models;
 use App\Models\Scopes\TenantScope;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[ScopedBy([TenantScope::class])]
 class RefundRequest extends Model
@@ -22,11 +22,23 @@ class RefundRequest extends Model
         return ['amount_minor' => 'integer', 'approved_at' => 'datetime', 'rejected_at' => 'datetime', 'metadata' => 'array'];
     }
 
-    public function school(): BelongsTo { return $this->belongsTo(School::class); }
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
+    }
 
-    public function payment(): BelongsTo { return $this->belongsTo(Payment::class); }
+    public function payment(): BelongsTo
+    {
+        return $this->belongsTo(Payment::class);
+    }
 
-    public function refund(): HasOne { return $this->hasOne(Refund::class); }
+    public function refund(): HasOne
+    {
+        return $this->hasOne(Refund::class);
+    }
 
-    public function amount(): string { return Money::fromMinor((int) $this->amount_minor); }
+    public function amount(): string
+    {
+        return Money::fromMinor((int) $this->amount_minor);
+    }
 }

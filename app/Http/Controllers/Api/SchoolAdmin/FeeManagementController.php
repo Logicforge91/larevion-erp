@@ -300,6 +300,6 @@ class FeeManagementController extends ApiController
     private function authorizeStudentScope(Request $request, School $school, int $studentId, PermissionService $permissions): void
     {
         $student = Student::query()->where('school_id', $school->getKey())->findOrFail($studentId);
-        abort_unless($request->user() && $permissions->allowsResource($request->user(), 'fees.collect', $student, 'branch'), 403, 'Permission denied for this student scope.');
+        abort_unless($request->user() && $permissions->allowsResourceForAction($request->user(), __CLASS__.'::authorizeStudentScope / fees collect', $student, 'branch'), 403, 'Permission denied for this student scope.');
     }
 }

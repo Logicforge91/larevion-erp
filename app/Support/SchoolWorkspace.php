@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\AcademicYear;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Services\PermissionService;
 use Closure;
 use Illuminate\Support\Facades\Auth;
 use Throwable;
@@ -30,7 +31,7 @@ final class SchoolWorkspace
             $requestedSchool = School::withoutGlobalScope(TenantScope::class)
                 ->with('tenant')
                 ->whereKey($requestedSchoolId)
-                ->when($user?->role !== 'super_admin', fn ($query) => $query->whereKey($user?->school_id))
+                ->when(! app(PermissionService::class)->hasPlatformAccess($user), fn ($query) => $query->whereKey($user?->school_id))
                 ->first();
 
             abort_unless($requestedSchool, 404, 'The requested school workspace could not be found.');
@@ -68,7 +69,7 @@ final class SchoolWorkspace
 
         try {
             $schoolQuery = School::query();
-            if ($user?->role === 'super_admin') {
+            if (app(PermissionService::class)->hasPlatformAccess($user)) {
                 $schoolQuery->withoutGlobalScope(TenantScope::class);
             }
             $school = $schoolQuery->first();

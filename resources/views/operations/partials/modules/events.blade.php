@@ -1,1 +1,0 @@
-@include('operations.partials.screen')

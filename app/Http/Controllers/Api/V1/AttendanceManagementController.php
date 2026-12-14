@@ -109,7 +109,7 @@ class AttendanceManagementController extends Controller
             $studentsOnLeave = LeaveApplication::query()->where('school_id', $school->id)->whereIn('student_id', $students->keys())->where('status', 'approved')->whereDate('starts_on', '<=', $data['date'])->whereDate('ends_on', '>=', $data['date'])->pluck('student_id')->map(fn (mixed $studentId): int => (int) $studentId)->all();
             foreach ($students as $student) {
                 abort_unless($student->class_name === $data['class_name'] && ($student->section ?? '') === $section, 422, 'Every student must belong to the selected class and section.');
-                abort_unless($permissions->allowsResource($request->user(), 'attendance.create', $student, 'branch'), 403, 'Permission denied for one or more students.');
+                abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::bulkStudents / attendance create', $student, 'branch'), 403, 'Permission denied for one or more students.');
             }
             $branchIds = $students->pluck('branch_id')->filter()->unique()->values();
             abort_if($branchIds->count() > 1, 422, 'A single attendance session cannot include students from multiple branches.');
@@ -171,7 +171,7 @@ class AttendanceManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $student = $school->students()->findOrFail($id);
-        abort_unless($permissions->allowsResource($request->user(), 'attendance.view', $student, 'branch'), 403, 'Permission denied for this student.');
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::studentSummary / attendance view', $student, 'branch'), 403, 'Permission denied for this student.');
         $data = $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after_or_equal:from']]);
         $policy = $this->attendancePolicy($school, (int) $context->id());
         $from = CarbonImmutable::parse($data['from']);
@@ -298,7 +298,7 @@ class AttendanceManagementController extends Controller
         ]);
         $data['requested_status'] = $this->normalizedStatus($data['requested_status']);
         $attendance = StudentAttendance::query()->where('school_id', $school->id)->with('session')->findOrFail($data['student_attendance_id']);
-        abort_unless($permissions->allowsResource($request->user(), 'attendance.correct', $attendance, 'branch'), 403, 'Permission denied for this attendance record.');
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::requestCorrection / attendance correct', $attendance, 'branch'), 403, 'Permission denied for this attendance record.');
         abort_if($attendance->session->is_locked, 422, 'Locked attendance cannot be corrected.');
         $correction = AttendanceCorrection::query()->create($data + [
             'tenant_id' => $context->id(), 'school_id' => $school->id, 'requested_by' => $request->user()->id,
@@ -512,7 +512,7 @@ class AttendanceManagementController extends Controller
         }
         if (isset($data['student_id'])) {
             $student = $school->students()->findOrFail($data['student_id']);
-            abort_unless($permissions->allowsResource($request->user(), 'attendance.create', $student, 'branch'), 403, 'Permission denied for this student leave request.');
+            abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::applyLeave / attendance create', $student, 'branch'), 403, 'Permission denied for this student leave request.');
         }
         $leave = LeaveApplication::query()->create($data + ['tenant_id' => $context->id(), 'school_id' => $school->id]);
         $audit->record($school, 'attendance.leave_applied', LeaveApplication::class, $leave->id);

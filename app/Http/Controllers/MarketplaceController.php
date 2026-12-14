@@ -7,6 +7,8 @@ use App\Models\School;
 use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Services\MarketplaceOrderService;
+use App\Services\PermissionService;
+use App\Support\DashboardShell;
 use App\Support\MarketplaceNavigation;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
@@ -19,7 +21,7 @@ use Illuminate\View\View;
 
 class MarketplaceController extends Controller
 {
-    public function __construct(private readonly MarketplaceNavigation $navigation, private readonly SchoolWorkspace $workspace, private readonly MarketplaceOrderService $orders) {}
+    public function __construct(private readonly MarketplaceNavigation $navigation, private readonly SchoolWorkspace $workspace, private readonly MarketplaceOrderService $orders, private readonly DashboardShell $shell) {}
 
     public static function screens(): array
     {
@@ -53,7 +55,7 @@ class MarketplaceController extends Controller
         $this->authorizeMarketplaceUser($request);
         $school = $this->workspace->current();
         $user = $request->user();
-        abort_unless($user && $school->exists && ($user->role === 'super_admin' || (int) $user->school_id === (int) $school->id), 403, 'Sign in with a school account to place an order.');
+        abort_unless($user && $school->exists && (app(PermissionService::class)->hasPlatformAccess($user) || (int) $user->school_id === (int) $school->id), 403, 'Sign in with a school account to place an order.');
         $data = $request->validate([
             'delivery_address' => ['required', 'string', 'max:2000'],
             'payment_method' => ['required', 'in:invoice,bank_transfer,online'],
@@ -69,6 +71,9 @@ class MarketplaceController extends Controller
         $this->authorizeMarketplaceUser($request);
         $screens = $this->catalog();
         abort_unless(isset($screens[$screen]), 404);
+        $navigationGroups = $this->navigation->groups();
+        $menuScreen = $screen === 'product-details' ? 'products' : $screen;
+        abort_unless(collect($navigationGroups)->pluck('items')->collapse()->contains('screen', $menuScreen), 403);
 
         $school = $this->workspace->current();
 
@@ -103,10 +108,25 @@ class MarketplaceController extends Controller
             ? Order::query()->where('school_id', $school->id)->where('buyer_user_id', $request->user()->id)->latest()->get()->map(fn (Order $order): array => ['number' => $order->order_number, 'status' => ucfirst($order->status), 'amount' => '₹'.number_format($order->total_minor / 100, 2)])->all()
             : [];
 
+        $supportItem = collect($navigationGroups)->pluck('items')->collapse()->firstWhere('screen', 'support');
+
         return view('marketplace.index', [
+            'shell' => DashboardShell::flatten($this->shell->build($request, [
+                'groups' => $navigationGroups,
+                'activeKey' => $screen,
+                'badges' => ['cart' => count($cartItems)],
+                'brand' => ['name' => 'Larevion', 'accent' => '', 'descriptor' => 'School marketplace', 'icon' => 'store'],
+                'contextLabel' => 'Purchasing for',
+                'contextTitle' => $school->name ?: 'School workspace',
+                'showUser' => false,
+                'ariaLabel' => 'Marketplace navigation',
+                'support' => $supportItem ? ['title' => 'Need help?', 'copy' => 'Marketplace support is online', 'href' => $supportItem['href'], 'label' => 'Contact support'] : null,
+                'school' => $school,
+                'breadcrumbs' => [['label' => 'EduNexa'], ['label' => 'Marketplace'], ['label' => $screens[$screen]['title'] ?? $screen]],
+            ])),
             'screen' => $screen,
             'screenConfig' => $screens[$screen],
-            'navigationGroups' => $this->navigation->groups(),
+            'navigationGroups' => $navigationGroups,
             'school' => $school,
             'products' => $products,
             'categories' => $categories,
@@ -124,7 +144,7 @@ class MarketplaceController extends Controller
     private function authorizeMarketplaceUser(Request $request): void
     {
         abort_unless(
-            in_array($request->user()?->role, ['super_admin', 'school_admin', 'principal', 'accountant', 'parent'], true),
+            app(PermissionService::class)->allowsForAction($request->user(), __METHOD__),
             403,
             'The marketplace is available only to authorized adult buyers.',
         );

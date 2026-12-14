@@ -17,6 +17,7 @@ use App\Models\Vendor;
 use App\Models\VendorOrder;
 use App\Models\VendorProduct;
 use App\Services\MarketplaceOrderService;
+use App\Services\PermissionService;
 use App\Support\Money;
 use App\Support\TenantContext;
 use Carbon\CarbonImmutable;
@@ -219,7 +220,7 @@ class MarketplaceController extends Controller
 
     public function createSettlement(Request $request, int $vendor, MarketplaceOrderService $orders): JsonResponse
     {
-        abort_unless($request->user()->role === 'super_admin', 403);
+        abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403);
         $data = $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after_or_equal:from']]);
 
         return response()->json(['data' => $orders->settleVendor(Vendor::query()->findOrFail($vendor), CarbonImmutable::parse($data['from']), CarbonImmutable::parse($data['to']), $request->user())], 201);
@@ -255,9 +256,10 @@ class MarketplaceController extends Controller
 
     private function cartData(Cart $cart): array
     {
-        $cart->load(['items.product.vendor', 'items.variant']);
+        $cart->load(['items.product', 'items.vendor', 'items.variant']);
+        $totalMinor = $cart->items->sum(fn ($item): int => $item->unit_price_minor * $item->quantity);
 
-        return ['id' => $cart->getKey(), 'currency' => $cart->currency, 'items' => $cart->items->map(fn ($item): array => ['id' => $item->getKey(), 'vendor_id' => $item->vendor_id, 'vendor' => $item->vendor?->business_name, 'product_id' => $item->vendor_product_id, 'product' => $item->product?->name, 'variant' => $item->variant?->name, 'quantity' => $item->quantity, 'unit_price' => Money::fromMinor($item->unit_price_minor), 'total' => Money::fromMinor($item->unit_price_minor * $item->quantity)])->all(), 'total_minor' => $cart->items->sum(fn ($item): int => $item->unit_price_minor * $item->quantity), 'total' => Money::fromMinor((int) $cart->items->sum(fn ($item): int => $item->unit_price_minor * $item->quantity))];
+        return ['id' => $cart->getKey(), 'currency' => $cart->currency, 'items' => $cart->items->map(fn ($item): array => ['id' => $item->getKey(), 'vendor_id' => $item->vendor_id, 'vendor' => $item->vendor?->business_name, 'product_id' => $item->vendor_product_id, 'product' => $item->product?->name, 'variant' => $item->variant?->name, 'quantity' => $item->quantity, 'unit_price' => Money::fromMinor($item->unit_price_minor), 'total' => Money::fromMinor($item->unit_price_minor * $item->quantity)])->all(), 'total_minor' => $totalMinor, 'total' => Money::fromMinor((int) $totalMinor)];
     }
 
     private function productData(VendorProduct $product, School $school): array

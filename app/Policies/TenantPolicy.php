@@ -4,26 +4,27 @@ namespace App\Policies;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\PermissionService;
 
 class TenantPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->role === 'super_admin';
+        return app(PermissionService::class)->hasPlatformAccess($user);
     }
 
     public function view(User $user, Tenant $tenant): bool
     {
-        return $user->role === 'super_admin';
+        return app(PermissionService::class)->hasPlatformAccess($user);
     }
 
     public function create(User $user): bool
     {
-        return $user->role === 'super_admin';
+        return app(PermissionService::class)->hasPlatformAccess($user);
     }
 
     public function update(User $user, Tenant $tenant): bool
     {
-        return $user->role === 'super_admin';
+        return app(PermissionService::class)->hasPlatformAccess($user);
     }
 }

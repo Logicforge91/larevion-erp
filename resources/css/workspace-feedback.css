@@ -1,0 +1,15 @@
+.ui-global-dialog[aria-hidden="true"] {
+    display: none;
+}
+
+.workspace-toast-stack {
+    max-width: 100%;
+    max-height: 100dvh;
+    overflow-y: auto;
+    pointer-events: none;
+}
+
+.workspace-toast-stack .toast {
+    max-width: 100%;
+    pointer-events: auto;
+}
