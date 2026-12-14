@@ -2,33 +2,34 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Auth\AuthenticationException;
+use App\Auth\MfaChallengeService;
+use App\Auth\SessionTokenService;
+use App\Auth\TenantResolutionService;
+use App\Auth\UnifiedAuthenticator;
+use App\Auth\WorkspaceResolver;
 use App\Http\Controllers\Controller;
 use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AuthenticationAuditService;
-use App\Services\AuthService;
 use App\Services\InvitationService;
-use App\Services\LoginAction;
-use App\Services\MfaService;
-use App\Services\OtpService;
 use App\Services\PasswordResetService;
 use App\Services\PermissionService;
-use App\Services\SessionService;
-use App\Support\TenantContext;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
+/**
+ * Thin API adapter over the unified App\Auth module — the same login,
+ * MFA, tenant, workspace and revocation behaviour as the web entry point.
+ */
 class AuthController extends Controller
 {
-    public function invite(Request $request, InvitationService $invitations, PermissionService $permissions): JsonResponse
+    public function invite(Request $request, InvitationService $invitations, PermissionService $permissions, TenantResolutionService $tenants): JsonResponse
     {
         abort_unless($permissions->allows($request->user(), 'users.invite'), 403, 'Permission denied.');
         $invitableRoles = WorkspaceRegistry::invitableRoles();
@@ -37,7 +38,7 @@ class AuthController extends Controller
         abort_if($request->user()->role !== 'super_admin' && $data['role'] === 'school_admin', 403, 'Only a platform administrator can invite a school administrator.');
         $tenantId = $data['role'] === 'super_admin'
             ? null
-            : (app(TenantContext::class)->id() ?? $request->user()->school?->tenant_id);
+            : $tenants->tenantIdForUser($request->user());
 
         abort_unless($tenantId, 422, 'Select an active school workspace before inviting this role.');
         abort_unless(
@@ -81,46 +82,54 @@ class AuthController extends Controller
         return response()->json(['message' => 'Verification link sent.']);
     }
 
-    public function login(Request $request, LoginAction $login): JsonResponse
+    public function login(Request $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces, TenantResolutionService $tenants): JsonResponse
     {
-        $data = $request->validate(['login' => ['required', 'string', 'max:255'], 'password' => ['required', 'string']]);
-        $result = $login->attempt($request, $data['login'], $data['password']);
-        if ($result['mfa_required'] ?? false) {
+        $data = $request->validate([
+            'login' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string'],
+            'school_slug' => ['nullable', 'string', 'max:150'],
+            'module' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        try {
+            $result = $authenticator->attempt(
+                $request,
+                $data['login'],
+                $data['password'],
+                $data['school_slug'] ?? null,
+                tokenChannel: true,
+                moduleHint: $data['module'] ?? null,
+            );
+        } catch (AuthenticationException $exception) {
+            abort($exception->getStatusCode(), $exception->getMessage());
+        }
+
+        if ($result['mfa_required']) {
             return response()->json(array_filter([
                 'mfa_required' => true,
-                'challenge_token' => $result['challenge_token'] ?? null,
+                'challenge_token' => $result['challenge_token'],
             ], static fn (mixed $value): bool => $value !== null), 202);
         }
 
-        return response()->json(['data' => ['user' => $result['user'], 'token' => $result['token'], 'token_type' => 'Bearer']]);
+        return response()->json(['data' => [
+            'user' => $result['user'],
+            'token' => $result['token'],
+            'token_type' => 'Bearer',
+            'tenant_id' => $tenants->tenantIdForUser($result['user']),
+            'workspaces' => $workspaces->workspacesFor($result['user']),
+        ]]);
     }
 
-    public function logout(Request $request): JsonResponse
+    public function logout(Request $request, SessionTokenService $sessions): JsonResponse
     {
-        $token = $request->attributes->get('access_token_id');
-        if ($token) {
-            app(AuthenticationAuditService::class)->record('auth.logout', $request->user(), $request);
-            DB::table('personal_access_tokens')->where('id', $token)->where('user_id', $request->user()->id)->delete();
-        }
-        if ($request->hasSession()) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-        }
+        $sessions->logout($request);
 
         return response()->json(['message' => 'Signed out.']);
     }
 
-    public function logoutAll(Request $request, SessionService $sessions): JsonResponse
+    public function logoutAll(Request $request, SessionTokenService $sessions): JsonResponse
     {
-        app(AuthenticationAuditService::class)->record('auth.logout_all', $request->user(), $request);
-        $sessions->revokeOthers($request->user(), $request->hasSession() ? $request->session()->getId() : null);
-        DB::table('personal_access_tokens')->where('user_id', $request->user()->id)->delete();
-        if ($request->hasSession()) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-        }
+        $sessions->logoutAll($request);
 
         return response()->json(['message' => 'All sessions have been revoked.']);
     }
@@ -141,103 +150,93 @@ class AuthController extends Controller
         return response()->json(['message' => __($status)], $status === Password::PasswordReset ? 200 : 422);
     }
 
-    public function verifyOtp(Request $request, OtpService $otp, AuthService $auth): JsonResponse
+    public function verifyOtp(Request $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces, TenantResolutionService $tenants): JsonResponse
     {
         $data = $request->validate(['code' => ['required', 'digits:6'], 'challenge_token' => ['nullable', 'string', 'size:64']]);
-        $user = $this->pendingMfaUser($request, $data['challenge_token'] ?? null);
-        abort_unless($otp->verify($user, $data['code']), 422, 'The verification code is invalid or expired.');
-        $this->forgetPendingMfa($request, $data['challenge_token'] ?? null);
-        $auth->establish($request, $user);
 
-        return $this->issueToken($request, $user);
+        try {
+            $result = $authenticator->completeMfaOtp($request, $data['code'], $data['challenge_token'] ?? null, tokenChannel: true);
+        } catch (AuthenticationException $exception) {
+            abort($exception->getStatusCode(), $exception->getMessage());
+        }
+
+        return $this->tokenResponse($result['user'], $result['token'], $workspaces, $tenants);
     }
 
-    public function verifyMfa(Request $request, MfaService $mfa, AuthService $auth): JsonResponse
+    public function verifyMfa(Request $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces, TenantResolutionService $tenants): JsonResponse
     {
         $data = $request->validate(['recovery_code' => ['required', 'string', 'max:64'], 'challenge_token' => ['nullable', 'string', 'size:64']]);
-        $user = $this->pendingMfaUser($request, $data['challenge_token'] ?? null);
-        abort_unless($mfa->verifyRecoveryCode($user, $data['recovery_code']), 422, 'The recovery code is invalid or already used.');
-        $this->forgetPendingMfa($request, $data['challenge_token'] ?? null);
-        $auth->establish($request, $user);
 
-        return $this->issueToken($request, $user);
+        try {
+            $result = $authenticator->completeMfaRecoveryCode($request, $data['recovery_code'], $data['challenge_token'] ?? null, tokenChannel: true);
+        } catch (AuthenticationException $exception) {
+            abort($exception->getStatusCode(), $exception->getMessage());
+        }
+
+        return $this->tokenResponse($result['user'], $result['token'], $workspaces, $tenants);
     }
 
-    public function me(Request $request): JsonResponse
+    public function me(Request $request, WorkspaceResolver $workspaces, TenantResolutionService $tenants): JsonResponse
     {
-        return response()->json(['data' => $request->user()->load([
+        $user = $request->user()->load([
             'tenantMemberships' => fn ($query) => $query
                 ->withoutGlobalScope(TenantScope::class)
                 ->where('status', 'active')
                 ->with('tenant:id,name,slug,status'),
-        ])]);
+        ]);
+
+        return response()->json([
+            'data' => $user,
+            'workspaces' => $workspaces->workspacesFor($user),
+            'tenant_id' => $tenants->tenantIdForUser($user),
+        ]);
     }
 
-    public function sessions(Request $request, SessionService $sessions): JsonResponse
+    public function sessions(Request $request, SessionTokenService $sessions): JsonResponse
     {
-        return response()->json(['data' => $sessions->for($request->user())]);
+        return response()->json(['data' => $sessions->forUser($request->user())]);
     }
 
-    public function deleteSession(Request $request, string $id, SessionService $sessions): JsonResponse
+    public function deleteSession(Request $request, string $id, SessionTokenService $sessions): JsonResponse
     {
         $sessions->revoke($request->user(), $id);
 
         return response()->json(['message' => 'Session revoked.']);
     }
 
-    public function changePassword(Request $request): JsonResponse
+    public function changePassword(Request $request, SessionTokenService $sessions): JsonResponse
     {
         $data = $request->validate(['current_password' => ['required', 'current_password'], 'password' => ['required', 'string', 'min:12', 'confirmed']]);
         $request->user()->forceFill(['password' => $data['password'], 'remember_token' => Str::random(60)])->save();
-        DB::table('personal_access_tokens')->where('user_id', $request->user()->id)->delete();
+        $sessions->revokeAllTokens($request->user());
         app(AuthenticationAuditService::class)->record('auth.password_changed', $request->user(), $request);
 
         return response()->json(['message' => 'Password changed. Sign in again on your other devices.']);
     }
 
-    public function enableMfa(Request $request, MfaService $mfa): JsonResponse
+    public function enableMfa(Request $request, MfaChallengeService $mfa): JsonResponse
     {
         $request->validate(['password' => ['required', 'current_password']]);
 
         return response()->json(['data' => ['recovery_codes' => $mfa->enable($request->user())]]);
     }
 
-    public function switchTenant(Request $request, AuthService $auth): JsonResponse
+    public function switchTenant(Request $request, TenantResolutionService $tenants): JsonResponse
     {
         $data = $request->validate(['tenant_id' => ['required', 'integer', 'exists:tenants,id']]);
-        $auth->switchTenant($request, Tenant::query()->findOrFail($data['tenant_id']));
+        $tenants->switchTenant($request, Tenant::query()->findOrFail($data['tenant_id']));
 
         return response()->json(['data' => ['tenant' => $request->hasSession() ? $request->session()->get('tenant_id') : $data['tenant_id']]]);
     }
 
-    private function issueToken(Request $request, User $user): JsonResponse
+    private function tokenResponse(User $user, ?string $token, WorkspaceResolver $workspaces, TenantResolutionService $tenants): JsonResponse
     {
-        $token = Str::random(64);
-        $tenantId = $user->school()->withoutGlobalScope(TenantScope::class)->value('tenant_id');
-        DB::table('personal_access_tokens')->insert(['user_id' => $user->id, 'tenant_id' => $tenantId, 'name' => $request->userAgent() ?: 'API session', 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(30), 'created_at' => now(), 'updated_at' => now()]);
-
-        return response()->json(['data' => ['user' => $user, 'token' => $token, 'token_type' => 'Bearer']]);
-    }
-
-    private function pendingMfaUser(Request $request, ?string $challengeToken): User
-    {
-        $userId = $request->hasSession() ? $request->session()->get('auth.pending_user_id') : null;
-        if (! $userId && $challengeToken) {
-            $userId = Cache::get('auth:api-mfa:'.hash('sha256', $challengeToken));
-        }
-
-        abort_unless($userId, 403, 'Your sign-in request has expired.');
-
-        return User::withoutGlobalScope(TenantScope::class)->whereKey($userId)->where('is_active', true)->firstOrFail();
-    }
-
-    private function forgetPendingMfa(Request $request, ?string $challengeToken): void
-    {
-        if ($request->hasSession()) {
-            $request->session()->forget('auth.pending_user_id');
-        }
-        if ($challengeToken) {
-            Cache::forget('auth:api-mfa:'.hash('sha256', $challengeToken));
-        }
+        return response()->json(['data' => [
+            'user' => $user,
+            'token' => $token,
+            'token_type' => 'Bearer',
+            'tenant_id' => $tenants->tenantIdForUser($user),
+            'workspaces' => $workspaces->workspacesFor($user),
+        ]]);
     }
 }

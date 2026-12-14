@@ -35,9 +35,9 @@ Route::view('/features', 'website-page', [
     'title' => 'Everything your school needs',
     'summary' => 'A connected suite for academics and school operations.',
     'cards' => [
-        ['Admissions & academics', 'Manage applications, class timetables and student records.', 'school-admin.login'],
-        ['Finance & operations', 'Track school fees and review payments.', 'accountant.login'],
-        ['Connected school community', 'Follow homework and school updates.', 'parent.login'],
+        ['Admissions & academics', 'Manage applications, class timetables and student records.', 'login?module=school_admin'],
+        ['Finance & operations', 'Track school fees and review payments.', 'login?module=accountant'],
+        ['Connected school community', 'Follow homework and school updates.', 'login?module=parent'],
     ],
 ])->name('website.features');
 
@@ -46,9 +46,9 @@ Route::view('/solutions', 'website-page', [
     'title' => 'Built for every school',
     'summary' => 'Single campuses and multi-campus organizations.',
     'cards' => [
-        ['School administration', 'Manage staff, students and campus operations.', 'school-admin.login'],
+        ['School administration', 'Manage staff, students and campus operations.', 'login?module=school_admin'],
         ['Platform administration', 'Manage schools and subscriptions across the network.', 'platform.owner.home'],
-        ['Teaching & learning', 'Access your classes and assignments.', 'teacher.login'],
+        ['Teaching & learning', 'Access your classes and assignments.', 'login?module=teacher'],
     ],
 ])->name('website.solutions');
 
@@ -57,9 +57,9 @@ Route::view('/about', 'website-page', [
     'title' => 'Make school management simpler',
     'summary' => 'A unified experience for your school community.',
     'cards' => [
-        ['School leaders', 'Review school activity in the principal workspace.', 'principal.login'],
-        ['School teams', 'Coordinate staffing and school operations.', 'hr.login'],
-        ['Families', 'Access your family’s school information.', 'parent.login'],
+        ['School leaders', 'Review school activity in the principal workspace.', 'login?module=principal'],
+        ['School teams', 'Coordinate staffing and school operations.', 'login?module=hr'],
+        ['Families', 'Access your family’s school information.', 'login?module=parent'],
     ],
 ])->name('website.about');
 
@@ -69,8 +69,8 @@ Route::view('/help-center', 'website-page', [
     'summary' => 'Find your workspace or recover access to your account.',
     'cards' => [
         ['Account access', 'Reset your password using your account email.', 'password.request'],
-        ['Student sign-in', 'Open your student workspace.', 'student.login'],
-        ['Parent sign-in', 'Open your parent workspace.', 'parent.login'],
+        ['Student sign-in', 'Open your student workspace.', 'login?module=student'],
+        ['Parent sign-in', 'Open your parent workspace.', 'login?module=parent'],
     ],
 ])->name('website.help-center');
 Route::get('/platform-owner', [HomeController::class, 'platformOwner'])->name('platform.owner.home');

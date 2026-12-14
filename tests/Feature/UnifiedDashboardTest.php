@@ -13,7 +13,7 @@ use Tests\TestCase;
 /**
  * EduNexa single dashboard + single auth module.
  * Covers: one /dashboard entry for all 11 roles, workspace isolation,
- * and the unified login page (legacy per-role login URLs still work).
+ * and the unified login page (legacy per-role login URLs redirect into it).
  */
 class UnifiedDashboardTest extends TestCase
 {
@@ -113,8 +113,7 @@ class UnifiedDashboardTest extends TestCase
             ->assertSee('Auto-detect', false);
 
         $this->get('/teacher/login')
-            ->assertOk()
-            ->assertSee('Teacher', false);
+            ->assertRedirect(route('login', ['module' => 'teacher'], false));
 
         $this->get('/login?module=accountant')
             ->assertOk()

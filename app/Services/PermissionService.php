@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Auth\TenantResolutionService;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Student;
@@ -16,7 +17,7 @@ class PermissionService
 {
     public function allowsResource(User $user, string $permission, Model $resource, string $scopeType = 'resource'): bool
     {
-        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
         if (! $tenantId) {
             return false;
         }
@@ -95,7 +96,7 @@ class PermissionService
 
     public function restrictStudentQuery(Builder $query, User $user, int $schoolId): void
     {
-        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
         if (! $tenantId || $user->role === 'super_admin') {
             return;
         }
@@ -171,7 +172,7 @@ class PermissionService
             return $permissions;
         }
 
-        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
         $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
         $roleIds = $tenantId
             ? DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id')
@@ -222,7 +223,7 @@ class PermissionService
         if ($user->role === 'super_admin') {
             return true;
         }
-        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
         $permissionId = Permission::query()->where('name', $permission)->value('id');
         if (! $permissionId) {
             return false;
@@ -277,7 +278,7 @@ class PermissionService
         if ($user->role === 'super_admin') {
             return null;
         }
-        $tenantId = app(TenantContext::class)->id() ?? $user->school?->tenant_id;
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
         $permissionId = Permission::query()->where('name', $permission)->value('id');
         if (! $tenantId || ! $permissionId) {
             return [];
