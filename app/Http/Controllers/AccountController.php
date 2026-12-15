@@ -9,6 +9,21 @@ use App\Auth\SessionTokenService;
 use App\Auth\TenantResolutionService;
 use App\Auth\UnifiedAuthenticator;
 use App\Auth\WorkspaceResolver;
+use App\Http\Requests\Account\AcceptInvitationRequest;
+use App\Http\Requests\Account\AuthenticateRequest;
+use App\Http\Requests\Account\RegisterRequest;
+use App\Http\Requests\Account\RegisterSchoolRequest;
+use App\Http\Requests\Account\ResetPasswordRequest;
+use App\Http\Requests\Account\RevokeSessionRequest;
+use App\Http\Requests\Account\SendPasswordResetRequest;
+use App\Http\Requests\Account\SubscribeRequest;
+use App\Http\Requests\Account\SwitchTenantRequest;
+use App\Http\Requests\Account\UpdatePasswordRequest;
+use App\Http\Requests\Account\UpdatePreferencesRequest;
+use App\Http\Requests\Account\UpdateProfileRequest;
+use App\Http\Requests\Account\UpdateSchoolSetupRequest;
+use App\Http\Requests\Account\VerifyOtpRequest;
+use App\Http\Requests\Account\VerifyRecoveryCodeRequest;
 use App\Models\AcademicYear;
 use App\Models\Branch;
 use App\Models\School;
@@ -30,18 +45,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-/**
- * Thin web adapter over the unified App\Auth module: the canonical
- * `/login` entry for every role. The requested workspace is a hint used
- * only to preselect the form; after authentication the user's role
- * resolves the workspace (WorkspaceResolver).
- */
 class AccountController extends Controller
 {
     public function loginForm(Request $request, ?string $module = null): View
@@ -81,25 +88,13 @@ class AccountController extends Controller
         ]);
     }
 
-    public function register(Request $request, RegistrationService $registration, SessionTokenService $sessions): RedirectResponse
+    public function register(RegisterRequest $request, RegistrationService $registration, SessionTokenService $sessions): RedirectResponse
     {
-        $moduleKeys = array_keys(WorkspaceRegistry::all());
-        $data = $request->validate([
-            'module' => ['nullable', Rule::in($moduleKeys)],
-        ]);
+        $vendor = $request->validated();
 
-        if (($data['module'] ?? null) !== 'vendor' && $request->query('module') !== 'vendor') {
+        if (($vendor['module'] ?? null) !== 'vendor' && $request->query('module') !== 'vendor') {
             abort(403, 'Ask your administrator for an invitation to this workspace.');
         }
-
-        $vendor = $request->validate([
-            'business_name' => ['required', 'string', 'max:180'],
-            'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:40'],
-            'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
-            'terms' => ['accepted'],
-        ]);
 
         $user = $registration->registerVendor($vendor);
         $sessions->establishWebSession($request, $user);
@@ -114,7 +109,7 @@ class AccountController extends Controller
         ]);
     }
 
-    public function registerSchool(Request $request, SchoolOnboardingService $onboarding): RedirectResponse
+    public function registerSchool(RegisterSchoolRequest $request, SchoolOnboardingService $onboarding): RedirectResponse
     {
         $documents = [];
         foreach ((array) $request->input('documents', []) as $index => $document) {
@@ -129,22 +124,7 @@ class AccountController extends Controller
         }
         $request->merge(['documents' => $documents]);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:180'],
-            'slug' => ['nullable', 'string', 'max:100', 'alpha_dash'],
-            'address' => ['nullable', 'string', 'max:2000'],
-            'phone' => ['nullable', 'string', 'max:40'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'timezone' => ['nullable', 'timezone'],
-            'currency' => ['nullable', 'string', 'size:3'],
-            'plan_id' => ['nullable', 'integer', Rule::exists('subscription_plans', 'id')->where('is_active', true)],
-            'owner_name' => ['required', 'string', 'max:150'],
-            'owner_email' => ['required', 'email', 'max:255'],
-            'owner_phone' => ['nullable', 'string', 'max:40'],
-            'documents' => ['required', 'array', 'min:1', 'max:10'],
-            'documents.*.type' => ['required', 'string', 'max:80', 'in:registration,ownership,tax,accreditation,address_proof'],
-            'documents.*.file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-        ]);
+        $data = $request->validated();
 
         $school = $onboarding->register($data);
 
@@ -167,13 +147,9 @@ class AccountController extends Controller
         ]);
     }
 
-    public function acceptInvitation(Request $request, InvitationService $invitations, SessionTokenService $sessions, WorkspaceResolver $workspaces): RedirectResponse
+    public function acceptInvitation(AcceptInvitationRequest $request, InvitationService $invitations, SessionTokenService $sessions, WorkspaceResolver $workspaces): RedirectResponse
     {
-        $data = $request->validate([
-            'invitation_token' => ['required', 'string'],
-            'name' => ['required', 'string', 'max:150'],
-            'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
-        ]);
+        $data = $request->validated();
 
         try {
             $user = $invitations->accept($data['invitation_token'], $data['name'], $data['password']);
@@ -186,16 +162,9 @@ class AccountController extends Controller
         return $this->redirectAfterAuth($request, $user, $workspaces);
     }
 
-    public function authenticate(Request $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces): RedirectResponse
+    public function authenticate(AuthenticateRequest $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces): RedirectResponse
     {
-        $moduleKeys = array_keys(WorkspaceRegistry::all());
-        $credentials = $request->validate([
-            'login' => ['required_without:email', 'string', 'max:255'],
-            'email' => ['required_without:login', 'nullable', 'string', 'max:255'],
-            'password' => ['required', 'string'],
-            'school_slug' => ['nullable', 'string', 'max:150'],
-            'module' => ['nullable', Rule::in(array_merge(['auto'], $moduleKeys))],
-        ]);
+        $credentials = $request->validated();
 
         $hint = $credentials['module'] ?? null;
         $hint = ($hint === null || $hint === 'auto') ? null : $hint;
@@ -220,16 +189,18 @@ class AccountController extends Controller
         return $this->redirectAfterAuth($request, $result['user'], $workspaces);
     }
 
-    public function challenge(): View
+    public function challenge(): View|RedirectResponse
     {
-        abort_unless(session()->has('auth.pending_user_id'), 403, 'Your sign-in request has expired.');
+        if (! session()->has('auth.pending_user_id')) {
+            return redirect()->route('login')->with('warning', 'Your sign-in request has expired. Please sign in again.');
+        }
 
         return view('auth.challenge');
     }
 
-    public function verifyOtp(Request $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces): RedirectResponse
+    public function verifyOtp(VerifyOtpRequest $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces): RedirectResponse
     {
-        $data = $request->validate(['code' => ['required', 'digits:6']]);
+        $data = $request->validated();
         $remember = (bool) $request->session()->get('auth.pending_remember', false);
 
         try {
@@ -241,9 +212,9 @@ class AccountController extends Controller
         return $this->redirectAfterAuth($request, $result['user'], $workspaces);
     }
 
-    public function verifyRecoveryCode(Request $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces): RedirectResponse
+    public function verifyRecoveryCode(VerifyRecoveryCodeRequest $request, UnifiedAuthenticator $authenticator, WorkspaceResolver $workspaces): RedirectResponse
     {
-        $data = $request->validate(['recovery_code' => ['required', 'string', 'max:64']]);
+        $data = $request->validated();
         $remember = (bool) $request->session()->get('auth.pending_remember', false);
 
         try {
@@ -260,9 +231,9 @@ class AccountController extends Controller
         return view('auth.password', ['mode' => 'forgot']);
     }
 
-    public function sendPasswordResetLink(Request $request, PasswordResetService $passwords): RedirectResponse
+    public function sendPasswordResetLink(SendPasswordResetRequest $request, PasswordResetService $passwords): RedirectResponse
     {
-        $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
+        $data = $request->validated();
         $passwords->send($data['email']);
 
         return back()->with('status', 'If an account matches that email, a password reset link will be sent.');
@@ -273,13 +244,9 @@ class AccountController extends Controller
         return view('auth.password', ['mode' => 'reset', 'token' => $token, 'email' => request()->query('email')]);
     }
 
-    public function resetPassword(Request $request, PasswordResetService $passwords): RedirectResponse
+    public function resetPassword(ResetPasswordRequest $request, PasswordResetService $passwords): RedirectResponse
     {
-        $data = $request->validate([
-            'token' => ['required', 'string'],
-            'email' => ['required', 'email', 'max:255'],
-            'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
-        ]);
+        $data = $request->validated();
         $status = $passwords->reset($data);
 
         if ($status !== Password::PasswordReset) {
@@ -314,9 +281,9 @@ class AccountController extends Controller
         return back()->with('status', 'Two-factor authentication enabled. Save your recovery codes now — they are shown only once.')->with('mfa_recovery_codes', $codes);
     }
 
-    public function revokeSession(Request $request, SessionTokenService $sessions): RedirectResponse
+    public function revokeSession(RevokeSessionRequest $request, SessionTokenService $sessions): RedirectResponse
     {
-        $data = $request->validate(['session_id' => ['required', 'string', 'max:255']]);
+        $data = $request->validated();
         $sessions->revoke($request->user(), $data['session_id']);
 
         return back()->with('status', 'Session signed out.');
@@ -330,12 +297,9 @@ class AccountController extends Controller
         return back()->with('status', 'All other sessions have been signed out.');
     }
 
-    public function updatePassword(Request $request, AuthenticationAuditService $audit, SessionTokenService $sessions): RedirectResponse
+    public function updatePassword(UpdatePasswordRequest $request, AuthenticationAuditService $audit, SessionTokenService $sessions): RedirectResponse
     {
-        $data = $request->validate([
-            'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
-        ]);
+        $data = $request->validated();
 
         $user = $request->user();
         $user->forceFill([
@@ -417,17 +381,14 @@ class AccountController extends Controller
         return view('account.preferences', ['preferences' => $preferences]);
     }
 
-    public function updatePreferences(Request $request): RedirectResponse
+    public function updatePreferences(UpdatePreferencesRequest $request): RedirectResponse
     {
-        $request->validate([
-            'theme' => ['nullable', Rule::in(['light', 'dark'])],
-            'locale' => ['nullable', Rule::in(['en', 'hi'])],
-        ]);
+        $data = $request->validated();
 
         $user = $request->user();
         $user->preferences = array_merge($user->preferences ?? [], [
-            'theme' => $request->input('theme', 'light'),
-            'locale' => $request->input('locale', 'en'),
+            'theme' => $data['theme'] ?? 'light',
+            'locale' => $data['locale'] ?? 'en',
             'email_notifications' => $request->boolean('email_notifications'),
         ]);
         $user->save();
@@ -456,18 +417,11 @@ class AccountController extends Controller
         ]);
     }
 
-    public function updateSchoolSetup(Request $request): RedirectResponse
+    public function updateSchoolSetup(UpdateSchoolSetupRequest $request): RedirectResponse
     {
         abort_unless(in_array($request->user()->role, ['school_owner', 'school_admin', 'super_admin'], true), 403, 'School setup is available to school owners and administrators.');
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:180'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:40'],
-            'address' => ['nullable', 'string', 'max:2000'],
-            'timezone' => ['nullable', 'timezone'],
-            'currency' => ['nullable', 'string', 'size:3'],
-        ]);
+        $data = $request->validated();
 
         $school = $this->schoolForUser($request->user());
         abort_unless($school, 404, 'No school workspace is assigned to this account.');
@@ -500,13 +454,13 @@ class AccountController extends Controller
         ]);
     }
 
-    public function subscribe(Request $request, SubscriptionService $subscriptions, TenantResolutionService $tenants): RedirectResponse
+    public function subscribe(SubscribeRequest $request, SubscriptionService $subscriptions, TenantResolutionService $tenants): RedirectResponse
     {
         $tenant = $this->tenantForUser($request->user(), $tenants);
         abort_unless($tenant, 404, 'No school workspace is assigned to this account.');
         abort_unless($this->canManageSubscription($request->user(), $tenant), 403, 'Only a school owner can manage the subscription.');
 
-        $data = $request->validate(['plan_id' => ['required', 'integer', 'exists:subscription_plans,id'], 'interval' => ['required', 'in:monthly,annual'], 'coupon' => ['nullable', 'string', 'max:60']]);
+        $data = $request->validated();
 
         $school = School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->whereKey($request->user()->school_id)->first()
             ?? School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->sole();
@@ -541,23 +495,20 @@ class AccountController extends Controller
                 ->exists();
     }
 
-    public function updateProfile(Request $request, AuthenticationAuditService $audit): RedirectResponse
+    public function updateProfile(UpdateProfileRequest $request, AuthenticationAuditService $audit): RedirectResponse
     {
+        $data = $request->validated();
+
         $user = $request->user();
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
-            'current_password' => ['required', 'current_password'],
-        ]);
         $user->fill(['name' => $data['name'], 'email' => $data['email']])->save();
         $audit->record('profile.updated', $user, $request, ['fields' => ['name', 'email']]);
 
         return back()->with('status', 'Profile updated successfully.');
     }
 
-    public function switchTenant(Request $request, TenantResolutionService $tenants): RedirectResponse
+    public function switchTenant(SwitchTenantRequest $request, TenantResolutionService $tenants): RedirectResponse
     {
-        $data = $request->validate(['tenant_id' => ['required', 'integer', 'exists:tenants,id']]);
+        $data = $request->validated();
         $tenants->switchTenant($request, Tenant::query()->findOrFail($data['tenant_id']));
 
         return redirect()->back(fallback: WorkspaceRegistry::dashboardUrlForUser($request->user()))->with('status', 'Workspace switched.');
@@ -587,10 +538,6 @@ class AccountController extends Controller
             $query = parse_url($intended, PHP_URL_QUERY);
             parse_str(is_string($query) ? $query : '', $queryValues);
 
-            // Canonicalise dashboard landings to the query-parameter
-            // form: bare /dashboard gains the user's own workspace and
-            // the legacy /dashboard/{workspace} segment becomes
-            // ?workspace=..., preserving every other query value.
             $workspaceValue = null;
             if ($intendedPath === '/dashboard' && (! isset($queryValues['workspace']) || $queryValues['workspace'] === '')) {
                 $workspaceValue = WorkspaceRegistry::workspaceKeyForUser($user);

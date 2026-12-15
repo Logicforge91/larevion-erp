@@ -1,0 +1,297 @@
+/* timetable components. */
+
+.timetable-breadcrumbs,
+.admission-breadcrumbs,
+.academic-breadcrumbs,
+.attendance-breadcrumbs,
+.finance-breadcrumbs,
+.exam-breadcrumbs,
+.student-breadcrumbs,
+.operations-breadcrumbs,
+.vendor-breadcrumbs,
+.marketplace-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.timetable-breadcrumbs a:hover,
+.admission-breadcrumbs a:hover,
+.academic-breadcrumbs a:hover,
+.attendance-breadcrumbs a:hover,
+.finance-breadcrumbs a:hover,
+.exam-breadcrumbs a:hover,
+.student-breadcrumbs a:hover,
+.operations-breadcrumbs a:hover,
+.vendor-breadcrumbs a:hover,
+.marketplace-breadcrumbs a:hover {
+  color: var(--ui-primary);
+}
+
+.timetable-context-card,
+.timetable-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 15px 18px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.timetable-context-field {
+  display: grid;
+  min-width: 150px;
+  flex: 1;
+  gap: 5px;
+}
+
+.timetable-context-field label,
+.timetable-week-nav small {
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.timetable-context-field select {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: 11px;
+}
+
+.timetable-week-nav {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.timetable-week-nav span {
+  display: grid;
+  gap: 3px;
+}
+
+.timetable-week-nav strong {
+  color: var(--ui-ink);
+  font-size: 12px;
+}
+
+.timetable-status-bar {
+  align-items: center;
+  justify-content: space-between;
+  border-color: color-mix(in srgb, var(--ui-teal) 25%, var(--ui-line));
+  background: var(--ui-teal-soft);
+}
+
+.timetable-status-bar > div:first-child,
+.timetable-status-actions,
+.timetable-availability-head,
+.timetable-room,
+.timetable-conflict-list > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.timetable-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ui-teal);
+  box-shadow: 0 0 0 5px rgba(30, 185, 169, 0.14);
+}
+
+.timetable-status-bar > div:first-child > span:last-child,
+.timetable-availability-head > span:nth-child(2),
+.timetable-room > span,
+.timetable-conflict-list > div > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.timetable-status-bar strong,
+.timetable-availability-head strong,
+.timetable-room strong,
+.timetable-conflict-list strong {
+  color: var(--ui-ink);
+  font-size: 12px;
+}
+
+.timetable-status-bar small,
+.timetable-availability-head small,
+.timetable-room small,
+.timetable-conflict-list small {
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+
+.timetable-status-actions button,
+.timetable-grid-footer button {
+  min-height: 33px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--ui-primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.timetable-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(270px, 0.7fr);
+  gap: 18px;
+}
+
+.timetable-grid-card,
+.timetable-availability-card,
+.timetable-classroom-card,
+.timetable-conflicts {
+  overflow: hidden;
+}
+
+.timetable-grid {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: 74px repeat(5, minmax(120px, 1fr));
+  overflow-x: auto;
+}
+
+.timetable-grid-corner,
+.timetable-day-heading,
+.timetable-time-cell,
+.timetable-slot {
+  min-height: 78px;
+  padding: 10px;
+  border-right: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.timetable-grid-corner,
+.timetable-day-heading {
+  min-height: 45px;
+  background: var(--ui-surface-soft);
+}
+
+.timetable-grid-corner span,
+.timetable-day-heading strong {
+  color: var(--ui-ink-soft);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.timetable-day-heading {
+  text-align: center;
+}
+
+.timetable-time-cell {
+  display: grid; align-content: center; gap: 3px; background: var(--ui-surface-soft);
+}
+
+.timetable-time-cell strong {
+  color: var(--ui-ink-soft); font-size: 10px;
+}
+
+.timetable-time-cell small {
+  color: var(--ui-muted); font-size: 9px;
+}
+
+.timetable-slot {
+  display: grid; align-content: center; gap: 4px; border-left: 3px solid var(--ui-primary); background: var(--ui-primary-soft);
+}
+
+.timetable-slot strong {
+  color: var(--ui-ink); font-size: 11px;
+}
+
+.timetable-slot small, .timetable-slot span {
+  color: var(--ui-muted); font-size: 9px;
+}
+
+.timetable-grid-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 17px; color: var(--ui-muted); font-size: 10px;
+}
+
+.timetable-availability-list, .timetable-room-list, .timetable-conflict-list {
+  display: grid; gap: 0; padding: 5px 17px;
+}
+
+.timetable-availability-list > div, .timetable-room {
+  padding: 13px 0; border-bottom: 1px solid var(--ui-line);
+}
+
+.timetable-availability-list > div:last-child, .timetable-room:last-child {
+  border-bottom: 0;
+}
+
+.timetable-availability-head > span:nth-child(2), .timetable-room > span {
+  flex: 1;
+}
+
+.timetable-availability-head b, .timetable-room em {
+  color: var(--ui-teal); font-size: 10px; font-style: normal; font-weight: 800;
+}
+
+.timetable-room em {
+  color: var(--ui-muted);
+}
+
+.timetable-conflicts {
+  margin-top: 18px;
+}
+
+.timetable-conflict-count {
+  padding: 5px 8px; border-radius: 7px; background: var(--ui-orange-soft); color: #9a6206; font-size: 10px; font-weight: 800;
+}
+
+.timetable-conflict-list > div {
+  padding: 12px 0; border-bottom: 1px solid var(--ui-line);
+}
+
+.timetable-conflict-list > div:last-child {
+  border-bottom: 0;
+}
+
+.timetable-conflict-icon {
+  display: grid; width: 27px; height: 27px; place-items: center; border-radius: 8px; background: var(--ui-orange-soft); color: #9a6206; font-size: 11px; font-weight: 800;
+}
+
+.timetable-conflict-icon.danger {
+  background: var(--ui-red-soft); color: var(--ui-red);
+}
+
+.timetable-conflict-icon.success {
+  background: var(--ui-green-soft); color: var(--ui-green);
+}
+
+.timetable-toast {
+  position: fixed; z-index: 90; right: 20px; bottom: 20px; display: grid; gap: 7px;
+}
+
+@media (max-width: 980px) {
+  .timetable-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .timetable-context-card, .timetable-status-bar {
+    align-items: stretch; flex-direction: column;
+  }
+}
+
+@media (max-width: 720px) {
+  .timetable-week-nav {
+    align-items: center; justify-content: space-between; margin-left: 0;
+  }
+}

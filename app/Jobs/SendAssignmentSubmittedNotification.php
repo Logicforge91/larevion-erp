@@ -19,6 +19,11 @@ class SendAssignmentSubmittedNotification implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 3;
 
+    public int $timeout = 120;
+
+    /** @var array<int, int> */
+    public array $backoff = [10, 30, 60];
+
     public int $uniqueFor = 3600;
 
     public function __construct(public readonly int $submissionId, ?int $tenantId = null)

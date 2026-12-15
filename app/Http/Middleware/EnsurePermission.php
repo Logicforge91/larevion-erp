@@ -20,61 +20,83 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsurePermission
 {
     /**
-     * Handle an incoming request.
-     *
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
         abort_unless($user, 401);
+        $service = app(PermissionService::class);
         $endpoint = RoutePermissions::endpoint($request->route());
-        $permissions = RoutePermissions::requirements([$endpoint])[$endpoint] ?? [];
+        $requirements = RoutePermissions::requirements([$endpoint]);
+        $permissions = $requirements[$endpoint] ?? [];
         abort_if($permissions === [], 403, 'No permission policy configured.');
-        foreach ($permissions as $permission) {
-            $routeName = (string) $request->route()?->getName();
-            $routeUri = (string) $request->route()?->uri();
-            if ($routeName === 'api.students.index' || $routeUri === 'api/v1/students') {
-                abort_unless(app(PermissionService::class)->allowsAnyScope($user, $permission), 403, 'Permission denied.');
 
-                continue;
-            }
-            if ((str_starts_with($routeName, 'api.students.') || str_starts_with($routeUri, 'api/v1/students/')) && $request->route('id')) {
-                $student = Student::query()->findOrFail($request->route('id'));
-                abort_unless(app(PermissionService::class)->allowsResource($user, $permission, $student, 'branch'), 403, 'Permission denied for this resource.');
+        $route = $request->route();
+        $routeName = (string) $route?->getName();
+        $routeUri = (string) $route?->uri();
 
-                continue;
-            }
-            if ((str_starts_with($routeName, 'api.admissions.') || str_starts_with($routeUri, 'api/v1/admissions/')) && $request->route('id')) {
-                $application = AdmissionApplication::query()->findOrFail($request->route('id'));
-                abort_unless(app(PermissionService::class)->allowsResource($user, $permission, $application, 'branch'), 403, 'Permission denied for this resource.');
+        $studentListRoute = $routeName === 'api.students.index' || $routeUri === 'api/v1/students';
+        $resourceId = $route->parameter('id');
 
-                continue;
-            }
-            $resourceRouteParameters = [
-                'student' => [Student::class, 'students.'],
-                'attendance' => [AttendanceRecord::class, 'attendance.'],
-                'invoice' => [FeeInvoice::class, 'fees.'],
-                'payment' => [Payment::class, 'fees.'],
-                'refundRequest' => [RefundRequest::class, 'fees.'],
-                'refund' => [Refund::class, 'fees.'],
-                'reconciliation' => [PaymentReconciliation::class, 'fees.'],
-                'application' => [AdmissionApplication::class, 'admissions.'],
-                'enquiry' => [AdmissionEnquiry::class, 'admissions.'],
-            ];
-            foreach ($resourceRouteParameters as $parameter => [$modelClass, $permissionPrefix]) {
-                $resourceId = $request->route($parameter);
-                if ($resourceId) {
-                    $resource = $resourceId instanceof $modelClass ? $resourceId : $modelClass::query()->findOrFail($resourceId);
-                    abort_unless(app(PermissionService::class)->allowsResource($user, $permission, $resource, 'branch'), 403, 'Permission denied for this resource.');
-
-                    continue 2;
+        // Pre-load resources once so they are reused across all permission checks.
+        $resources = [];
+        if ($resourceId) {
+            foreach ($this->resourceRouteParameters() as $parameter => [$modelClass]) {
+                $id = $route->parameter($parameter);
+                if ($id && ! isset($resources[$parameter])) {
+                    $resources[$parameter] = $this->loadResource($parameter, $modelClass, $id);
                 }
             }
-            $scopeType = $request->route('scope_type');
-            $scopeId = $request->route('scope_id') ? (int) $request->route('scope_id') : null;
+        }
+
+        foreach ($permissions as $permission) {
+            if ($studentListRoute) {
+                abort_unless($service->allowsAnyScope($user, $permission), 403, 'Permission denied.');
+
+                continue;
+            }
+
+            if (str_starts_with($routeName, 'api.students.') || str_starts_with($routeUri, 'api/v1/students/')) {
+                if ($resourceId) {
+                    $student = $resources['student'] ?? $this->loadResource('student', Student::class, $resourceId);
+                    abort_unless($service->allowsResource($user, $permission, $student, 'branch'), 403, 'Permission denied for this resource.');
+                }
+
+                continue;
+            }
+
+            if (str_starts_with($routeName, 'api.admissions.') || str_starts_with($routeUri, 'api/v1/admissions/')) {
+                if ($resourceId) {
+                    $application = $resources['application'] ?? $this->loadResource('application', AdmissionApplication::class, $resourceId);
+                    abort_unless($service->allowsResource($user, $permission, $application, 'branch'), 403, 'Permission denied for this resource.');
+                }
+
+                continue;
+            }
+
+            $matched = false;
+            foreach ($this->resourceRouteParameters() as $parameter => [$modelClass]) {
+                $id = $route->parameter($parameter);
+                if (! $id) {
+                    continue;
+                }
+                $resource = $resources[$parameter] ?? $this->loadResource($parameter, $modelClass, $id);
+                $resources[$parameter] = $resource;
+                abort_unless($service->allowsResource($user, $permission, $resource, 'branch'), 403, 'Permission denied for this resource.');
+                $matched = true;
+                break;
+            }
+
+            if ($matched) {
+                continue;
+            }
+
+            $scopeType = $route->parameter('scope_type');
+            $scopeId = $route->parameter('scope_id');
+            $scopeId = $scopeId ? (int) $scopeId : null;
             if (! is_string($scopeType) && $request->filled('branch_id') && $request->filled('class_id')) {
-                abort_unless(app(PermissionService::class)->allows($user, $permission, 'branch', $request->integer('branch_id')) && app(PermissionService::class)->allows($user, $permission, 'class', $request->integer('class_id')), 403, 'Permission denied for this scope.');
+                abort_unless($service->allows($user, $permission, 'branch', $request->integer('branch_id')) && $service->allows($user, $permission, 'class', $request->integer('class_id')), 403, 'Permission denied for this scope.');
 
                 continue;
             } elseif (! is_string($scopeType) && $request->filled('branch_id')) {
@@ -84,9 +106,39 @@ class EnsurePermission
                 $scopeType = 'class';
                 $scopeId = $request->integer('class_id');
             }
-            abort_unless(app(PermissionService::class)->allows($user, $permission, is_string($scopeType) ? $scopeType : null, $scopeId), 403, 'Permission denied.');
+            abort_unless($service->allows($user, $permission, is_string($scopeType) ? $scopeType : null, $scopeId), 403, 'Permission denied.');
         }
 
         return $next($request);
+    }
+
+    /**
+     * @return array<string, array{0: class-string, 1: string}>
+     */
+    private function resourceRouteParameters(): array
+    {
+        return [
+            'student' => [Student::class, 'students.'],
+            'attendance' => [AttendanceRecord::class, 'attendance.'],
+            'invoice' => [FeeInvoice::class, 'fees.'],
+            'payment' => [Payment::class, 'fees.'],
+            'refundRequest' => [RefundRequest::class, 'fees.'],
+            'refund' => [Refund::class, 'fees.'],
+            'reconciliation' => [PaymentReconciliation::class, 'fees.'],
+            'application' => [AdmissionApplication::class, 'admissions.'],
+            'enquiry' => [AdmissionEnquiry::class, 'admissions.'],
+        ];
+    }
+
+    /**
+     * @param  array{0: class-string, 1: string}  $config
+     */
+    private function loadResource(string $parameter, string $modelClass, $id): mixed
+    {
+        if ($id instanceof $modelClass) {
+            return $id;
+        }
+
+        return $modelClass::query()->findOrFail($id);
     }
 }

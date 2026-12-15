@@ -1,0 +1,180 @@
+/* rd components. */
+
+.rd-flash {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 1200;
+  max-width: min(420px, calc(100vw - 36px));
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--ui-ink, #132420);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 16px 40px rgb(29 41 69 / 22%);
+}
+
+.rd-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 14px; border-radius: 999px;
+  background: var(--ui-primary-soft, #def3ec); color: var(--ui-primary-dark, #065f4e);
+  font-size: 13px; font-weight: 700;
+}
+
+.rd-list {
+  display: grid; gap: 10px;
+}
+
+.rd-list-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; border: 1px solid var(--ui-line, #dce6e1); border-radius: 14px;
+  background: var(--ui-surface, #fff);
+}
+
+.rd-list-item > span:nth-child(2) {
+  flex: 1; min-width: 0;
+}
+
+.rd-list-item strong {
+  display: block; color: var(--ui-ink, #132420);
+}
+
+.rd-list-item small {
+  display: block; color: var(--ui-ink-soft, #42554f); overflow-wrap: anywhere;
+}
+
+.rd-empty-note {
+  padding: 18px; border: 1px dashed var(--ui-line-strong, #c3d4cc); border-radius: 14px; color: var(--ui-ink-soft, #42554f); background: var(--ui-surface-soft, #eff5f1);
+}
+
+.rd-empty-note strong {
+  display: block; color: var(--ui-ink, #132420); margin-bottom: 4px;
+}
+
+.rd-dashboard--accountant .rd-list-item strong {
+  font-variant-numeric: tabular-nums;
+}
+
+dialog.rd-dialog {
+  width: min(640px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  max-height: calc(100dvh - 40px);
+}
+
+dialog.rd-dialog::backdrop {
+  background: rgb(15 23 42 / 55%); backdrop-filter: blur(2px);
+}
+
+.rd-dialog__panel {
+  display: grid; gap: 18px;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--ui-surface, #fff);
+  color: var(--ui-ink, #132420);
+  box-shadow: 0 30px 80px rgb(15 23 42 / 35%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
+.rd-dialog__head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+}
+
+.rd-dialog__head h2 {
+  margin: 4px 0 0; font-size: 22px;
+}
+
+.rd-dialog__eyebrow {
+  font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ui-primary-dark, #065f4e);
+}
+
+.rd-dialog__close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border-radius: 999px; flex: none;
+  border: 1px solid var(--ui-line, #dce6e1); background: var(--ui-surface-soft, #eff5f1); cursor: pointer;
+}
+
+.rd-dialog__actions {
+  display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+}
+
+.rd-detail-rows {
+  display: grid; gap: 0; margin: 0;
+}
+
+.rd-detail-rows > div {
+  display: grid; grid-template-columns: 150px 1fr; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--ui-line, #dce6e1);
+}
+
+.rd-detail-rows > div:last-child {
+  border-bottom: 0;
+}
+
+.rd-detail-rows dt {
+  font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ui-muted, #5f7268); padding-top: 2px;
+}
+
+.rd-detail-rows dd {
+  margin: 0; overflow-wrap: anywhere; white-space: pre-wrap;
+}
+
+.rd-form {
+  display: grid; gap: 14px;
+}
+
+.rd-form label {
+  display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ui-ink-soft, #42554f);
+}
+
+.rd-form input, .rd-form select, .rd-form textarea {
+  width: 100%; padding: 11px 12px; border-radius: 12px;
+  border: 1px solid var(--ui-line-strong, #c3d4cc); background: #fff;
+  color: var(--ui-ink, #132420); font: inherit; font-weight: 500;
+}
+
+.rd-form input:focus, .rd-form select:focus, .rd-form textarea:focus {
+  outline: 2px solid var(--ui-primary, #0b7a66); outline-offset: 1px;
+}
+
+.rd-form__grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+}
+
+.rd-form__hint {
+  font-size: 12px; color: var(--ui-muted, #5f7268); font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .rd-grid-2, .rd-form__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .rd-detail-rows > div {
+    grid-template-columns: 1fr; gap: 2px;
+  }
+}
+
+.edunexa-dashboard .rd-hero {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.edunexa-dashboard .rd-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+}
+
+@media (max-width: 52rem) {
+  .edunexa-dashboard .rd-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

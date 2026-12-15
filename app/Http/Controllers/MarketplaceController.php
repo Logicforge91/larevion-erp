@@ -107,7 +107,7 @@ class MarketplaceController extends Controller
         ])->values()->all();
         $categories = $productModels->groupBy('category')->map(fn ($items, $category): array => ['name' => $category, 'description' => 'School-ready products', 'count' => $items->count(), 'tone' => 'purple', 'icon' => 'store'])->values()->all();
         $orders = $request->user()?->id && $school->exists
-            ? Order::query()->where('school_id', $school->id)->where('buyer_user_id', $request->user()->id)->latest()->get()->map(fn (Order $order): array => ['number' => $order->order_number, 'status' => ucfirst($order->status), 'amount' => CurrencySymbol::forSchool($school).number_format($order->total_minor / 100, 2)])->all()
+            ? Order::query()->where('school_id', $school->id)->where('buyer_user_id', $request->user()->id)->latest()->limit(10)->get()->map(fn (Order $order): array => ['number' => $order->order_number, 'status' => ucfirst($order->status), 'amount' => CurrencySymbol::forSchool($school).number_format($order->total_minor / 100, 2)])->all()
             : [];
 
         return view('marketplace.index', [

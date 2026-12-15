@@ -1,0 +1,63 @@
+/* exam components. */
+
+.exam-filter-card > div {
+  display: grid;
+  min-width: 120px;
+  flex: 1 1 120px;
+  gap: 4px;
+}
+
+.exam-filter-label {
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.exam-filter-card strong {
+  color: var(--ui-ink);
+  font-size: 12px;
+}
+
+.exam-date-tile {
+  display: grid; width: 43px; overflow: hidden; border: 1px solid var(--ui-line); border-radius: 8px; text-align: center;
+}
+
+.exam-date-tile span {
+  padding: 3px; background: var(--ui-primary); color: #fff; font-size: 8px; font-weight: 800;
+}
+
+.exam-date-tile strong {
+  padding: 5px; color: var(--ui-ink); font-size: 17px; line-height: 1;
+}
+
+.exam-list, .exam-publish-list, .exam-result-list {
+  display: grid; gap: 0;
+}
+
+.exam-list-row, .exam-published-item {
+  display: flex; align-items: center; gap: 11px; padding: 14px 18px; border-bottom: 1px solid var(--ui-line);
+}
+
+.exam-list-row:last-child, .exam-published-item:last-child {
+  border-bottom: 0;
+}
+
+.exam-list-copy, .exam-published-item > div {
+  display: grid; min-width: 0; flex: 1; gap: 3px;
+}
+
+.exam-list-copy strong, .exam-published-item strong {
+  color: var(--ui-ink); font-size: 12px;
+}
+
+.exam-list-meta, .exam-published-item small {
+  color: var(--ui-muted); font-size: 10px;
+}
+
+.exam-grade-pill, .portal-grade-pill {
+  display: inline-grid; min-width: 29px; height: 29px; place-items: center; border-radius: 8px; background: var(--ui-primary-soft); color: var(--ui-primary); font-size: 11px; font-weight: 800;
+}
+
+.exam-validation-banner {
+  margin-bottom: 16px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--ui-orange) 30%, var(--ui-line)); border-radius: 10px; background: var(--ui-orange-soft); color: #a76025; font-size: 12px;
+}

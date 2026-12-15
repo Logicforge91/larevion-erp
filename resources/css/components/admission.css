@@ -1,0 +1,122 @@
+/* admission components. */
+
+.operations-stat-card > small,
+.vendor-stat-card > small,
+.finance-review-stats article > em,
+.exam-review-stats article > em,
+.academic-stat-card > small,
+.admission-stat-trend,
+.portal-stat-card > small {
+  display: block;
+  margin-top: 5px;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-style: normal;
+}
+
+.admission-stepper,
+.academic-stepper,
+.portal-step-list {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--ui-line);
+  overflow-x: auto;
+}
+
+.admission-step,
+.academic-stepper > div,
+.portal-step-list > div {
+  display: flex;
+  min-width: max-content;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admission-step.is-active,
+.admission-step.is-complete,
+.academic-stepper > div.is-current,
+.portal-step-list > div.is-current {
+  background: var(--ui-primary-soft); color: var(--ui-primary);
+}
+
+.admission-step span, .academic-stepper > div span, .portal-step-list > div span {
+  display: grid; width: 21px; height: 21px; place-items: center; border-radius: 50%; background: var(--ui-line); font-size: 10px;
+}
+
+.admission-step.is-active span, .admission-step.is-complete span, .academic-stepper > div.is-current span, .portal-step-list > div.is-current span {
+  background: var(--ui-primary); color: #fff;
+}
+
+.admission-draft-status {
+  padding: 5px 8px; border-radius: 7px; background: var(--ui-orange-soft); color: #9a6206; font-size: 10px; font-weight: 700;
+}
+
+.admission-form-step {
+  display: none; padding: 22px;
+}
+
+.admission-form-step.is-active {
+  display: block;
+}
+
+.admission-form-heading {
+  margin-bottom: 20px;
+}
+
+.admission-form-heading h2 {
+  margin: 7px 0 5px; color: var(--ui-ink); font-size: 20px; letter-spacing: -0.04em;
+}
+
+.admission-form-heading p {
+  margin: 0; color: var(--ui-muted); font-size: 12px;
+}
+
+.admission-file-drop, .portal-upload-drop {
+  display: grid; min-height: 105px; place-items: center; align-content: center; gap: 5px; padding: 15px; border: 1px dashed var(--ui-line-strong); border-radius: 10px; background: var(--ui-surface-soft); color: var(--ui-muted); font-size: 11px; text-align: center;
+}
+
+.admission-file-drop__icon {
+  color: var(--ui-primary);
+}
+
+.admission-table, .attendance-table, .finance-table, .exam-table, .academic-table, .student-table {
+  min-width: 720px;
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page :is(.admission-breadcrumbs, .student-breadcrumbs) {
+    margin-bottom: 7px;
+    color: #5e7188;
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page :is(.admission-list-card, .student-list-card) {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page :is(.admission-pagination, .student-list-footer) {
+    min-height: 64px;
+    margin: 0;
+    padding: 10px 19px;
+    border: 1px solid #dfe6ef;
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+    background: #fff;
+    color: #5e7188;
+    font-size: 13px;
+  }
+}

@@ -1,0 +1,35 @@
+/* card components. */
+
+.document-print--id-cards .card {
+  display: grid;
+  min-height: 170px;
+  align-content: start;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid #dbeafe;
+  border-top: 7px solid var(--ui-primary);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(23, 37, 84, 0.07);
+}
+
+.edunexa-site .card {
+  border: 1px solid #dfe6ef;
+  border-radius: .75rem;
+}
+
+.edunexa-site .card {
+  box-shadow: none;
+}
+
+@media (max-width: 46rem) {
+  .edunexa-intro > *, .edunexa-site .card {
+    min-width: 0;
+  }
+}
+
+@media print {
+  .document-print--id-cards .card {
+    break-inside: avoid; box-shadow: none;
+  }
+}

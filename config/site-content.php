@@ -33,7 +33,7 @@ return [
             'summary' => 'Single campuses and multi-campus organizations.',
             'cards' => [
                 ['School administration', 'Manage staff, students and campus operations.', 'website.feature:admissions'],
-                ['Platform administration', 'Manage schools and subscriptions across the network.', 'platform.owner.home'],
+                ['Platform administration', 'Manage schools and subscriptions across the network.', 'login?module=platform'],
                 ['Teaching & learning', 'Access your classes and assignments.', 'website.feature:academics'],
             ],
         ],
@@ -92,6 +92,19 @@ return [
             'title' => 'Plans that grow with you',
             'summary' => 'Compare subscription prices and included modules for your school.',
             'cards' => [],
+        ],
+        'schools' => [
+            'label' => 'Schools',
+            'title' => 'Find your school',
+            'summary' => 'Already at an EduNexa school? Open your portal, visit your school website, or bring EduNexa to a new campus.',
+            'cards' => [
+                ['Student & parent sign-in', 'Open the learner or family portal with your school-issued account.', 'login?module=student'],
+                ['Staff & teacher sign-in', 'School teams sign in to their role-based workspace.', 'login?module=teacher'],
+                ['School websites', 'Browse admissions and enquiry pages for EduNexa schools.', 'school.public'],
+                ['Register your school', 'Submit your school for review and activate your workspace.', 'school.register'],
+                ['Bring EduNexa home', 'Book a demo and see EduNexa running with your own school data.', 'website.demo'],
+                ['Compare plans', 'See subscription plans and included modules before you start.', 'website.pricing'],
+            ],
         ],
         'contact' => [
             'label' => 'Contact',

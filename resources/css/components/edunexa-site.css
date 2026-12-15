@@ -1,0 +1,67 @@
+/* edunexa-site components. */
+
+.edunexa-site {
+  background: white;
+  color: #172b44;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.edunexa-site > header, .edunexa-site > main, .edunexa-site > footer {
+  max-width: 96rem;
+  margin-inline: auto;
+}
+
+.edunexa-site .card p {
+  color: #526781;
+}
+
+.edunexa-site a[aria-current="page"] {
+  font-weight: 700;
+}
+
+.edunexa-site [data-portal-filter][aria-pressed="true"] {
+  background: #2455a4;
+  color: white;
+}
+
+.edunexa-site header nav a {
+  color: #5e7188;
+}
+
+@media (min-width: 64rem) {
+  .edunexa-site > header {
+    min-height: 82px; padding-inline: clamp(2rem, 3.34vw, 3rem) !important;
+  }
+}
+
+@media (min-width: 64rem) {
+  .edunexa-site #explore {
+    padding-inline: clamp(2rem, 3.34vw, 3rem) !important;
+  }
+}
+
+@media (max-width: 46rem) {
+  .edunexa-site > header nav {
+    order: 3; width: 100%;
+  }
+}
+
+.edunexa-site h1, .edunexa-site h2, .edunexa-site h3 {
+  font-weight: 700;
+}
+
+body.edunexa-site .edunexa-intro-actions a:first-child {
+  background: var(--ui-primary);
+}
+
+body.edunexa-site .edunexa-intro-actions a:first-child:hover {
+  background: var(--ui-primary-dark);
+}
+
+body.edunexa-site .site-card h3 a:hover {
+  color: var(--ui-primary);
+}
+
+body.edunexa-site .edunexa-intro small {
+  color: var(--accent, var(--ui-primary));
+}

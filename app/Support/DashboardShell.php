@@ -7,7 +7,6 @@ use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Services\PermissionService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -36,6 +35,7 @@ class DashboardShell
     public function __construct(
         private readonly SchoolWorkspace $schools,
         private readonly TenantContext $tenantContext,
+        private readonly TenantCache $tenantCache,
     ) {}
 
     /**
@@ -136,7 +136,8 @@ class DashboardShell
             'userRoleLabel' => $options['userRoleLabel'] ?? null,
             'userInitials' => $options['userInitials'] ?? null,
             'showUser' => $options['showUser'] ?? true,
-            'showLogout' => $options['showLogout'] ?? false,
+            'showLogout' => $options['showLogout'] ?? true,
+            'roleUx' => $this->roleUx($workspace),
             'ariaLabel' => $options['ariaLabel'] ?? null,
         ];
     }
@@ -159,6 +160,34 @@ class DashboardShell
         $flat['shell'] = $flat;
 
         return $flat;
+    }
+
+    /**
+     * Role identity + copy derived from the workspace config (config/edunexa.php).
+     * Every authenticated shell gets the same shape; blades fall back to
+     * generic labels when a workspace omits a field.
+     *
+     * @param  array<string, mixed>|null  $workspace
+     * @return array{key: string|null, label: string, short: string, icon: string, accent: string, accent2: string, tagline: string, scope: string, createLabel: string, searchHint: string, heroLine: string, focusLabel: string}
+     */
+    private function roleUx(?array $workspace): array
+    {
+        $workspace ??= [];
+
+        return [
+            'key' => $workspace['key'] ?? null,
+            'label' => (string) ($workspace['label'] ?? 'Workspace'),
+            'short' => (string) ($workspace['short'] ?? $workspace['label'] ?? 'Workspace'),
+            'icon' => (string) ($workspace['icon'] ?? 'grid'),
+            'accent' => (string) ($workspace['accent'] ?? '#174B80'),
+            'accent2' => (string) ($workspace['accent2'] ?? '#0E827B'),
+            'tagline' => (string) ($workspace['tagline'] ?? ''),
+            'scope' => (string) ($workspace['scope'] ?? ''),
+            'createLabel' => (string) ($workspace['create_label'] ?? 'Create'),
+            'searchHint' => (string) ($workspace['search_hint'] ?? 'Search modules…'),
+            'heroLine' => (string) ($workspace['hero_line'] ?? $workspace['tagline'] ?? ''),
+            'focusLabel' => (string) ($workspace['focus_label'] ?? 'Today'),
+        ];
     }
 
     private function resolveWorkspace(?User $user, ?string $workspaceKey): ?array
@@ -274,7 +303,7 @@ class DashboardShell
                     'kind' => 'notification',
                     'title' => 'Platform health at a glance',
                     'copy' => ($stats['activeSchools'] ?? 0).' active schools · '.($stats['openTickets'] ?? 0).' open tickets · '.($stats['expiringSoon'] ?? 0).' renewals due soon. Pick a school in the top bar to scope this dashboard.',
-                    'icon' => 'chart', 'tone' => 'blue', 'href' => route('super-admin.schools', [], false),
+                    'icon' => 'chart', 'tone' => 'blue', 'href' => route('website.schools', ['workspace' => 'platform'], false),
                 ];
             }
         }
@@ -292,8 +321,9 @@ class DashboardShell
         }
         try {
             /** @var list<array{id: int, name: string}> $bases */
-            $bases = Cache::remember(
-                'shell:tenant-options:'.$user->getKey(),
+            $bases = $this->tenantCache->rememberForScope(
+                'user:'.$user->getKey(),
+                'shell.tenant-options',
                 self::OPTIONS_CACHE_TTL_SECONDS,
                 fn (): array => $user->tenantMemberships()
                     ->withoutGlobalScope(TenantScope::class)
@@ -351,8 +381,9 @@ class DashboardShell
         try {
             if (app(PermissionService::class)->hasPlatformAccess($user)) {
                 /** @var list<array{id: int, name: string}> $bases */
-                $bases = Cache::remember(
-                    'shell:school-options:platform',
+                $bases = $this->tenantCache->rememberForScope(
+                    'platform',
+                    'shell.school-options',
                     self::OPTIONS_CACHE_TTL_SECONDS,
                     fn (): array => School::withoutGlobalScope(TenantScope::class)
                         ->orderBy('name')

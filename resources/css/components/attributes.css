@@ -1,0 +1,129 @@
+/* attributes components. */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ui-ink: #e8eef6;
+  --ui-ink-soft: #b3c0d4;
+  --ui-muted: #8296b3;
+  --ui-line: #22374f;
+  --ui-line-strong: #2e4a68;
+  --ui-surface: #122334;
+  --ui-surface-soft: #182c42;
+  --ui-canvas: #0a1622;
+  --ui-sidebar: #081826;
+  --ui-sidebar-soft: #0f2438;
+  --ui-primary: #60a5fa;
+  --ui-primary-dark: #7db1e2;
+  --ui-primary-soft: #1e3a5f;
+  --ui-teal: #14b8a6;
+  --ui-teal-soft: #0f3532;
+  --ui-blue: #7db1e2;
+  --ui-blue-soft: #17324f;
+  --ui-orange: #f2b13d;
+  --ui-orange-soft: #49311f;
+  --ui-red: #f87171;
+  --ui-red-soft: #482330;
+  --ui-green: #4ade80;
+  --ui-green-soft: #153e31;
+  --ui-purple: #b3a6ff;
+  --ui-purple-soft: #31265e;
+  --ui-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.2);
+  --ui-shadow-md: 0 18px 50px rgba(0, 0, 0, 0.28);
+  --ui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 40%, transparent);
+}
+
+button,
+a,
+select,
+summary,
+input[type="checkbox"],
+input[type="radio"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ui-primary);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html[data-density="compact"] {
+  --ui-control-h: 34px;
+  --ui-control-h-sm: 30px;
+  --ui-row-pad-y: 6px;
+  --ui-row-pad-x: 10px;
+}
+
+html[data-motion="reduced"],
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+body[data-section="home"],
+body[data-section="page"] {
+  --accent: var(--ui-primary); --accent-2: var(--ui-teal); --accent-soft: #e3edf7;
+}
+
+body[data-section="features"],
+body[data-section="feature-admissions"] {
+  --accent: #0b7168; --accent-2: #174b80; --accent-soft: #def3ec;
+}
+
+body[data-section="solutions"] {
+  --accent: #174b80; --accent-2: #0b7168; --accent-soft: #e3edf7;
+}
+
+body[data-section="pricing"],
+body[data-section="feature-fees"] {
+  --accent: #8a5f14; --accent-2: #e9a426; --accent-soft: #fdf3e0;
+}
+
+body[data-section="schools"] {
+  --accent: #0b7168; --accent-2: #1b7fa8; --accent-soft: #def3ec;
+}
+
+body[data-section="about"] {
+  --accent: #1b7fa8; --accent-2: #174b80; --accent-soft: #e0f2f7;
+}
+
+body[data-section="help"] {
+  --accent: #1b7fa8; --accent-2: #0b7168; --accent-soft: #e0f2f7;
+}
+
+body[data-section="contact"] {
+  --accent: #5b5bd6; --accent-2: #174b80; --accent-soft: #e8e9fb;
+}
+
+body[data-section="demo"] {
+  --accent: #174b80; --accent-2: #0b7168; --accent-soft: #e3edf7;
+}
+
+body[data-section="status"] {
+  --accent: #1e7a4f; --accent-2: #0b7168; --accent-soft: #e4f3ec;
+}
+
+body[data-section="feature-academics"] {
+  --accent: #174b80; --accent-2: #1b7fa8; --accent-soft: #e3edf7;
+}
+
+body[data-section="feature-hr-payroll"] {
+  --accent: #2f5aa8; --accent-2: #0b7168; --accent-soft: #e3edf7;
+}
+
+body[data-section="feature-library-transport"] {
+  --accent: #1e7a4f; --accent-2: #0b7168; --accent-soft: #e4f3ec;
+}
+
+body[data-section="feature-communication"] {
+  --accent: #1b7fa8; --accent-2: #5b5bd6; --accent-soft: #e0f2f7;
+}
+
+body[data-section="platform"] {
+  --accent: #5ed3b3; --accent-2: #7db1e2; --accent-soft: #16324f;
+}

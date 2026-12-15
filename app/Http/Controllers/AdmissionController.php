@@ -303,7 +303,7 @@ class AdmissionController extends Controller
             return [];
         }
 
-        return $school->admissionEnquiries()->latest()->get()->map(fn (AdmissionEnquiry $enquiry): array => [
+        return $school->admissionEnquiries()->latest()->limit(10)->get()->map(fn (AdmissionEnquiry $enquiry): array => [
             'name' => $enquiry->name,
             'initials' => $this->initials($enquiry->name),
             'contact' => $enquiry->contact ?: '—',
@@ -321,7 +321,7 @@ class AdmissionController extends Controller
             return [];
         }
 
-        return $school->admissionApplications()->latest()->get()->map(fn (AdmissionApplication $application): array => [
+        return $school->admissionApplications()->latest()->limit(10)->get()->map(fn (AdmissionApplication $application): array => [
             'number' => $application->application_number,
             'name' => trim($application->first_name.' '.($application->last_name ?? '')),
             'initials' => $this->initials($application->first_name.' '.($application->last_name ?? '')),
@@ -339,7 +339,7 @@ class AdmissionController extends Controller
             return [];
         }
 
-        return $school->admissionApplications()->whereIn('status', ['submitted', 'under_review'])->latest()->get()->map(fn (AdmissionApplication $application): array => [
+        return $school->admissionApplications()->whereIn('status', ['submitted', 'under_review'])->latest()->limit(10)->get()->map(fn (AdmissionApplication $application): array => [
             'number' => $application->application_number,
             'name' => trim($application->first_name.' '.($application->last_name ?? '')),
             'initials' => $this->initials($application->first_name.' '.($application->last_name ?? '')),

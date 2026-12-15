@@ -481,7 +481,7 @@ class VendorController extends Controller
                 ->groupBy('school_id')
                 ->pluck('mapping_count', 'school_id');
 
-            return $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->get()->map(fn (VendorSchoolAssignment $assignment): array => [
+            return $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(20)->get()->map(fn (VendorSchoolAssignment $assignment): array => [
                 'name' => $assignment->school->name,
                 'detail' => ucfirst($assignment->status),
                 'owner' => (string) ($mappingCounts[$assignment->school_id] ?? 0),
@@ -495,7 +495,7 @@ class VendorController extends Controller
                 'product',
                 'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
                 'branch' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
-            ])->latest()->get()->map(fn (VendorProductSchoolMapping $mapping): array => [
+            ])->latest()->limit(20)->get()->map(fn (VendorProductSchoolMapping $mapping): array => [
                 'name' => $mapping->product->name,
                 'detail' => $mapping->school->name,
                 'owner' => $mapping->branch?->name ?: 'All branches',

@@ -1,0 +1,40 @@
+(() => {
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
+        const debounce = (fn, ms = 180) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+        document.querySelectorAll('[data-marketplace-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.marketplaceToast)));
+
+        const closeHeaderMenus = () => document.querySelectorAll('.header-menu.is-open').forEach((menu) => { menu.classList.remove('is-open'); menu.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); });
+        document.querySelectorAll('[data-header-menu-toggle]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); const menu = button.closest('.header-menu'); const open = menu.classList.toggle('is-open'); document.querySelectorAll('.header-menu.is-open').forEach((other) => { if (other !== menu) { other.classList.remove('is-open'); other.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); } }); button.setAttribute('aria-expanded', String(open)); }));
+        document.querySelectorAll('[data-language]').forEach((button) => button.addEventListener('click', () => { const url = new URL(window.location.href); url.searchParams.set('lang', button.dataset.language); window.location.assign(url.toString()); }));
+        document.addEventListener('click', (event) => { if (!event.target.closest('.header-menu')) closeHeaderMenus(); });
+
+        const productRows = [...document.querySelectorAll('[data-marketplace-product]')];
+        const productSearch = document.querySelector('[data-marketplace-filter-search]');
+        const categoryChecks = [...document.querySelectorAll('[data-marketplace-category]')];
+        const price = document.querySelector('[data-marketplace-price]');
+        const count = document.querySelector('[data-marketplace-count]');
+        const footerCount = document.querySelector('[data-marketplace-footer-count]');
+        const empty = document.querySelector('[data-marketplace-empty]');
+        const filterProducts = () => {
+            const query = productSearch?.value.toLowerCase().trim() || '';
+            const categories = categoryChecks.filter((input) => input.checked).map((input) => input.value);
+            const maxPrice = Number(price?.value || 5000);
+            let visible = 0;
+            productRows.forEach((row) => {
+                const show = (!query || row.dataset.search.includes(query)) && (!categories.length || categories.some((category) => row.dataset.category.includes(category))) && Number(row.dataset.price) <= maxPrice;
+                row.hidden = !show;
+                if (show) visible += 1;
+            });
+            if (count) count.textContent = visible;
+            if (footerCount) footerCount.textContent = visible;
+            if (empty) empty.hidden = visible !== 0;
+        };
+        productSearch?.addEventListener('input', debounce(filterProducts)); categoryChecks.forEach((input) => input.addEventListener('change', filterProducts)); price?.addEventListener('input', debounce(filterProducts));
+        document.querySelector('[data-marketplace-reset]')?.addEventListener('click', () => { if (productSearch) productSearch.value = ''; categoryChecks.forEach((input) => input.checked = false); if (price) price.value = 5000; filterProducts(); toast('Filters reset'); });
+        const globalSearch = document.querySelector('[data-marketplace-search]'); globalSearch?.addEventListener('input', debounce(() => { if (productSearch) productSearch.value = globalSearch.value; filterProducts(); })); const sort = document.querySelector('[data-marketplace-sort]'); sort?.addEventListener('change', (event) => { const grid = productRows[0]?.parentElement; const highToLow = event.target.value.includes('high'); const byPrice = event.target.value.includes('Price'); const sorted = [...productRows].sort((a, b) => { if (byPrice) return (Number(a.dataset.price) - Number(b.dataset.price)) * (highToLow ? -1 : 1); return (a.querySelector('h3')?.textContent || '').localeCompare(b.querySelector('h3')?.textContent || ''); }); sorted.forEach((row) => grid?.appendChild(row)); filterProducts(); toast(`${event.target.value} selected`); });
+
+
+        const orderSearch = document.querySelector('[data-marketplace-order-search]');
+        orderSearch?.addEventListener('input', debounce(() => { const query = orderSearch.value.toLowerCase().trim(); document.querySelectorAll('[data-marketplace-order]').forEach((row) => row.hidden = Boolean(query) && !row.dataset.search.includes(query)); }));
+        document.addEventListener('keydown', (event) => { if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) { event.preventDefault(); document.querySelector('[data-marketplace-search], [data-marketplace-filter-search]')?.focus(); } if (event.key === 'Escape') { closeHeaderMenus(); } });
+    })();

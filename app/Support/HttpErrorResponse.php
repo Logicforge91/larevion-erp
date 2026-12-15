@@ -51,7 +51,7 @@ class HttpErrorResponse
         }
 
         if (self::wantsJson($request)) {
-            $payload = ['success' => false, 'message' => $exception instanceof ValidationException ? 'Validation failed.' : $message];
+            $payload = ['success' => false, 'message' => $exception instanceof ValidationException ? 'Validation failed.' : $message, 'data' => null];
             if ($exception instanceof ValidationException) {
                 $payload['errors'] = $exception->errors();
             }

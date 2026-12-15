@@ -1,0 +1,92 @@
+/* vendor components. */
+
+.vendor-content {
+  padding-top: 30px;
+}
+
+.vendor-success-notice,
+.vendor-error-notice {
+  margin-bottom: 18px;
+  padding: 12px 15px;
+  border: 1px solid color-mix(in srgb, var(--ui-green) 30%, var(--ui-line));
+  border-radius: 10px;
+  background: var(--ui-green-soft);
+  color: var(--ui-green);
+  font-size: 12px;
+}
+
+.vendor-error-notice {
+  border-color: color-mix(in srgb, var(--ui-red) 30%, var(--ui-line)); background: var(--ui-red-soft); color: var(--ui-red);
+}
+
+.vendor-chart-card, .vendor-action-card, .vendor-empty-state {
+  border: 1px solid var(--ui-line); border-radius: var(--ui-radius-md); background: var(--ui-surface); box-shadow: var(--ui-shadow-sm);
+}
+
+.vendor-chart-card {
+  min-height: 270px; padding: 20px;
+}
+
+.vendor-live-chart {
+  height: 175px; margin-top: 20px; padding: 15px; border-radius: 10px; background: linear-gradient(180deg, var(--ui-purple-soft), transparent);
+}
+
+.vendor-live-bars {
+  display: flex; height: 100%; align-items: end; gap: 8px;
+}
+
+.vendor-live-bars i {
+  flex: 1; height: 45%; border-radius: 5px 5px 0 0; background: linear-gradient(#9878ed, #cfc2ff);
+}
+
+.vendor-live-bars i:nth-child(2) {
+  height: 66%;
+}
+
+.vendor-live-bars i:nth-child(3) {
+  height: 55%;
+}
+
+.vendor-live-bars i:nth-child(4) {
+  height: 82%;
+}
+
+.vendor-live-bars i:nth-child(5) {
+  height: 70%;
+}
+
+.vendor-live-bars i:nth-child(6) {
+  height: 92%;
+}
+
+.vendor-live-bars i:nth-child(7) {
+  height: 78%;
+}
+
+.vendor-live-chart__summary {
+  display: flex; align-items: center; justify-content: space-between; color: var(--ui-muted); font-size: 11px;
+}
+
+.vendor-live-order-list {
+  display: grid; gap: 0;
+}
+
+.vendor-live-order-list > div {
+  display: flex; align-items: center; gap: 10px; padding: 13px 0; border-bottom: 1px solid var(--ui-line);
+}
+
+.vendor-live-order-list > div:last-child {
+  border-bottom: 0;
+}
+
+.vendor-live-order-list > div > span:nth-child(2) {
+  display: grid; min-width: 0; flex: 1; gap: 2px;
+}
+
+.vendor-live-order-list strong {
+  color: var(--ui-ink); font-size: 12px;
+}
+
+.vendor-live-order-list small {
+  color: var(--ui-muted); font-size: 10px;
+}

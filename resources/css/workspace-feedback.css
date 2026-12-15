@@ -2,14 +2,77 @@
     display: none;
 }
 
+/* Toasts (workspace-toasts.js). Position/stacking previously came from
+   Bootstrap utility/component classes; these rules are the scoped
+   replacement so the global bundle is no longer needed. */
 .workspace-toast-stack {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 1090;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem;
     max-width: 100%;
     max-height: 100dvh;
     overflow-y: auto;
     pointer-events: none;
 }
 
-.workspace-toast-stack .toast {
-    max-width: 100%;
+.ui-toast {
+    --toast-accent: var(--ui-blue, #174b80);
+
     pointer-events: auto;
+    width: min(92vw, 360px);
+    max-width: 100%;
+    background: var(--ui-surface, #fff);
+    border: 1px solid var(--ui-line, #dde5ee);
+    border-left: 4px solid var(--toast-accent);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgb(15 35 60 / 0.16);
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.ui-toast.is-visible {
+    opacity: 1;
+    transform: none;
+}
+
+.ui-toast--success { --toast-accent: var(--ui-green, #147d4f); }
+.ui-toast--danger { --toast-accent: var(--ui-red, #b42318); }
+.ui-toast--warning { --toast-accent: var(--ui-orange, #9a6700); }
+.ui-toast--info { --toast-accent: var(--ui-blue, #174b80); }
+
+.ui-toast__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.65rem 0.75rem 0;
+}
+
+.ui-toast__header strong {
+    font-size: 0.85rem;
+    color: var(--ui-ink, #17243b);
+}
+
+.ui-toast__body {
+    padding: 0.35rem 0.75rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--ui-ink-soft, #3d4c63);
+    overflow-wrap: anywhere;
+}
+
+.ui-toast__close {
+    flex: 0 0 auto;
+    padding: 0.15rem 0.35rem;
+    border: 0;
+    background: none;
+    color: var(--ui-muted, #5d6f88);
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
 }

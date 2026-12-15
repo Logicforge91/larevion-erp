@@ -33,7 +33,7 @@ class QuestionBankService
                 $searchQuery->where('name', 'like', '%'.$search.'%')->orWhere('code', 'like', '%'.$search.'%');
             }))
             ->latest('id')
-            ->paginate($filters['per_page'] ?? 25);
+            ->paginate(min(max((int) ($filters['per_page'] ?? 25), 1), 100));
     }
 
     /**

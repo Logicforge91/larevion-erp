@@ -1,0 +1,64 @@
+/* parent components. */
+
+.parent-application-card {
+  overflow: hidden; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-md); background: var(--ui-surface); box-shadow: var(--ui-shadow-sm);
+}
+
+.parent-application-intro,
+.parent-application-card__heading,
+.parent-application-section,
+.parent-application-actions {
+  padding: 20px 22px;
+}
+
+.parent-application-intro {
+  border-bottom: 1px solid var(--ui-line); background: linear-gradient(120deg, var(--ui-primary-soft), var(--ui-surface));
+}
+
+.parent-application-intro h2 {
+  margin: 0; color: var(--ui-ink); font-size: 18px;
+}
+
+.parent-application-intro p {
+  margin: 5px 0 0; color: var(--ui-muted); font-size: 12px;
+}
+
+.parent-application-section {
+  border-top: 1px solid var(--ui-line);
+}
+
+.parent-application-section h3 {
+  margin: 0 0 14px; color: var(--ui-ink); font-size: 14px;
+}
+
+.parent-application-card__heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid var(--ui-line);
+}
+
+.parent-application-card__heading h2 {
+  margin: 0; font-size: 17px;
+}
+
+.parent-application-card__heading p {
+  margin: 3px 0 0; color: var(--ui-muted); font-size: 11px;
+}
+
+.parent-application-actions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px; border-top: 1px solid var(--ui-line);
+}
+
+.parent-application-help {
+  padding: 13px 15px; border-radius: 10px; background: var(--ui-surface-soft); color: var(--ui-muted); font-size: 11px;
+}
+
+.parent-application-timeline {
+  display: grid; gap: 12px;
+}
+
+.parent-application-timeline > div {
+  display: flex; align-items: flex-start; gap: 10px;
+}
+
+.parent-application-timeline__marker {
+  display: grid; width: 25px; height: 25px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--ui-primary-soft); color: var(--ui-primary); font-size: 10px; font-weight: 800;
+}

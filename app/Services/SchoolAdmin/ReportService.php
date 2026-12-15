@@ -6,9 +6,9 @@ use App\Models\FeeInvoice;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentAttendance;
+use App\Support\TenantCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 
 class ReportService
 {
@@ -17,29 +17,51 @@ class ReportService
         'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports',
     ];
 
-    public function __construct(private readonly Request $request) {}
+    public function __construct(
+        private readonly Request $request,
+        private readonly TenantCache $tenantCache,
+    ) {}
 
     public function summary(School $school, string $category): array
     {
         abort_unless(in_array($category, self::CATEGORIES, true), 404);
         [$from, $to] = $this->dateRange();
         $filters = $this->filters($school);
-        $cacheKey = 'tenant:'.$school->tenant_id.':school-report:'.$school->getKey().':'.$category.':'.md5(json_encode([$from->toDateString(), $to->toDateString(), $filters]));
+        $tenantId = $school->tenant_id !== null ? (int) $school->tenant_id : null;
+        $filterHash = md5(json_encode([$from->toDateString(), $to->toDateString(), $filters]));
 
-        return Cache::remember($cacheKey, now()->addMinutes(5), function () use ($school, $category, $from, $to, $filters): array {
-            return match ($category) {
-                'student-reports' => $this->studentSummary($school, $filters),
-                'attendance-reports' => $this->attendanceSummary($school, $from, $to, $filters),
-                'financial-reports' => $this->financeSummary($school, $from, $to, $filters),
-                default => [
-                    'category' => $category,
-                    'date_range' => [$from->toDateString(), $to->toDateString()],
-                    'filters' => $filters,
-                    'status' => 'ready',
-                    'message' => 'The module report adapter is ready for its domain tables.',
-                ],
-            };
-        });
+        return $this->tenantCache->remember(
+            'school-report',
+            now()->addMinutes(5),
+            function () use ($school, $category, $from, $to, $filters): array {
+                return match ($category) {
+                    'student-reports' => $this->studentSummary($school, $filters),
+                    'attendance-reports' => $this->attendanceSummary($school, $from, $to, $filters),
+                    'financial-reports' => $this->financeSummary($school, $from, $to, $filters),
+                    default => [
+                        'category' => $category,
+                        'date_range' => [$from->toDateString(), $to->toDateString()],
+                        'filters' => $filters,
+                        'status' => 'ready',
+                        'message' => 'The module report adapter is ready for its domain tables.',
+                    ],
+                };
+            },
+            [$school->getKey(), $category, $filterHash],
+            $tenantId,
+        );
+    }
+
+    /**
+     * Drop every cached school report for the school's tenant by
+     * advancing the `school-report` group version (TenantCache
+     * strategy 1). The 5-minute TTL remains the backstop.
+     */
+    public function invalidateSchoolReports(School $school): void
+    {
+        $tenantId = $school->tenant_id !== null ? (int) $school->tenant_id : null;
+
+        $this->tenantCache->bumpVersion('school-report', $tenantId);
     }
 
     private function studentSummary(School $school, array $filters): array

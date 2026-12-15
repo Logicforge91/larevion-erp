@@ -1,0 +1,68 @@
+/* brand components. */
+
+.brand,
+.portal-brand,
+.marketplace-brand {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 22px;
+}
+
+.brand-mark,
+.portal-brand-mark,
+.marketplace-brand-mark,
+.management-brand__mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #17a589, #4e44d6);
+  color: #fff;
+  box-shadow: 0 8px 16px rgba(11, 122, 102, 0.3);
+}
+
+.brand-name,
+.portal-brand > span:nth-child(2),
+.marketplace-brand > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.brand-name span {
+  color: #8b82ff;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .brand {
+    min-height: 38px; padding: 0 6px 10px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .brand-mark {
+    width: 34px; height: 34px; border-radius: 8px; background: #2455a4; box-shadow: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .brand-name {
+    color: #172b44; font-size: 0;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .brand-name::before {
+    content: "EduNexa"; font-size: 20px; font-weight: 700;
+  }
+}

@@ -1,0 +1,73 @@
+/* management components. */
+
+.management-topbar {
+  margin-left: 0;
+}
+
+.management-topbar__actions {
+  justify-content: flex-end;
+}
+
+.management-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.management-heading > :first-child {
+  min-width: 0;
+}
+
+.management-heading h1 {
+  margin: 5px 0 7px;
+  color: var(--ui-ink);
+  font-size: clamp(27px, 3vw, 40px);
+  letter-spacing: -0.06em;
+  line-height: 1.05;
+}
+
+.management-heading > div > p:last-child {
+  max-width: 700px;
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 980px) {
+  .management-heading {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .management-heading,
+    .module-card__heading,
+    .panel-heading,
+    .marketplace-panel-heading,
+    .portal-panel-heading,
+    .attendance-list-heading,
+    .document-center__section-heading {
+    align-items: flex-start; flex-direction: column;
+  }
+}
+
+@media (max-width: 720px) {
+  .management-heading {
+    gap: 13px;
+  }
+}
+
+.super-admin-dashboard-page .management-content {
+  padding-top: 36px;
+}
+
+.super-admin-module-page .management-content,
+.super-admin-portal:not(.super-admin-dashboard-page) .management-content {
+  padding-top: 29px;
+}
+
+.super-admin-portal .management-content {
+  padding-inline: clamp(14px, 2.6vw, 36px);
+}

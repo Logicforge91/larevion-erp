@@ -4,15 +4,17 @@ use App\Http\Controllers\Platform\AccessControlController;
 use App\Http\Controllers\Platform\SiteContentController;
 use App\Http\Controllers\Platform\SubscriptionController;
 use App\Http\Controllers\Platform\SubscriptionPlanController;
-use App\Http\Controllers\SchoolManagementController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\TenantDirectoryController;
 use App\Http\Controllers\VendorController;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/schools', [SchoolManagementController::class, 'index'])
-    ->middleware(['auth', 'platform.access'])
-    ->name('super-admin.schools');
+// Canonical platform schools directory: GET /schools?workspace=platform
+// (route name `website.schools`, dispatched in HomeController@page because
+// the public marketing page shares /schools). The write routes below keep
+// the super-admin.schools.* names and the platform.access guard.
 Route::post('/schools', [SuperAdminController::class, 'storeSchool'])
     ->middleware(['auth', 'platform.access'])
     ->name('super-admin.schools.store');
@@ -97,8 +99,19 @@ Route::middleware(['auth', 'platform.access'])->group(function (): void {
     Route::patch('/site-content', [SiteContentController::class, 'update'])->name('super-admin.site-content.update');
 });
 
-Route::get('/{module}', [SuperAdminController::class, 'show'])->middleware(['auth', 'platform.access'])->whereIn('module', [
-    'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
-    'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
-    'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
-])->name('super-admin.module');
+// GET /{module} (name: super-admin.module) is registered once in
+// routes/web/school-admin/operations.php as the unified workspace
+// dispatcher: OperationsController@index renders platform modules via
+// ?workspace=platform and school operations modules otherwise. A second
+// /{module} registration here would replace it (same method + URI).
+
+// Legacy bookmark compatibility: /platform/schools -> /schools?workspace=platform
+Route::get('/platform/schools', function (Request $request): RedirectResponse {
+    $query = $request->query();
+    $openCreate = array_key_exists('create', $query);
+    unset($query['workspace'], $query['create']);
+
+    $redirect = redirect()->to('/schools?'.http_build_query(['workspace' => 'platform', ...$query]), 301);
+
+    return $openCreate ? $redirect->with('open_school_create', true) : $redirect;
+})->name('super-admin.schools.legacy');

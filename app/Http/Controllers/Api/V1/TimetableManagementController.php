@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\Classroom;
 use App\Models\Period;
@@ -23,13 +24,21 @@ use Illuminate\Validation\Rule;
 
 class TimetableManagementController extends Controller
 {
+    use RespondsWithApi;
+
     public function periods(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
         $this->ensureTimetableManager($request->user());
         $branchId = $this->requestedBranchId($request, $school);
 
-        return response()->json(['data' => $this->branchScope(Period::query()->where('school_id', $school->id), $branchId)->orderBy('period_number')->get()]);
+        return $this->paginatedQuery(
+            $this->branchScope(Period::query()->where('school_id', $school->id), $branchId),
+            $request,
+            ['boolean' => ['is_break'], 'search' => ['name'], 'sortable' => ['period_number', 'name', 'starts_at'], 'default_sort' => 'period_number'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storePeriod(Request $request, TenantContext $context, AuditService $audit): JsonResponse
@@ -61,7 +70,13 @@ class TimetableManagementController extends Controller
         $this->ensureTimetableManager($request->user());
         $branchId = $this->requestedBranchId($request, $school);
 
-        return response()->json(['data' => $this->branchScope(Classroom::query()->where('school_id', $school->id), $branchId)->orderBy('name')->get()]);
+        return $this->paginatedQuery(
+            $this->branchScope(Classroom::query()->where('school_id', $school->id), $branchId),
+            $request,
+            ['search' => ['name', 'code', 'building'], 'sortable' => ['name', 'code', 'capacity'], 'default_sort' => 'name'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeClassroom(Request $request, TenantContext $context, AuditService $audit): JsonResponse
@@ -89,11 +104,13 @@ class TimetableManagementController extends Controller
         $this->ensureTimetableManager($request->user());
         $branchId = $this->requestedBranchId($request, $school);
         $query = $this->branchScope(TeacherAvailability::query()->where('school_id', $school->id), $branchId)->with(['teacher:id,name', 'period:id,name,period_number']);
-        if ($request->filled('teacher_id')) {
-            $query->where('teacher_id', $request->integer('teacher_id'));
-        }
 
-        return response()->json(['data' => $query->orderBy('teacher_id')->orderBy('day_of_week')->get()]);
+        return $this->paginatedQuery($query, $request, [
+            'exact' => ['teacher_id', 'period_id', 'day_of_week'],
+            'boolean' => ['is_available'],
+            'sortable' => ['teacher_id', 'day_of_week'],
+            'default_sort' => 'teacher_id',
+        ], null, $this->lookupPerPage($request));
     }
 
     public function storeAvailability(Request $request, TenantContext $context, AuditService $audit): JsonResponse
@@ -133,7 +150,13 @@ class TimetableManagementController extends Controller
         $this->ensureTimetableManager($request->user());
         $branchId = $this->requestedBranchId($request, $school);
 
-        return response()->json(['data' => $this->branchScope(Timetable::query()->where('school_id', $school->id), $branchId)->with(['academicYear:id,name', 'template:id,name'])->withCount('entries')->orderByDesc('created_at')->get()]);
+        return $this->paginatedQuery(
+            $this->branchScope(Timetable::query()->where('school_id', $school->id), $branchId)->with(['academicYear:id,name', 'template:id,name'])->withCount('entries'),
+            $request,
+            ['exact' => ['status', 'academic_year_id', 'template_id'], 'sortable' => ['created_at', 'version'], 'default_sort' => '-created_at'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function templates(Request $request, TenantContext $context): JsonResponse
@@ -142,7 +165,13 @@ class TimetableManagementController extends Controller
         $this->ensureTimetableManager($request->user());
         $branchId = $this->requestedBranchId($request, $school);
 
-        return response()->json(['data' => $this->branchScope(TimetableTemplate::query()->where('school_id', $school->id), $branchId)->with('academicYear:id,name')->orderBy('name')->get()]);
+        return $this->paginatedQuery(
+            $this->branchScope(TimetableTemplate::query()->where('school_id', $school->id), $branchId)->with('academicYear:id,name'),
+            $request,
+            ['exact' => ['academic_year_id'], 'search' => ['name'], 'sortable' => ['name', 'created_at'], 'default_sort' => 'name'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeTemplate(Request $request, TenantContext $context, AuditService $audit): JsonResponse
@@ -272,7 +301,13 @@ class TimetableManagementController extends Controller
         $this->ensureTimetableManager($request->user());
         $timetable = Timetable::query()->where('school_id', $school->id)->findOrFail($id);
 
-        return response()->json(['data' => $timetable->versions()->orderByDesc('version')->get()]);
+        return $this->paginatedQuery(
+            $timetable->versions(),
+            $request,
+            ['sortable' => ['version', 'created_at'], 'default_sort' => '-version'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function publish(Request $request, string $id, TenantContext $context, TimetableService $service, AuditService $audit): JsonResponse
