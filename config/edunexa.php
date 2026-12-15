@@ -16,7 +16,7 @@
 
 return [
     'brand' => [
-        'name' => 'EduNexa',
+        'name' => env('APP_NAME', 'EduNexa'),
         'descriptor' => 'School ERP',
         // Design tokens (SPECIFICATION / 02 + ADDENDUM / 13). Mirrored as CSS
         // custom properties in resources/css/edunexa.css + app.css :root.

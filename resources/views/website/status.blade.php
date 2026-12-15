@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Current operational status of EduNexa services.">
-    <title>System status · EduNexa</title>
+    <meta name="description" content="Current operational status of {{ config('app.name', 'EduNexa') }} services.">
+    <title>System status · {{ config('app.name', 'EduNexa') }}</title>
     @if ($hasViteAssets)
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
@@ -52,8 +52,8 @@
     </main>
     <footer class="edunexa-footer">
         <div>
-            <strong>EduNexa</strong>
-            <small>© {{ now()->year }} EduNexa</small>
+            <strong>{{ config('app.name', 'EduNexa') }}</strong>
+            <small>© {{ now()->year }} {{ config('app.name', 'EduNexa') }}</small>
         </div>
         <nav aria-label="Footer navigation">
             @foreach (['website.features' => 'Product', 'website.help-center' => 'Resources', 'website.privacy' => 'Privacy', 'website.terms' => 'Terms', 'website.accessibility' => 'Accessibility', 'website.status' => 'Status', 'website.contact' => 'Support'] as $destination => $linkLabel)

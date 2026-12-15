@@ -33,7 +33,7 @@
     $contextTitle = $shellData['contextTitle'] ?? $contextTitle ?? null;
     $contextSubtitle = $shellData['contextSubtitle'] ?? $contextSubtitle ?? null;
     $collapsed = $shellData['collapsed'] ?? $collapsed ?? false;
-    $breadcrumbs = $shellData['breadcrumbs'] ?? $breadcrumbs ?? [['label' => 'EduNexa'], ['label' => $workspace['label'] ?? 'Dashboard']];
+    $breadcrumbs = $shellData['breadcrumbs'] ?? $breadcrumbs ?? [['label' => config('app.name', 'EduNexa')], ['label' => $workspace['label'] ?? 'Dashboard']];
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -45,7 +45,7 @@
     <meta name="theme-color" content="#174B80">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="api-token" content="{{ session('api_token') }}">
-    <title>@yield('title', ($workspace['label'] ?? 'Dashboard').' workspace') · EduNexa</title>
+    <title>@yield('title', ($workspace['label'] ?? 'Dashboard').' workspace') · {{ config('app.name', 'EduNexa') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">

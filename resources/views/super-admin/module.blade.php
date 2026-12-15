@@ -99,6 +99,21 @@
                         </div>
                     </section>
                     <section class="module-card">
+                        <div class="module-card__heading"><div><h2>Website content</h2><p>Public homepage, marketing pages and platform-owner copy. List and card fields are JSON — keep the brackets and quotes valid.</p></div><x-ui.badge status="active">Live</x-ui.badge></div>
+                        @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
+                        @if ($errors->any())<div class="vendor-error-notice" role="alert">{{ $errors->first() }}</div>@endif
+                        <form method="POST" action="{{ route('super-admin.site-content.update') }}" class="listing-create-form">
+                            @csrf
+                            @method('PATCH')
+                            <div class="module-form-grid">
+                                @foreach ($siteContentFields as $field)
+                                    <label class="module-form-field">{{ $field['label'] }}<small>{{ $field['key'] }}@if ($field['is_json']) · JSON @endif</small><textarea name="values[{{ $field['key'] }}]" rows="{{ $field['is_json'] ? 5 : 2 }}" maxlength="20000">{{ old('values.'.$field['key'], $field['value']) }}</textarea></label>
+                                @endforeach
+                            </div>
+                            <div class="module-form-actions"><button class="ui-button ui-button--primary" type="submit">Save website content</button></div>
+                        </form>
+                    </section>
+                    <section class="module-card">
                         <div class="module-card__heading"><div><h2>Administration shortcuts</h2><p>Jump directly to the platform areas that change operational state.</p></div></div>
                         <div class="module-form-actions">
                             <a class="ui-button ui-button--outline" href="{{ route('super-admin.module', ['module' => 'users']) }}">Manage users</a>
