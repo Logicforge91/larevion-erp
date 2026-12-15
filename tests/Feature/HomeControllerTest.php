@@ -16,5 +16,8 @@ class HomeControllerTest extends TestCase
         $response->assertSee('edunexa-home-team-card--teal');
         $response->assertSee('edunexa-home-team-card--blue');
         $response->assertSee('edunexa-home-team-card--orange');
+        $response->assertSee('Need a Laravel website?');
+        $response->assertSee('Laravel services');
+        $response->assertSee('logicforge073@gmail.com');
     }
 }
