@@ -16,7 +16,6 @@
     $registerAction = route('register.store', [], false);
     $registerUrl = route('register', $selectedModuleKey && isset($modules[$selectedModuleKey]) ? ['module' => $selectedModuleKey] : [], false);
     $loginUrl = route('login', $selectedModuleKey && isset($modules[$selectedModuleKey]) ? ['module' => $selectedModuleKey] : [], false);
-    $eyeIcon = '<svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>';
 @endphp
 
 @section('content')
@@ -76,7 +75,7 @@
                 @if (! $module)
                     <div class="en-field">
                         <label class="en-field__label" for="auth-module">Workspace</label>
-                        <select id="auth-module" class="en-input" name="module" data-en-workspace-select required style="padding-left:14px">
+                        <select id="auth-module" class="en-input" name="module" data-en-workspace-select required>
                             <option value="auto" data-requires-school="false" @selected(($selectedModuleKey ?? 'auto') === 'auto')>Auto-detect my workspace</option>
                             @foreach ($modules as $moduleKey => $moduleOption)
                                 <option value="{{ $moduleKey }}" data-requires-school="{{ in_array($moduleOption['role'] ?? null, $schoolScopedRoles, true) ? 'true' : 'false' }}" @selected($selectedModuleKey === $moduleKey)>{{ $moduleOption['label'] }}</option>
@@ -88,15 +87,15 @@
                 @endif
 
                 <details data-school-field @if ($requiresSchoolIdentification || old('school_slug', is_string(request()->query('school_slug')) ? request()->query('school_slug') : '') || $errors->has('school_slug')) open @endif>
-                    <summary class="en-field__label" style="cursor:pointer;margin-bottom:10px">School workspace <span data-school-required-label>{{ $requiresSchoolIdentification ? '(required)' : '(optional)' }}</span></summary>
+                    <summary class="en-field__label en-disclosure__summary">School workspace <span data-school-required-label>{{ $requiresSchoolIdentification ? '(required)' : '(optional)' }}</span></summary>
                     <div class="en-field">
                         <label class="en-field__label" for="school-slug">School workspace slug</label>
                         <div class="en-input-wrap">
                             <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-school"/></svg>
-                            <input id="school-slug" class="en-input" type="text" name="school_slug" value="{{ old('school_slug', is_string(request()->query('school_slug')) ? request()->query('school_slug') : '') }}" placeholder="e.g. greenwood-academy" autocomplete="organization" data-school-input @if ($requiresSchoolIdentification) required @endif>
+                            <input id="school-slug" class="en-input" type="text" name="school_slug" value="{{ old('school_slug', is_string(request()->query('school_slug')) ? request()->query('school_slug') : '') }}" placeholder="e.g. greenwood-academy" autocomplete="organization" data-school-input aria-invalid="{{ $errors->has('school_slug') ? 'true' : 'false' }}" aria-describedby="{{ $errors->has('school_slug') ? 'school-slug-error' : 'school-slug-hint' }}" @if ($requiresSchoolIdentification) required @endif>
                         </div>
-                        <small class="en-field__hint">Use the slug supplied by your school administrator.</small>
-                        @error('school_slug')<small class="en-field__error">{{ $message }}</small>@enderror
+                        <small class="en-field__hint" id="school-slug-hint">Use the slug supplied by your school administrator.</small>
+                        @error('school_slug')<small class="en-field__error" id="school-slug-error">{{ $message }}</small>@enderror
                     </div>
                 </details>
 
@@ -104,19 +103,19 @@
                     <label class="en-field__label" for="login">Email address or username</label>
                     <div class="en-input-wrap">
                         <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-users"/></svg>
-                        <input id="login" class="en-input" type="text" name="login" value="{{ old('login') }}" required autocomplete="username" autofocus placeholder="you@school.edu">
+                        <input id="login" class="en-input" type="text" name="login" value="{{ old('login') }}" required autocomplete="username" autofocus placeholder="you@school.edu" @if ($errors->has('login')) aria-invalid="true" aria-describedby="login-error" @endif>
                     </div>
-                    @error('login')<small class="en-field__error">{{ $message }}</small>@enderror
+                    @error('login')<small class="en-field__error" id="login-error">{{ $message }}</small>@enderror
                 </div>
 
                 <div class="en-field">
                     <label class="en-field__label" for="password">Password</label>
                     <div class="en-input-wrap">
                         <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
-                        <input id="password" class="en-input" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password">
-                        <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></button>
+                        <input id="password" class="en-input" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password" @if ($errors->has('password')) aria-invalid="true" aria-describedby="password-error" @endif>
+                        <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></button>
                     </div>
-                    @error('password')<small class="en-field__error">{{ $message }}</small>@enderror
+                    @error('password')<small class="en-field__error" id="password-error">{{ $message }}</small>@enderror
                 </div>
 
                 <div class="en-row-between">
@@ -138,12 +137,12 @@
                 <div data-vendor-fields @if (! $isVendorModule) hidden @endif>
                     <div class="en-field">
                         <label class="en-field__label" for="business-name">Business name</label>
-                        <input id="business-name" class="en-input" type="text" name="business_name" value="{{ old('business_name') }}" autocomplete="organization" @disabled(! $isVendorModule) style="padding-left:14px">
+                        <input id="business-name" class="en-input" type="text" name="business_name" value="{{ old('business_name') }}" autocomplete="organization" @disabled(! $isVendorModule)>
                         @error('business_name')<small class="en-field__error">{{ $message }}</small>@enderror
                     </div>
                     <div class="en-field">
                         <label class="en-field__label" for="phone">Phone (optional)</label>
-                        <input id="phone" class="en-input" type="tel" name="phone" value="{{ old('phone') }}" autocomplete="tel" @disabled(! $isVendorModule) style="padding-left:14px">
+                        <input id="phone" class="en-input" type="tel" name="phone" value="{{ old('phone') }}" autocomplete="tel" @disabled(! $isVendorModule)>
                         @error('phone')<small class="en-field__error">{{ $message }}</small>@enderror
                     </div>
                 </div>
@@ -157,21 +156,21 @@
                 </div>
                 <div class="en-field">
                     <label class="en-field__label" for="reg-name">Your name</label>
-                    <input id="reg-name" class="en-input" type="text" name="name" value="{{ old('name') }}" required autocomplete="name" style="padding-left:14px">
+                    <input id="reg-name" class="en-input" type="text" name="name" value="{{ old('name') }}" required autocomplete="name">
                     @error('name')<small class="en-field__error">{{ $message }}</small>@enderror
                 </div>
                 <div class="en-field">
                     <label class="en-field__label" for="reg-password">Password</label>
                     <div class="en-input-wrap">
                         <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
-                        <input id="reg-password" class="en-input" type="password" name="password" required autocomplete="new-password">
-                        <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></button>
+                        <input id="reg-password" class="en-input" type="password" name="password" required autocomplete="new-password" @if ($errors->has('password')) aria-invalid="true" aria-describedby="reg-password-error" @endif>
+                        <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></button>
                     </div>
-                    @error('password')<small class="en-field__error">{{ $message }}</small>@enderror
+                    @error('password')<small class="en-field__error" id="reg-password-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="en-field">
                     <label class="en-field__label" for="reg-password-confirmation">Confirm password</label>
-                    <input id="reg-password-confirmation" class="en-input" type="password" name="password_confirmation" required autocomplete="new-password" style="padding-left:14px">
+                    <input id="reg-password-confirmation" class="en-input" type="password" name="password_confirmation" required autocomplete="new-password">
                 </div>
                 <label class="en-check-label" data-terms-field @if (! $isVendorModule) hidden @endif style="margin-bottom:16px">
                     <input type="checkbox" name="terms" value="1" @checked(old('terms')) @disabled(! $isVendorModule)> I agree to the marketplace terms.

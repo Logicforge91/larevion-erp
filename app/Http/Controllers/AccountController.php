@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Auth\AuthenticationException;
+use App\Auth\MfaChallengeService;
 use App\Auth\RegistrationService;
 use App\Auth\SessionTokenService;
 use App\Auth\TenantResolutionService;
@@ -145,9 +146,15 @@ class AccountController extends Controller
             'documents.*.file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
 
-        $onboarding->register($data);
+        $school = $onboarding->register($data);
 
-        return redirect()->route('login')->with('status', 'School application submitted for review. We will email the school owner after approval.');
+        $status = 'School application submitted for review. We will email the school owner after approval.';
+        $requestedSlug = Str::slug($data['slug'] ?? '');
+        if ($requestedSlug !== '' && $requestedSlug !== $school->slug) {
+            $status .= " The requested address ({$requestedSlug}) was already taken, so your school address is {$school->slug}.";
+        }
+
+        return redirect()->route('login')->with('status', $status);
     }
 
     public function acceptInvitationForm(Request $request, InvitationService $invitations): View

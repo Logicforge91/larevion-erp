@@ -280,7 +280,7 @@ class VendorController extends Controller
                 'workspaceKey' => 'vendor',
                 'groups' => $sidebarGroups,
                 'activeKey' => $module,
-                'brand' => ['name' => 'larevion', 'accent' => 'market', 'descriptor' => 'School ERP', 'icon' => 'marketplace'],
+                'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'School ERP', 'icon' => 'marketplace'],
                 'contextLabel' => 'Vendor Portal',
                 'contextTitle' => $vendorView['name'],
                 'contextSubtitle' => $vendorView['schools'].' schools',

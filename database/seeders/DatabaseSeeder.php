@@ -14,6 +14,8 @@ class DatabaseSeeder extends Seeder
         $this->call([
             // WorkspaceMenuSeeder::class,
             DemoCredentialsSeeder::class,
+            SuperAdminSeeder::class,
+            SpatieRolesSeeder::class,
         ]);
     }
 }

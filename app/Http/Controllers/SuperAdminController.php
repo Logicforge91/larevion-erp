@@ -746,7 +746,7 @@ class SuperAdminController extends Controller
                 ['label' => 'Enabled modules', 'value' => $featureFlags->where('is_active', true)->count(), 'detail' => 'Available to tenant plans'],
             ];
             $settingsOverview = [
-                ['label' => 'Application', 'value' => (string) config('app.name', 'Larevion'), 'detail' => 'Configured application name'],
+                ['label' => 'Application', 'value' => (string) config('app.name', 'EduNexa'), 'detail' => 'Configured application name'],
                 ['label' => 'Environment', 'value' => ucfirst((string) config('app.env', 'production')), 'detail' => config('app.debug') ? 'Debug mode is enabled' : 'Debug mode is disabled'],
                 ['label' => 'Database', 'value' => strtoupper((string) config('database.default', 'mysql')), 'detail' => 'Primary application connection'],
                 ['label' => 'Queue', 'value' => strtoupper((string) config('queue.default', 'sync')), 'detail' => 'Background job connection'],
@@ -767,7 +767,7 @@ class SuperAdminController extends Controller
                 'workspaceKey' => 'platform',
                 'groups' => $sidebarGroups,
                 'activeKey' => $module,
-                'brand' => ['name' => 'Larevion', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
+                'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
                 'contextLabel' => 'Workspace',
                 'contextTitle' => 'Platform workspace',
                 'contextSubtitle' => 'Super Admin portal',

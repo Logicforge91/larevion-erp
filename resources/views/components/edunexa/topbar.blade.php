@@ -31,7 +31,7 @@ $breadcrumbs = $breadcrumbs ?? [];
 ?>
 
 <header class="ex-topbar">
-    <button class="ex-mobile-toggle" type="button" data-ex-mobile-toggle aria-expanded="false" aria-controls="exSidebar" aria-label="Open navigation">
+    <button class="ex-mobile-toggle" type="button" data-ex-mobile-toggle aria-expanded="false" aria-controls="appSidebar" aria-label="Open navigation">
         <svg class="icon" aria-hidden="true"><use href="#icon-menu"/></svg>
     </button>
 
@@ -73,7 +73,7 @@ $breadcrumbs = $breadcrumbs ?? [];
 
     @if(!empty($quickActions))
         <div class="ex-menu" data-ex-menu>
-            <button class="ex-create-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu">
+            <button class="ex-create-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Create">
                 <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-plus"/></svg><span>Create</span>
             </button>
             <div class="ex-menu-panel" data-ex-menu-panel role="menu" hidden>

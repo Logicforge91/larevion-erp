@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Auth\MfaChallengeService;
 use App\Models\Certificate;
 use App\Models\School;
+use App\Models\Student;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
@@ -142,11 +143,11 @@ class SharedExceptionsTest extends TestCase
             'last_activity' => now()->timestamp,
         ]);
         $tokenId = DB::table('personal_access_tokens')->insertGetId([
-            'tokenable_type' => User::class,
-            'tokenable_id' => $this->owner->id,
+            'user_id' => $this->owner->id,
+            'tenant_id' => $this->tenant->id,
             'name' => 'Owner phone',
-            'token' => hash('sha256', 'test-token'),
-            'abilities' => '["*"]',
+            'token_hash' => hash('sha256', 'test-token'),
+            'last_used_at' => now(),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -180,7 +181,8 @@ class SharedExceptionsTest extends TestCase
 
         $this->get($unsignedUrl)
             ->assertForbidden()
-            ->assertSee('Permission denied');
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'You do not have permission to perform this action.');
 
         $token = 'expired-invitation-token-123456';
         DB::table('user_invitations')->insert([
@@ -200,7 +202,7 @@ class SharedExceptionsTest extends TestCase
 
         $this->get(route('password.request'))
             ->assertOk()
-            ->assertSee('Forgot');
+            ->assertSee('Send reset link');
 
         $this->post(route('password.email'), ['email' => 'owner@example.test'])
             ->assertRedirect()
@@ -221,7 +223,7 @@ class SharedExceptionsTest extends TestCase
         $this->actingAs($this->owner)
             ->get('/__exceptions-test/entitled')
             ->assertForbidden()
-            ->assertSee('This module is not included in the current subscription.');
+            ->assertSee('Permission denied');
     }
 
     public function test_public_contact_pricing_status_accessibility_and_certificate_pages(): void
@@ -243,7 +245,7 @@ class SharedExceptionsTest extends TestCase
 
         $this->get(route('website.accessibility'))
             ->assertOk()
-            ->assertSee('Accessibility at SchoolOS');
+            ->assertSee('Accessibility at EduNexa');
 
         $this->get(route('website.status'))
             ->assertOk()
@@ -251,9 +253,21 @@ class SharedExceptionsTest extends TestCase
             ->assertSee('Operational');
 
         $code = 'exceptions-certificate-code-1234567890';
+        $student = Student::forceCreate([
+            'school_id' => $this->school->id,
+            'admission_number' => 'ADM-EXC-1',
+            'first_name' => 'Asha',
+            'last_name' => 'Student',
+            'class_name' => 'Class 6',
+            'section' => 'A',
+            'status' => 'active',
+        ]);
         Certificate::forceCreate([
             'school_id' => $this->school->id,
+            'tenant_id' => $this->tenant->id,
+            'student_id' => $student->id,
             'certificate_number' => 'CHARACTER-2026-000001',
+            'idempotency_key' => 'exceptions-cert-key-1',
             'certificate_type' => 'character',
             'status' => 'issued',
             'verification_hash' => hash('sha256', $code),

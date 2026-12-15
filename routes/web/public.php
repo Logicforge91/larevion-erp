@@ -23,13 +23,13 @@ Route::view('/terms', 'website-page', [
     'cards' => [
         ['Scope and purpose', 'Ask your administrator for the agreement covering your school’s subscription.', null],
         ['Rights and responsibilities', 'Your school can answer questions about authorized use of its workspace.', null],
-        ['Contact and support', 'Contact the SchoolOS team with a question about a school subscription.', 'website.contact'],
+        ['Contact and support', 'Contact the EduNexa team with a question about a school subscription.', 'website.contact'],
     ],
 ])->name('website.terms');
 Route::view('/accessibility', 'website-page', [
     'label' => 'Accessibility statement',
-    'title' => 'Accessibility at SchoolOS',
-    'summary' => 'We aim to make every SchoolOS workspace usable by everyone, including people who rely on assistive technology.',
+    'title' => 'Accessibility at EduNexa',
+    'summary' => 'We aim to make every EduNexa workspace usable by everyone, including people who rely on assistive technology.',
     'cards' => [
         ['Keyboard navigation', 'All workspaces support full keyboard operation, visible focus, and skip-to-content links.', null],
         ['Screen reader support', 'Pages use semantic landmarks, labels, and live regions for status messages.', null],
@@ -86,7 +86,3 @@ Route::view('/help-center', 'website-page', [
     ],
 ])->name('website.help-center');
 Route::get('/platform-owner', [HomeController::class, 'platformOwner'])->name('platform.owner.home');
-
-Route::redirect('/schools', '/super-admin/schools')
-    ->middleware(['auth', 'platform.access'])
-    ->name('schools.index');

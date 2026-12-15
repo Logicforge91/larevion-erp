@@ -18,7 +18,15 @@ class PermissionService
 {
     public function hasPlatformAccess(?User $user): bool
     {
-        return $user !== null && DB::table('roles')->whereNull('tenant_id')->where('slug', $user->role)->where('full_platform_access', true)->exists();
+        if ($user === null) {
+            return false;
+        }
+
+        if (app(SuperAdminService::class)->isSuperAdmin($user)) {
+            return true;
+        }
+
+        return DB::table('roles')->whereNull('tenant_id')->where('slug', $user->role)->where('full_platform_access', true)->exists();
     }
 
     public function allowsForAction(User $user, string $action): bool

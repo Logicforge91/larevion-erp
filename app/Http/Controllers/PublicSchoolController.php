@@ -23,6 +23,7 @@ class PublicSchoolController extends Controller
     public function index(Request $request, ?string $slug = null): View
     {
         $school = $this->school($slug);
+        abort_if($slug && ! $school->exists, 404, 'This school is not available.');
         $data = $this->pageData($school, $slug);
         $section = $request->string('section')->toString();
 
@@ -36,6 +37,7 @@ class PublicSchoolController extends Controller
     public function enquiry(?string $slug = null): View
     {
         $school = $this->school($slug);
+        abort_if($slug && ! $school->exists, 404, 'This school is not available.');
 
         return view('public-school.enquiry', $this->pageData($school, $slug));
     }
@@ -109,6 +111,8 @@ class PublicSchoolController extends Controller
             } catch (Throwable) {
                 // Fall back to the workspace selected by the application.
             }
+
+            return new School;
         }
 
         return $this->workspace->current();
@@ -140,7 +144,7 @@ class PublicSchoolController extends Controller
         $schoolName = trim((string) $school->name);
         $schoolName = $schoolName && $schoolName !== 'School workspace'
             ? $schoolName
-            : config('app.name', 'Larevion').' Academy';
+            : config('app.name', 'EduNexa').' Academy';
         $schoolSlug = $slug ?: $school->slug;
 
         return [

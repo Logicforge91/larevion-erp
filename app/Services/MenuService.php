@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MenuItem;
 use App\Models\Role;
 use App\Models\RoleMenuItem;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,10 +18,10 @@ class MenuService
 
     public function getWorkspaceNavigation(string $role, Request $request): array
     {
-        $user = $request->user();
+        $user = $request->user() ?? auth()->user();
         abort_unless($user && $user->role === $role, 403);
 
-        $menuItems = $this->getMenuItemsForRole($role);
+        $menuItems = $this->getMenuItemsForRole($role, $user);
         $groups = ['nav' => [], 'quickActions' => []];
 
         foreach ($menuItems as $item) {
@@ -125,8 +126,44 @@ class MenuService
         return $result;
     }
 
-    private function getMenuItemsForRole(string $role): array
+    private function getMenuItemsForRole(string $role, ?User $user = null): array
     {
+        $isSuperAdmin = $role === 'super_admin' || (is_object($user) && app(SuperAdminService::class)->isSuperAdmin($user));
+
+        if ($isSuperAdmin) {
+            $items = RoleMenuItem::query()
+                ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
+                ->leftJoin('permissions', 'permissions.id', '=', 'workspace_menu_items.permission_id')
+                ->where('workspace_menu_items.is_active', true)
+                ->orderBy('role_menu_items.position')
+                ->orderBy('workspace_menu_items.sort_order')
+                ->get([
+                    'workspace_menu_items.*',
+                    'role_menu_items.placement',
+                    'role_menu_items.position',
+                    'role_menu_items.is_primary',
+                    'permissions.name as permission',
+                ]);
+
+            return $items->map(function ($item) {
+                return [
+                    'label' => $item->label,
+                    'icon' => $item->icon,
+                    'route' => $item->route,
+                    'params' => is_string($item->params ?? null) ? (json_decode($item->params, true) ?: []) : ($item->params ?? []),
+                    'permission' => $item->permission,
+                    'permission_id' => $item->permission_id,
+                    'placement' => $item->placement,
+                    'position' => $item->position,
+                    'primary' => (bool) $item->is_primary,
+                    'section' => $item->section,
+                    'parent_label' => $item->parent_label,
+                    'item_key' => $item->item_key,
+                    'portal' => $item->portal,
+                ];
+            })->toArray();
+        }
+
         $roleModel = Role::whereNull('tenant_id')->where('slug', $role)->first();
         if (! $roleModel) {
             return [];
@@ -227,12 +264,14 @@ class MenuService
         }
 
         $role = $user->role;
+        $isSuperAdmin = app(SuperAdminService::class)->isSuperAdmin($user);
+
         $rows = DB::table('role_menu_items as assignments')
             ->join('roles', 'roles.id', '=', 'assignments.role_id')
             ->join('workspace_menu_items as items', 'items.id', '=', 'assignments.menu_item_id')
             ->leftJoin('permissions', 'permissions.id', '=', 'items.permission_id')
-            ->whereNull('roles.tenant_id')
-            ->where('roles.slug', $role)
+            ->when(! $isSuperAdmin, fn ($q) => $q->whereNull('roles.tenant_id')->where('roles.slug', $role))
+            ->when($isSuperAdmin, fn ($q) => $q)
             ->where('assignments.placement', $portal)
             ->where('items.portal', $portal)
             ->where('items.is_active', true)
@@ -326,23 +365,40 @@ class MenuService
 
     public function getMenuTree(string $role, string $placement = 'nav'): array
     {
-        $roleModel = Role::whereNull('tenant_id')->where('slug', $role)->first();
-        if (! $roleModel) {
-            return [];
-        }
+        $isSuperAdmin = $role === 'super_admin';
 
-        $items = RoleMenuItem::where('role_id', $roleModel->id)
-            ->where('placement', $placement)
-            ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
-            ->where('workspace_menu_items.is_active', true)
-            ->orderBy('role_menu_items.position')
-            ->orderBy('workspace_menu_items.sort_order')
-            ->get([
-                'workspace_menu_items.*',
-                'role_menu_items.placement',
-                'role_menu_items.position',
-                'role_menu_items.is_primary',
-            ]);
+        if ($isSuperAdmin) {
+            $items = RoleMenuItem::query()
+                ->where('placement', $placement)
+                ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
+                ->where('workspace_menu_items.is_active', true)
+                ->orderBy('role_menu_items.position')
+                ->orderBy('workspace_menu_items.sort_order')
+                ->get([
+                    'workspace_menu_items.*',
+                    'role_menu_items.placement',
+                    'role_menu_items.position',
+                    'role_menu_items.is_primary',
+                ]);
+        } else {
+            $roleModel = Role::whereNull('tenant_id')->where('slug', $role)->first();
+            if (! $roleModel) {
+                return [];
+            }
+
+            $items = RoleMenuItem::where('role_id', $roleModel->id)
+                ->where('placement', $placement)
+                ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
+                ->where('workspace_menu_items.is_active', true)
+                ->orderBy('role_menu_items.position')
+                ->orderBy('workspace_menu_items.sort_order')
+                ->get([
+                    'workspace_menu_items.*',
+                    'role_menu_items.placement',
+                    'role_menu_items.position',
+                    'role_menu_items.is_primary',
+                ]);
+        }
 
         $menuTree = [];
         $itemMap = [];

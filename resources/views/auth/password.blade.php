@@ -50,7 +50,7 @@
                 <div class="en-input-wrap">
                     <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
                     <input id="password" class="en-input" type="password" name="password" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" required>
-                    <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></button>
+                    <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></button>
                 </div>
                 @error('password')<small class="en-field__error">{{ $message }}</small>@enderror
             </div>
@@ -59,7 +59,7 @@
                 <div class="en-input-wrap">
                     <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
                     <input id="password-confirmation" class="en-input" type="password" name="password_confirmation" autocomplete="new-password" minlength="12" placeholder="Repeat the new password" required>
-                    <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></button>
+                    <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></button>
                 </div>
             </div>
             <button class="en-submit" type="submit"><span data-en-submit-label>Reset password</span></button>

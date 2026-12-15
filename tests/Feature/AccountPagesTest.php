@@ -383,7 +383,7 @@ class AccountPagesTest extends TestCase
         $this->assertStringContainsString('Loading payments…', $loadingState);
 
         $appJs = file_get_contents(resource_path('js/app.js'));
-        $this->assertStringContainsString('window.LarevionUI', $appJs);
+        $this->assertStringContainsString('window.EdunexaUI', $appJs);
         $this->assertStringContainsString("querySelectorAll('form[data-confirm]')", $appJs);
         $this->assertStringContainsString('feedback.confirm', $appJs);
     }

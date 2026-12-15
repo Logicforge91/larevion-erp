@@ -13,7 +13,6 @@
 @endpush
 
 @section('content')
-<a class="skip-link" href="#main-content">Skip to main content</a>
         @php
             $createSchoolErrors = $errors->getBag('createSchool');
             $retryCreateSchool = $createSchoolErrors->any();
@@ -25,7 +24,7 @@
             };
         @endphp
 <div class="main-panel">
-            <main class="management-content" id="main-content" tabindex="-1">
+            <div class="management-content" id="main-content" tabindex="-1">
                 <x-ui.breadcrumb :items="['Workspace' => route('dashboard'), 'Schools & branches' => null]" />
 
                 @include('super-admin.partials.feedback')
@@ -161,7 +160,7 @@
                         <div><button class="listing-page-button" type="button" data-page-prev disabled>← Previous</button><button class="listing-page-button is-current" type="button" data-page-button="1">1</button><button class="listing-page-button" type="button" data-page-button="2" @if($schoolCount <= 4) hidden @endif>2</button><button class="listing-page-button" type="button" data-page-next @if($schoolCount <= 4) disabled @endif>Next →</button></div>
                     </div>
                 </section>
-            </main>
+            </div>
 </div>
 
         <div class="ui-modal" data-confirm-modal aria-hidden="true">
@@ -238,7 +237,7 @@
                 const pageSize = 4;
                 const selectedCount = document.querySelector('[data-selection-count]');
                 const bulkControls = document.querySelector('[data-bulk-controls]');
-                const showToast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+                const showToast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
                 const selectedIds = () => [...new Set([...document.querySelectorAll('[data-row-select]:checked')].map((checkbox) => checkbox.closest('[data-id]')?.dataset.id).filter(Boolean))];
                 const updateSelection = () => {
                     const selected = selectedIds().length;
@@ -296,8 +295,17 @@
                     document.querySelector('[data-page-button="2"]').hidden = totalPages < 2;
                     updateSelection();
                 };
-                const openModal = (modal) => { modal.classList.add('is-open'); modal.setAttribute('aria-hidden', 'false'); };
-                const closeModal = (modal) => { modal.classList.remove('is-open'); modal.setAttribute('aria-hidden', 'true'); };
+                let modalOpener = null;
+                const openModal = (modal) => { modalOpener = document.activeElement; modal.classList.add('is-open'); modal.setAttribute('aria-hidden', 'false'); modal.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])')?.focus() ?? modal.querySelector('[data-confirm-cancel], [data-create-close], [data-edit-close]')?.focus(); };
+                const closeModal = (modal) => { modal.classList.remove('is-open'); modal.setAttribute('aria-hidden', 'true'); modalOpener?.focus?.(); modalOpener = null; };
+                document.querySelectorAll('.ui-modal').forEach((modal) => modal.addEventListener('keydown', (event) => {
+                    if (event.key !== 'Tab') return;
+                    const focusable = [...modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])')];
+                    if (focusable.length === 0) return;
+                    const first = focusable[0]; const last = focusable[focusable.length - 1];
+                    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+                    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+                }));
                 const confirmModal = document.querySelector('[data-confirm-modal]');
                 const editModal = document.querySelector('[data-edit-modal]');
                 const editForm = document.querySelector('[data-edit-form]');
@@ -322,7 +330,7 @@
                     confirmAction = () => {
                         const form = document.createElement('form');
                         form.method = 'POST';
-                        form.action = `${@json(url('/super-admin/schools'))}/${target.dataset.id}`;
+                        form.action = `${@json(url('/schools'))}/${target.dataset.id}`;
                         form.innerHTML = `<input type="hidden" name="_token" value="${@json(csrf_token())}"><input type="hidden" name="_method" value="DELETE">`;
                         document.body.append(form);
                         submitDirectoryMutation(form);
@@ -333,7 +341,7 @@
                 document.querySelectorAll('[data-confirm-cancel]').forEach((button) => button.addEventListener('click', () => closeModal(confirmModal)));
                 document.querySelectorAll('[data-row-edit]').forEach((button) => button.addEventListener('click', (event) => {
                     const target = event.currentTarget.closest('[data-listing-row], [data-listing-card]');
-                    editForm.action = `${@json(url('/super-admin/schools'))}/${target.dataset.id}`;
+                    editForm.action = `${@json(url('/schools'))}/${target.dataset.id}`;
                     editForm.querySelector('[data-edit-field="name"]').value = target.dataset.name || '';
                     editForm.querySelector('[data-edit-field="email"]').value = target.dataset.email || '';
                     editForm.querySelector('[data-edit-field="phone"]').value = target.dataset.phone || '';

@@ -53,23 +53,17 @@
         @csrf
         <div class="en-field">
             <label class="en-field__label" for="current-password">Current password</label>
-            <div class="en-input-wrap">
-                <input id="current-password" class="en-input" type="password" name="current_password" autocomplete="current-password" required>
-            </div>
-            @error('current_password')<small class="en-field__error">{{ $message }}</small>@enderror
+            <input id="current-password" class="en-input" type="password" name="current_password" autocomplete="current-password" required @if ($errors->has('current_password')) aria-invalid="true" aria-describedby="current-password-error" @endif>
+            @error('current_password')<small class="en-field__error" id="current-password-error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="password">New password</label>
-            <div class="en-input-wrap">
-                <input id="password" class="en-input" type="password" name="password" autocomplete="new-password" minlength="12" required>
-            </div>
-            @error('password')<small class="en-field__error">{{ $message }}</small>@enderror
+            <input id="password" class="en-input" type="password" name="password" autocomplete="new-password" minlength="12" required @if ($errors->has('password')) aria-invalid="true" aria-describedby="new-password-error" @endif>
+            @error('password')<small class="en-field__error" id="new-password-error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="password-confirmation">Confirm new password</label>
-            <div class="en-input-wrap">
-                <input id="password-confirmation" class="en-input" type="password" name="password_confirmation" autocomplete="new-password" minlength="12" required>
-            </div>
+            <input id="password-confirmation" class="en-input" type="password" name="password_confirmation" autocomplete="new-password" minlength="12" required>
         </div>
         <button class="en-submit" type="submit"><span data-en-submit-label>Update password</span></button>
     </form>
@@ -92,7 +86,7 @@
                     <form method="POST" action="{{ route('account.sessions.revoke', [], false) }}" data-confirm="Sign out this session?" data-confirm-action="Sign out" style="display:inline">
                         @csrf
                         <input type="hidden" name="session_id" value="{{ $accessSession['id'] }}">
-                        <button type="submit">Sign out</button>
+                        <button class="en-inline-btn" type="submit">Sign out</button>
                     </form>
                 </li>
             @endforeach

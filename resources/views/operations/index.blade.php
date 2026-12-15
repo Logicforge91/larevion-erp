@@ -9,7 +9,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 @section('content')
 @switch($module)
 @case('settings')
-<main id="main-content" class="content operations-content operations-content--settings">
+<div id="main-content" class="content operations-content operations-content--settings">
     <div class="operations-page operations-settings-center" data-settings-center data-settings-screen="{{ $screen }}">
         <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>Settings</strong></div>
         @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
@@ -171,11 +171,11 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @endif
         <section class="module-card"><div class="module-card__heading"><h2>Configuration sections</h2><span class="operations-report-count">{{ count($settingsSections) }} sections</span></div><div class="operations-settings-grid">@forelse($settingsSections as $section)<a class="operations-settings-card" href="{{ route('school-admin.operations.screen', ['module' => 'settings', 'screen' => $section['key']]) }}"><span class="operations-settings-card__icon"><svg class="icon"><use href="#icon-{{ $section['icon'] }}"/></svg></span><span><strong>{{ $section['title'] }}</strong><small>{{ $section['description'] }}</small><em>{{ $section['status'] }}</em></span></a>@empty<div class="operations-empty"><strong>No settings sections configured</strong></div>@endforelse</div></section>
     </div>
-</main>
+</div>
 @break
 @case('hr')
 @if ($screen === 'employee-list')
-    <main class="content school-admin-content operations-content figma-listing-page" id="main-content" tabindex="-1">
+    <div class="content school-admin-content operations-content figma-listing-page" id="main-content" tabindex="-1">
     <div class="student-breadcrumbs"><a href="{{ route('dashboard') }}">HR</a><span>/</span><strong>Employees</strong></div>
     <section class="page-heading"><div><h1>Employees</h1><p>View and manage employees in your authorized workspace.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-operations-export>Export</button><a class="btn btn-primary" href="{{ route('school-admin.operations.screen', ['module' => 'hr', 'screen' => 'create-employee']) }}">New record</a></div></section>
     <section class="module-card student-list-card" data-operations-list>
@@ -185,10 +185,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <div class="student-list-footer"><span>Showing 1&ndash;<strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><span><button class="btn btn-quiet" type="button" disabled>Previous</button><button class="btn btn-quiet" type="button" disabled>Next</button></span></div>
     </section>
     <aside class="figma-scope-notice">Access is scoped to your assigned school, campus and permissions.</aside>
-</main>
+</div>
 
 @elseif ($screen === 'create-employee')
-    <main id="main-content" class="content operations-content operations-content--hr">
+    <div id="main-content" class="content operations-content operations-content--hr">
     <div class="operations-page">
         <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => 'hr']) }}">HR</a><span>/</span><strong>Create employee</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-users"/></svg>HR management</span><h1>Create employee</h1><p>Onboard a staff member with a school-scoped login and department assignment.</p></div><a class="ui-button ui-button--outline" href="{{ route('school-admin.operations.screen', ['module' => 'hr', 'screen' => 'employee-list']) }}">View employees</a></section>
@@ -211,10 +211,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             </form>
         </section>
     </div>
-</main>
+</div>
 
 @elseif ($screen === 'departments')
-    <main id="main-content" class="content operations-content operations-content--hr">
+    <div id="main-content" class="content operations-content operations-content--hr">
     <div class="operations-page">
         <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => 'hr']) }}">HR</a><span>/</span><strong>Departments</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-users"/></svg>HR management</span><h1>Departments</h1><p>Organise employees into the teams used by onboarding, reporting and approvals.</p></div><a class="ui-button ui-button--primary" href="#create-department">Add department</a></section>
@@ -230,10 +230,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         </section>
         <section class="module-card operations-list-card"><div class="module-card__heading"><div><h2>School departments</h2><p>{{ $school->name }} · {{ count($rows) }} departments</p></div></div><div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Code</th><th>Employees</th><th>Status</th><th>Update</th></tr></thead><tbody>@forelse($rows as $row)<tr><td><strong>{{ $row['name'] }}</strong><small>{{ $row['description'] ?: 'No description' }}</small></td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['status'] }}</td><td><form method="POST" action="{{ route('school-admin.departments.update', ['department' => $row['id']]) }}" class="operations-inline-form">@csrf @method('PATCH')<input name="name" value="{{ $row['name'] }}" aria-label="Department name"><input name="code" value="{{ $row['detail'] }}" aria-label="Department code"><input type="hidden" name="description" value="{{ $row['description'] }}"><input type="hidden" name="is_active" value="{{ $row['status'] === 'Active' ? 0 : 1 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Active' ? 'Disable' : 'Enable' }}</button></form><form method="POST" action="{{ route('school-admin.departments.destroy', ['department' => $row['id']]) }}" data-confirm-title="Delete this department?" data-confirm="Move its employees first if needed. This action cannot be undone." data-confirm-action="Delete department" data-confirm-danger="true">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete</button></form></td></tr>@empty<tr><td colspan="5"><div class="operations-empty"><strong>No departments configured</strong><span>Create the first department to organise employee onboarding.</span></div></td></tr>@endforelse</tbody></table></div></section>
     </div>
-</main>
+</div>
 
 @else
-    <main class="content school-admin-content operations-content operations-content--{{ $module }}" id="main-content" tabindex="-1">
+    <div class="content school-admin-content operations-content operations-content--{{ $module }}" id="main-content" tabindex="-1">
     <div class="operations-page" data-operations-kind="{{ $screenKind }}">
         <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => $module]) }}">{{ $moduleConfig['label'] }}</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-{{ $moduleConfig['icon'] }}"/></svg>{{ $moduleConfig['label'] }} management</span><h1>{{ $screenConfig['title'] }}</h1><p>{{ $screenConfig['description'] }}</p></div><div class="operations-heading-actions">@if($module === 'library')<a class="ui-button ui-button--primary" href="#library-{{ in_array($screen, ['book-copies', 'stock-verification'], true) ? 'copy' : ($screen === 'reservation' ? 'reservation' : ($screen === 'issue' ? 'issue' : 'book')) }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'transport')<a class="ui-button ui-button--primary" href="#transport-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'payroll')<a class="ui-button ui-button--primary" href="#payroll-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'inventory')<a class="ui-button ui-button--primary" href="#inventory-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'hostel')<a class="ui-button ui-button--primary" href="#hostel-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'hr')<a class="ui-button ui-button--primary" href="#hr-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'front-office')<a class="ui-button ui-button--primary" href="#front-office-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'communication')<a class="ui-button ui-button--primary" href="#communication-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'events')<a class="ui-button ui-button--primary" href="#events-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'health')<a class="ui-button ui-button--primary" href="#health-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'help-desk')<a class="ui-button ui-button--primary" href="#help-desk-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'certificates')<a class="ui-button ui-button--primary" href="#certificates-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'id-cards')<a class="ui-button ui-button--primary" href="#id-cards-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($genericCrud)<a class="ui-button ui-button--primary" href="#create-workspace-record">Add record</a>@elseif($module === 'settings' && $screen === 'users')<a class="ui-button ui-button--primary" href="#create-school-user">Add user</a>@elseif($screenKind === 'form')<button class="ui-button ui-button--primary" type="button" data-operations-scroll-form>{{ $screenConfig['action'] }}</button>@else<button class="ui-button ui-button--primary" type="button" data-operations-action="{{ $screenConfig['action'] }}">{{ $screenConfig['action'] }}</button>@endif</div></section>
@@ -3442,12 +3442,12 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             </section>
         @endif
     </div>
-</main>
+</div>
 
 @endif
 @break
 @case('reports')
-<main id="main-content" class="content operations-content operations-content--reports">
+<div id="main-content" class="content operations-content operations-content--reports">
     <div class="operations-page operations-report-center" data-report-center>
         <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>Report Center</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-chart"/></svg>Reports management</span><h1>{{ $screen === 'categories' ? 'Report Center' : $screenConfig['title'] }}</h1><p>Run academic, administrative and financial reports using the current school scope.</p></div><div class="operations-heading-actions"><button class="ui-button ui-button--outline" type="button" data-report-preview>Preview</button><button class="ui-button ui-button--outline" type="button" data-report-export="CSV">Export CSV</button><button class="ui-button ui-button--primary" type="button" data-report-export="PDF">Print / PDF</button></div></section>
@@ -3462,10 +3462,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             </div>
         </div>
     </div>
-</main>
+</div>
 @break
 @default
-<main class="content school-admin-content operations-content operations-content--{{ $module }}" id="main-content" tabindex="-1">
+<div class="content school-admin-content operations-content operations-content--{{ $module }}" id="main-content" tabindex="-1">
     <div class="operations-page" data-operations-kind="{{ $screenKind }}">
         <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => $module]) }}">{{ $moduleConfig['label'] }}</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-{{ $moduleConfig['icon'] }}"/></svg>{{ $moduleConfig['label'] }} management</span><h1>{{ $screenConfig['title'] }}</h1><p>{{ $screenConfig['description'] }}</p></div><div class="operations-heading-actions">@if($module === 'library')<a class="ui-button ui-button--primary" href="#library-{{ in_array($screen, ['book-copies', 'stock-verification'], true) ? 'copy' : ($screen === 'reservation' ? 'reservation' : ($screen === 'issue' ? 'issue' : 'book')) }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'transport')<a class="ui-button ui-button--primary" href="#transport-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'payroll')<a class="ui-button ui-button--primary" href="#payroll-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'inventory')<a class="ui-button ui-button--primary" href="#inventory-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'hostel')<a class="ui-button ui-button--primary" href="#hostel-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'hr')<a class="ui-button ui-button--primary" href="#hr-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'front-office')<a class="ui-button ui-button--primary" href="#front-office-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'communication')<a class="ui-button ui-button--primary" href="#communication-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'events')<a class="ui-button ui-button--primary" href="#events-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'health')<a class="ui-button ui-button--primary" href="#health-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'help-desk')<a class="ui-button ui-button--primary" href="#help-desk-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'certificates')<a class="ui-button ui-button--primary" href="#certificates-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'id-cards')<a class="ui-button ui-button--primary" href="#id-cards-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($genericCrud)<a class="ui-button ui-button--primary" href="#create-workspace-record">Add record</a>@elseif($module === 'settings' && $screen === 'users')<a class="ui-button ui-button--primary" href="#create-school-user">Add user</a>@elseif($screenKind === 'form')<button class="ui-button ui-button--primary" type="button" data-operations-scroll-form>{{ $screenConfig['action'] }}</button>@else<button class="ui-button ui-button--primary" type="button" data-operations-action="{{ $screenConfig['action'] }}">{{ $screenConfig['action'] }}</button>@endif</div></section>
@@ -6674,7 +6674,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             </section>
         @endif
     </div>
-</main>
+</div>
 @endswitch
                    <div>
                         <span class="rd-dialog__eyebrow" data-record-eyebrow>Record</span>
@@ -6691,7 +6691,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         
 <script>
     (() => {
-        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
 
         document.querySelectorAll('[data-operations-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.operationsToast)));
         document.querySelector('[data-operations-print]')?.addEventListener('click', () => window.print());
@@ -6715,7 +6715,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 
         document.querySelectorAll('[data-operations-draft]').forEach((button) => button.addEventListener('click', () => {
             if (!recordForm?.reportValidity()) return;
-            const key = `larevion-operation-draft:${window.location.pathname}`;
+            const key = `edunexa-operation-draft:${window.location.pathname}`;
             try {
                 sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(new FormData(recordForm))));
                 toast('Draft saved in this browser.');
@@ -6828,7 +6828,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             }
             if (bulkAction?.value === 'delete' && bulkForm.dataset.confirmed !== 'true') {
                 event.preventDefault();
-                const confirmed = await window.LarevionUI.confirm({ heading: `Delete ${selected.length} selected records?`, message: 'This action cannot be undone.', action: 'Delete records', danger: true });
+                const confirmed = await window.EdunexaUI.confirm({ heading: `Delete ${selected.length} selected records?`, message: 'This action cannot be undone.', action: 'Delete records', danger: true });
                 if (confirmed) {
                     bulkForm.dataset.confirmed = 'true';
                     bulkForm.requestSubmit();
@@ -6934,7 +6934,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         const settingsRoot = document.querySelector('[data-settings-center]');
         if (!reportRoot && !settingsRoot) return;
 
-        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
 
         const setBusy = (button, busy, label) => {
             if (!button) return;
