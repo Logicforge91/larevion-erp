@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Policies\StudentPolicy;
 use App\Policies\TenantPolicy;
+use App\Services\ConfigurationService;
 use App\Services\SuperAdminService;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Support\Facades\Gate;
@@ -14,6 +15,11 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->singleton(ConfigurationService::class);
+    }
+
     public function boot(): void
     {
         View::share('hasViteAssets', file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')));

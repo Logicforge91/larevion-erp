@@ -7,8 +7,11 @@ use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Support\DashboardShell;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 /**
@@ -123,5 +126,53 @@ class DashboardShellTest extends TestCase
         $this->post(route('dashboard.tenant.switch'), ['tenant_id' => $other->id])
             ->assertRedirect()
             ->assertSessionHas('tenant_id', $other->id);
+    }
+
+    public function test_tenant_options_are_cached_per_user_until_forgotten(): void
+    {
+        $teacher = $this->userFor('teacher');
+        TenantMembership::forceCreate(['tenant_id' => $this->tenant->id, 'user_id' => $teacher->id, 'role' => 'teacher', 'status' => 'active']);
+
+        $request = Request::create('/dashboard');
+        $request->setUserResolver(fn (): User => $teacher);
+        $build = fn (): array => app(DashboardShell::class)->build($request);
+
+        $first = $build();
+        $this->assertSame('EduNexa Test Tenant', $first['tenantOptions'][0]['name']);
+        $this->assertTrue(Cache::has('shell:tenant-options:'.$teacher->id));
+
+        $this->tenant->forceFill(['name' => 'Renamed Tenant'])->save();
+
+        $second = $build();
+        $this->assertSame('EduNexa Test Tenant', $second['tenantOptions'][0]['name']);
+
+        Cache::forget('shell:tenant-options:'.$teacher->id);
+
+        $third = $build();
+        $this->assertSame('Renamed Tenant', $third['tenantOptions'][0]['name']);
+    }
+
+    public function test_platform_school_options_are_cached_until_forgotten(): void
+    {
+        $superAdmin = $this->userFor('super_admin');
+
+        $request = Request::create('/dashboard');
+        $request->setUserResolver(fn (): User => $superAdmin);
+        $build = fn (): array => app(DashboardShell::class)->build($request);
+
+        $first = $build();
+        $names = collect($first['schoolOptions'])->pluck('name');
+        $this->assertTrue($names->contains('Greenwood Academy'));
+        $this->assertTrue(Cache::has('shell:school-options:platform'));
+
+        $this->school->forceFill(['name' => 'Renamed Greenwood'])->save();
+
+        $second = $build();
+        $this->assertTrue(collect($second['schoolOptions'])->pluck('name')->contains('Greenwood Academy'));
+
+        Cache::forget('shell:school-options:platform');
+
+        $third = $build();
+        $this->assertTrue(collect($third['schoolOptions'])->pluck('name')->contains('Renamed Greenwood'));
     }
 }

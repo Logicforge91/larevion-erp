@@ -1,0 +1,1291 @@
+/*
+ * EduNexa public brand layer — the home page design system, shared by
+ * every public page (home, linked marketing pages, platform owner and
+ * auth) so the whole public site carries one unique visual identity.
+ * Loaded after app.css; every rule is scoped to :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) and
+ * builds on the shared --ui-* tokens so brand, dark mode and focus
+ * rings stay consistent with the rest of the platform.
+ */
+
+/* ---------- Tokens & base ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) {
+    --home-container: min(100% - 40px, 1240px);
+    --home-ink: var(--ui-ink);
+    --home-muted: var(--ui-muted);
+    --home-line: var(--ui-line);
+    --home-surface: var(--ui-surface);
+    --home-soft: var(--ui-surface-soft);
+    --home-primary: var(--ui-primary);
+    --home-primary-dark: var(--ui-primary-dark);
+    --home-teal: var(--ui-teal);
+    --home-radius: 18px;
+    --home-radius-lg: 24px;
+    --home-shadow: 0 24px 60px rgba(15, 42, 67, 0.12);
+    --home-shadow-hover: 0 28px 64px rgba(15, 42, 67, 0.18);
+    --home-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    background:
+        radial-gradient(900px 480px at 88% -6%, color-mix(in srgb, var(--home-teal) 9%, transparent), transparent 60%),
+        radial-gradient(820px 460px at -8% 4%, color-mix(in srgb, var(--home-primary) 8%, transparent), transparent 55%),
+        var(--ui-canvas);
+    color: var(--home-ink);
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) ::selection {
+    background: color-mix(in srgb, var(--home-primary) 24%, transparent);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) section[id] {
+    scroll-margin-top: 96px;
+}
+
+/* ---------- Scroll progress ---------- */
+
+.home-scroll-progress {
+    position: fixed;
+    z-index: 200;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--home-primary), var(--home-teal));
+    transform: scaleX(var(--home-progress, 0));
+    transform-origin: 0 50%;
+    pointer-events: none;
+}
+
+/* ---------- Announcement ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-announcement {
+    position: relative;
+    padding-right: 52px;
+    background: linear-gradient(90deg, #0d2238, #0b3b36);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-announcement__close {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 9px;
+    background: transparent;
+    color: #9fb4cc;
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: background 160ms ease, color 160ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-announcement__close:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+
+/* ---------- Buttons ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button {
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 13px;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.005em;
+    transition: transform 180ms var(--home-ease), box-shadow 180ms ease, background 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button--primary {
+    background: linear-gradient(135deg, var(--home-primary), color-mix(in srgb, var(--home-primary) 62%, var(--home-teal)));
+    box-shadow: 0 12px 26px color-mix(in srgb, var(--home-primary) 30%, transparent);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button--primary:hover {
+    background: linear-gradient(135deg, var(--home-primary-dark), color-mix(in srgb, var(--home-primary-dark) 62%, var(--home-teal)));
+    box-shadow: 0 16px 34px color-mix(in srgb, var(--home-primary) 38%, transparent);
+    transform: translateY(-2px);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button--quiet {
+    border-color: var(--ui-line-strong);
+    background: var(--home-surface);
+    box-shadow: 0 4px 14px rgba(15, 42, 67, 0.06);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button--quiet:hover {
+    border-color: var(--home-primary);
+    color: var(--home-primary);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px rgba(15, 42, 67, 0.1);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button:active {
+    transform: translateY(0) scale(0.99);
+}
+
+/* ---------- Hero ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero {
+    width: var(--home-container);
+    min-height: 0;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    align-items: center;
+    gap: 48px;
+    padding: 72px 0 64px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > * {
+    animation: home-rise 720ms var(--home-ease) both;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(2) { animation-delay: 70ms; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(3) { animation-delay: 140ms; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(4) { animation-delay: 210ms; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(5) { animation-delay: 260ms; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(6) { animation-delay: 320ms; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(7) { animation-delay: 380ms; }
+
+@keyframes home-rise {
+    from { opacity: 0; transform: translateY(22px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__badge {
+    padding: 7px 13px;
+    border: 1px solid color-mix(in srgb, var(--home-primary) 22%, var(--home-line));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--home-primary) 7%, var(--home-surface));
+    color: var(--home-primary);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    box-shadow: 0 4px 14px rgba(15, 42, 67, 0.05);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero h1 {
+    margin: 22px 0 20px;
+    font-size: clamp(2.9rem, 5.4vw, 4.6rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+    text-wrap: balance;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero h1 em {
+    color: var(--home-primary);
+}
+
+@supports (-webkit-background-clip: text) {
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero h1 em {
+        background: linear-gradient(100deg, var(--home-primary) 20%, var(--home-teal) 90%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__copy > p {
+    max-width: 34rem;
+    font-size: 1.125rem;
+    line-height: 1.65;
+    color: var(--home-muted);
+    text-wrap: pretty;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__micro {
+    margin: 12px 0 0;
+    color: var(--home-muted);
+    font-size: 0.8125rem;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__assurances {
+    margin-top: 20px;
+    font-size: 0.8125rem;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__assurances span {
+    padding: 7px 12px;
+    border: 1px solid var(--home-line);
+    border-radius: 999px;
+    background: var(--home-surface);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__foot {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 26px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__avatars {
+    display: flex;
+    flex: 0 0 auto;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__avatars i {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    margin-right: -9px;
+    place-items: center;
+    border: 2px solid var(--ui-canvas);
+    border-radius: 50%;
+    background: linear-gradient(140deg, var(--home-primary), var(--home-teal));
+    color: #fff;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 800;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__avatars i:last-child { margin-right: 0; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__foot > span:last-child {
+    display: grid;
+    gap: 1px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__foot small {
+    color: var(--home-muted);
+    font-size: 0.75rem;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__school-link {
+    margin-top: 0;
+    font-size: 0.875rem;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__school-link svg {
+    transition: transform 180ms var(--home-ease);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__school-link:hover svg {
+    transform: translateX(4px);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__scroll {
+    grid-column: 1 / -1;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    justify-self: center;
+    margin-top: 8px;
+    color: var(--home-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-decoration: none;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__scroll span {
+    width: 22px;
+    height: 36px;
+    border: 2px solid color-mix(in srgb, var(--home-primary) 45%, var(--home-line));
+    border-radius: 999px;
+    position: relative;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__scroll span::after {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 4px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--home-primary);
+    content: "";
+    transform: translateX(-50%);
+    animation: home-scroll-dot 1.8s ease-in-out infinite;
+}
+
+@keyframes home-scroll-dot {
+    0%, 100% { opacity: 1; transform: translate(-50%, 0); }
+    60% { opacity: 0.2; transform: translate(-50%, 10px); }
+}
+
+/* Hero visual + preview card */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__visual,
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__visual {
+    min-height: 0;
+    padding: 12px 4px 34px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__tilt {
+    position: relative;
+    z-index: 2;
+    width: min(100%, 640px);
+    margin-left: auto;
+    transform: perspective(1100px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
+    transition: transform 320ms var(--home-ease);
+    will-change: transform;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-preview-card {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: 100%;
+    border: 1px solid color-mix(in srgb, var(--home-primary) 14%, var(--home-line));
+    border-radius: var(--home-radius-lg);
+    background: var(--home-surface);
+    box-shadow: var(--home-shadow);
+    transform: none;
+    animation: home-rise 820ms var(--home-ease) 180ms both;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-preview-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--preview-accent, var(--home-primary)), var(--home-teal));
+    border-radius: var(--home-radius-lg) var(--home-radius-lg) 0 0;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-preview-card__hint {
+    margin: 0;
+    padding: 8px 18px 0;
+    color: var(--home-muted);
+    font-size: 0.75rem;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__top {
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 11px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__content {
+    padding: 22px;
+    background: color-mix(in srgb, var(--home-soft) 55%, var(--home-surface));
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__welcome span:first-child {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__welcome strong {
+    font-size: 1.1875rem;
+    letter-spacing: -0.02em;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__metrics > div {
+    padding: 13px;
+    border-radius: 13px;
+    background: var(--home-surface);
+    transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms var(--home-ease);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__metrics > div:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(15, 42, 67, 0.09);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__metrics small {
+    font-size: 11px;
+    font-weight: 600;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__metrics strong {
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__section-label strong { font-size: 12px; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__section-label small { font-size: 11px; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__chart,
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__agenda {
+    border-radius: 13px;
+    background: var(--home-surface);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i {
+    border-radius: 6px 6px 3px 3px;
+    transform-origin: 50% 100%;
+    animation: home-bar-grow 900ms var(--home-ease) both;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(2) { animation-delay: 60ms; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(3) { animation-delay: 120ms; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(4) { animation-delay: 180ms; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(5) { animation-delay: 240ms; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(6) { animation-delay: 300ms; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(7) { animation-delay: 360ms; }
+
+@keyframes home-bar-grow {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__agenda strong { font-size: 11.5px; line-height: 1.4; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__agenda small { font-size: 10.5px; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__labels { font-size: 10px; font-weight: 600; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-float-chip {
+    z-index: 3;
+    padding: 11px 14px;
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--home-surface) 92%, transparent);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 16px 34px rgba(15, 42, 67, 0.14);
+    animation: home-float 5.5s ease-in-out infinite alternate;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-float--families { top: 4%; left: 0; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-float--secure { right: 2%; bottom: 0; animation-delay: 1.4s; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-float-chip b { font-size: 12px; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-float-chip small { font-size: 11px; }
+
+@keyframes home-float {
+    from { transform: translateY(0); }
+    to { transform: translateY(-8px); }
+}
+
+/* ---------- Spectrum ribbon ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum {
+    width: var(--home-container);
+    gap: 10px;
+    margin-top: 4px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment {
+    min-height: 52px;
+    padding: 12px 10px 10px;
+    border: 1px solid var(--home-line);
+    border-radius: 13px;
+    background: var(--home-surface);
+    box-shadow: 0 3px 10px rgba(15, 42, 67, 0.04);
+    transition: transform 180ms var(--home-ease), border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment::before {
+    height: 5px;
+    margin: 0 auto;
+    width: min(44px, 70%);
+    transition: height 180ms ease, width 220ms var(--home-ease), filter 180ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment span {
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment:hover,
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment:focus-visible {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--ribbon-accent) 45%, var(--home-line));
+    background: color-mix(in srgb, var(--ribbon-accent) 6%, var(--home-surface));
+    box-shadow: 0 14px 28px rgba(15, 42, 67, 0.1);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment:hover::before,
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment:focus-visible::before {
+    height: 7px;
+    width: 72%;
+}
+
+/* ---------- Proof strip ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof {
+    width: var(--home-container);
+    margin-top: 36px;
+    border: 1px solid var(--home-line);
+    border-radius: var(--home-radius-lg);
+    background: linear-gradient(180deg, var(--home-surface), color-mix(in srgb, var(--home-soft) 60%, var(--home-surface)));
+    box-shadow: 0 16px 38px rgba(15, 42, 67, 0.07);
+    overflow: hidden;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof > div {
+    padding: 24px 26px;
+    border-right-color: var(--home-line);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof strong {
+    font-size: 1.0625rem;
+    letter-spacing: -0.02em;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof span {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof a {
+    color: var(--home-primary);
+    font-weight: 800;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof a:hover { text-decoration: underline; }
+
+/* ---------- Sections ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section {
+    width: var(--home-container);
+    padding: 92px 0;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section__heading {
+    align-items: end;
+    margin-bottom: 40px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section h2 {
+    font-size: clamp(2rem, 4.2vw, 3.1rem);
+    letter-spacing: -0.03em;
+    line-height: 1.06;
+    text-wrap: balance;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section__heading > p {
+    max-width: 26rem;
+    font-size: 0.9375rem;
+    line-height: 1.65;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section__heading > p a {
+    color: var(--home-primary);
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section__heading > p a:hover { text-decoration: underline; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-kicker {
+    font-size: 11px;
+    letter-spacing: 0.16em;
+}
+
+/* ---------- Feature cards (bento) ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card {
+    position: relative;
+    min-height: 0;
+    padding: 26px;
+    border: 1px solid var(--home-line);
+    border-radius: var(--home-radius);
+    background: var(--home-surface);
+    box-shadow: 0 6px 18px rgba(15, 42, 67, 0.05);
+    overflow: hidden;
+    transition: transform 220ms var(--home-ease), box-shadow 220ms ease, border-color 220ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(420px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--card-accent, var(--home-primary)) 11%, transparent), transparent 65%);
+    opacity: 0;
+    transition: opacity 240ms ease;
+    pointer-events: none;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:hover {
+    transform: translateY(-5px);
+    border-color: color-mix(in srgb, var(--card-accent, var(--home-primary)) 42%, var(--home-line));
+    box-shadow: var(--home-shadow-hover);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:hover::before { opacity: 1; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card .edunexa-home-feature-card__icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    transition: transform 240ms var(--home-ease);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:hover .edunexa-home-feature-card__icon {
+    transform: scale(1.07) rotate(-4deg);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card h3 {
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card p {
+    font-size: 0.9375rem;
+    line-height: 1.65;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    text-decoration: none;
+}
+
+/* Whole card is clickable via the stretched link; the card itself shows
+   the focus ring when its link is focused. */
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card__link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:focus-within {
+    outline: 3px solid color-mix(in srgb, var(--card-accent, var(--home-primary)) 55%, transparent);
+    outline-offset: 3px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card__arrow {
+    display: inline-block;
+    transition: transform 200ms var(--home-ease);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:hover .home-feature-card__arrow,
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card__link:focus-visible .home-feature-card__arrow {
+    transform: translateX(4px);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- A day in EduNexa timeline ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day { margin-top: 72px; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__heading h3 {
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    letter-spacing: -0.03em;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__steps {
+    position: relative;
+    gap: 14px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step {
+    padding: 24px 18px 18px;
+    border-radius: var(--home-radius);
+    background: var(--home-surface);
+    box-shadow: 0 6px 18px rgba(15, 42, 67, 0.05);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step time {
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--day-accent) 12%, var(--home-surface));
+    font-size: 12px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step p { font-size: 13.5px; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step > span {
+    font-weight: 800;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (min-width: 1101px) {
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__steps::before {
+        content: "";
+        position: absolute;
+        top: -14px;
+        right: 6%;
+        left: 6%;
+        height: 2px;
+        background: linear-gradient(90deg, #5b5bd6, #0b7168, #b47a1e, #1b7fa8, #174b80);
+        border-radius: 999px;
+        opacity: 0.55;
+    }
+}
+
+/* ---------- Portal finder ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-tools {
+    padding: 16px;
+    border: 1px solid var(--home-line);
+    border-radius: var(--home-radius);
+    background: var(--home-surface);
+    box-shadow: 0 10px 26px rgba(15, 42, 67, 0.06);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-search {
+    min-height: 48px;
+    border-radius: 12px;
+    border-color: var(--ui-line-strong);
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-search:focus-within {
+    border-color: var(--home-primary);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--home-primary) 14%, transparent);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-search kbd {
+    flex: 0 0 auto;
+    padding: 3px 8px;
+    border: 1px solid var(--ui-line-strong);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: var(--home-soft);
+    color: var(--home-muted);
+    font-family: var(--ui-mono);
+    font-size: 11px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-filters {
+    padding: 5px;
+    border-radius: 12px;
+    background: var(--home-soft);
+    border-color: var(--home-line);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-filters button {
+    min-height: 44px;
+    padding: 9px 14px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-filters button.is-active {
+    background: var(--home-surface);
+    color: var(--home-primary);
+    box-shadow: 0 4px 12px rgba(15, 42, 67, 0.1);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-count {
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--home-teal) 10%, var(--home-surface));
+    color: var(--home-teal);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-team-heading h3 {
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-card {
+    padding: 22px;
+    border-radius: var(--home-radius);
+    box-shadow: 0 6px 18px rgba(15, 42, 67, 0.05);
+    transition: transform 220ms var(--home-ease), box-shadow 220ms ease, border-color 220ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--home-shadow-hover);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-role-card__icon,
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-team-card__icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-team-card__mark {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--home-soft);
+    transition: background 180ms ease, color 180ms ease, transform 200ms var(--home-ease);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-team-card:hover .edunexa-home-team-card__mark {
+    background: var(--home-primary);
+    color: #fff;
+    transform: translateX(3px);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-role-note {
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    border: 1px dashed color-mix(in srgb, var(--home-teal) 40%, var(--home-line));
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--home-teal) 5%, var(--home-surface));
+    font-size: 12.5px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-role-note a {
+    color: var(--home-primary);
+    font-weight: 800;
+}
+
+/* ---------- Admin + trust + partner ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-admin {
+    width: var(--home-container);
+    margin-bottom: 36px;
+    padding: 34px;
+    border-radius: var(--home-radius-lg);
+    border-color: color-mix(in srgb, var(--home-primary) 20%, var(--home-line));
+    background: linear-gradient(120deg, color-mix(in srgb, var(--home-primary) 9%, var(--home-surface)), var(--home-surface) 55%, color-mix(in srgb, var(--home-teal) 9%, var(--home-surface)));
+    box-shadow: 0 16px 38px rgba(15, 42, 67, 0.07);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-admin__intro h2 {
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-admin__intro p {
+    font-size: 13.5px;
+    line-height: 1.65;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-admin__card {
+    border-radius: var(--home-radius);
+    background: var(--home-surface);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-admin__card strong { font-size: 14px; }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-admin__card small { font-size: 12px; max-width: 22rem; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust {
+    position: relative;
+    overflow: hidden;
+    padding: 76px max(20px, calc((100% - 1240px) / 2));
+    background:
+        radial-gradient(640px 320px at 12% 0%, rgba(45, 212, 191, 0.22), transparent 60%),
+        radial-gradient(560px 300px at 95% 110%, rgba(37, 99, 180, 0.35), transparent 60%),
+        linear-gradient(120deg, #0d2238, #0b3550 55%, #083f38);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-trust h2 {
+    font-size: clamp(1.55rem, 2.8vw, 2.1rem);
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-trust p {
+    font-size: 13.5px;
+    line-height: 1.7;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust__points {
+    list-style: none;
+    padding: 0;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust__points li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 12px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 13px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust__points a {
+    color: #7ed3b8;
+    font-weight: 800;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust__points a:hover { text-decoration: underline; }
+
+/* ---------- Schools paths ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card {
+    position: relative;
+    gap: 14px;
+    padding: 30px;
+    border-radius: var(--home-radius-lg);
+    background: var(--home-surface);
+    box-shadow: 0 10px 26px rgba(15, 42, 67, 0.06);
+    transition: transform 220ms var(--home-ease), box-shadow 220ms ease, border-color 220ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--home-primary) 35%, var(--home-line));
+    box-shadow: var(--home-shadow-hover);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__step {
+    width: fit-content;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--home-primary) 10%, var(--home-surface));
+    color: var(--home-primary);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card h3 {
+    font-size: 1.375rem;
+    letter-spacing: -0.025em;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card p { font-size: 14px; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__hint { font-size: 12.5px !important; color: var(--home-muted); }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__hint a { color: var(--home-primary); font-weight: 700; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__steps {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: onboard;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__steps li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ui-ink-soft);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__steps li::before {
+    counter-increment: onboard;
+    content: counter(onboard);
+    display: grid;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--home-teal) 14%, var(--home-surface));
+    color: var(--home-teal);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__actions a:last-child {
+    color: var(--home-primary);
+    font-weight: 800;
+    font-size: 14px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-school-form input {
+    min-height: 50px;
+    border-radius: 12px;
+    font-size: 15px;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-school-form input:focus {
+    border-color: var(--home-primary);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--home-primary) 14%, transparent);
+}
+
+/* ---------- FAQ accordion ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list {
+    display: grid;
+    gap: 12px;
+    max-width: 860px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list details {
+    border: 1px solid var(--home-line);
+    border-radius: 15px;
+    background: var(--home-surface);
+    box-shadow: 0 4px 14px rgba(15, 42, 67, 0.04);
+    overflow: hidden;
+    transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list details[open] {
+    border-color: color-mix(in srgb, var(--home-primary) 38%, var(--home-line));
+    box-shadow: 0 14px 30px rgba(15, 42, 67, 0.09);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list summary {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 56px;
+    padding: 18px 52px 18px 20px;
+    font-size: 15px;
+    font-weight: 750;
+    cursor: pointer;
+    list-style: none;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list summary::-webkit-details-marker { display: none; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list summary::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 20px;
+    width: 10px;
+    height: 10px;
+    border-right: 2.5px solid var(--home-primary);
+    border-bottom: 2.5px solid var(--home-primary);
+    transform: translateY(-70%) rotate(45deg);
+    transition: transform 240ms var(--home-ease);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list details[open] summary::after {
+    transform: translateY(-30%) rotate(225deg);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list summary:hover { color: var(--home-primary); }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list details p {
+    margin: 0;
+    padding: 0 20px 20px;
+    color: var(--home-muted);
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+/* ---------- Partner CTA + services strip ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner {
+    width: var(--home-container);
+    padding: 38px;
+    border: 0;
+    border-radius: var(--home-radius-lg);
+    background:
+        radial-gradient(520px 260px at 90% -20%, rgba(45, 212, 191, 0.32), transparent 60%),
+        linear-gradient(120deg, #12365c, var(--home-primary) 52%, #0b5f56);
+    color: #eaf2fb;
+    box-shadow: 0 28px 60px rgba(15, 42, 67, 0.28);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner .edunexa-home-partner__icon {
+    background: rgba(255, 255, 255, 0.14);
+    color: #7ef0dd;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner h2 { color: #fff; font-size: clamp(1.5rem, 2.6vw, 1.9rem); }
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner p { color: #b9d0e8; font-size: 13.5px; }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner .edunexa-home-partner__actions .edunexa-home-button--primary {
+    background: #fff;
+    color: var(--home-primary);
+    box-shadow: 0 14px 30px rgba(4, 20, 38, 0.35);
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner .edunexa-home-partner__actions .edunexa-home-button--primary:hover {
+    background: #e3edf7;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner .edunexa-home-partner__actions > a:last-child {
+    color: #7ef0dd;
+    font-size: 13px;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-services-strip {
+    width: var(--home-container);
+    border-color: var(--home-line);
+    background: color-mix(in srgb, var(--home-soft) 70%, var(--home-surface));
+}
+
+/* ---------- Back to top ---------- */
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-back-to-top {
+    position: fixed;
+    z-index: 120;
+    right: 22px;
+    bottom: 22px;
+    display: grid;
+    width: 48px;
+    height: 48px;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, var(--home-primary) 30%, var(--home-line));
+    border-radius: 50%;
+    background: var(--home-surface);
+    color: var(--home-primary);
+    box-shadow: 0 16px 34px rgba(15, 42, 67, 0.18);
+    cursor: pointer;
+    transition: transform 200ms var(--home-ease), background 180ms ease, color 180ms ease, opacity 200ms ease;
+}
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-back-to-top svg { transform: rotate(180deg); }
+
+:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-back-to-top:hover {
+    background: var(--home-primary);
+    color: #fff;
+    transform: translateY(-3px);
+}
+
+/* ---------- Scroll reveal (JS-gated: no-JS sees content) ---------- */
+
+html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal] {
+    opacity: 0;
+    transform: translateY(22px);
+    transition: opacity 640ms ease var(--reveal-delay, 0ms), transform 640ms var(--home-ease) var(--reveal-delay, 0ms);
+}
+
+html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal].is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Keep hover transforms on cards once revealed (reveal owns transform until visible). */
+html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal].is-visible.home-feature-card:hover,
+html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal].is-visible.home-portal-card:hover,
+html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal].is-visible.home-path-card:hover {
+    transition: opacity 640ms ease var(--reveal-delay, 0ms), transform 220ms var(--home-ease), box-shadow 220ms ease, border-color 220ms ease;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1080px) {
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero {
+        grid-template-columns: 1fr;
+        gap: 40px;
+        padding-top: 56px;
+    }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__tilt { margin: 0 auto; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section { padding: 68px 0; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust { grid-template-columns: 1fr; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-admin,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) {
+        --home-container: min(100% - 28px, 1240px);
+        font-size: 15.5px;
+    }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero { padding: 44px 0 40px; gap: 34px; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero h1 { font-size: clamp(2.45rem, 11.5vw, 3.2rem); }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__actions .edunexa-home-button { width: 100%; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__scroll { display: none; }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__visual { padding-bottom: 10px; }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-float-chip {
+        position: static;
+        width: fit-content;
+        margin: 12px auto 0;
+        animation: none;
+    }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__visual { display: flex; flex-direction: column; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-float--secure { margin-top: 10px; }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__body { grid-template-columns: 40px 1fr; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__content { padding: 16px; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__lower { grid-template-columns: 1fr; }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum {
+        overflow-x: auto;
+        padding-bottom: 6px;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment {
+        flex: 0 0 132px;
+        scroll-snap-align: start;
+    }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof { grid-template-columns: 1fr 1fr; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof > div:nth-child(2) { border-right: 0; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof > div:nth-child(n + 3) { border-top: 1px solid var(--home-line); }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section { padding: 60px 0; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-grid { grid-template-columns: 1fr; }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__steps {
+        display: flex;
+        overflow-x: auto;
+        padding-bottom: 10px;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__steps li { flex: 0 0 78%; scroll-snap-align: start; }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-tools { align-items: stretch; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-search { width: 100%; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-filters { width: 100%; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-filters button { flex: 1; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-count { margin-left: 0; }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-school-form { flex-direction: column; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-school-form .edunexa-home-button { width: 100%; }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-back-to-top { right: 16px; bottom: 16px; }
+}
+
+@media (max-width: 460px) {
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof { grid-template-columns: 1fr; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof > div { border-right: 0; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof > div + div { border-top: 1px solid var(--home-line); }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section__heading { flex-direction: column; align-items: start; }
+}
+
+/* ---------- Dark mode (OS preference; token-driven surfaces above handle data-theme) ---------- */
+
+@media (prefers-color-scheme: dark) {
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__avatars i { border-color: #0a1622; }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-preview-card { box-shadow: 0 28px 64px rgba(0, 0, 0, 0.45); }
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-card,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list details,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step {
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+    }
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-preview-card,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-float-chip,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__scroll span::after,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i {
+        animation: none !important;
+    }
+
+    html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal] {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__tilt { transform: none !important; }
+
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button:hover,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:hover,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-card:hover,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card:hover,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment:hover {
+        transform: none;
+    }
+}

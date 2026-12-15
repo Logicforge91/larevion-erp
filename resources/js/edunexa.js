@@ -253,8 +253,8 @@ if (workspaceGrid && workspaceSelect) {
                 item.setAttribute('aria-pressed', String(item === button));
         });
     });
+    });
 }
-})(); // End DOMContentLoaded
 
 /* Keep the workspace <select> (accessible fallback) in sync. */
 workspaceSelect?.addEventListener('change', () => {

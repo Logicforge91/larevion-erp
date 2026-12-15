@@ -3,20 +3,26 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Services\ConfigurationService;
 use App\Services\MenuService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class WorkspaceRegistry
 {
+    private static function config(): ConfigurationService
+    {
+        return app(ConfigurationService::class);
+    }
+
     /** @return array<string, array<string, mixed>> */
     public static function all(): array
     {
         // The 11 EduNexa ERP workspaces plus the marketplace vendor
         // workspace (same unified sign-in; it is not one of the 11).
-        $vendor = config('edunexa.vendor_workspace');
+        $vendor = self::config()->vendorWorkspace();
 
-        $workspaces = config('edunexa.workspaces', []);
+        $workspaces = self::config()->workspaces();
 
         return is_array($vendor)
             ? [...$workspaces, 'vendor' => $vendor]
@@ -38,7 +44,7 @@ class WorkspaceRegistry
     /** @return array<string, array<string, mixed>> */
     public static function invitationWorkspaces(): array
     {
-        $invitationRoles = config('edunexa.invitation_roles', []);
+        $invitationRoles = self::config()->invitationRoles();
 
         return array_intersect_key(self::edunexaWorkspaces(), array_flip($invitationRoles));
     }
@@ -65,7 +71,7 @@ class WorkspaceRegistry
      */
     public static function edunexaWorkspaces(): array
     {
-        $workspaces = config('edunexa.workspaces', []);
+        $workspaces = self::config()->workspaces();
 
         foreach ($workspaces as $key => $workspace) {
             $workspace['key'] = $key;
@@ -120,7 +126,7 @@ class WorkspaceRegistry
     /** @return list<string> The 11 EduNexa workspace keys, in display order. */
     public static function edunexaKeys(): array
     {
-        return array_keys(config('edunexa.workspaces', []));
+        return array_keys(self::config()->workspaces());
     }
 
     /** Canonical workspace key for a user: EduNexa key, `vendor`, or null. */

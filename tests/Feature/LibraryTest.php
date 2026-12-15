@@ -338,4 +338,32 @@ class LibraryTest extends TestCase
         $this->assertDatabaseMissing('workspace_records', ['name' => 'Generic placeholder']);
         $this->assertSame(1, Book::query()->whereKey($book->id)->count());
     }
+
+    public function test_catalogue_screen_paginates_books(): void
+    {
+        for ($i = 1; $i <= 30; $i++) {
+            Book::forceCreate([
+                'school_id' => $this->school->id,
+                'title' => sprintf('Paged Book %02d', $i),
+                'author' => 'Paged Author',
+                'is_active' => true,
+            ]);
+        }
+
+        $url = route('school-admin.operations.screen', ['module' => 'library', 'screen' => 'catalogue']);
+
+        $this->actingAs($this->librarian)
+            ->get($url)
+            ->assertOk()
+            ->assertSee('30 titles')
+            ->assertSee('Paged Book 01')
+            ->assertDontSee('Paged Book 30')
+            ->assertSee('page=2', false);
+
+        $this->actingAs($this->librarian)
+            ->get($url.'?page=2')
+            ->assertOk()
+            ->assertSee('Paged Book 30')
+            ->assertDontSee('Paged Book 01');
+    }
 }

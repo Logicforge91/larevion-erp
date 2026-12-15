@@ -12,11 +12,18 @@ Route::get('/accessibility', [HomeController::class, 'page'])->defaults('key', '
 Route::get('/status', [HomeController::class, 'status'])->name('website.status');
 Route::get('/certificates/verify/{code}', [CertificateVerificationController::class, 'show'])->name('certificate.verify');
 Route::get('/contact', [HomeController::class, 'contact'])->name('website.contact');
-Route::get('/book-demo', [HomeController::class, 'demo'])->name('website.demo');
+Route::get('/demo', [HomeController::class, 'demo'])->name('website.demo');
 Route::post('/contact', [HomeController::class, 'submitEnquiry'])->middleware('throttle:5,1')->name('website.contact.store');
-Route::post('/book-demo', [HomeController::class, 'submitEnquiry'])->middleware('throttle:5,1')->name('website.demo.store');
+Route::post('/demo', [HomeController::class, 'submitEnquiry'])->middleware('throttle:5,1')->name('website.demo.store');
 Route::get('/features', [HomeController::class, 'page'])->defaults('key', 'features')->name('website.features');
+Route::get('/features/{slug}', [HomeController::class, 'feature'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('website.feature');
 Route::get('/solutions', [HomeController::class, 'page'])->defaults('key', 'solutions')->name('website.solutions');
 Route::get('/about', [HomeController::class, 'page'])->defaults('key', 'about')->name('website.about');
-Route::get('/help-center', [HomeController::class, 'page'])->defaults('key', 'help-center')->name('website.help-center');
-Route::get('/platform-owner', [HomeController::class, 'platformOwner'])->name('platform.owner.home');
+Route::get('/help', [HomeController::class, 'page'])->defaults('key', 'help-center')->name('website.help-center');
+Route::get('/platform', [HomeController::class, 'platformOwner'])->name('platform.owner.home');
+Route::get('/sitemap.xml', [HomeController::class, 'sitemap'])->name('website.sitemap');
+
+// Permanent redirects from the previous URL pattern (SEO/bookmark safety).
+Route::permanentRedirect('/book-demo', '/demo');
+Route::permanentRedirect('/help-center', '/help');
+Route::permanentRedirect('/platform-owner', '/platform');

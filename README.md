@@ -17,7 +17,7 @@ In a separate terminal, start the Laravel development server:
 php artisan serve
 ```
 
-The application will be available at `http://localhost:8000`.
+The application will be available at `http://127.0.0.1:8000:8000`.
 
 ## Testing
 
