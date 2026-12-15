@@ -26,6 +26,9 @@
         @media(prefers-color-scheme:dark){.flash-notification__status{color:#8fa2bb}.flash-notification__icon{border-color:#8b6b2b;background:#493b1d;color:#f2ce7b}.flash-notification__progress{background:#2b3d55}.flash-notification__progress-count{color:#bcd3ee}}
         @media(prefers-reduced-motion:reduce){.flash-notification__progress i{transition:none}}
     </style>
+    <style>
+        .flash-notification__updated{grid-column:1/-1;color:#8b9aae;font-size:.64rem}.flash-notification__actions{grid-column:2;display:flex;align-items:center;gap:6px}.flash-notification__control{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:6px 8px;border:1px solid #c5d5e5;border-radius:8px;background:transparent;color:#174b80;font-size:.8rem;font-weight:800;cursor:pointer}.flash-notification__control:hover{background:#eef5fb}.flash-notification__control--pause{gap:5px;min-width:74px;font-size:.7rem}.flash-notification__control:focus-visible{outline:3px solid #0e827b;outline-offset:2px}@media(max-width:760px){.flash-notification__actions{grid-column:1;justify-self:start}}@media(prefers-color-scheme:dark){.flash-notification__updated{color:#8fa2bb}.flash-notification__control{border-color:#2e4a68;color:#bcd3ee}.flash-notification__control:hover{background:#182c42}}
+    </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -33,7 +36,7 @@
 <div class="development-banner" role="status" aria-live="polite" aria-atomic="true"><div class="development-banner__inner"><span class="development-banner__badge"><i class="development-banner__dot" aria-hidden="true"></i>BUILDING IN PUBLIC</span><p><strong>EduNexa is under development · Please do not log in until further notice.</strong><span class="development-banner__message" data-development-message>We’re shaping a calmer way to run every school day.</span></p><a class="development-banner__action" href="{{ route('website.demo') }}">Join the journey <span aria-hidden="true">↗</span></a></div></div>
 <main id="main" tabindex="-1">
     <section class="split pale hero-section">
-        <div><span class="hero-kicker"><i aria-hidden="true"></i>{{ $content['eyebrow'] }}</span><h1>@foreach ($content['title_lines'] as $line){{ $line }}@if (! $loop->last)<br>@endif @endforeach</h1><p>{{ $content['summary'] }}</p><p class="actions"><a class="button" href="{{ route('website.demo') }}">Request a demo</a><a class="button secondary" href="#schools">Find your school</a></p><small>For school leaders, staff, students and families.</small><div class="flash-notification flash-notification--notice flash-notification--advanced" role="status" aria-live="polite" aria-atomic="true"><div class="flash-notification__heading"><span class="flash-notification__signal"><i class="flash-notification__dot" aria-hidden="true"></i>SERVICE NOTICE</span><span class="flash-notification__status"><i aria-hidden="true"></i>Live build</span></div><div class="flash-notification__body"><span class="flash-notification__icon" aria-hidden="true">!</span><span class="flash-notification__copy"><strong class="flash-notification__title" data-flash-title>LOGIN ACCESS PAUSED</strong><span class="flash-notification__message" data-flash-message>Please do not log in until further notice.</span><small class="flash-notification__meta">We’re preparing a safer, smoother launch. Thank you for your patience.</small></span></div><div class="flash-notification__footer"><span class="flash-notification__progress-label">Build updates</span><span class="flash-notification__progress-count" data-flash-progress-count>01 / 05</span><span class="flash-notification__progress"><i data-flash-progress-bar></i></span></div><button class="flash-notification__toggle" type="button" data-flash-toggle aria-label="Pause live updates" aria-pressed="false"><span aria-hidden="true">Ⅱ</span><span data-flash-toggle-label>Pause</span></button></div></div>
+        <div><span class="hero-kicker"><i aria-hidden="true"></i>{{ $content['eyebrow'] }}</span><h1>@foreach ($content['title_lines'] as $line){{ $line }}@if (! $loop->last)<br>@endif @endforeach</h1><p>{{ $content['summary'] }}</p><p class="actions"><a class="button" href="{{ route('website.demo') }}">Request a demo</a><a class="button secondary" href="#schools">Find your school</a></p><small>For school leaders, staff, students and families.</small><div class="flash-notification flash-notification--notice flash-notification--advanced" role="status" aria-live="polite" aria-atomic="true"><div class="flash-notification__heading"><span class="flash-notification__signal"><i class="flash-notification__dot" aria-hidden="true"></i>SERVICE NOTICE</span><span class="flash-notification__status"><i aria-hidden="true"></i>Live build</span></div><div class="flash-notification__body"><span class="flash-notification__icon" aria-hidden="true">!</span><span class="flash-notification__copy"><strong class="flash-notification__title" data-flash-title>LOGIN ACCESS PAUSED</strong><span class="flash-notification__message" data-flash-message>Please do not log in until further notice.</span><small class="flash-notification__meta" data-flash-meta>We’re preparing a safer, smoother launch. Thank you for your patience.</small></span></div><div class="flash-notification__footer"><span class="flash-notification__progress-label">Update stream</span><span class="flash-notification__progress-count" data-flash-progress-count>01 / 05</span><span class="flash-notification__progress"><i data-flash-progress-bar></i></span><span class="flash-notification__updated">Updated <time data-flash-time>just now</time></span></div><div class="flash-notification__actions"><button class="flash-notification__control" type="button" data-flash-prev aria-label="Show previous update">←</button><button class="flash-notification__control flash-notification__control--pause" type="button" data-flash-toggle aria-label="Pause live updates" aria-pressed="false"><span aria-hidden="true">Ⅱ</span><span data-flash-toggle-label>Pause</span></button><button class="flash-notification__control" type="button" data-flash-next aria-label="Show next update">→</button></div></div></div>
         <aside class="preview"><strong>{{ config('app.name', 'EduNexa') }} / School overview</strong><small>Live platform overview</small><div class="grid">@foreach ($previewStats as $stat)<article><small>{{ $stat['label'] }}</small><b>{{ $stat['value'] }}</b></article>@endforeach</div><div class="split"><article><b>Recent attendance</b>@forelse ($previewBars as $bar)<div class="bar" role="img" aria-label="{{ $bar['label'] }} attendance {{ $bar['width'] }} percent">{{ $bar['label'] }} <i aria-hidden="true" style="width:{{ $bar['width'] }}%"></i></div>@empty<small>No attendance recorded yet</small>@endforelse</article><article><b>Upcoming tasks</b><small>{!! e(implode('<br>', $previewTasks)) !!}</small></article></div><small>Aggregated live totals · Your authorized school data stays scoped to your workspace.</small></aside>
     </section>
     <section class="stats" aria-label="Platform overview">@foreach ($content['stats'] as $stat)<div><strong>{{ $stat[0] }}</strong><small>{{ $stat[1] }}</small></div>@endforeach</section>
@@ -84,17 +87,21 @@
         const message = document.querySelector('[data-flash-message]');
         const toggle = document.querySelector('[data-flash-toggle]');
         const toggleLabel = document.querySelector('[data-flash-toggle-label]');
+        const previous = document.querySelector('[data-flash-prev]');
+        const next = document.querySelector('[data-flash-next]');
+        const meta = document.querySelector('[data-flash-meta]');
+        const updated = document.querySelector('[data-flash-time]');
         const progressCount = document.querySelector('[data-flash-progress-count]');
         const progressBar = document.querySelector('[data-flash-progress-bar]');
         const flashMessages = [
-            ['LOGIN ACCESS PAUSED', 'Please do not log in until further notice.'],
-            ['EARLY ACCESS', 'School leaders are helping shape a calmer school day.'],
-            ['ONE CLEAR VIEW', 'Admissions, academics and fees are finding their place together.'],
-            ['MADE FOR PEOPLE', 'Every role gets the right tools without the busywork.'],
-            ['NEXT UP', 'A more connected school day starts with one conversation.'],
+            ['LOGIN ACCESS PAUSED', 'Please do not log in until further notice.', 'We’re preparing a safer, smoother launch. Thank you for your patience.'],
+            ['EARLY ACCESS', 'School leaders are helping shape a calmer school day.', 'Your feedback helps us build the right first release.'],
+            ['ONE CLEAR VIEW', 'Admissions, academics and fees are finding their place together.', 'Less switching. More time for the people who matter.'],
+            ['MADE FOR PEOPLE', 'Every role gets the right tools without the busywork.', 'Thoughtful workflows are taking shape behind the scenes.'],
+            ['NEXT UP', 'A more connected school day starts with one conversation.', 'We’ll share the next milestone when it is ready.'],
         ];
 
-        if (!title || !message || !toggle) {
+        if (!title || !message || !toggle || !previous || !next || !meta || !updated || !progressCount || !progressBar) {
             return;
         }
 
@@ -109,6 +116,10 @@
 
             progressCount.textContent = `${current} / ${total}`;
             progressBar.style.width = `${((index + 1) / flashMessages.length) * 100}%`;
+        };
+
+        const updateTime = () => {
+            updated.textContent = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).format(new Date());
         };
 
         const updateToggle = () => {
@@ -129,8 +140,10 @@
                 index = (index + 1) % flashMessages.length;
                 title.textContent = flashMessages[index][0];
                 message.textContent = flashMessages[index][1];
+                meta.textContent = flashMessages[index][2];
                 message.classList.remove('is-changing');
                 updateProgress();
+                updateTime();
             }, 180);
         };
 
@@ -146,6 +159,7 @@
         }
 
         updateProgress();
+        updateTime();
         toggle.addEventListener('click', () => {
             isPaused = !isPaused;
             updateToggle();
@@ -155,6 +169,28 @@
             } else {
                 startTimer();
             }
+        });
+
+        previous.addEventListener('click', () => {
+            isPaused = true;
+            updateToggle();
+            index = (index - 1 + flashMessages.length) % flashMessages.length;
+            title.textContent = flashMessages[index][0];
+            message.textContent = flashMessages[index][1];
+            meta.textContent = flashMessages[index][2];
+            updateProgress();
+            updateTime();
+        });
+
+        next.addEventListener('click', () => {
+            isPaused = true;
+            updateToggle();
+            index = (index + 1) % flashMessages.length;
+            title.textContent = flashMessages[index][0];
+            message.textContent = flashMessages[index][1];
+            meta.textContent = flashMessages[index][2];
+            updateProgress();
+            updateTime();
         });
 
         updateToggle();
