@@ -1,7 +1,7 @@
 @php($kind = $screenConfig['kind'])
 <div class="vendor-page" data-vendor-kind="{{ $kind }}">
     @php($headingTarget = match ($screen) { 'all-products' => 'add-product', 'stock' => 'stock-adjustments', default => null })
-    <div class="vendor-breadcrumbs"><a href="{{ route('vendor.dashboard') }}">Vendor Portal</a><span>/</span><a href="{{ route('vendor.screen', ['screen' => $moduleConfig['default']]) }}">{{ $moduleConfig['label'] }}</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
+    <div class="vendor-breadcrumbs"><a href="{{ route('vendor.dashboard', ['workspace' => 'vendor']) }}">Vendor Portal</a><span>/</span><a href="{{ route('vendor.screen', ['screen' => $moduleConfig['default']]) }}">{{ $moduleConfig['label'] }}</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
     <section class="vendor-page-heading"><div><span class="vendor-eyebrow"><svg class="icon icon-sm"><use href="#icon-{{ $moduleConfig['icon'] }}"/></svg>{{ $moduleConfig['label'] }} workspace</span><h1>{{ $screenConfig['title'] }}</h1><p>{{ $screenConfig['description'] }}</p></div>@if($headingTarget)<div class="vendor-heading-actions"><a class="ui-button ui-button--outline" href="{{ route('vendor.screen', ['screen' => $headingTarget]) }}">{{ $screenConfig['action'] }}</a></div>@endif</section>
     @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
     @if ($errors->any())<div class="vendor-error-notice" role="alert">Please correct the highlighted fields and try again.</div>@endif

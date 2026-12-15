@@ -22,6 +22,8 @@ class SiteContentService
 
     private const CACHE_MINUTES = 5;
 
+    public function __construct(private readonly ConfigurationService $config) {}
+
     /**
      * Flattened config defaults keyed by storage key, e.g.
      * 'pages.features.title' => 'Everything your school needs'.
@@ -32,14 +34,14 @@ class SiteContentService
     {
         $flat = [];
 
-        foreach ((array) config('site-content.pages', []) as $page => $fields) {
+        foreach ((array) $this->config->siteContentPages() as $page => $fields) {
             foreach ((array) $fields as $field => $value) {
                 $flat["pages.{$page}.{$field}"] = $value;
             }
         }
 
         foreach (['home', 'platform_owner'] as $section) {
-            foreach ((array) config("site-content.{$section}", []) as $field => $value) {
+            foreach ((array) $this->config->siteContentSection($section) as $field => $value) {
                 $flat["{$section}.{$field}"] = $value;
             }
         }
@@ -72,7 +74,7 @@ class SiteContentService
      */
     public function page(string $key): array
     {
-        $defaults = (array) config("site-content.pages.{$key}", []);
+        $defaults = (array) $this->config->siteContentSection("pages.{$key}");
 
         $page = [
             'label' => $this->get("pages.{$key}.label", $defaults['label'] ?? $key),
@@ -98,7 +100,7 @@ class SiteContentService
     {
         $values = [];
 
-        foreach ((array) config("site-content.{$section}", []) as $field => $default) {
+        foreach ((array) $this->config->siteContentSection($section) as $field => $default) {
             $values[$field] = $this->get("{$section}.{$field}", $default);
         }
 

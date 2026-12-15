@@ -10,6 +10,7 @@ use App\Models\TeacherAvailability;
 use App\Models\Timetable;
 use App\Models\TimetableEntry;
 use App\Services\TimetableService;
+use App\Support\Percentage;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -91,7 +92,7 @@ class TimetableController extends Controller
             $name = $records->first()?->teacher?->name ?? 'Teacher';
             $initials = collect(explode(' ', $name))->filter()->take(2)->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))->join('');
 
-            return ['name' => $name, 'initials' => $initials, 'availability' => $records->where('is_available', true)->count(), 'rate' => $records->count() > 0 ? (int) round($records->where('is_available', true)->count() / $records->count() * 100).'%' : '—'];
+            return ['name' => $name, 'initials' => $initials, 'availability' => $records->where('is_available', true)->count(), 'rate' => Percentage::format($records->where('is_available', true)->count(), $records->count())];
         })->values()->all();
         $classrooms = $school->exists ? Classroom::query()->where('school_id', $school->id)->where('is_active', true)->where(function ($query) use ($branchId): void {
             $query->whereNull('branch_id');

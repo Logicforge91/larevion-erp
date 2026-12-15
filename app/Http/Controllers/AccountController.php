@@ -97,14 +97,14 @@ class AccountController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:40'],
-            'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()],
+            'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
             'terms' => ['accepted'],
         ]);
 
         $user = $registration->registerVendor($vendor);
         $sessions->establishWebSession($request, $user);
 
-        return redirect()->route('vendor.dashboard')->with('status', 'Your vendor workspace is ready.');
+        return redirect()->to(WorkspaceRegistry::dashboardUrl('vendor'))->with('status', 'Your vendor workspace is ready.');
     }
 
     public function registerSchoolForm(): View
@@ -172,7 +172,7 @@ class AccountController extends Controller
         $data = $request->validate([
             'invitation_token' => ['required', 'string'],
             'name' => ['required', 'string', 'max:150'],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
 
         try {
@@ -278,7 +278,7 @@ class AccountController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email', 'max:255'],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
         $status = $passwords->reset($data);
 
@@ -330,11 +330,11 @@ class AccountController extends Controller
         return back()->with('status', 'All other sessions have been signed out.');
     }
 
-    public function updatePassword(Request $request, AuthenticationAuditService $audit): RedirectResponse
+    public function updatePassword(Request $request, AuthenticationAuditService $audit, SessionTokenService $sessions): RedirectResponse
     {
         $data = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', PasswordRule::min(12)],
+            'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
 
         $user = $request->user();
@@ -344,7 +344,11 @@ class AccountController extends Controller
         ])->save();
         $audit->record('password.updated', $user, $request);
 
-        return back()->with('status', 'Password updated successfully.');
+        $tokenId = $request->session()->get('api_token_id');
+        $sessions->revokeOthers($user, $request->session()->getId(), $tokenId ? (int) $tokenId : null);
+        $request->session()->regenerate();
+
+        return back()->with('status', 'Password updated successfully. Other sessions have been signed out.');
     }
 
     public function resendVerification(Request $request): RedirectResponse
@@ -556,7 +560,7 @@ class AccountController extends Controller
         $data = $request->validate(['tenant_id' => ['required', 'integer', 'exists:tenants,id']]);
         $tenants->switchTenant($request, Tenant::query()->findOrFail($data['tenant_id']));
 
-        return redirect()->back(fallback: '/dashboard')->with('status', 'Workspace switched.');
+        return redirect()->back(fallback: WorkspaceRegistry::dashboardUrlForUser($request->user()))->with('status', 'Workspace switched.');
     }
 
     public function logout(Request $request, SessionTokenService $sessions, WorkspaceResolver $workspaces): RedirectResponse
@@ -581,8 +585,29 @@ class AccountController extends Controller
             && $workspaces->userCanAccessPath($user, $intendedPath)
         ) {
             $query = parse_url($intended, PHP_URL_QUERY);
+            parse_str(is_string($query) ? $query : '', $queryValues);
 
-            return redirect($intendedPath.($query ? '?'.$query : ''));
+            // Canonicalise dashboard landings to the query-parameter
+            // form: bare /dashboard gains the user's own workspace and
+            // the legacy /dashboard/{workspace} segment becomes
+            // ?workspace=..., preserving every other query value.
+            $workspaceValue = null;
+            if ($intendedPath === '/dashboard' && (! isset($queryValues['workspace']) || $queryValues['workspace'] === '')) {
+                $workspaceValue = WorkspaceRegistry::workspaceKeyForUser($user);
+            } elseif (preg_match('#^/dashboard/([a-z_]+)$#', $intendedPath, $matches) === 1
+                && in_array($matches[1], WorkspaceRegistry::edunexaKeys(), true)) {
+                $intendedPath = '/dashboard';
+                $workspaceValue = $matches[1];
+            }
+            if ($workspaceValue !== null) {
+                unset($queryValues['workspace']);
+                $queryValues = ['workspace' => $workspaceValue, ...$queryValues];
+            }
+
+            $queryValues = array_filter($queryValues, fn ($value): bool => $value !== null);
+            $canonicalQuery = http_build_query($queryValues);
+
+            return redirect($intendedPath.($canonicalQuery !== '' ? '?'.$canonicalQuery : ''));
         }
 
         return redirect($workspaces->destinationFor($user));

@@ -14,6 +14,7 @@ use App\Models\PaymentReconciliation;
 use App\Models\RefundRequest;
 use App\Models\Scholarship;
 use App\Models\School;
+use App\Support\CurrencySymbol;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
 use Illuminate\Support\Facades\Schema;
@@ -517,6 +518,6 @@ class FinanceController extends Controller
 
     private function money(int $amountMinor, School $school): string
     {
-        return ($school->currency === 'INR' || ! $school->currency ? '₹' : $school->currency.' ').Money::fromMinor($amountMinor);
+        return CurrencySymbol::forSchool($school).Money::fromMinor($amountMinor);
     }
 }

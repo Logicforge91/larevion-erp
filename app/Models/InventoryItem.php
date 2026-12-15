@@ -65,6 +65,10 @@ class InventoryItem extends Model
 
     public function onHand(?int $warehouseId = null): int
     {
+        if ($warehouseId === null && array_key_exists('movements_sum_quantity', $this->attributes)) {
+            return (int) $this->attributes['movements_sum_quantity'];
+        }
+
         $query = $this->movements();
         if ($warehouseId !== null) {
             $query->where('warehouse_id', $warehouseId);

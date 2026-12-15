@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Hostel;
 use App\Models\MessMenu;
 use App\Models\School;
+use App\Models\Student;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
@@ -156,5 +157,37 @@ class CompletionScreensTest extends TestCase
         } else {
             $response->assertOk()->assertSee('Calendar');
         }
+    }
+
+    public function test_student_reports_screen_paginates_students(): void
+    {
+        for ($i = 1; $i <= 30; $i++) {
+            $student = Student::forceCreate([
+                'school_id' => $this->school->id,
+                'admission_number' => sprintf('ADM-P%02d', $i),
+                'first_name' => sprintf('Paged Stu %02d', $i),
+                'last_name' => 'Report',
+                'class_name' => 'Class 6',
+                'section' => 'A',
+                'status' => 'active',
+            ]);
+            $student->forceFill(['created_at' => now()->addMinutes($i)])->save();
+        }
+
+        $url = route('school-admin.operations.screen', ['module' => 'reports', 'screen' => 'student-reports']);
+
+        $this->actingAs($this->superAdmin)
+            ->get($url)
+            ->assertOk()
+            ->assertSee('30 reports match')
+            ->assertSee('Paged Stu 30')
+            ->assertDontSee('Paged Stu 01')
+            ->assertSee('page=2', false);
+
+        $this->actingAs($this->superAdmin)
+            ->get($url.'?page=2')
+            ->assertOk()
+            ->assertSee('Paged Stu 01')
+            ->assertDontSee('Paged Stu 30');
     }
 }

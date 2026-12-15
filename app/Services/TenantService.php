@@ -8,7 +8,6 @@ use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Support\TenantContext;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -42,12 +41,6 @@ class TenantService
 
             return $tenant->refresh();
         });
-        if (($attributes['features'] ?? []) !== []) {
-            $this->forgetCache($tenant, 'features');
-        }
-        if (($attributes['domains'] ?? []) !== []) {
-            $this->forgetCache($tenant, 'domains');
-        }
 
         return $updatedTenant;
     }
@@ -65,7 +58,6 @@ class TenantService
         abort_unless($isVerified, 422, 'The domain verification TXT record was not found.');
 
         $domain->forceFill(['verified_at' => now(), 'verification_token' => null])->save();
-        $this->forgetCache($tenant, 'domains');
 
         return $domain->refresh();
     }
@@ -78,7 +70,6 @@ class TenantService
             'suspension_reason' => $status === 'suspended' ? $reason : null,
             'terminated_at' => $status === 'terminated' ? ($tenant->terminated_at ?? now()) : null,
         ])->save();
-        $this->forgetCache($tenant, 'status');
 
         return $tenant->refresh();
     }
@@ -138,16 +129,6 @@ class TenantService
             $first = false;
         }
         fwrite($output, ']');
-    }
-
-    public function forgetCache(Tenant $tenant, string $key): void
-    {
-        Cache::forget($this->cacheKey($tenant, $key));
-    }
-
-    public function cacheKey(Tenant $tenant, string $key): string
-    {
-        return 'tenant:'.$tenant->getKey().':'.$key;
     }
 
     public function storagePath(Tenant $tenant, string $path = ''): string

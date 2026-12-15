@@ -192,7 +192,7 @@ class AttendanceManagementController extends Controller
             'approved_leave_days' => $approvedLeaveDays,
             'attendance_days' => round($credit, 2),
             'eligible_days' => $availableDays,
-            'percentage' => $availableDays > 0 ? round(($credit / $availableDays) * 100, 2) : null,
+            'percentage' => $availableDays > 0 ? round(($credit / $availableDays) * 100, 1) : null,
         ]]);
     }
 
@@ -412,7 +412,7 @@ class AttendanceManagementController extends Controller
             $leaveDays = count($leaveDateKeys);
             $eligible = max(0, $workingDays - $leaveDays);
 
-            return ['student_id' => $student->id, 'name' => $student->full_name, 'admission_number' => $student->admission_number, 'class_name' => $student->class_name, 'section' => $student->section, 'working_days' => $workingDays, 'approved_leave_days' => $leaveDays, 'attendance_days' => round($credit, 2), 'percentage' => $eligible > 0 ? round(($credit / $eligible) * 100, 2) : null];
+            return ['student_id' => $student->id, 'name' => $student->full_name, 'admission_number' => $student->admission_number, 'class_name' => $student->class_name, 'section' => $student->section, 'working_days' => $workingDays, 'approved_leave_days' => $leaveDays, 'attendance_days' => round($credit, 2), 'percentage' => $eligible > 0 ? round(($credit / $eligible) * 100, 1) : null];
         })->values();
 
         return response()->json(['data' => ['month' => $data['month'], 'students' => $report]]);
@@ -432,10 +432,10 @@ class AttendanceManagementController extends Controller
         $classes = $records->groupBy(fn (StudentAttendance $record): string => trim(($record->student?->class_name ?? 'Unassigned').' · '.($record->student?->section ?? '—')))->map(function (Collection $classRecords, string $class): array {
             $classPresent = $classRecords->filter(fn (StudentAttendance $record): bool => in_array($this->normalizedStatus($record->status), ['PRESENT', 'LATE'], true))->count();
 
-            return ['class' => $class, 'records' => $classRecords->count(), 'present' => $classPresent, 'absent' => $classRecords->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ABSENT')->count(), 'leave' => $classRecords->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ON_LEAVE')->count(), 'rate' => $classRecords->count() > 0 ? round(($classPresent / $classRecords->count()) * 100, 2) : 0];
+            return ['class' => $class, 'records' => $classRecords->count(), 'present' => $classPresent, 'absent' => $classRecords->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ABSENT')->count(), 'leave' => $classRecords->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ON_LEAVE')->count(), 'rate' => $classRecords->count() > 0 ? round(($classPresent / $classRecords->count()) * 100, 1) : 0];
         })->values();
 
-        return response()->json(['data' => ['date' => $data['date'], 'records' => $records->count(), 'present' => $present, 'absent' => $records->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ABSENT')->count(), 'leave' => $records->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ON_LEAVE')->count(), 'attendance_rate' => $records->count() > 0 ? round(($present / $records->count()) * 100, 2) : 0, 'classes' => $classes]]);
+        return response()->json(['data' => ['date' => $data['date'], 'records' => $records->count(), 'present' => $present, 'absent' => $records->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ABSENT')->count(), 'leave' => $records->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ON_LEAVE')->count(), 'attendance_rate' => $records->count() > 0 ? round(($present / $records->count()) * 100, 1) : 0, 'classes' => $classes]]);
     }
 
     public function yearlyReport(Request $request, TenantContext $context, PermissionService $permissions): JsonResponse

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -75,9 +76,10 @@ Route::post('/vendor/register', fn (Request $request) => $redirectTo($request, '
     ->middleware('throttle:10,1')
     ->name('vendor.register.store');
 
-// Dashboard aliases (canonical: /dashboard, /dashboard/{workspace}).
+// Dashboard aliases (canonical: /dashboard?workspace=<key>).
 Route::middleware(['auth'])->group(function (): void {
-    Route::redirect('/workspace', '/dashboard')->name('school-admin.dashboard');
-    Route::get('/platform', fn (): RedirectResponse => redirect()->to(route('dashboard.workspace', ['workspace' => 'platform'], false)))
+    Route::get('/workspace', fn (Request $request): RedirectResponse => redirect()->to(WorkspaceRegistry::dashboardUrlForUser($request->user())))
+        ->name('school-admin.dashboard');
+    Route::get('/platform', fn (): RedirectResponse => redirect()->to(route('dashboard', ['workspace' => 'platform'], false)))
         ->name('platform.home');
 });

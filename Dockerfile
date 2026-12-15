@@ -25,7 +25,7 @@ RUN apt-get update \
     && docker-php-ext-install bcmath intl mbstring opcache pcntl pdo_pgsql zip \
     && a2enmod headers rewrite \
     && sed -ri -e "s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g" /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
-    && printf '%s\n' '<Directory /var/www/html/public>' '    AllowOverride All' '    Require all granted' '</Directory>' > /etc/apache2/conf-available/laravel.conf \
+    && printf '%s\n' '<Directory /var/www/html/public>' '    AllowOverride All' '    Require all granted' '</Directory>' '<Directory /var/www/html/public/build>' '    AllowOverride All' '    Require all granted' '    <FilesMatch "\.(css|js|woff2?|ttf|svg|png|jpe?g|webp|ico)$">' '        Header set Cache-Control "public, max-age=31536000, immutable"' '    </FilesMatch>' '</Directory>' > /etc/apache2/conf-available/laravel.conf \
     && a2enconf laravel \
     && rm -rf /var/lib/apt/lists/*
 
