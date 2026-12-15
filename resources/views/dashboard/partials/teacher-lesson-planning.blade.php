@@ -10,7 +10,7 @@
         const form = document.querySelector('[data-teacher-plan-form]');
         const open = document.querySelector('[data-teacher-open-plan-form]');
         const close = document.querySelectorAll('[data-teacher-close-plan-form]');
-        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
         open?.addEventListener('click', () => { if (panel) panel.hidden = false; form?.querySelector('select, input')?.focus(); });
         close.forEach((button) => button.addEventListener('click', () => { if (panel) panel.hidden = true; }));
         form?.addEventListener('submit', async (event) => {
