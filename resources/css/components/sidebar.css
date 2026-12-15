@@ -1,0 +1,168 @@
+/* sidebar components. */
+
+.sidebar,
+.portal-sidebar,
+.marketplace-sidebar {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  width: var(--workspace-sidebar-width);
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ui-sidebar);
+  color: #d9e2f6;
+}
+
+.sidebar {
+  padding: 22px 14px 14px;
+  transition: width 180ms ease, padding 180ms ease;
+}
+
+.sidebar-collapse,
+.sidebar-close,
+.portal-sidebar-close,
+.marketplace-sidebar-close {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  place-items: center;
+  border-radius: 8px;
+  background: transparent;
+  color: #8491b0;
+}
+
+.sidebar-collapse:hover,
+.sidebar-close:hover,
+.portal-sidebar-close:hover,
+.marketplace-sidebar-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.sidebar-close,
+.portal-sidebar-close,
+.marketplace-sidebar-close {
+  display: none;
+}
+
+.management-page .sidebar {
+  background: #101832;
+}
+
+@media (max-width: 980px) {
+  .sidebar,
+    .portal-sidebar,
+    .marketplace-sidebar {
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
+    box-shadow: 20px 0 40px rgba(5, 12, 29, 0.2);
+  }
+}
+
+@media (max-width: 980px) {
+  .sidebar.is-open,
+    .portal-sidebar.is-open,
+    .marketplace-sidebar.is-open {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 980px) {
+  .sidebar,
+    .portal-sidebar,
+    .marketplace-sidebar {
+    width: min(86vw, 300px);
+  }
+}
+
+@media (max-width: 980px) {
+  .sidebar-collapse {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .sidebar-close, .portal-sidebar-close, .marketplace-sidebar-close {
+    display: grid;
+  }
+}
+
+.sidebar,
+.portal-sidebar,
+.marketplace-sidebar,
+.vendor-sidebar,
+.admin-sidebar {
+  background:
+  radial-gradient(420px 300px at 0% 0%, rgba(14, 130, 123, 0.22), transparent 60%),
+  linear-gradient(180deg, #10293f 0%, #0d2338 55%, #0a1a2b 100%);
+}
+
+@media print {
+  .sidebar, .portal-sidebar, .marketplace-sidebar, .topbar, .portal-header, .marketplace-topbar, .management-topbar, .heading-actions, .edunexa-home-header, .public-school-header, .public-school-footer, .public-school-announcement {
+    display: none !important;
+  }
+}
+
+.super-admin-portal .sidebar-group {
+  margin-bottom: 17px;
+}
+
+.super-admin-portal .sidebar-label {
+  padding: 0 9px 7px;
+  color: #687796;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+@media (max-width: 600px) {
+  .school-admin-portal:has(.figma-mobile-screen) :is(.sidebar, .topbar, .overlay, .figma-desktop-screen) {
+    display: none !important;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .sidebar {
+    width: 248px;
+    padding: 13px 8px 12px;
+    border-right: 1px solid #dfe6ef;
+    background: #fff;
+    color: #172b44;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .brand-name span,
+    .school-admin-portal .sidebar-collapse,
+    .school-admin-portal .help-card,
+    .school-admin-portal .side-user {
+    display: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .sidebar-nav-scroll {
+    margin: 0; padding: 0 3px; scrollbar-width: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .sidebar-group {
+    margin: 0 0 8px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .sidebar-label {
+    padding: 5px 8px; color: #5e7188; font-size: 10px;
+  }
+}
+
+.super-admin-portal .sidebar-nav-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff36 transparent;
+}

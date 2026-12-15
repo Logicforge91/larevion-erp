@@ -1,0 +1,36 @@
+/* eyebrow components. */
+
+.eyebrow,
+.operations-eyebrow,
+.vendor-eyebrow,
+.marketplace-eyebrow,
+.portal-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ui-primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.eyebrow i,
+.operations-eyebrow i,
+.vendor-eyebrow i,
+.portal-eyebrow i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ui-teal);
+}
+
+.super-admin-dashboard-page .super-admin-heading .eyebrow,
+.super-admin-dashboard-page .super-admin-heading h1,
+.super-admin-dashboard-page .super-admin-heading p {
+  color: #fff;
+}
+
+.super-admin-dashboard-page .super-admin-heading :is(.eyebrow, p) {
+  color: var(--ui-muted);
+}

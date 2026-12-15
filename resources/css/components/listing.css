@@ -1,0 +1,188 @@
+/* listing components. */
+
+.listing-empty strong,
+.operations-empty strong,
+.vendor-empty strong,
+.marketplace-empty strong,
+.empty-state strong {
+  color: var(--ui-ink);
+  font-size: 14px;
+}
+
+.listing-empty span,
+.operations-empty span,
+.vendor-empty span,
+.marketplace-empty span,
+.empty-state span {
+  max-width: 360px;
+  font-size: 12px;
+}
+
+.listing-toolbar .listing-search,
+.super-admin-listing__toolbar .listing-search,
+.operations-toolbar .operations-search,
+.vendor-toolbar .vendor-search {
+  flex: 1 1 220px;
+}
+
+.listing-toolbar-actions,
+.operations-toolbar-actions,
+.vendor-toolbar-actions,
+.super-admin-listing__toolbar,
+.finance-toolbar-actions,
+.exam-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.listing-pagination,
+.operations-list-footer,
+.vendor-list-footer,
+.finance-table-footer,
+.exam-table-footer,
+.super-admin-listing__footer,
+.tenant-directory-pagination,
+.academic-pagination,
+.admission-pagination,
+.attendance-list-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.listing-pagination nav,
+.tenant-directory-pagination nav,
+.academic-pagination nav,
+.admission-pagination nav {
+  display: flex;
+  gap: 4px;
+}
+
+.listing-pagination a,
+.listing-pagination span,
+.tenant-directory-pagination a,
+.tenant-directory-pagination span,
+.academic-pagination a,
+.academic-pagination span,
+.admission-pagination a,
+.admission-pagination span {
+  display: grid;
+  min-width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  background: var(--ui-surface);
+}
+
+.module-toolbar > .listing-search {
+  flex: 1 1 240px;
+}
+
+.listing-create-form {
+  display: grid; gap: 16px; padding: 20px 22px;
+}
+
+@media (max-width: 720px) {
+  .super-admin-listing__toolbar > .listing-search,
+    .super-admin-listing__toolbar > .ui-button,
+    .super-admin-listing__toolbar > .super-admin-upload,
+    .module-toolbar__actions > *,
+    .listing-toolbar-actions > *,
+    .operations-toolbar-actions > *,
+    .vendor-toolbar-actions > *,
+    .finance-toolbar-actions > *,
+    .exam-toolbar-actions > * {
+    flex: 1 1 auto;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page :is(.listing-search, .module-select, .student-filter-select) {
+    min-height: 40px;
+    border-color: #dfe6ef;
+    border-radius: 7px;
+    background: #fff;
+    color: #5e7188;
+    font-size: 13px;
+    box-shadow: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .listing-search {
+    flex: 1 1 234px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page :is(.listing-action, .student-view-link) {
+    color: #2455a4; font-size: 14px; font-weight: 700;
+  }
+}
+
+@media (max-width: 980px) {
+  .school-admin-portal .figma-listing-page .figma-filter-bar > .listing-search {
+    grid-column: 1 / -1;
+  }
+}
+
+.super-admin-portal .listing-shell {
+  border-radius: 18px;
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.listing-action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--ui-primary);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.listing-action:hover {
+  background: var(--ui-primary-soft);
+}
+
+.listing-action--danger:hover {
+  background: var(--ui-red-soft);
+}
+
+.listing-page-button {
+  display: inline-grid;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  place-items: center;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.listing-page-button:hover:not(:disabled), .listing-page-button.is-current {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+}
+
+.listing-page-button:disabled {
+  opacity: 0.5; cursor: not-allowed;
+}

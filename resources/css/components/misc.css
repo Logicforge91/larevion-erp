@@ -1,0 +1,373 @@
+/* misc components. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link,
+.edunexa-home-skip-link,
+.public-school-skip-link {
+  position: fixed;
+  z-index: 1000;
+  top: 12px;
+  left: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--ui-ink);
+  color: #fff;
+  transform: translateY(-180%);
+  transition: transform 180ms ease;
+}
+
+.skip-link:focus,
+.edunexa-home-skip-link:focus,
+.public-school-skip-link:focus {
+  transform: translateY(0);
+}
+
+.erp-2026 {
+  background: var(--ui-canvas);
+}
+
+.mobile-menu,
+.portal-menu-button,
+.marketplace-menu-button {
+  display: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+
+@media (max-width: 980px) {
+  .mobile-menu,
+    .portal-menu-button,
+    .marketplace-menu-button {
+    display: grid;
+  }
+}
+
+@media (max-width: 720px) {
+  .super-admin-portal :is(.mobile-menu, .sidebar-close) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.overlay.is-visible,
+.portal-overlay.is-visible,
+.marketplace-overlay.is-visible {
+  display: block;
+}
+
+.module-card__heading p,
+.panel-subtitle,
+.marketplace-panel-heading p,
+.portal-panel-heading p {
+  margin: 4px 0 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+.super-admin-dashboard-page .panel,
+.super-admin-dashboard-page .portal-card {
+  border-radius: 17px;
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.super-admin-dashboard-page .panel-heading {
+  padding: 18px 20px;
+}
+
+.module-form-grid > .wide,
+.module-form-grid > fieldset,
+.operations-field--wide,
+.vendor-field--wide,
+.admission-field--wide,
+.exam-field--wide,
+.parent-application-field--wide {
+  grid-column: 1 / -1;
+}
+
+.ui-form-grid > .wide, .ui-form-grid--spaced > .wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .module-form-grid > .wide, .module-form-grid > fieldset, .operations-field--wide, .vendor-field--wide, .admission-field--wide, .exam-field--wide, .parent-application-field--wide, .ui-form-grid > .wide {
+    grid-column: auto;
+  }
+}
+
+.metrics,
+.metric-grid,
+.operations-stat-grid,
+.vendor-stat-grid,
+.finance-stat-grid,
+.exam-stat-grid,
+.academic-stat-grid,
+.attendance-summary-grid,
+.admission-stat-grid,
+.portal-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+@media (max-width: 980px) {
+  .metrics, .metric-grid, .operations-stat-grid, .vendor-stat-grid, .finance-stat-grid, .exam-stat-grid, .academic-stat-grid, .attendance-summary-grid, .admission-stat-grid, .portal-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .metrics, .metric-grid, .operations-stat-grid, .vendor-stat-grid, .finance-stat-grid, .exam-stat-grid, .academic-stat-grid, .attendance-summary-grid, .admission-stat-grid, .portal-stat-grid {
+    grid-template-columns: 1fr 1fr; gap: 9px;
+  }
+}
+
+.bottom-grid,
+.operations-dashboard-grid,
+.vendor-dashboard-grid,
+.finance-dashboard-grid,
+.exam-dashboard-grid,
+.academic-layout,
+.attendance-report-grid,
+.admission-dashboard-grid,
+.portal-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  gap: 18px;
+}
+
+@media (max-width: 980px) {
+  .bottom-grid, .operations-dashboard-grid, .vendor-dashboard-grid, .finance-dashboard-grid, .exam-dashboard-grid, .academic-layout, .attendance-report-grid, .admission-dashboard-grid, .portal-lower-grid, .operations-settings-grid, .operations-detail-layout, .operations-form-layout, .exam-form-layout, .exam-performance-layout, .exam-publishing-layout, .finance-list-layout, .finance-account-layout, .finance-report-layout, .finance-progress-layout, .attendance-monthly-layout, .attendance-report-layout, .admission-approval-layout, .admission-detail-layout, .attendance-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .bottom-grid, .operations-dashboard-grid, .vendor-dashboard-grid, .finance-dashboard-grid, .exam-dashboard-grid, .academic-layout, .attendance-report-grid, .admission-dashboard-grid, .portal-lower-grid {
+    gap: 12px;
+  }
+}
+
+.subscription-legend .legend-dot.trial {
+  background: var(--ui-orange);
+}
+
+.portals {
+  margin-top: 18px;
+}
+
+.portal-platforms .platform {
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--ui-surface-soft);
+  color: var(--ui-muted);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.platform-owner-home,
+.management-page {
+  background: var(--ui-canvas);
+}
+
+.progress,
+.admin-progress,
+.curriculum-progress,
+.portal-progress,
+.finance-progress-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ui-line);
+}
+
+.progress > span,
+.admin-progress > span,
+.curriculum-progress > span,
+.portal-progress > span,
+.finance-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ui-primary), #8e83ff);
+}
+
+.auth-recovery .auth-form {
+  margin-top: 15px;
+}
+
+.edunexa-recovery-form .auth-form {
+  margin: 2rem 0 1rem;
+}
+
+@media (min-width: 47rem) {
+  .edunexa-recovery-form > .auth-form {
+    min-height: 38vh; display: flex; flex-direction: column; gap: .5rem;
+  }
+}
+
+.document-print--id-cards .toolbar {
+  display: flex;
+  max-width: 1000px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 auto 18px;
+}
+
+@media print {
+  .document-print .toolbar, .document-print--receipt > button, .document-print--id-cards .toolbar {
+    display: none !important;
+  }
+}
+
+.document-print--id-cards .cards {
+  display: grid;
+  max-width: 1000px;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 16px;
+  margin: auto;
+}
+
+@media print {
+  .document-print--id-cards .cards {
+    max-width: none;
+  }
+}
+
+.document-print--receipt .receipt {
+  clear: both; padding: 28px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff;
+}
+
+@media (max-width: 720px) {
+  .document-print--receipt .receipt {
+    padding: 20px;
+  }
+}
+
+.document-print--receipt .row {
+  display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid #e2e8f0;
+}
+
+@media (max-width: 720px) {
+  .document-print--receipt .row {
+    align-items: flex-start; flex-direction: column; gap: 4px;
+  }
+}
+
+.document-print--receipt .muted {
+  color: #64748b;
+}
+
+@media (max-width: 720px) {
+  .top-user-copy {
+    display: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page :is(.data-table, .module-table) tbody strong,
+    .school-admin-portal .figma-listing-page :is(.application-number, .student-row-link strong) {
+    color: #172b44; font-size: 14px;
+  }
+}
+
+.side-nav a.active,
+.side-nav button.active,
+.portal-nav-link.active,
+.admin-nav-link.active {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 3px 0 0 #54d6c9;
+}
+
+@media (min-width: 721px) {
+  .hr-figma-sidebar nav a.active {
+    background: #e8effb; color: #2455a4; font-weight: 700;
+  }
+}
+
+@media (max-width: 720px) {
+  .portal-app--principal.portal-app--screen-dashboard .principal-figma-sidebar.is-open {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 720px) {
+  .portal-app--hr.portal-app--screen-dashboard .hr-figma-sidebar.is-open {
+    transform: translateX(0);
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .hr-figma-sidebar {
+    width: 248px; padding: 17px 11px; border-right: 1px solid #dfe6ef; background: #fff;
+  }
+}
+
+@media (max-width: 600px) {
+  .school-admin-portal:has(.figma-mobile-screen) :is(.app-shell, .main-panel) {
+    display: block; min-width: 0; width: 100%;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .submenu-toggle {
+    color: #5e7188;
+  }
+}
+
+.edunexa-site footer.bg-dark {
+  background-color: #172b44 !important;
+}
+
+.alert {
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-surface-soft);
+  color: var(--ui-ink-soft);
+  font-size: 14px;
+}
+
+.alert-success {
+  border-color: color-mix(in srgb, var(--ui-green) 35%, var(--ui-line));
+  background: var(--ui-green-soft);
+}
+
+.alert-danger {
+  border-color: color-mix(in srgb, var(--ui-red) 35%, var(--ui-line));
+  background: var(--ui-red-soft);
+}
+
+.sort-button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 6px;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}

@@ -1,0 +1,35 @@
+/* main components. */
+
+.main-panel,
+.marketplace-main-panel,
+.portal-main-panel {
+  min-width: 0;
+  flex: 1;
+  transition: margin-left 180ms ease;
+}
+
+.main-panel,
+.marketplace-main-panel {
+  margin-left: var(--workspace-sidebar-width);
+}
+
+@media (max-width: 980px) {
+  .main-panel,
+    .marketplace-main-panel,
+    .portal-main-panel,
+    .management-topbar {
+    margin-left: 0;
+  }
+}
+
+@media print {
+  .main-panel, .portal-main-panel, .marketplace-main-panel, .management-topbar {
+    margin-left: 0 !important;
+  }
+}
+
+.super-admin-portal .main-panel {
+  background:
+  radial-gradient(circle at 87% 0%, color-mix(in srgb, var(--ui-primary-soft) 72%, transparent), transparent 28rem),
+  var(--ui-canvas);
+}

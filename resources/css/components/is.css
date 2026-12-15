@@ -1,0 +1,88 @@
+/* is components. */
+
+.listing-pagination a:hover,
+.tenant-directory-pagination a:hover,
+.academic-pagination a:hover,
+.admission-pagination a:hover,
+.listing-pagination .is-current,
+.tenant-directory-pagination .is-current {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+}
+
+.edunexa-dashboard-card__rail i.is-active {
+  background: #8278ff;
+}
+
+.edunexa-dashboard-card__agenda > div > i.is-teal {
+  background: #14919b;
+}
+
+.edunexa-dashboard-card__agenda > div > i.is-indigo {
+  background: #0b7a66;
+}
+
+.edunexa-dashboard-card__agenda > div > i.is-peach {
+  background: #d98342;
+}
+
+.edunexa-home-portal-filters button.is-active,
+.edunexa-home-portal-filters button:hover {
+  background: #def3ec;
+  color: #5b50d2;
+}
+
+.portal-view-switch button.is-active,
+.portal-outline-button,
+.portal-primary-button {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+  font-weight: 700;
+}
+
+.super-admin-listing__footer button.is-current {
+  border-color: var(--ui-primary); background: var(--ui-primary-soft); color: var(--ui-primary);
+}
+
+.is-column-hidden {
+  display: none;
+}
+
+body.is-modal-open {
+  overflow: hidden;
+}
+
+@media (max-width: 600px) {
+  .figma-mobile-screen > nav .is-active {
+    color: #2455a4; font-weight: 700;
+  }
+}
+
+@media (max-width: 720px) {
+  .school-admin-mobile-dashboard__bottom-nav a.is-active {
+    color: #2455a4;
+    font-weight: 700;
+  }
+}
+
+body.edunexa-home .edunexa-home-portal-filters button.is-active,
+body.edunexa-home .edunexa-home-portal-filters button:hover {
+  background: #e3edf7; color: var(--ui-primary);
+}
+
+.edunexa-dashboard-card__tabs button.is-active {
+  border-color: var(--preview-accent);
+  background: var(--preview-accent);
+  color: #fff;
+}
+
+.edunexa-dashboard-card__rail i.is-active {
+  background: var(--preview-accent);
+}
+
+.edunexa-dashboard-card__metrics > div.is-focus {
+  border-color: var(--preview-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--preview-accent) 20%, transparent);
+}

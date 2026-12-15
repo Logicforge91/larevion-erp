@@ -1,0 +1,13 @@
+/* misc components. */
+
+.ex-content .main-panel,
+.ex-content .marketplace-main-panel {
+  margin-left: 0 !important;
+}
+
+.en-workspace-grid button.is-selected {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  color: var(--ui-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 14%, transparent);
+}

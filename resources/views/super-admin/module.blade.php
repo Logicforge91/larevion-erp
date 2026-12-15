@@ -8,10 +8,6 @@
     @include('super-admin.partials.header')
 @endsection
 
-@push('vite')
-    @vite('resources/js/super-admin.js')
-@endpush
-
 @section('content')
 <div class="main-panel">
             <div class="management-content" id="main-content" tabindex="-1">

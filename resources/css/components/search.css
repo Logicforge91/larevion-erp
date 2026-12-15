@@ -1,0 +1,48 @@
+/* search components. */
+
+.search-box,
+.listing-search,
+.operations-search,
+.vendor-search,
+.marketplace-search,
+.portal-search-field {
+  display: flex;
+  min-width: 190px;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+}
+
+.search-box input,
+.listing-search input,
+.operations-search input,
+.vendor-search input,
+.marketplace-search input,
+.portal-search-field input {
+  min-height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.search-box:focus-within,
+.listing-search:focus-within,
+.operations-search:focus-within,
+.vendor-search:focus-within,
+.marketplace-search:focus-within,
+.portal-search-field:focus-within {
+  border-color: var(--ui-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 12%, transparent);
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .search-box {
+    border: 0; background: transparent;
+  }
+}

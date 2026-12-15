@@ -1,23 +1,6 @@
 @php
-    $siteSectionMap = [
-        'home' => 'home',
-        'website.features' => 'features',
-        'website.feature' => 'feature',
-        'website.solutions' => 'solutions',
-        'website.pricing' => 'pricing',
-        'website.schools' => 'schools',
-        'website.about' => 'about',
-        'website.help-center' => 'help',
-        'website.contact' => 'contact',
-        'website.demo' => 'demo',
-        'website.status' => 'status',
-        'platform.owner.home' => 'platform',
-    ];
-    $currentRouteName = request()->route()?->getName();
-    $siteSection = $siteSectionMap[$currentRouteName] ?? 'page';
-    if ($currentRouteName === 'website.feature') {
-        $siteSection = 'feature-'.request()->route('slug');
-    }
+    $siteSection = \App\Support\SiteSection::current();
+
     $footerColumns = [
         'Product' => [
             'website.features' => 'Features',

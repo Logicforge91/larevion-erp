@@ -8,7 +8,6 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
-                'resources/js/super-admin.js',
                 'resources/js/super-admin-module.js',
                 'resources/js/edunexa.js',
                 'resources/js/academic.js',

@@ -1,353 +1,309 @@
-/*
- * EduNexa auth — home-matched UI/UX layer.
- * Loaded after app.css (+ its edunexa.css en-* base) and home.css on
- * auth pages only (body.en-page). Duplicates the home page identity:
- * same gradient canvas, --home-* tokens, primary->teal button gradient,
- * card shadow/radius, spectrum ribbon and preview-card motifs, so
- * sign-in feels like stepping from the marketing site into the product.
- */
+@import "./components-edunexa/en.css";
 
-/* ---------- Brand panel: home hero echoes ---------- */
-
-body.en-page .en-brand .edunexa-home-kicker {
-    padding: 7px 13px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #8fe3da;
-    font-size: 10.5px;
-    box-shadow: 0 4px 14px rgba(15, 42, 67, 0.25);
-}
+/* en components */
 
 body.en-page .en-brand__hero h1 em {
-    background: linear-gradient(100deg, #8ec5ff 20%, #54d6c9 90%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    font-family: "Fraunces", Georgia, serif;
-    font-style: italic;
-    font-weight: 560;
-    letter-spacing: -0.01em;
+  background: linear-gradient(100deg, #8ec5ff 20%, #54d6c9 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-weight: 560;
+  letter-spacing: -0.01em;
 }
-
-/* Spectrum ribbon duplicated from the home page, fitted to the brand panel. */
-
-body.en-page .en-brand .home-spectrum {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    margin-top: 26px;
-}
-
-body.en-page .en-brand .home-spectrum-ribbon__segment {
-    background: rgba(255, 255, 255, 0.92);
-}
-
-/* Mini preview card — a compact echo of the home dashboard preview. */
 
 body.en-page .en-preview {
-    position: relative;
-    z-index: 1;
-    max-width: 420px;
-    margin-top: 28px;
-    padding: 18px 20px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: var(--home-radius-lg, 24px);
-    background: rgba(8, 28, 48, 0.42);
-    box-shadow: var(--home-shadow, 0 24px 60px rgba(15, 42, 67, 0.12));
-    backdrop-filter: blur(6px);
+  position: relative;
+  z-index: 1;
+  max-width: 420px;
+  margin-top: 28px;
+  padding: 18px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--home-radius-lg, 24px);
+  background: rgba(8, 28, 48, 0.42);
+  box-shadow: var(--home-shadow, 0 24px 60px rgba(15, 42, 67, 0.12));
+  backdrop-filter: blur(6px);
 }
 
 body.en-page .en-preview__top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    color: #cfe2f5;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #cfe2f5;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 body.en-page .en-preview__top i {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: 4px;
-    border-radius: 50%;
-    background: #5eead4;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #5eead4;
 }
 
 body.en-page .en-preview__bars {
-    display: flex;
-    align-items: flex-end;
-    gap: 7px;
-    height: 52px;
-    margin-top: 14px;
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  height: 52px;
+  margin-top: 14px;
 }
 
 body.en-page .en-preview__bars i {
-    flex: 1;
-    border-radius: 6px 6px 2px 2px;
-    background: linear-gradient(180deg, #54d6c9, #1d6fb8);
-    opacity: 0.9;
+  flex: 1;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, #54d6c9, #1d6fb8);
+  opacity: 0.9;
 }
 
 body.en-page .en-preview p {
-    margin: 12px 0 0;
-    color: #9db8d4;
-    font-size: 12.5px;
-    line-height: 1.55;
+  margin: 12px 0 0;
+  color: #9db8d4;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
-/* ---------- Form side: home card, buttons and inputs ---------- */
-
 body.en-page .en-form-side {
-    background:
-        radial-gradient(700px 420px at 100% 0%, color-mix(in srgb, var(--home-teal, var(--ui-teal)) 8%, transparent), transparent 60%),
-        var(--ui-canvas);
+  background:
+  radial-gradient(700px 420px at 100% 0%, color-mix(in srgb, var(--home-teal, var(--ui-teal)) 8%, transparent), transparent 60%),
+  var(--ui-canvas);
 }
 
 body.en-page .en-card {
-    width: min(100%, 480px);
-    padding: clamp(26px, 4vw, 38px);
-    border: 1px solid var(--home-line, var(--ui-line));
-    border-radius: var(--home-radius-lg, 24px);
-    background: var(--home-surface, var(--ui-surface));
-    box-shadow: var(--home-shadow, 0 24px 60px rgba(15, 42, 67, 0.12));
+  width: min(100%, 480px);
+  padding: clamp(26px, 4vw, 38px);
+  border: 1px solid var(--home-line, var(--ui-line));
+  border-radius: var(--home-radius-lg, 24px);
+  background: var(--home-surface, var(--ui-surface));
+  box-shadow: var(--home-shadow, 0 24px 60px rgba(15, 42, 67, 0.12));
 }
 
 body.en-page .en-card h2 {
-    font-size: clamp(1.55rem, 2.6vw, 1.9rem);
-    letter-spacing: -0.035em;
-    line-height: 1.12;
+  font-size: clamp(1.55rem, 2.6vw, 1.9rem);
+  letter-spacing: -0.035em;
+  line-height: 1.12;
 }
 
 body.en-page .en-home-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    margin-bottom: 20px;
-    color: var(--home-primary, var(--ui-primary));
-    font-size: 12.5px;
-    font-weight: 800;
-    text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 20px;
+  color: var(--home-primary, var(--ui-primary));
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
 }
 
-body.en-page .en-home-link:hover { text-decoration: underline; }
+body.en-page .en-home-link:hover {
+  text-decoration: underline;
+}
 
 body.en-page .en-home-link svg {
-    width: 14px;
-    height: 14px;
-    transform: rotate(180deg);
+  width: 14px;
+  height: 14px;
+  transform: rotate(180deg);
 }
 
-/* Back links use the forward arrow glyph; flip it to point back. */
 body.en-page .en-back svg {
-    transform: rotate(180deg);
+  transform: rotate(180deg);
 }
 
 body.en-page .en-trust {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px 18px;
-    margin-top: 20px;
-    color: var(--ui-muted);
-    font-size: 11.5px;
-    font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin-top: 20px;
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 body.en-page .en-trust span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 body.en-page .en-trust svg {
-    width: 14px;
-    height: 14px;
-    color: var(--ui-teal);
+  width: 14px;
+  height: 14px;
+  color: var(--ui-teal);
 }
 
 body.en-page .en-input {
-    min-height: 50px;
-    border-radius: 13px;
-    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  min-height: 50px;
+  border-radius: 13px;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 body.en-page .en-input:focus {
-    border-color: var(--home-primary, var(--ui-primary));
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 14%, transparent);
+  border-color: var(--home-primary, var(--ui-primary));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 14%, transparent);
 }
 
 body.en-page .en-submit {
-    min-height: 52px;
-    border-radius: 13px;
-    background: linear-gradient(135deg, var(--home-primary, var(--ui-primary)), color-mix(in srgb, var(--home-primary, var(--ui-primary)) 62%, var(--home-teal, var(--ui-teal))));
-    box-shadow: 0 12px 26px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 30%, transparent);
-    transition: transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 180ms ease, background 180ms ease;
+  min-height: 52px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, var(--home-primary, var(--ui-primary)), color-mix(in srgb, var(--home-primary, var(--ui-primary)) 62%, var(--home-teal, var(--ui-teal))));
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 30%, transparent);
+  transition: transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 180ms ease, background 180ms ease;
 }
 
 body.en-page .en-submit:hover {
-    background: linear-gradient(135deg, var(--home-primary-dark, var(--ui-primary-dark)), color-mix(in srgb, var(--home-primary-dark, var(--ui-primary-dark)) 62%, var(--home-teal, var(--ui-teal))));
-    box-shadow: 0 16px 34px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 38%, transparent);
-    transform: translateY(-2px);
+  background: linear-gradient(135deg, var(--home-primary-dark, var(--ui-primary-dark)), color-mix(in srgb, var(--home-primary-dark, var(--ui-primary-dark)) 62%, var(--home-teal, var(--ui-teal))));
+  box-shadow: 0 16px 34px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 38%, transparent);
+  transform: translateY(-2px);
 }
 
 body.en-page .en-workspace-grid button {
-    border-radius: 14px;
-    transition: transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1)), border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+  border-radius: 14px;
+  transition: transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1)), border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
 }
 
 body.en-page .en-workspace-grid button:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--home-primary, var(--ui-primary)) 45%, var(--ui-line));
-    box-shadow: 0 12px 24px rgba(15, 42, 67, 0.1);
-}
-
-body.en-page .en-workspace-grid button.is-selected {
-    border-color: var(--home-primary, var(--ui-primary));
-    background: linear-gradient(135deg, color-mix(in srgb, var(--home-primary, var(--ui-primary)) 10%, var(--ui-surface)), color-mix(in srgb, var(--home-teal, var(--ui-teal)) 10%, var(--ui-surface)));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 14%, transparent);
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--home-primary, var(--ui-primary)) 45%, var(--ui-line));
+  box-shadow: 0 12px 24px rgba(15, 42, 67, 0.1);
 }
 
 body.en-page .en-alert {
-    border-radius: 14px;
+  border-radius: 14px;
 }
 
-/* With JS the workspace button grid is the control; the <select> that
-   mirrors it (the no-JS fallback) would only duplicate it. Without JS
-   the grid buttons cannot sync the select, so the select is the single
-   control. Exactly one workspace control is ever visible. */
 html.js body.en-page .en-workspace-select-field {
-    display: none;
+  display: none;
 }
 
 html:not(.js) body.en-page .en-workspace-grid--login {
-    display: none;
+  display: none;
 }
 
-/* Compact workspace chooser: twelve full-size buttons pushed the sign-in
-   form far down the page (especially on mobile). */
 body.en-page .en-workspace-grid {
-    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-    gap: 8px;
-    margin-bottom: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
 }
 
 body.en-page .en-workspace-grid button {
-    min-height: 44px;
-    padding: 10px 12px;
-    font-size: 13px;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 13px;
 }
 
 body.en-page .en-workspace-grid button svg {
-    width: 16px;
-    height: 16px;
+  width: 16px;
+  height: 16px;
 }
 
 @media (max-width: 560px) {
-    body.en-page .en-workspace-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
+  body.en-page .en-workspace-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
 
-    body.en-page .en-workspace-grid button {
-        min-height: 42px;
-        padding: 9px 10px;
-        font-size: 12.5px;
-    }
+@media (max-width: 560px) {
+  body.en-page .en-workspace-grid button {
+    min-height: 42px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+  }
 }
 
 body.en-page .en-alert:focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--home-primary, var(--ui-primary)) 45%, transparent);
-    outline-offset: 2px;
+  outline: 3px solid color-mix(in srgb, var(--home-primary, var(--ui-primary)) 45%, transparent);
+  outline-offset: 2px;
 }
 
 body.en-page .en-caps-hint {
-    display: block;
-    margin-top: 8px;
-    color: #b47a1e;
-    font-size: 12px;
-    font-weight: 700;
+  display: block;
+  margin-top: 8px;
+  color: #b47a1e;
+  font-size: 12px;
+  font-weight: 700;
 }
 
-body.en-page .en-caps-hint[hidden] { display: none; }
+body.en-page .en-caps-hint[hidden] {
+  display: none;
+}
 
-/* Six-box OTP (JS); the single input remains the no-JS fallback. */
 body.en-page .en-otp-boxes {
-    display: none;
-    gap: 10px;
+  display: none;
+  gap: 10px;
 }
 
 html.js body.en-page .en-otp-boxes {
-    display: flex;
+  display: flex;
 }
 
 html.js body.en-page .en-otp-single {
-    display: none;
+  display: none;
 }
 
 body.en-page .en-otp-box {
-    width: 52px;
-    height: 60px;
-    padding: 0;
-    border: 1.5px solid var(--ui-line);
-    border-radius: 14px;
-    background: var(--ui-surface);
-    color: var(--ui-ink);
-    font-size: 22px;
-    font-weight: 800;
-    text-align: center;
-    transition: border-color 160ms ease, box-shadow 160ms ease;
+  width: 52px;
+  height: 60px;
+  padding: 0;
+  border: 1.5px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: 22px;
+  font-weight: 800;
+  text-align: center;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 body.en-page .en-otp-box:focus {
-    border-color: var(--home-primary, var(--ui-primary));
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 14%, transparent);
-    outline: none;
+  border-color: var(--home-primary, var(--ui-primary));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 14%, transparent);
+  outline: none;
 }
 
 @media (max-width: 420px) {
-    body.en-page .en-otp-box {
-        width: 44px;
-        height: 54px;
-        font-size: 19px;
-    }
+  body.en-page .en-otp-box {
+    width: 44px;
+    height: 54px;
+    font-size: 19px;
+  }
 }
 
-/* Grouped long forms (school registration). */
 body.en-page .en-fieldset {
-    min-width: 0;
-    margin: 26px 0 0;
-    padding: 22px 0 4px;
-    border: 0;
-    border-top: 1px solid var(--ui-line);
+  min-width: 0;
+  margin: 26px 0 0;
+  padding: 22px 0 4px;
+  border: 0;
+  border-top: 1px solid var(--ui-line);
 }
 
 body.en-page .en-fieldset legend {
-    padding: 0 10px 0 0;
-    color: var(--home-primary, var(--ui-primary));
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  padding: 0 10px 0 0;
+  color: var(--home-primary, var(--ui-primary));
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-body.en-page .en-fieldset > .en-field:first-of-type { margin-top: 14px; }
+body.en-page .en-fieldset > .en-field:first-of-type {
+  margin-top: 14px;
+}
 
-/* School registration is a long grouped form: widen its card and lay the
-   fields out in two columns so it reads as one scannable page instead of
-   a single narrow column. Full-width fields keep their own row. */
 body.en-page .en-card:has(#school-name) {
-    width: min(100%, 760px);
+  width: min(100%, 760px);
 }
 
 body.en-page .en-card:has(#school-name) .en-fieldset {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 18px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 18px;
 }
 
 body.en-page .en-card:has(#school-name) .en-fieldset > legend,
@@ -357,201 +313,252 @@ body.en-page .en-card:has(#school-name) .en-field:has(#school-plan),
 body.en-page .en-card:has(#school-name) .en-field:has(#owner-email),
 body.en-page .en-card:has(#school-name) .en-field:has(#document-type-0),
 body.en-page .en-card:has(#school-name) .en-field:has(#document-type-1) {
-    grid-column: 1 / -1;
+  grid-column: 1 / -1;
 }
 
 body.en-page .en-card:has(#school-name) .en-fieldset .en-field {
-    min-width: 0;
+  min-width: 0;
 }
 
 @media (max-width: 640px) {
-    body.en-page .en-card:has(#school-name) .en-fieldset {
-        grid-template-columns: 1fr;
-    }
+  body.en-page .en-card:has(#school-name) .en-fieldset {
+    grid-template-columns: 1fr;
+  }
 }
 
-/* Tabbed registration steps: only rendered as tabs with JS; without JS
-   every panel stays visible (the [hidden] attributes are overridden). */
 body.en-page .en-reg-tabs {
-    display: none;
+  display: none;
 }
 
 html.js body.en-page .en-reg-tabs {
-    display: flex;
-    gap: 6px;
-    margin-top: 22px;
-    padding: 5px;
-    border: 1px solid var(--ui-line);
-    border-radius: 16px;
-    background: var(--ui-surface-soft, var(--ui-surface));
+  display: flex;
+  gap: 6px;
+  margin-top: 22px;
+  padding: 5px;
+  border: 1px solid var(--ui-line);
+  border-radius: 16px;
+  background: var(--ui-surface-soft, var(--ui-surface));
 }
 
 body.en-page .en-reg-tabs [role="tab"] {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 10px 12px;
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    color: var(--ui-muted);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 800;
-    cursor: pointer;
-    transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
 }
 
 body.en-page .en-reg-tabs [role="tab"] span {
-    display: inline-grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--home-primary, var(--ui-primary)) 12%, var(--ui-surface));
-    color: var(--home-primary, var(--ui-primary));
-    font-size: 11px;
-    font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--home-primary, var(--ui-primary)) 12%, var(--ui-surface));
+  color: var(--home-primary, var(--ui-primary));
+  font-size: 11px;
+  font-weight: 800;
 }
 
 body.en-page .en-reg-tabs [role="tab"][aria-selected="true"] {
-    background: linear-gradient(135deg, var(--home-primary, var(--ui-primary)), color-mix(in srgb, var(--home-primary, var(--ui-primary)) 62%, var(--home-teal, var(--ui-teal))));
-    color: #fff;
-    box-shadow: 0 8px 18px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 28%, transparent);
+  background: linear-gradient(135deg, var(--home-primary, var(--ui-primary)), color-mix(in srgb, var(--home-primary, var(--ui-primary)) 62%, var(--home-teal, var(--ui-teal))));
+  color: #fff;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 28%, transparent);
 }
 
 body.en-page .en-reg-tabs [role="tab"][aria-selected="true"] span {
-    background: rgba(255, 255, 255, 0.22);
-    color: #fff;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
 }
 
 html.js body.en-page .en-tab-panel[hidden] {
-    display: none !important;
+  display: none !important;
 }
 
 html:not(.js) body.en-page .en-tab-panel[hidden] {
-    display: grid;
+  display: grid;
 }
 
 body.en-page .en-tab-panel .en-submit {
-    grid-column: 1 / -1;
+  grid-column: 1 / -1;
 }
 
 body.en-page .en-reg-panel-nav {
-    display: flex;    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    grid-column: 1 / -1;
-    margin-top: 18px;
+  display: flex;    flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  grid-column: 1 / -1;
+  margin-top: 18px;
 }
 
 body.en-page .en-reg-panel-nav .en-reg-next {
-    margin-left: auto;
+  margin-left: auto;
 }
 
 body.en-page :is(.en-reg-next, .en-reg-back) {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 46px;
-    padding: 11px 18px;
-    border-radius: 12px;
-    font: inherit;
-    font-size: 13.5px;
-    font-weight: 800;
-    cursor: pointer;
-    transition: transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1)), background-color 180ms ease, color 180ms ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1)), background-color 180ms ease, color 180ms ease;
 }
 
 body.en-page .en-reg-next {
-    border: 1px solid var(--home-primary, var(--ui-primary));
-    background: var(--home-primary, var(--ui-primary));
-    color: #fff;
+  border: 1px solid var(--home-primary, var(--ui-primary));
+  background: var(--home-primary, var(--ui-primary));
+  color: #fff;
 }
 
 body.en-page .en-reg-next:hover {
-    background: var(--home-primary-dark, var(--ui-primary-dark));
-    transform: translateY(-1px);
+  background: var(--home-primary-dark, var(--ui-primary-dark));
+  transform: translateY(-1px);
 }
 
 body.en-page .en-reg-back {
-    border: 1px solid var(--ui-line);
-    background: transparent;
-    color: var(--ui-ink);
+  border: 1px solid var(--ui-line);
+  background: transparent;
+  color: var(--ui-ink);
 }
 
-body.en-page .en-reg-back svg { transform: rotate(180deg); }
-body.en-page .en-reg-back:hover { border-color: var(--home-primary, var(--ui-primary)); color: var(--home-primary, var(--ui-primary)); }
+body.en-page .en-reg-back svg {
+  transform: rotate(180deg);
+}
+
+body.en-page .en-reg-back:hover {
+  border-color: var(--home-primary, var(--ui-primary)); color: var(--home-primary, var(--ui-primary));
+}
 
 @media (max-width: 560px) {
-    body.en-page .en-reg-tabs [role="tab"] { font-size: 12px; padding: 9px 8px; }
-    body.en-page .en-reg-tabs [role="tab"] span { display: none; }
+  body.en-page .en-reg-tabs [role="tab"] {
+    font-size: 12px; padding: 9px 8px;
+  }
 }
 
-/* Login tabs reuse the registration tab styles (.en-reg-tabs). */
+@media (max-width: 560px) {
+  body.en-page .en-reg-tabs [role="tab"] span {
+    display: none;
+  }
+}
 
 body.en-page .en-login-tabs {
-    margin-top: 0;
-    margin-bottom: 18px;
+  margin-top: 0;
+  margin-bottom: 18px;
 }
 
 body.en-page .en-login-panel-nav {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 4px;
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
 }
 
 html.js body.en-page .en-login-panel[hidden] {
-    display: none !important;
+  display: none !important;
 }
 
-/* No-JS fallback: the sign-in form panel is always shown (the workspace
-   grid stays hidden and its <select> mirror in the form takes over). */
 html:not(.js) body.en-page form.en-login-panel[hidden] {
-    display: block;
+  display: block;
 }
 
 html:not(.js) body.en-page .en-login-back {
-    display: none;
+  display: none;
 }
 
 body.en-page .en-login-back {
-    margin-bottom: 16px;
+  margin-bottom: 16px;
 }
 
 body.en-page :is(a, button, input, select, summary):focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--home-primary, var(--ui-primary)) 45%, transparent);
-    outline-offset: 2px;
+  outline: 3px solid color-mix(in srgb, var(--home-primary, var(--ui-primary)) 45%, transparent);
+  outline-offset: 2px;
 }
 
-/* Reveal (html.js gate lives in home.css/site.css tokens) */
+body.en-page .en-card {
+  animation: en-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 
-body.en-page .en-card { animation: en-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (max-width: 1024px) {
+  body.en-page .en-preview {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.en-page .en-card {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.en-page .en-submit:hover,
+    body.en-page .en-workspace-grid button:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  body.en-page .en-card {
+    border-color: var(--ui-line);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* misc components */
+
+body.en-page .en-brand .edunexa-home-kicker {
+  padding: 7px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #8fe3da;
+  font-size: 10.5px;
+  box-shadow: 0 4px 14px rgba(15, 42, 67, 0.25);
+}
+
+body.en-page .en-brand .home-spectrum {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  margin-top: 26px;
+}
+
+body.en-page .en-brand .home-spectrum-ribbon__segment {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+@media (max-width: 1024px) {
+  body.en-page .en-brand .home-spectrum {
+    margin-top: 18px;
+  }
+}
+
+body.en-page .en-workspace-grid button.is-selected {
+  border-color: var(--home-primary, var(--ui-primary));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--home-primary, var(--ui-primary)) 10%, var(--ui-surface)), color-mix(in srgb, var(--home-teal, var(--ui-teal)) 10%, var(--ui-surface)));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 14%, transparent);
+}
+
+/* Animations */
 
 @keyframes en-rise {
     from { opacity: 0; transform: translateY(14px); }
     to { opacity: 1; transform: translateY(0); }
-}
-
-@media (max-width: 1024px) {
-    body.en-page .en-preview { display: none; }
-    body.en-page .en-brand .home-spectrum { margin-top: 18px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    body.en-page .en-card { animation: none; }
-    body.en-page .en-submit:hover,
-    body.en-page .en-workspace-grid button:hover { transform: none; }
-}
-
-@media (prefers-color-scheme: dark) {
-    body.en-page .en-card {
-        border-color: var(--ui-line);
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-    }
 }

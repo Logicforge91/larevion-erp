@@ -1,0 +1,33 @@
+/* modal components. */
+
+.modal-backdrop {
+  position: fixed; z-index: 70; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8, 15, 33, 0.52);
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-backdrop > section {
+  width: min(100%, 520px);
+}
+
+.modal-backdrop form {
+  display: grid; gap: 13px; padding: 20px;
+}
+
+.modal-backdrop form label {
+  display: grid; gap: 6px; color: var(--ui-ink-soft); font-size: 11px; font-weight: 700;
+}
+
+.modal-backdrop form input, .modal-backdrop form select, .modal-backdrop form textarea {
+  min-height: 39px; padding: 8px 10px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-surface); color: var(--ui-ink);
+}
+
+.modal-copy {
+  margin: 0; padding: 20px 22px; color: var(--ui-muted); font-size: 13px; line-height: 1.6;
+}
+
+.modal-open {
+  overflow: hidden;
+}

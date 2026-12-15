@@ -81,7 +81,7 @@
     @include('partials.edunexa-header')
 
     <main id="content" tabindex="-1">
-        <section class="edunexa-home-hero home-hero">
+        <section class="edunexa-home-hero">
             <div class="edunexa-home-hero__copy home-hero__copy">
                 <span class="edunexa-home-kicker home-hero__badge"><i aria-hidden="true"></i>{{ $content['eyebrow'] }}</span>
                 <h1>
@@ -95,7 +95,7 @@
                 </h1>
                 <p>{{ $content['summary'] }}</p>
                 <div class="edunexa-home-hero__actions home-hero__actions">
-                    <a class="edunexa-home-button edunexa-home-button--primary home-hero__cta" href="{{ route('website.demo') }}">Book a demo <span aria-hidden="true">→</span></a>
+                    <a class="edunexa-home-button edunexa-home-button--primary" href="{{ route('website.demo') }}">Book a demo <span aria-hidden="true">→</span></a>
                     <a class="edunexa-home-button edunexa-home-button--quiet" href="{{ route('website.features') }}">Explore features</a>
                 </div>
                 <p class="home-hero__micro">A guided walkthrough for your school — no commitment, no card required.</p>
@@ -259,7 +259,7 @@
             @endif
         </section>
 
-        <section class="edunexa-home-section home-portals-section" id="portals">
+        <section class="edunexa-home-section" id="portals">
             <div data-portal-finder>
                 <div class="edunexa-home-section__heading" data-reveal>
                     <div>
@@ -369,7 +369,7 @@
                 <p>Two simple paths: existing members sign in with their school code; new schools talk to us about onboarding.</p>
             </div>
             <div class="home-schools__grid">
-                <article class="home-path-card home-school-card" data-reveal>
+                <article class="home-path-card" data-reveal>
                     <span class="home-path-card__step" aria-hidden="true">Step 1</span>
                     <h3>Already part of a school?</h3>
                     <p>Enter the school code shared by your administrator to continue to your workspace sign-in.</p>
@@ -380,7 +380,7 @@
                     </form>
                     <p class="home-path-card__hint" id="school-code-hint">Forgot your code? Ask your school administrator, or <a href="{{ route('website.help-center') }}">read the access help</a>.</p>
                 </article>
-                <article class="home-path-card home-school-card" data-reveal style="--reveal-delay:90ms">
+                <article class="home-path-card" data-reveal style="--reveal-delay:90ms">
                     <span class="home-path-card__step" aria-hidden="true">Step 2</span>
                     <h3>Bring {{ config('app.name', 'EduNexa') }} to your school</h3>
                     <p>Explore modules, discuss onboarding and see a guided walkthrough tailored to your campuses and workflows.</p>
@@ -398,7 +398,7 @@
         </section>
 
         @if (! empty($content['faq']))
-            <section class="edunexa-home-section home-faq-section" id="faq" style="padding-top:0">
+            <section class="edunexa-home-section" id="faq" style="padding-top:0">
                 <div class="edunexa-home-section__heading" data-reveal>
                     <div>
                         <span class="edunexa-home-kicker"><i aria-hidden="true"></i>06 · FAQ</span>

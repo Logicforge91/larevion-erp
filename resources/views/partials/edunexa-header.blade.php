@@ -1,24 +1,4 @@
-@php
-    $siteSectionMap = [
-        'home' => 'home',
-        'website.features' => 'features',
-        'website.feature' => 'feature',
-        'website.solutions' => 'solutions',
-        'website.pricing' => 'pricing',
-        'website.schools' => 'schools',
-        'website.about' => 'about',
-        'website.help-center' => 'help',
-        'website.contact' => 'contact',
-        'website.demo' => 'demo',
-        'website.status' => 'status',
-        'platform.owner.home' => 'platform',
-    ];
-    $currentRouteName = request()->route()?->getName();
-    $siteSection = $siteSectionMap[$currentRouteName] ?? 'page';
-    if ($currentRouteName === 'website.feature') {
-        $siteSection = 'feature-'.request()->route('slug');
-    }
-@endphp
+@php $siteSection = \App\Support\SiteSection::current(); @endphp
 <header class="edunexa-home-header site-header site-header--{{ $siteSection }}" data-section="{{ $siteSection }}">
     <a class="edunexa-home-brand" href="{{ route('home') }}" aria-label="{{ config('app.name', 'EduNexa') }} — home">
         <span class="edunexa-home-brand__mark" aria-hidden="true"><svg class="icon"><use href="#icon-graduation" /></svg></span>

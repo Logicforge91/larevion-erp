@@ -116,7 +116,7 @@
             </div>
         @endif
 
-        <header class="public-school-header public-school-header--2026">
+        <header class="public-school-header">
             <a class="public-school-brand public-school-brand--2026" href="{{ $homeUrl }}" aria-label="{{ $schoolName }} home">
                 @if ($logoPath)
                     <img src="{{ asset($logoPath) }}" alt="{{ $schoolName }} logo" decoding="async" fetchpriority="high">
@@ -149,7 +149,7 @@
         </header>
 
         <main id="school-main-content">
-            <section class="public-school-hero public-school-hero--2026" id="home" aria-labelledby="school-hero-title">
+            <section class="public-school-hero" id="home" aria-labelledby="school-hero-title">
                 <div class="public-school-hero__copy">
                     <span class="public-school-eyebrow public-school-eyebrow--2026"><i></i>{{ $tagline }}</span>
                     <h1 id="school-hero-title">{{ $heroTitle }}</h1>
@@ -228,7 +228,7 @@
             </section>
 
             @if ($admissionsTimeline->isNotEmpty())
-                <section class="public-school-section public-school-section--2026 public-school-admissions-timeline" id="admissions" aria-labelledby="admissions-timeline-title">
+                <section class="public-school-section public-school-section--2026" id="admissions" aria-labelledby="admissions-timeline-title">
                     <div class="public-school-section-heading public-school-section-heading--split"><div><span class="public-school-eyebrow public-school-eyebrow--2026">YOUR ADMISSIONS PATH</span><h2 id="admissions-timeline-title">A clear path to<br><em>your next chapter.</em></h2></div><p>Every school journey is personal. Here is what families can expect when they take the next step with {{ $schoolName }}.</p></div>
                     <div class="public-school-timeline-list">
                         @foreach ($admissionsTimeline as $index => $timelineStep)
@@ -245,7 +245,7 @@
             </section>
 
             @if ($faqs->isNotEmpty())
-                <section class="public-school-section public-school-section--2026 public-school-faq" id="faqs" aria-labelledby="faqs-title">
+                <section class="public-school-section public-school-section--2026" id="faqs" aria-labelledby="faqs-title">
                     <div class="public-school-section-heading public-school-section-heading--split"><div><span class="public-school-eyebrow public-school-eyebrow--2026">GOOD TO KNOW</span><h2 id="faqs-title">Questions,<br><em>made clearer.</em></h2></div><p>Everything you need for the next step in your admissions journey.</p></div>
                     <div class="public-school-faq-list">
                         @foreach ($faqs as $faq)
@@ -255,9 +255,9 @@
                 </section>
             @endif
 
-            <section class="public-school-contact public-school-contact--2026" id="contact">
+            <section class="public-school-contact--2026" id="contact">
                 <div><span class="public-school-eyebrow public-school-eyebrow--2026">COME AND SAY HELLO</span><h2>We would love to<br><em>hear from you.</em></h2><p>Ask a question, arrange a visit or begin your admissions journey with our team.</p></div>
-                <div class="public-school-contact__details public-school-contact__details--2026">
+                <div class="public-school-contact__details--2026">
                     @if ($contactEmail)<a href="mailto:{{ $contactEmail }}"><svg class="icon icon-sm"><use href="#icon-mail" /></svg>{{ $contactEmail }}</a>@endif
                     @if ($contactPhone)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $contactPhone) }}"><svg class="icon icon-sm"><use href="#icon-phone" /></svg>{{ $contactPhone }}</a>@endif
                     <span><svg class="icon icon-sm"><use href="#icon-branch" /></svg>{{ $contactAddress ?: 'School address available from admissions' }}</span>

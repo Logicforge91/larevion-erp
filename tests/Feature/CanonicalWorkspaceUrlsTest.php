@@ -137,18 +137,19 @@ class CanonicalWorkspaceUrlsTest extends TestCase
 
     public function test_schools_listing_url_never_carries_the_create_trigger(): void
     {
-        $this->actingAs($this->userFor('super_admin'))
+        $superAdmin = $this->userFor('super_admin');
+        $this->actingAs($superAdmin)
             ->get('/schools?workspace=platform&create=1')
             ->assertRedirect('/schools?workspace=platform')
             ->assertSessionHas('open_school_create', true);
 
-        $this->actingAs($this->userFor('super_admin'))
+        $this->actingAs($superAdmin)
             ->followingRedirects()
             ->get('/schools?workspace=platform&create=1')
             ->assertOk()
             ->assertSee('ui-modal is-open', false);
 
-        $this->actingAs($this->userFor('super_admin'))
+        $this->actingAs($superAdmin)
             ->get(route('super-admin.module', ['module' => 'create-school']))
             ->assertRedirect('/schools?workspace=platform')
             ->assertSessionHas('open_school_create', true);
@@ -167,13 +168,16 @@ class CanonicalWorkspaceUrlsTest extends TestCase
         $this->assertTrue((bool) session('open_parent_application_create'));
     }
 
-    public function test_legacy_workspace_modules_url_redirects_to_the_clean_url(): void
+    public function test_legacy_workspace_modules_url_redirects_to_the_clean_url_for_authenticated_user(): void
     {
         $this->actingAs($this->userFor('school_admin'))
             ->get('/workspace/modules/students')
             ->assertStatus(301)
             ->assertRedirect('/students?workspace=school_admin');
+    }
 
+    public function test_legacy_workspace_modules_url_redirects_to_the_clean_url_for_guest(): void
+    {
         $this->get('/workspace/modules/admissions?step=2')
             ->assertStatus(301)
             ->assertRedirect('/admissions?step=2');

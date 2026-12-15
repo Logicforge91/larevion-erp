@@ -8,10 +8,6 @@
     @include('super-admin.partials.header')
 @endsection
 
-@push('vite')
-    @vite('resources/js/super-admin.js')
-@endpush
-
 @section('content')
         @php
             $createSchoolErrors = $errors->getBag('createSchool');
