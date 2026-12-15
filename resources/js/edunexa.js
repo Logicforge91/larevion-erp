@@ -4,6 +4,16 @@ import '../css/edunexa.css';
 
 const root = document.documentElement;
 
+const debounce = (fn, delay) => {
+    let timer;
+    return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+    };
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+
 const restoreSidebar = () => {
     try {
         if (localStorage.getItem('edunexa-sidebar') === 'collapsed' && window.innerWidth > 1024) {
@@ -241,10 +251,10 @@ if (workspaceGrid && workspaceSelect) {
             workspaceGrid.querySelectorAll('button').forEach((item) => {
                 item.classList.toggle('is-selected', item === button);
                 item.setAttribute('aria-pressed', String(item === button));
-            });
         });
     });
 }
+})(); // End DOMContentLoaded
 
 /* Keep the workspace <select> (accessible fallback) in sync. */
 workspaceSelect?.addEventListener('change', () => {
@@ -298,6 +308,14 @@ if (searchInput) {
 }
 
 /* Section collapse/expand in sidebar */
+const saveSectionState = debounce((index, isCollapsed) => {
+    try {
+        const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
+        states[index] = isCollapsed;
+        localStorage.setItem('edunexa-section-states', JSON.stringify(states));
+    } catch { /* storage unavailable */ }
+}, 100);
+
 document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
     button.addEventListener('click', () => {
         const section = button.closest('.ex-nav__section');
@@ -307,13 +325,9 @@ document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
         if (content) {
             content.hidden = isCollapsed;
         }
-        const index = section?.dataset.sectionKey || section?.dataset.sectionIndex;
+        const index = section?.dataset.sectionIndex;
         if (index !== undefined) {
-            try {
-                const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
-                states[index] = isCollapsed;
-                localStorage.setItem('edunexa-section-states', JSON.stringify(states));
-            } catch { /* storage unavailable */ }
+            saveSectionState(index, isCollapsed);
         }
     });
 });
@@ -322,7 +336,7 @@ document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
 try {
     const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
     document.querySelectorAll('.ex-nav__section[data-section-index]').forEach((section) => {
-        const index = section.dataset.sectionKey || section.dataset.sectionIndex;
+        const index = section.dataset.sectionIndex;
         if (states[index]) {
             section.classList.add('collapsed');
             const btn = section.querySelector('[data-ex-section-toggle]');
@@ -332,6 +346,8 @@ try {
         }
     });
 } catch { /* storage unavailable */ }
+
+})(); // End DOMContentLoaded
 
 /* Keyboard shortcuts help panel (Shift+? or Ctrl+Shift+?) */
 const shortcutsPanel = document.querySelector('[data-cc-shortcuts-panel]');
