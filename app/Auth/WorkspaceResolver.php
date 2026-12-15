@@ -2,6 +2,7 @@
 
 namespace App\Auth;
 
+use App\Http\Controllers\OperationsController;
 use App\Models\User;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Support\Facades\DB;
@@ -124,6 +125,20 @@ class WorkspaceResolver
         $workspacePath = $this->workspaceForRole($role)['path'] ?? null;
         if (filled($workspacePath)) {
             $allowedPrefixes[] = '/'.trim($workspacePath, '/');
+        }
+        if ($workspacePath === 'workspace') {
+            // School-workspace URLs are clean resource paths now
+            // (/students?workspace=school_admin, not /workspace/modules/…):
+            // allow the school module segments (legacy /workspace prefix
+            // above still covers old intended URLs, which 301 onward).
+            $segments = array_unique([
+                ...OperationsController::modules(),
+                'academics', 'admissions', 'attendance', 'documents', 'examinations',
+                'finance', 'guardians', 'onboarding-tasks', 'students', 'timetable',
+            ]);
+            foreach ($segments as $segment) {
+                $allowedPrefixes[] = '/'.$segment;
+            }
         }
         if ($role !== 'student') {
             $allowedPrefixes[] = '/marketplace';

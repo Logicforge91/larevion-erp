@@ -81,8 +81,34 @@ class OperationsController extends Controller
         return OperationsRegistry::modules();
     }
 
-    public function index(string $module): View
+    public function index(Request $request, string $module): View|RedirectResponse
     {
+        // Unified /{module} dispatcher: platform modules and school
+        // operations modules share one clean URL space, told apart by
+        // ?workspace=platform. Platform-only modules always render the
+        // platform module; `settings` exists in both workspaces, so it
+        // follows the workspace parameter (bare visits by platform users
+        // from platform links stay in the platform workspace).
+        $inOperations = in_array($module, self::modules(), true);
+        $inPlatform = in_array($module, SuperAdminController::modules(), true);
+        $workspace = $request->query('workspace');
+        $user = $request->user();
+        $platformAccess = $user && app(PermissionService::class)->hasPlatformAccess($user);
+        $platformRequested = $workspace === 'platform'
+            || (($workspace === null || $workspace === '') && $platformAccess);
+
+        if ($inPlatform && (! $inOperations || $platformRequested)) {
+            if (! $platformAccess) {
+                if ($user) {
+                    abort(403);
+                }
+
+                return redirect()->route('login', ['module' => 'platform']);
+            }
+
+            return app(SuperAdminController::class)->show($request, $module);
+        }
+
         return $this->render($module, $this->moduleConfig($module)['default']);
     }
 

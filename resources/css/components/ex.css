@@ -1,0 +1,155 @@
+/* ex components. */
+
+@media (forced-colors: active) {
+  .ex-nav-link svg {
+    opacity: 1;
+  }
+}
+
+.ex-collapse,
+.ex-sidebar-close,
+.ex-icon-btn,
+.ex-side-user__logout,
+.en-password-toggle,
+.btn,
+.ui-button,
+.edunexa-home-button,
+.public-school-button,
+.operations-page-button,
+.vendor-page-button,
+.ex-ws-button,
+.ex-ws-option,
+.ui-command-palette__item,
+.ex-menu-item,
+.ex-nav-link,
+.ex-nav-link--parent,
+.ex-nav-link--child {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.ex-nav-link svg {
+  color: currentColor;
+  opacity: 0.7;
+}
+
+.ex-nav-link:hover svg,
+.ex-nav-link.is-active svg {
+  opacity: 1;
+}
+
+html[data-density="compact"] .ex-card,
+html[data-density="compact"] .ui-card,
+html[data-density="compact"] .module-card {
+  --ui-card-pad: 14px;
+}
+
+.ex-display-panel {
+  width: min(310px, calc(100vw - 28px));
+}
+
+.ex-display-panel__row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-3); padding: 8px 12px;
+}
+
+.ex-display-panel__row small {
+  display: block; color: var(--ui-muted); font-weight: 500;
+}
+
+.ex-display-toggle {
+  display: inline-flex; border: 1px solid var(--ui-line); border-radius: 999px; overflow: hidden; flex: 0 0 auto;
+}
+
+.ex-display-toggle button {
+  padding: 9px 14px; border: 0; background: transparent; color: var(--ui-muted); font-size: 12px; font-weight: 700; cursor: pointer;
+}
+
+.ex-display-toggle button[aria-pressed="true"] {
+  background: var(--ui-primary); color: #fff;
+}
+
+.ex-nav__section {
+  margin-bottom: 4px;
+}
+
+.ex-nav__item {
+  position: relative;
+}
+
+.ex-nav__children {
+  display: grid; gap: 2px; margin: 2px 0 6px 14px; padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ex-nav-link--child {
+  padding-top: 7px; padding-bottom: 7px; font-size: 12.5px;
+}
+
+.ex-nav-link--parent {
+  font-weight: 700;
+}
+
+.ex-select-multiple {
+  min-height: 96px;
+}
+
+.ex-checkbox-text, .ex-radio-text {
+  color: var(--ui-ink-soft); font-size: 13.5px;
+}
+
+.ex-table-cell-icon {
+  display: inline-flex; align-items: center; color: var(--ui-muted);
+}
+
+.ex-alert-dismissible {
+  position: relative;
+}
+
+html[data-motion="reduced"] .ex-nav-link:hover,
+html[data-motion="reduced"] .ex-btn:hover,
+html[data-motion="reduced"] .ex-card:hover {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .ex-nav-link:hover, body .ex-btn:hover, body .ex-card:hover {
+    transform: none;
+  }
+}
+
+@media print {
+  .ex-sidebar, .ex-topbar, .ui-command-palette, .ui-bulk-bar, .ui-drawer, .ui-drawer-backdrop,
+    .ex-display-panel, [data-cc-palette] {
+    display: none !important;
+  }
+}
+
+@media print {
+  .ex-main, .main-panel {
+    margin-left: 0 !important; width: 100% !important;
+  }
+}
+
+.ex-sidebar :focus-visible,
+.sidebar :focus-visible,
+.portal-sidebar :focus-visible,
+.marketplace-sidebar :focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #54d6c9;
+}
+
+@media (max-width: 767px) {
+  .ex-card:has(> table),
+    .card:has(> table),
+    .module-card:has(> table),
+    .operations-table-wrap {
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 767px) {
+  .ex-btn,
+    .btn,
+    button.ex-btn {
+    min-height: 40px;
+  }
+}

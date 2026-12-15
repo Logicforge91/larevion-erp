@@ -1,0 +1,112 @@
+/* metric components. */
+
+.metric,
+.operations-stat-card,
+.vendor-stat-card,
+.finance-review-stats article,
+.exam-review-stats article,
+.academic-stat-card,
+.attendance-summary-grid > article,
+.admission-stat-card,
+.portal-stat-card {
+  position: relative;
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.metric-icon,
+.operations-stat-icon,
+.vendor-stat-icon,
+.finance-stat-icon,
+.exam-stat-icon,
+.academic-stat-icon,
+.attendance-summary-icon,
+.admission-stat-icon,
+.portal-stat-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 14px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+}
+
+.metric-copy,
+.operations-stat-card > span,
+.vendor-stat-card > span,
+.finance-review-stats article > span,
+.exam-review-stats article > span,
+.academic-stat-card > span,
+.admission-stat-card > span,
+.portal-stat-card > span {
+  display: block;
+  margin-top: 7px;
+  color: var(--ui-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .metric, .operations-stat-card, .vendor-stat-card, .finance-review-stats article, .exam-review-stats article, .academic-stat-card, .attendance-summary-grid > article, .admission-stat-card, .portal-stat-card {
+    padding: 13px;
+  }
+}
+
+@media (max-width: 720px) {
+  .metric strong, .operations-stat-card > strong, .vendor-stat-card > strong, .finance-review-stats article > strong, .exam-review-stats article > strong, .academic-stat-card > strong, .admission-stat-card > strong, .portal-stat-card > strong {
+    font-size: 21px;
+  }
+}
+
+.super-admin-dashboard-page .super-admin-metrics .metric {
+  min-height: 108px;
+  padding: 17px;
+  border: 1px solid var(--ui-line);
+  border-radius: 15px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-sm);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.super-admin-dashboard-page .super-admin-metrics .metric:hover {
+  box-shadow: var(--ui-shadow-md);
+  transform: translateY(-2px);
+}
+
+.super-admin-dashboard-page .super-admin-metrics .metric-icon {
+  width: 37px;
+  height: 37px;
+  border-radius: 11px;
+}
+
+@media (max-width: 720px) {
+  .super-admin-dashboard-page .super-admin-metrics .metric {
+    min-height: 96px;
+    padding: 13px;
+  }
+}
+
+.super-admin-dashboard-page .super-admin-metrics .metric {
+  min-width: 0;
+  border-radius: 14px;
+  box-shadow: 0 2px 4px #141a300b;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.edunexa-dashboard .metric, .edunexa-dashboard .panel {
+  background: white;
+  border: 1px solid #dfe6ef;
+  border-radius: .75rem;
+  box-shadow: none;
+}
+
+.edunexa-dashboard .metric-copy {
+  display: flex; flex-direction: column-reverse;
+}

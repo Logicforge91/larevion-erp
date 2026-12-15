@@ -1,0 +1,157 @@
+/* data components. */
+
+.data-table,
+.module-table,
+.portal-table,
+.vendor-table,
+.finance-table,
+.exam-table,
+.academic-table,
+.attendance-table,
+.super-admin-table,
+.collection-table,
+.invoice-table,
+.outstanding-table,
+.marks-table,
+.grade-table,
+.expense-table,
+.operations-report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.data-table th,
+.data-table td,
+.module-table th,
+.module-table td,
+.portal-table th,
+.portal-table td,
+.vendor-table th,
+.vendor-table td,
+.finance-table th,
+.finance-table td,
+.exam-table th,
+.exam-table td,
+.academic-table th,
+.academic-table td,
+.attendance-table th,
+.attendance-table td,
+.super-admin-table th,
+.super-admin-table td,
+.collection-table th,
+.collection-table td,
+.invoice-table th,
+.invoice-table td,
+.outstanding-table th,
+.outstanding-table td,
+.marks-table th,
+.marks-table td,
+.grade-table th,
+.grade-table td,
+.expense-table th,
+.expense-table td,
+.operations-report-table th,
+.operations-report-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--ui-line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.data-table th,
+.module-table th,
+.portal-table th,
+.vendor-table th,
+.finance-table th,
+.exam-table th,
+.academic-table th,
+.attendance-table th,
+.super-admin-table th,
+.collection-table th,
+.invoice-table th,
+.outstanding-table th,
+.marks-table th,
+.grade-table th,
+.expense-table th,
+.operations-report-table th {
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.data-table tbody tr:hover,
+.module-table tbody tr:hover,
+.portal-table tbody tr:hover,
+.vendor-table tbody tr:hover,
+.finance-table tbody tr:hover,
+.exam-table tbody tr:hover,
+.academic-table tbody tr:hover,
+.attendance-table tbody tr:hover,
+.super-admin-table tbody tr:hover {
+  background: var(--ui-surface-soft);
+}
+
+.data-table td strong,
+.module-table td strong,
+.portal-table td strong,
+.vendor-table td strong,
+.finance-table td strong,
+.exam-table td strong,
+.academic-table td strong,
+.attendance-table td strong,
+.super-admin-table td strong {
+  color: var(--ui-ink);
+}
+
+.data-table td small,
+.module-table td small,
+.portal-table td small,
+.vendor-table td small,
+.finance-table td small,
+.exam-table td small,
+.academic-table td small,
+.attendance-table td small,
+.super-admin-table td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.data-table-wrap,
+.module-table-wrap,
+.portal-table-wrap,
+.vendor-table-wrap,
+.finance-table-wrap,
+.exam-table-wrap,
+.academic-table-wrap,
+.attendance-table-wrap,
+.super-admin-table-wrap,
+.operations-report-table-wrap,
+.listing-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.data-table tbody tr {
+  transition: background 140ms ease, transform 140ms ease;
+}
+
+.data-table tbody tr:hover {
+  background: linear-gradient(90deg, var(--ui-primary-soft), color-mix(in srgb, var(--ui-blue-soft) 45%, white));
+}
+
+html[data-density="compact"] .data-table th,
+html[data-density="compact"] .data-table td,
+html[data-density="compact"] .ex-table th,
+html[data-density="compact"] .ex-table td {
+  padding-top: var(--ui-row-pad-y);
+  padding-bottom: var(--ui-row-pad-y);
+}

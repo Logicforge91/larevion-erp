@@ -37,7 +37,7 @@ class QuizService
         return $query
             ->when($filters['course_id'] ?? null, fn (Builder $builder, int $courseId): Builder => $builder->where('course_id', $courseId))
             ->when($filters['search'] ?? null, fn (Builder $builder, string $search): Builder => $builder->where('title', 'like', '%'.$search.'%'))
-            ->orderByDesc('published_at')->orderByDesc('id')->paginate($filters['per_page'] ?? 25);
+            ->orderByDesc('published_at')->orderByDesc('id')->paginate(min(max((int) ($filters['per_page'] ?? 25), 1), 100));
     }
 
     public function findForViewer(School $school, User $viewer, int $quizId): Quiz

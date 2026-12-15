@@ -56,6 +56,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Asset URL (CDN)
+    |--------------------------------------------------------------------------
+    |
+    | Base URL prepended to built assets (Vite manifest entries served
+    | through the `asset()` helper). Set ASSET_URL to the CDN origin in
+    | production so hashed /build assets are served from the edge with
+    | the long-lived immutable caching they already carry; leave unset
+    | to serve same-origin. See docs/infrastructure.md.
+    |
+    */
+
+    'asset_url' => env('ASSET_URL'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

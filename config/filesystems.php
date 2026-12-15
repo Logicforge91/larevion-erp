@@ -41,7 +41,10 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://127.0.0.1:8000'), '/').'/storage',
+            // PUBLIC_DISK_URL lets a CDN in front of the origin (same
+            // /storage path) serve public uploads from the edge without
+            // moving the disk driver; defaults to APP_URL/storage.
+            'url' => env('PUBLIC_DISK_URL', rtrim(env('APP_URL', 'http://127.0.0.1:8000'), '/').'/storage'),
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

@@ -14,11 +14,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560;1,9..144,650&display=swap" rel="stylesheet">
     @if ($hasViteAssets)
-        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/edunexa.js', 'resources/css/home.css', 'resources/css/auth.css'])
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/auth.js', 'resources/css/home.css', 'resources/css/auth.css'])
     @endif
 </head>
 <body class="en-page">
     @include('school-admin.partials.icons')
+    <a class="skip-link" href="#content">Skip to content</a>
     <div class="en-shell">
         <aside class="en-brand" aria-label="About {{ config('app.name', 'EduNexa') }}">
             <a class="en-brand__logo" href="{{ route('home', [], false) }}">
@@ -54,7 +55,7 @@
             </div>
         </aside>
 
-        <main class="en-form-side">
+        <main class="en-form-side" id="content" tabindex="-1">
             <div class="en-card">
                 <a class="en-home-link" href="{{ route('home', [], false) }}"><svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg> Back to home</a>
                 @yield('content')

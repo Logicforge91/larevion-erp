@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\BookCopy;
@@ -17,6 +18,8 @@ use Illuminate\Validation\Rule;
 
 class LibraryManagementController extends Controller
 {
+    use RespondsWithApi;
+
     public function __construct(private readonly LibraryService $library) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse
@@ -109,7 +112,13 @@ class LibraryManagementController extends Controller
         $school = $this->school($request, $context);
         $book = $this->bookForSchool($school, $id);
 
-        return response()->json(['data' => $book->copies()->orderBy('accession_number')->get()]);
+        return $this->paginatedQuery(
+            $book->copies(),
+            $request,
+            ['exact' => ['status'], 'search' => ['accession_number'], 'sortable' => ['accession_number', 'created_at'], 'default_sort' => 'accession_number'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeCopy(Request $request, TenantContext $context, int $id): JsonResponse
@@ -371,6 +380,6 @@ class LibraryManagementController extends Controller
 
     private function perPage(Request $request): int
     {
-        return max(1, min(100, $request->integer('per_page', 25)));
+        return $this->apiPerPage($request);
     }
 }

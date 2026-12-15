@@ -4,14 +4,24 @@ namespace App\Notifications;
 
 use App\Models\Course;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class CoursePublishedNotification extends Notification
+class CoursePublishedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public readonly Course $course) {}
+    public int $tries = 3;
+
+    /** @var array<int, int> */
+    public array $backoff = [10, 30, 60];
+
+    public function __construct(public readonly Course $course)
+    {
+        $this->afterCommit();
+        $this->onQueue('notifications');
+    }
 
     /**
      * Get the notification's delivery channels.

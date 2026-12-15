@@ -49,7 +49,10 @@ class DuplicateRouteCleanupTest extends TestCase
             $this->assertContains($uri, $uris, "Missing canonical route {$uri}");
         }
 
-        foreach (['assignments', 'students', 'auth/login', 'courses', 'exams', 'roles', 'branches'] as $uri) {
+        // 'students', 'branches' and 'roles' are legitimate web URIs now
+        // (school-admin /students, platform /branches and /roles writes);
+        // the Api-controller guard above covers the bare-duplicate intent.
+        foreach (['assignments', 'auth/login', 'courses', 'exams'] as $uri) {
             $this->assertNotContains($uri, $uris, "Bare duplicate route {$uri} still registered");
         }
     }

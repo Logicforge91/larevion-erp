@@ -8,10 +8,6 @@
     @include('super-admin.partials.header')
 @endsection
 
-@push('vite')
-    @vite('resources/js/super-admin.js')
-@endpush
-
 @section('content')
 <div class="main-panel">
             <div class="management-content" id="main-content" tabindex="-1">
@@ -22,7 +18,7 @@
                 @if (in_array($module, ['roles', 'permissions', 'roles-permissions'], true))
                     @include('super-admin.partials.access-control')
                 @elseif ($module === 'school-details')
-                    <section class="module-card"><div class="detail-profile"><div class="school-avatar school-avatar--large">{{ strtoupper(substr($school->name ?: 'S', 0, 1)) }}</div><div><h2>{{ $school->name ?: 'School details' }}</h2><p>{{ $school->address ?: 'Address not configured' }} Â· {{ $school->email ?: 'Contact not configured' }}</p><x-ui.badge :status="$school->status ?: 'inactive'">{{ ucfirst($school->status ?: 'inactive') }}</x-ui.badge></div><div class="detail-profile__stats"><div><strong>{{ number_format((int) ($school->students_count ?? 0)) }}</strong><span>Students</span></div><div><strong>{{ number_format((int) ($school->users_count ?? 0)) }}</strong><span>Users</span></div><div><strong>{{ number_format((int) ($school->branches_count ?? 0)) }}</strong><span>Branches</span></div></div></div><form class="module-form" id="edit-school" data-modal-source="school-edit" hidden method="POST" action="{{ route('super-admin.schools.update', ['id' => $school->id]) }}">@csrf @method('PATCH')<h2>Edit school profile</h2><div class="module-form-grid"><x-ui.input label="School name" name="name" value="{{ $school->name }}" required/><x-ui.input label="Email" name="email" type="email" value="{{ $school->email }}"/><x-ui.input label="Phone" name="phone" type="tel" value="{{ $school->phone }}"/><x-ui.input label="Slug" name="slug" value="{{ $school->slug }}"/><x-ui.input label="Address" name="address" value="{{ $school->address }}"/></div><label class="module-form-field">Status<select name="status"><option value="active" @selected($school->status === 'active')>Active</option><option value="inactive" @selected($school->status === 'inactive')>Inactive</option><option value="suspended" @selected($school->status === 'suspended')>Suspended</option><option value="pending" @selected($school->status === 'pending')>Pending</option><option value="approved" @selected($school->status === 'approved')>Approved</option><option value="rejected" @selected($school->status === 'rejected')>Rejected</option></select></label><div class="module-form-actions"><a class="ui-button ui-button--outline" href="{{ route('super-admin.schools') }}">Back to schools</a><button class="ui-button ui-button--primary" type="submit">Save changes</button></div></form><div class="module-card__heading"><div><h2>Branches</h2><p>{{ $schoolBranches->count() }} branch records connected to this school.</p></div></div><div class="super-admin-table-wrap"><table class="data-table super-admin-table"><thead><tr><th>Name</th><th>Code</th><th>Phone</th><th>Status</th></tr></thead><tbody>@forelse($schoolBranches as $branch)<tr><td>{{ $branch->name }}</td><td>{{ $branch->code }}</td><td>{{ $branch->phone ?: 'â€”' }}</td><td><x-ui.badge :status="$branch->is_active ? 'active' : 'inactive'">{{ $branch->is_active ? 'Active' : 'Inactive' }}</x-ui.badge></td></tr>@empty<tr><td colspan="4"><div class="listing-empty"><strong>No branches configured</strong><span>Add a branch from the Branches menu.</span></div></td></tr>@endforelse</tbody></table></div></section>
+                    <section class="module-card"><div class="detail-profile"><div class="school-avatar school-avatar--large">{{ strtoupper(substr($school->name ?: 'S', 0, 1)) }}</div><div><h2>{{ $school->name ?: 'School details' }}</h2><p>{{ $school->address ?: 'Address not configured' }} Â· {{ $school->email ?: 'Contact not configured' }}</p><x-ui.badge :status="$school->status ?: 'inactive'">{{ ucfirst($school->status ?: 'inactive') }}</x-ui.badge></div><div class="detail-profile__stats"><div><strong>{{ number_format((int) ($school->students_count ?? 0)) }}</strong><span>Students</span></div><div><strong>{{ number_format((int) ($school->users_count ?? 0)) }}</strong><span>Users</span></div><div><strong>{{ number_format((int) ($school->branches_count ?? 0)) }}</strong><span>Branches</span></div></div></div><form class="module-form" id="edit-school" data-modal-source="school-edit" hidden method="POST" action="{{ route('super-admin.schools.update', ['id' => $school->id]) }}">@csrf @method('PATCH')<h2>Edit school profile</h2><div class="module-form-grid"><x-ui.input label="School name" name="name" value="{{ $school->name }}" required/><x-ui.input label="Email" name="email" type="email" value="{{ $school->email }}"/><x-ui.input label="Phone" name="phone" type="tel" value="{{ $school->phone }}"/><x-ui.input label="Slug" name="slug" value="{{ $school->slug }}"/><x-ui.input label="Address" name="address" value="{{ $school->address }}"/></div><label class="module-form-field">Status<select name="status"><option value="active" @selected($school->status === 'active')>Active</option><option value="inactive" @selected($school->status === 'inactive')>Inactive</option><option value="suspended" @selected($school->status === 'suspended')>Suspended</option><option value="pending" @selected($school->status === 'pending')>Pending</option><option value="approved" @selected($school->status === 'approved')>Approved</option><option value="rejected" @selected($school->status === 'rejected')>Rejected</option></select></label><div class="module-form-actions"><a class="ui-button ui-button--outline" href="{{ route('website.schools', ['workspace' => 'platform']) }}">Back to schools</a><button class="ui-button ui-button--primary" type="submit">Save changes</button></div></form><div class="module-card__heading"><div><h2>Branches</h2><p>{{ $schoolBranches->count() }} branch records connected to this school.</p></div></div><div class="super-admin-table-wrap"><table class="data-table super-admin-table"><thead><tr><th>Name</th><th>Code</th><th>Phone</th><th>Status</th></tr></thead><tbody>@forelse($schoolBranches as $branch)<tr><td>{{ $branch->name }}</td><td>{{ $branch->code }}</td><td>{{ $branch->phone ?: 'â€”' }}</td><td><x-ui.badge :status="$branch->is_active ? 'active' : 'inactive'">{{ $branch->is_active ? 'Active' : 'Inactive' }}</x-ui.badge></td></tr>@empty<tr><td colspan="4"><div class="listing-empty"><strong>No branches configured</strong><span>Add a branch from the Branches menu.</span></div></td></tr>@endforelse</tbody></table></div></section>
                 @elseif ($module === 'vendor-approvals')
                     <section class="module-card super-admin-listing" data-super-admin-list>
                         <div class="module-card__heading"><div><h2>School catalogue access requests</h2><p>Approve vendor access before products can be published for a school.</p></div><span class="listing-live-indicator"><span></span> Live data</span></div>
@@ -101,7 +97,7 @@
                     <section class="module-card">
                         <div class="module-card__heading"><div><h2>Website content</h2><p>Public homepage, marketing pages and platform-owner copy. List and card fields are JSON â€” keep the brackets and quotes valid.</p></div><x-ui.badge status="active">Live</x-ui.badge></div>
                         @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
-                        @if ($errors->any())<div class="vendor-error-notice" role="alert">{{ $errors->first() }}</div>@endif
+                        @if ($errors->any())<x-ui.error-summary class="vendor-error-notice" />@endif
                         <form method="POST" action="{{ route('super-admin.site-content.update') }}" class="listing-create-form">
                             @csrf
                             @method('PATCH')
@@ -125,24 +121,24 @@
                     <section class="module-card super-admin-listing" data-super-admin-list>
                         <div class="module-card__heading"><div><h2>{{ $page['title'] }} records</h2><p>Live platform records with tenant-safe context and administrative status.</p></div><span class="listing-live-indicator"><span></span> Live data</span></div>
                         @if ($module === 'subscriptions')
-                            <form class="row g-2 align-items-end mb-3" method="GET" action="{{ route('super-admin.module', ['module' => 'subscriptions']) }}">
-                                <div class="col-12 col-md">
-                                    <label class="form-label" for="subscription-search">Search subscriptions</label>
-                                    <input class="form-control" id="subscription-search" type="search" name="search" value="{{ $subscriptionFilters['search'] ?? '' }}" maxlength="100" placeholder="School, workspace or plan">
+                            <form class="mb-3 flex flex-wrap items-end gap-2" method="GET" action="{{ route('super-admin.module', ['module' => 'subscriptions']) }}">
+                                <div class="w-full md:flex-1">
+                                    <label class="ui-field__label" for="subscription-search">Search subscriptions</label>
+                                    <input class="ui-field__input" id="subscription-search" type="search" name="search" value="{{ $subscriptionFilters['search'] ?? '' }}" maxlength="100" placeholder="School, workspace or plan">
                                 </div>
-                                <div class="col-12 col-sm-6 col-md-auto">
-                                    <label class="form-label" for="subscription-status">Status</label>
-                                    <select class="form-select" id="subscription-status" name="status">
+                                <div class="w-full sm:w-1/2 md:w-auto">
+                                    <label class="ui-field__label" for="subscription-status">Status</label>
+                                    <select class="ui-field__input" id="subscription-status" name="status">
                                         <option value="">All statuses</option>
                                         @foreach (['trialing' => 'Trialing', 'active' => 'Active', 'grace_period' => 'Grace period', 'past_due' => 'Past due', 'canceled' => 'Canceled', 'pending_activation' => 'Pending activation'] as $value => $label)
                                             <option value="{{ $value }}" @selected(($subscriptionFilters['status'] ?? null) === $value)>{{ $label }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="col-auto"><button class="btn btn-primary" type="submit">Apply filters</button></div>
-                                <div class="col-auto"><button class="btn btn-outline-secondary" id="module-export" type="button" data-module-export>Export this page</button></div>
+                                <div><button class="btn btn-primary" type="submit">Apply filters</button></div>
+                                <div><button class="btn btn-outline" id="module-export" type="button" data-module-export>Export this page</button></div>
                             </form>
-                            <p class="small text-body-secondary">{{ $moduleRows->total() }} matching subscriptions</p>
+                            <p class="text-sm text-[var(--ui-muted)]">{{ $moduleRows->total() }} matching subscriptions</p>
                         @else
                         <div class="super-admin-listing__toolbar"><label class="listing-search"><svg class="ui-icon"><use href="#icon-search"/></svg><input type="search" placeholder="Search {{ strtolower($page['title']) }}" data-module-search aria-label="Search {{ $page['title'] }}"><kbd>/</kbd></label><select data-module-status aria-label="Filter by status"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="pending">Pending</option><option value="paid">Paid</option><option value="open">Open</option><option value="closed">Closed</option><option value="suspended">Suspended</option></select><button id="module-export" class="ui-button ui-button--outline" type="button" data-module-export><svg class="ui-icon"><use href="#icon-download"/></svg>Export CSV</button></div>
                             <div class="super-admin-listing__meta"><strong data-module-count>{{ $moduleRows->count() }} records</strong><span>Search and status filters apply to the live records below.</span></div>
@@ -413,128 +409,5 @@
 
 @push('scripts')
         @include('super-admin.partials.scripts')
-        <script>
-            (() => {
-                document.querySelectorAll('[data-modal-source]').forEach((source) => {
-                    const target = document.querySelector(`[data-modal-target="${source.dataset.modalSource}"]`);
-                    if (target) {
-                        source.hidden = false;
-                        target.append(source);
-                    }
-                });
-
-                const openButtons = [...document.querySelectorAll('[data-modal-open]')];
-                const modals = [...document.querySelectorAll('[data-super-admin-modal]')];
-                let activeTrigger = null;
-
-                if (!openButtons.length || !modals.length) {
-                    return;
-                }
-
-                const closeModal = (modal) => {
-                    modal?.classList.remove('is-open');
-                    modal?.setAttribute('aria-hidden', 'true');
-                    document.body.classList.remove('modal-open');
-                    activeTrigger?.focus();
-                    activeTrigger = null;
-                };
-
-                const openModal = (modal, trigger) => {
-                    if (!modal) {
-                        return;
-                    }
-
-                    activeTrigger = trigger;
-                    modal.classList.add('is-open');
-                    modal.setAttribute('aria-hidden', 'false');
-                    document.body.classList.add('modal-open');
-                    modal.querySelector('select, input, textarea, button')?.focus();
-                };
-
-
-                document.querySelectorAll('details').forEach((details, index) => {
-                    const summary = [...details.children].find((child) => child.tagName === 'SUMMARY');
-                    const forms = [...details.children].filter((child) => child.tagName === 'FORM');
-
-                    if (!summary || !forms.length) {
-                        return;
-                    }
-
-                    const recordName = details.closest('tr')?.querySelector('strong')?.textContent.trim() || '';
-                    const summaryText = summary.textContent.trim();
-                    const modalTitle = summaryText === 'Settings' ? `Workspace settings${recordName ? ` â€” ${recordName}` : ''}` : `${summaryText}${recordName ? ` ${recordName}` : ''}`;
-                    const titleId = `super-admin-edit-title-${index}`;
-                    const modal = document.createElement('div');
-                    const backdrop = document.createElement('div');
-                    const dialog = document.createElement('div');
-                    const header = document.createElement('div');
-                    const heading = document.createElement('div');
-                    const eyebrow = document.createElement('p');
-                    const title = document.createElement('h2');
-                    const closeButton = document.createElement('button');
-                    const formContent = document.createElement('div');
-
-                    modal.className = 'ui-modal';
-                    modal.dataset.superAdminModal = '';
-                    modal.setAttribute('aria-hidden', 'true');
-                    backdrop.className = 'ui-modal__backdrop';
-                    backdrop.dataset.modalClose = '';
-                    dialog.className = 'ui-modal__dialog ui-modal__dialog--wide';
-                    dialog.setAttribute('role', 'dialog');
-                    dialog.setAttribute('aria-modal', 'true');
-                    dialog.setAttribute('aria-labelledby', titleId);
-                    header.className = 'ui-modal__header';
-                    heading.append(eyebrow, title);
-                    eyebrow.className = 'eyebrow';
-                    eyebrow.textContent = 'Quick edit';
-                    title.id = titleId;
-                    title.textContent = modalTitle;
-                    closeButton.className = 'ui-button ui-button--icon';
-                    closeButton.type = 'button';
-                    closeButton.setAttribute('aria-label', 'Close form');
-                    closeButton.dataset.modalClose = '';
-                    closeButton.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg>';
-                    header.append(heading, closeButton);
-                    formContent.className = 'listing-create-form';
-                    forms.forEach((form) => formContent.append(form));
-                    dialog.append(header, formContent);
-                    modal.append(backdrop, dialog);
-                    document.body.append(modal);
-                    details.open = false;
-                    summary.addEventListener('click', (event) => {
-                        event.preventDefault();
-                        openModal(modal, summary);
-                    });
-                    modals.push(modal);
-                });
-
-                openButtons.forEach((button) => button.addEventListener('click', () => openModal(document.getElementById(button.dataset.modalOpen), button)));
-                modals.forEach((modal) => modal.querySelectorAll('[data-modal-close]').forEach((button) => button.addEventListener('click', () => closeModal(modal))));
-                const userRole = document.querySelector('[data-user-role]');
-                const userSchool = document.querySelector('[data-user-school]');
-                const userSchoolHelp = document.querySelector('[data-user-school-help]');
-                const syncUserSchool = () => {
-                    if (!userRole || !userSchool) {
-                        return;
-                    }
-
-                    const isPlatformUser = userRole.value === 'super_admin';
-                    userSchool.disabled = isPlatformUser;
-                    userSchool.required = !isPlatformUser;
-                    if (isPlatformUser) {
-                        userSchool.value = '';
-                    }
-                    if (userSchoolHelp) {
-                        userSchoolHelp.textContent = isPlatformUser ? 'This account is connected to the platform, not a school.' : 'Required for school roles.';
-                    }
-                };
-                userRole?.addEventListener('change', syncUserSchool);
-                syncUserSchool();
-                document.addEventListener('keydown', (event) => {
-                    if (event.key === 'Escape') {
-                        closeModal(document.querySelector('.ui-modal.is-open'));
-                    }
-                });
-            })();
-        </script>
+        @vite('resources/js/super-admin-module.js')
 @endpush

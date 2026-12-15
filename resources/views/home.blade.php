@@ -81,7 +81,7 @@
     @include('partials.edunexa-header')
 
     <main id="content" tabindex="-1">
-        <section class="edunexa-home-hero home-hero">
+        <section class="edunexa-home-hero">
             <div class="edunexa-home-hero__copy home-hero__copy">
                 <span class="edunexa-home-kicker home-hero__badge"><i aria-hidden="true"></i>{{ $content['eyebrow'] }}</span>
                 <h1>
@@ -95,7 +95,7 @@
                 </h1>
                 <p>{{ $content['summary'] }}</p>
                 <div class="edunexa-home-hero__actions home-hero__actions">
-                    <a class="edunexa-home-button edunexa-home-button--primary home-hero__cta" href="{{ route('website.demo') }}">Book a demo <span aria-hidden="true">→</span></a>
+                    <a class="edunexa-home-button edunexa-home-button--primary" href="{{ route('website.demo') }}">Book a demo <span aria-hidden="true">→</span></a>
                     <a class="edunexa-home-button edunexa-home-button--quiet" href="{{ route('website.features') }}">Explore features</a>
                 </div>
                 <p class="home-hero__micro">A guided walkthrough for your school — no commitment, no card required.</p>
@@ -151,7 +151,7 @@
                                         <div class="{{ $index === 0 ? 'is-focus' : '' }}" data-preview-metric>
                                             <span class="edunexa-dashboard-icon {{ $featureIconTones[$index % count($featureIconTones)] }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $featureIcons[$index % count($featureIcons)] }}" /></svg></span>
                                             <small>{{ $stat['label'] }}</small>
-                                            <strong data-countup="{{ $stat['value'] }}">{{ $stat['value'] }}</strong>
+                                            <strong data-countup="{{ $stat['value'] }}" aria-hidden="true">{{ $stat['value'] }}</strong><span class="sr-only">{{ $stat['value'] }}</span>
                                         </div>
                                     @endforeach
                                 </div>
@@ -205,7 +205,7 @@
             @endforeach
         </nav>
 
-        <section class="edunexa-home-proof home-proof" aria-label="Platform overview" data-reveal>
+        <section class="edunexa-home-proof home-proof" id="pricing" aria-label="Platform overview and pricing" data-reveal>
             @foreach ($content['stats'] as $stat)
                 <div><strong>{{ $stat[0] }}</strong><span>{{ $stat[1] }}</span></div>
             @endforeach
@@ -259,7 +259,7 @@
             @endif
         </section>
 
-        <section class="edunexa-home-section home-portals-section" id="portals">
+        <section class="edunexa-home-section" id="portals">
             <div data-portal-finder>
                 <div class="edunexa-home-section__heading" data-reveal>
                     <div>
@@ -334,7 +334,7 @@
             <div class="edunexa-home-admin__intro">
                 <span class="edunexa-home-kicker"><i aria-hidden="true"></i>03 · Platform owner</span>
                 <h2>Run the school network from one place.</h2>
-                <p>Governance for tenant workspaces, onboarding, subscriptions and marketplace operations lives in a separate Super Admin workspace.</p>
+                <p>Governance for tenant workspaces, onboarding, subscriptions and marketplace operations lives behind platform sign-in — one unified workspace, no separate platform home page.</p>
             </div>
             <div class="edunexa-home-admin__card">
                 <span class="edunexa-home-admin__icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield" /></svg></span>
@@ -342,7 +342,7 @@
                     <strong>Platform administration</strong>
                     <small>Restricted to authorized platform administrators. Schools use their own role workspaces above.</small>
                 </div>
-                <a class="edunexa-home-button edunexa-home-button--light" href="{{ route('platform.owner.home') }}">Open platform page <span aria-hidden="true">→</span></a>
+                <a class="edunexa-home-button edunexa-home-button--light" href="{{ route('login', ['module' => 'platform'], false) }}">Platform sign in <span aria-hidden="true">→</span></a>
             </div>
         </section>
 
@@ -369,7 +369,7 @@
                 <p>Two simple paths: existing members sign in with their school code; new schools talk to us about onboarding.</p>
             </div>
             <div class="home-schools__grid">
-                <article class="home-path-card home-school-card" data-reveal>
+                <article class="home-path-card" data-reveal>
                     <span class="home-path-card__step" aria-hidden="true">Step 1</span>
                     <h3>Already part of a school?</h3>
                     <p>Enter the school code shared by your administrator to continue to your workspace sign-in.</p>
@@ -380,7 +380,7 @@
                     </form>
                     <p class="home-path-card__hint" id="school-code-hint">Forgot your code? Ask your school administrator, or <a href="{{ route('website.help-center') }}">read the access help</a>.</p>
                 </article>
-                <article class="home-path-card home-school-card" data-reveal style="--reveal-delay:90ms">
+                <article class="home-path-card" data-reveal style="--reveal-delay:90ms">
                     <span class="home-path-card__step" aria-hidden="true">Step 2</span>
                     <h3>Bring {{ config('app.name', 'EduNexa') }} to your school</h3>
                     <p>Explore modules, discuss onboarding and see a guided walkthrough tailored to your campuses and workflows.</p>
@@ -398,7 +398,7 @@
         </section>
 
         @if (! empty($content['faq']))
-            <section class="edunexa-home-section home-faq-section" id="faq" style="padding-top:0">
+            <section class="edunexa-home-section" id="faq" style="padding-top:0">
                 <div class="edunexa-home-section__heading" data-reveal>
                     <div>
                         <span class="edunexa-home-kicker"><i aria-hidden="true"></i>06 · FAQ</span>

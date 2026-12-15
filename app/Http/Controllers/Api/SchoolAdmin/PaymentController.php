@@ -235,6 +235,6 @@ class PaymentController extends ApiController
 
     private function perPage(Request $request): int
     {
-        return min(max($request->integer('per_page', 25), 10), 100);
+        return $this->apiPerPage($request, 25, 100, 10);
     }
 }

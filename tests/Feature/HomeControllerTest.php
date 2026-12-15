@@ -31,7 +31,7 @@ class HomeControllerTest extends TestCase
         }
         $response->assertSee(route('website.status'), false);
         $response->assertSee(route('website.accessibility'), false);
-        $response->assertSee(route('platform.owner.home'), false);
+        $response->assertSee('/login?module=platform', false);
         $response->assertSee(route('school.register'), false);
     }
 
@@ -71,7 +71,7 @@ class HomeControllerTest extends TestCase
         $response->assertSee('<urlset', false);
         $response->assertSee(route('website.pricing'), false);
         $response->assertSee(route('website.features'), false);
-        $response->assertSee(route('platform.owner.home'), false);
+        $response->assertSee(route('website.schools'), false);
         $response->assertSee(route('website.feature', 'fees'), false);
     }
 
@@ -140,7 +140,7 @@ class HomeControllerTest extends TestCase
             '/contact' => 'site-header--contact',
             '/demo' => 'site-header--demo',
             '/status' => 'site-header--status',
-            '/platform' => 'site-header--platform',
+            '/schools' => 'site-header--schools',
         ];
 
         foreach ($sections as $path => $themeClass) {
@@ -156,7 +156,7 @@ class HomeControllerTest extends TestCase
 
     public function test_subpages_load_inter_and_social_image(): void
     {
-        foreach (['/', '/features', '/features/fees', '/about', '/status', '/platform'] as $path) {
+        foreach (['/', '/features', '/features/fees', '/about', '/status'] as $path) {
             $response = $this->get($path);
 
             $response->assertStatus(200, $path);
@@ -199,7 +199,7 @@ class HomeControllerTest extends TestCase
 
     public function test_linked_public_pages_have_advanced_ux_hooks(): void
     {
-        foreach (['/features', '/about', '/help', '/contact', '/demo', '/status', '/platform', '/features/fees'] as $path) {
+        foreach (['/features', '/about', '/help', '/contact', '/demo', '/status', '/features/fees'] as $path) {
             $response = $this->get($path);
 
             $response->assertStatus(200, $path);
@@ -234,10 +234,6 @@ class HomeControllerTest extends TestCase
             $response->assertSee('edunexa-home-kicker', false);
         }
 
-        $this->get('/platform')
-            ->assertStatus(200)
-            ->assertSee('home-spectrum-ribbon', false)
-            ->assertSee('data-home-announcement', false);
     }
 
     public function test_auth_pages_share_the_home_design_system(): void
@@ -251,6 +247,102 @@ class HomeControllerTest extends TestCase
         $response->assertSee('Back to home');
         $response->assertSee('Fraunces', false);
         $response->assertSee('Welcome back');
+        $response->assertSee('skip-link', false);
+        $response->assertSee('href="#content"', false);
+        $response->assertSee('id="content"', false);
+        $response->assertSee('en-workspace-select-field', false);
+        $response->assertSee('en-workspace-grid--login', false);
+        $response->assertSee('login-tab-workspace', false);
+        $response->assertSee('login-panel-workspace', false);
+        $response->assertSee('data-en-login-tab="signin"', false);
+        $response->assertSee('data-en-login-goto="signin"', false);
+    }
+
+    public function test_footer_has_cta_row_and_utility_bar(): void
+    {
+        $this->get('/about')
+            ->assertStatus(200)
+            ->assertSee('site-footer__cta-row', false)
+            ->assertSee('site-footer__bottom', false)
+            ->assertSee(route('website.sitemap'), false)
+            ->assertSee('Back to top');
+    }
+
+    public function test_linked_pages_have_on_this_page_anchor_navigation(): void
+    {
+        $this->get('/privacy')
+            ->assertStatus(200)
+            ->assertSee('page-toc', false)
+            ->assertSee('href="#scope-and-purpose"', false)
+            ->assertSee('id="scope-and-purpose"', false)
+            ->assertSee('href="#rights-and-responsibilities"', false);
+
+        $this->get('/accessibility')
+            ->assertStatus(200)
+            ->assertSee('href="#keyboard-navigation"', false)
+            ->assertSee('id="keyboard-navigation"', false);
+    }
+
+    public function test_mfa_challenge_uses_six_box_entry_and_expires_back_to_login(): void
+    {
+        $this->withSession(['auth.pending_user_id' => 1])
+            ->get(route('auth.challenge'))
+            ->assertStatus(200)
+            ->assertSee('en-otp-boxes', false)
+            ->assertSee('Digit 1 of 6', false)
+            ->assertSee('name="code"', false);
+    }
+
+    public function test_mfa_challenge_without_pending_sign_in_redirects_to_login(): void
+    {
+        $this->get(route('auth.challenge'))
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_home_page_pricing_anchor_targets_the_plans_strip(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertStatus(200);
+        $response->assertSee('id="pricing"', false);
+        $response->assertSee(route('website.pricing'), false);
+    }
+
+    public function test_public_schools_page_matches_home_schools_anchor(): void
+    {
+        $this->get('/schools')
+            ->assertStatus(200)
+            ->assertSee('Find your school')
+            ->assertSee('site-header--schools', false)
+            ->assertSee('site-footer--schools', false)
+            ->assertSee(route('school.register'), false)
+            ->assertSee(route('website.pricing'), false);
+
+        $this->get('/')->assertSee('id="schools"', false);
+        $this->assertSame('/schools?workspace=platform', route('website.schools', ['workspace' => 'platform'], false));
+    }
+
+    public function test_home_anchor_urls_redirect_to_dedicated_pages(): void
+    {
+        $portals = $this->get('/portals');
+        $portals->assertStatus(301);
+        $this->assertStringEndsWith('/#portals', $portals->headers->get('Location') ?? '');
+
+        $this->get('/faq')->assertStatus(301)->assertRedirect('/help');
+        $this->get('/find-your-school')->assertStatus(301)->assertRedirect('/schools');
+    }
+
+    public function test_auth_flow_pages_have_accessible_form_hooks(): void
+    {
+        $this->get('/invitations/accept')
+            ->assertStatus(200)
+            ->assertSee('data-en-password-toggle', false)
+            ->assertSee('invitee-token-hint', false);
+
+        $this->get('/reset-password/test-token')
+            ->assertStatus(200)
+            ->assertSee('password-confirmation', false)
+            ->assertSee('data-en-password-toggle', false);
     }
 
     public function test_pages_declare_their_section_for_accent_tokens(): void
@@ -262,6 +354,12 @@ class HomeControllerTest extends TestCase
         $this->get('/about')->assertStatus(200)->assertSee('data-section="about"', false);
         $this->get('/features/fees')->assertStatus(200)->assertSee('data-section="feature-fees"', false);
         $this->get('/status')->assertStatus(200)->assertSee('data-section="status"', false);
-        $this->get('/platform')->assertStatus(200)->assertSee('data-section="platform"', false);
+        $this->get('/schools')->assertStatus(200)->assertSee('data-section="schools"', false);
+    }
+
+    public function test_platform_role_has_no_separate_home_page(): void
+    {
+        $this->get('/platform')->assertStatus(301)->assertRedirect('/login?module=platform');
+        $this->get('/platform-owner')->assertStatus(301);
     }
 }

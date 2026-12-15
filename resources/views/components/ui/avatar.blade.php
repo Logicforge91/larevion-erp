@@ -57,7 +57,7 @@ if ($name) {
 
 <div {{ $attributes }}>
     @if($src)
-        <img src="{{ $src }}" alt="{{ $alt ?? $name ?? 'Avatar' }}" class="ex-avatar-img" loading="lazy">
+        <img src="{{ $src }}" alt="{{ $alt ?? $name ?? 'Avatar' }}" class="ex-avatar-img" loading="lazy" decoding="async">
     @else
         <span class="ex-avatar-fallback" aria-hidden="true">{{ $initials }}</span>
     @endif

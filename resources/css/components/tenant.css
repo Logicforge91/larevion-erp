@@ -1,0 +1,49 @@
+/* tenant components. */
+
+.tenant-directory-filters {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 9px; padding: 15px 18px; border-bottom: 1px solid var(--ui-line);
+}
+
+.tenant-directory-filters label {
+  display: grid; gap: 5px; color: var(--ui-muted); font-size: 10px; font-weight: 800;
+}
+
+.tenant-directory-filters input, .tenant-directory-filters select {
+  min-height: 37px; padding: 7px 9px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-surface); color: var(--ui-ink); font-size: 11px;
+}
+
+.tenant-domain-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 5px;
+}
+
+.tenant-row-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+
+.tenant-row-actions form {
+  display: flex; align-items: center; gap: 5px;
+}
+
+.tenant-suspension-reason {
+  width: 130px; min-height: 31px; padding: 5px 7px; border: 1px solid var(--ui-line); border-radius: 6px; background: var(--ui-surface); color: var(--ui-ink); font-size: 10px;
+}
+
+.tenant-settings-details {
+  position: relative;
+}
+
+.tenant-settings-details summary {
+  color: var(--ui-primary); font-size: 11px; font-weight: 700;
+}
+
+.tenant-settings-details > form {
+  position: absolute; z-index: 10; right: 0; width: 280px; display: grid; gap: 10px; margin-top: 7px; padding: 14px; border: 1px solid var(--ui-line); border-radius: 11px; background: var(--ui-surface); box-shadow: var(--ui-shadow-md);
+}
+
+.tenant-settings-details > form label {
+  display: grid; gap: 4px; color: var(--ui-muted); font-size: 10px; font-weight: 700;
+}
+
+.tenant-settings-details > form input {
+  min-height: 34px; padding: 6px 8px; border: 1px solid var(--ui-line); border-radius: 7px; background: var(--ui-surface); color: var(--ui-ink); font-size: 11px;
+}

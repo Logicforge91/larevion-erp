@@ -21,7 +21,7 @@ class RoleController extends Controller
         $tenantId = $context->id();
         abort_unless($tenantId, 404);
 
-        return response()->json(['data' => Role::query()->where(fn ($query) => $query->where('tenant_id', $tenantId)->orWhereNull('tenant_id'))->with('permissions')->orderBy('name')->get()]);
+        return response()->json(['data' => Role::query()->where(fn ($query) => $query->where('tenant_id', $tenantId)->orWhereNull('tenant_id'))->with('permissions:id,name,module,action,description')->orderBy('name')->get()]);
     }
 
     public function store(Request $request, TenantContext $context, RoleService $roles): JsonResponse

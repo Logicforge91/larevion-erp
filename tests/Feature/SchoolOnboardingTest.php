@@ -79,7 +79,12 @@ class SchoolOnboardingTest extends TestCase
         $this->get(route('school.register'))
             ->assertOk()
             ->assertSee('Register your school')
-            ->assertSee('Starter Plan');
+            ->assertSee('Starter Plan')
+            ->assertSee('reg-tab-school', false)
+            ->assertSee('reg-panel-documents', false)
+            ->assertSee('data-en-reg-goto="owner"', false)
+            ->assertDontSee('Workspace slug')
+            ->assertDontSee('school-slug', false);
 
         $this->post(route('school.register.store'), [
             'name' => 'Riverside School',

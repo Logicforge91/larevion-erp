@@ -1,0 +1,84 @@
+/* super-admin components. */
+
+.super-admin-hero,
+.super-admin-dashboard-grid,
+.super-admin-listing,
+.tenant-onboarding-card,
+.super-admin-create-card {
+  width: min(100%, 1480px);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.super-admin-listing,
+.tenant-onboarding-card,
+.super-admin-create-card {
+  overflow: hidden;
+}
+
+@media (max-width: 720px) {
+  .super-admin-listing__toolbar,
+    .module-toolbar__actions,
+    .listing-toolbar-actions,
+    .operations-toolbar-actions,
+    .vendor-toolbar-actions,
+    .finance-toolbar-actions,
+    .exam-toolbar-actions {
+    width: 100%;
+  }
+}
+
+@media (max-width: 720px) {
+  .super-admin-listing__footer,
+    .listing-pagination,
+    .operations-list-footer,
+    .vendor-list-footer,
+    .finance-table-footer,
+    .exam-table-footer,
+    .tenant-directory-pagination,
+    .academic-pagination,
+    .admission-pagination,
+    .attendance-list-footer {
+    align-items: flex-start; flex-direction: column;
+  }
+}
+
+.super-admin-portal {
+  --workspace-sidebar-width: 252px;
+  --workspace-sidebar-collapsed-width: 78px;
+  background: var(--ui-canvas);
+}
+
+.super-admin-dashboard-page .super-admin-heading .eyebrow i {
+  background: #67e0b0;
+}
+
+.super-admin-dashboard-page .super-admin-metrics .metric-copy strong {
+  font-size: 24px;
+}
+
+.super-admin-module-page .management-heading h1,
+.super-admin-portal:not(.super-admin-dashboard-page) .management-heading h1 {
+  font-size: clamp(30px, 3.7vw, 48px);
+}
+
+.super-admin-module-page .super-admin-table th {
+  background: var(--ui-surface-soft);
+}
+
+@media (max-width: 720px) {
+  .super-admin-dashboard-page .super-admin-metrics .metric-copy strong {
+    font-size: 20px;
+  }
+}
+
+.super-admin-portal {
+  --platform-accent: #6254df;
+  background: var(--ui-canvas);
+}
+
+.super-admin-portal :is(.super-admin-table-wrap, .listing-table-wrap) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}

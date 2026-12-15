@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\ClinicVisit;
 use App\Models\EmergencyContact;
@@ -18,6 +19,8 @@ use Illuminate\Validation\Rule;
 
 class HealthManagementController extends Controller
 {
+    use RespondsWithApi;
+
     public function __construct(
         private readonly HealthService $health,
         private readonly PermissionService $permissions,
@@ -278,6 +281,6 @@ class HealthManagementController extends Controller
 
     private function perPage(Request $request): int
     {
-        return max(1, min(100, $request->integer('per_page', 25)));
+        return $this->apiPerPage($request);
     }
 }

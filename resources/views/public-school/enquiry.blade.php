@@ -19,10 +19,10 @@
             $initials = collect(explode(' ', $schoolName))->filter()->map(fn ($part) => strtoupper(substr($part, 0, 1)))->take(2)->implode('') ?: 'LA';
         @endphp
 
-        <header class="public-school-header public-school-header--2026 public-school-enquiry-header">
+        <header class="public-school-header public-school-enquiry-header">
             <a class="public-school-brand public-school-brand--2026" href="{{ $homeUrl }}" aria-label="{{ $schoolName }} home">
                 @if ($logoPath)
-                    <img src="{{ asset($logoPath) }}" alt="{{ $schoolName }} logo">
+                    <img src="{{ asset($logoPath) }}" alt="{{ $schoolName }} logo" decoding="async" fetchpriority="high">
                 @else
                     <span>{{ $initials }}</span>
                 @endif
@@ -47,7 +47,7 @@
                 @endif
 
                 @if ($errors->any())
-                    <div class="public-school-form-error" role="alert">{{ $errors->first() }}</div>
+                    <x-ui.error-summary class="public-school-form-error" />
                 @endif
 
                 <form method="POST" action="{{ $storeUrl }}" class="public-school-enquiry-form">

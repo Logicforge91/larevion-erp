@@ -4,20 +4,20 @@ use App\Http\Controllers\HelpDeskController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin,school_owner,super_admin,principal', 'subscription.module', 'module.permission:help-desk'])->group(function (): void {
-    Route::post('/workspace/modules/help-desk/tickets', [HelpDeskController::class, 'storeTicket'])
+    Route::post('/help-desk/tickets', [HelpDeskController::class, 'storeTicket'])
         ->middleware('permission')->name('school-admin.help-desk.tickets.store');
-    Route::patch('/workspace/modules/help-desk/tickets/{ticket}', [HelpDeskController::class, 'updateTicket'])
+    Route::patch('/help-desk/tickets/{ticket}', [HelpDeskController::class, 'updateTicket'])
         ->whereNumber('ticket')->middleware('permission')->name('school-admin.help-desk.tickets.update');
-    Route::post('/workspace/modules/help-desk/tickets/{ticket}/assign', [HelpDeskController::class, 'assignTicket'])
+    Route::post('/help-desk/tickets/{ticket}/assign', [HelpDeskController::class, 'assignTicket'])
         ->whereNumber('ticket')->middleware('permission')->name('school-admin.help-desk.tickets.assign');
-    Route::post('/workspace/modules/help-desk/tickets/{ticket}/status', [HelpDeskController::class, 'transitionTicket'])
+    Route::post('/help-desk/tickets/{ticket}/status', [HelpDeskController::class, 'transitionTicket'])
         ->whereNumber('ticket')->middleware('permission')->name('school-admin.help-desk.tickets.status');
-    Route::delete('/workspace/modules/help-desk/tickets/{ticket}', [HelpDeskController::class, 'destroyTicket'])
+    Route::delete('/help-desk/tickets/{ticket}', [HelpDeskController::class, 'destroyTicket'])
         ->whereNumber('ticket')->middleware('permission')->name('school-admin.help-desk.tickets.destroy');
 
-    Route::post('/workspace/modules/help-desk/tickets/{ticket}/replies', [HelpDeskController::class, 'storeReply'])
+    Route::post('/help-desk/tickets/{ticket}/replies', [HelpDeskController::class, 'storeReply'])
         ->whereNumber('ticket')->middleware('permission')->name('school-admin.help-desk.replies.store');
 
-    Route::post('/workspace/modules/help-desk/tickets/{ticket}/attachments', [HelpDeskController::class, 'storeAttachment'])
+    Route::post('/help-desk/tickets/{ticket}/attachments', [HelpDeskController::class, 'storeAttachment'])
         ->whereNumber('ticket')->middleware('permission')->name('school-admin.help-desk.attachments.store');
 });

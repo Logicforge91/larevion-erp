@@ -1,0 +1,104 @@
+/* side components. */
+
+.side-link:hover,
+.side-link.active,
+.side-sub-link:hover,
+.side-sub-link.active,
+.portal-side-link:hover,
+.portal-side-link.is-active,
+.marketplace-nav-link:hover,
+.marketplace-nav-link.is-active {
+  background: linear-gradient(90deg, rgba(23, 165, 137, 0.2), rgba(23, 165, 137, 0.07));
+  color: #fff;
+}
+
+.side-link.active,
+.side-sub-link.active,
+.portal-side-link.is-active,
+.marketplace-nav-link.is-active {
+  box-shadow: inset 3px 0 0 #17a589;
+}
+
+.side-link span,
+.side-sub-link span:not(.side-sub-link__dot),
+.portal-side-link span,
+.marketplace-nav-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-link.active svg,
+.side-sub-link.active svg,
+.portal-side-link.is-active svg,
+.marketplace-nav-link.is-active svg {
+  color: #a49dff;
+}
+
+.side-subnav.is-open {
+  display: grid;
+}
+
+.side-user {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 9px;
+}
+
+.side-user > a,
+.side-user > form button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 7px;
+  background: transparent;
+  color: #8a98b5;
+}
+
+.side-user > a:hover,
+.side-user > form button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.super-admin-portal .side-nav {
+  gap: 3px;
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .side-nav {
+    gap: 2px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .side-link-row {
+    min-height: 34px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .side-link {
+    min-height: 34px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 7px;
+    color: #5e7188;
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .side-link.active {
+    background: #e8effb; color: #2455a4; box-shadow: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .side-subnav {
+    padding-left: 10px;
+  }
+}

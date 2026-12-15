@@ -8,6 +8,7 @@ use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Support\DashboardShell;
+use App\Support\TenantCache;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -62,7 +63,7 @@ class DashboardShellTest extends TestCase
     public function test_super_admin_schools_directory_renders_inside_the_unified_shell(): void
     {
         $this->actingAs($this->userFor('super_admin'))
-            ->get(route('super-admin.schools'))
+            ->get(route('website.schools', ['workspace' => 'platform']))
             ->assertOk()
             ->assertSee('management-page super-admin-portal schools-directory-page', false)
             ->assertSee('Schools &amp; branches', false)
@@ -77,6 +78,30 @@ class DashboardShellTest extends TestCase
             ->assertSee('management-page super-admin-portal super-admin-module-page', false)
             ->assertSee('Tenant workspaces', false)
             ->assertSee('class="main-panel"', false);
+    }
+
+    public function test_sidebar_menu_is_keyed_and_renders_the_shell_shortcuts(): void
+    {
+        $this->actingAs($this->userFor('super_admin'))
+            ->get(route('super-admin.module', ['module' => 'tenants']))
+            ->assertOk()
+            ->assertSee('data-section-key=', false)
+            ->assertSee('data-ex-section-toggle', false)
+            ->assertSee('data-cc-shortcuts-panel', false)
+            ->assertSee('data-cc-palette', false);
+    }
+
+    public function test_dashboard_home_has_role_recents_strip_and_accent_hero(): void
+    {
+        $user = $this->userFor('principal');
+        TenantMembership::forceCreate(['tenant_id' => $this->tenant->id, 'user_id' => $user->id, 'role' => 'principal', 'status' => 'active']);
+
+        $this->actingAs($user)
+            ->get(route('dashboard', ['workspace' => 'principal']))
+            ->assertOk()
+            ->assertSee('data-cc-recents', false)
+            ->assertSee('--ex-accent:', false)
+            ->assertSee('data-cc-open-palette', false);
     }
 
     public function test_vendor_dashboard_renders_inside_the_unified_shell(): void
@@ -139,14 +164,15 @@ class DashboardShellTest extends TestCase
 
         $first = $build();
         $this->assertSame('EduNexa Test Tenant', $first['tenantOptions'][0]['name']);
-        $this->assertTrue(Cache::has('shell:tenant-options:'.$teacher->id));
+        $tenantOptionsKey = app(TenantCache::class)->keyForScope('user:'.$teacher->id, 'shell.tenant-options');
+        $this->assertTrue(Cache::has($tenantOptionsKey));
 
         $this->tenant->forceFill(['name' => 'Renamed Tenant'])->save();
 
         $second = $build();
         $this->assertSame('EduNexa Test Tenant', $second['tenantOptions'][0]['name']);
 
-        Cache::forget('shell:tenant-options:'.$teacher->id);
+        app(TenantCache::class)->forgetForScope('user:'.$teacher->id, 'shell.tenant-options');
 
         $third = $build();
         $this->assertSame('Renamed Tenant', $third['tenantOptions'][0]['name']);
@@ -163,14 +189,15 @@ class DashboardShellTest extends TestCase
         $first = $build();
         $names = collect($first['schoolOptions'])->pluck('name');
         $this->assertTrue($names->contains('Greenwood Academy'));
-        $this->assertTrue(Cache::has('shell:school-options:platform'));
+        $schoolOptionsKey = app(TenantCache::class)->keyForScope('platform', 'shell.school-options');
+        $this->assertTrue(Cache::has($schoolOptionsKey));
 
         $this->school->forceFill(['name' => 'Renamed Greenwood'])->save();
 
         $second = $build();
         $this->assertTrue(collect($second['schoolOptions'])->pluck('name')->contains('Greenwood Academy'));
 
-        Cache::forget('shell:school-options:platform');
+        app(TenantCache::class)->forgetForScope('platform', 'shell.school-options');
 
         $third = $build();
         $this->assertTrue(collect($third['schoolOptions'])->pluck('name')->contains('Renamed Greenwood'));

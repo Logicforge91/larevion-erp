@@ -6,10 +6,10 @@ use App\Models\MenuItem;
 use App\Models\Role;
 use App\Models\RoleMenuItem;
 use App\Models\User;
+use App\Support\TenantCache;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +20,11 @@ class MenuService
 
     private const MENU_ITEMS_TTL_MINUTES = 10;
 
+    /** Platform-scoped TenantCache group whose version keys the menu trees. */
+    private const MENU_GROUP = 'menu-items';
+
+    public function __construct(private readonly TenantCache $tenantCache) {}
+
     /**
      * Invalidate every cached menu tree by advancing the shared version
      * counter. Called by all menu mutators below; the 10-minute TTL is the
@@ -27,12 +32,7 @@ class MenuService
      */
     public function bumpNavigationVersion(): void
     {
-        Cache::put('menu-items:version', (int) Cache::get('menu-items:version', 1) + 1, now()->addDays(30));
-    }
-
-    private function menuItemsCacheVersion(): int
-    {
-        return (int) Cache::get('menu-items:version', 1);
+        $this->tenantCache->bumpVersionForScope('platform', self::MENU_GROUP);
     }
 
     /** @return array{nav: array, quickActions: array} */
@@ -155,9 +155,15 @@ class MenuService
         // link building still run per request in getWorkspaceNavigation), so
         // they are safe to cache per role + platform/standard variant.
         $isSuperAdmin = $role === 'super_admin' || (is_object($user) && app(SuperAdminService::class)->isSuperAdmin($user));
-        $key = 'menu-items:v'.$this->menuItemsCacheVersion().':'.$role.':'.($isSuperAdmin ? 'platform' : 'standard');
+        $variant = $isSuperAdmin ? 'platform' : 'standard';
 
-        return Cache::remember($key, now()->addMinutes(self::MENU_ITEMS_TTL_MINUTES), fn (): array => $this->getMenuItemsForRoleUncached($role, $user));
+        return $this->tenantCache->rememberForScope(
+            'platform',
+            self::MENU_GROUP,
+            now()->addMinutes(self::MENU_ITEMS_TTL_MINUTES),
+            fn (): array => $this->getMenuItemsForRoleUncached($role, $user),
+            [$role, $variant],
+        );
     }
 
     private function getMenuItemsForRoleUncached(string $role, ?User $user = null): array

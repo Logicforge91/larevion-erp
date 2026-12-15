@@ -1,0 +1,31 @@
+/* account components. */
+
+.account-auth-form,
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+
+.account-auth-form > label,
+.auth-form > label {
+  display: grid;
+  gap: 7px;
+  color: var(--ui-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.account-auth-form > label > span,
+.auth-form > label > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.account-auth-link,
+.inline-link {
+  color: var(--ui-primary);
+  font-size: 12px;
+  font-weight: 700;
+}

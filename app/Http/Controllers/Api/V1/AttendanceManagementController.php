@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceCorrection;
 use App\Models\AttendanceNotificationLog;
@@ -30,6 +31,8 @@ use Illuminate\Validation\Rule;
 
 class AttendanceManagementController extends Controller
 {
+    use RespondsWithApi;
+
     private const STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'ON_LEAVE', 'HALF_DAY', 'NOT_MARKED'];
 
     /** @var array<string, string> */
@@ -674,7 +677,7 @@ class AttendanceManagementController extends Controller
 
     private function perPage(Request $request): int
     {
-        return min(max($request->integer('per_page', 25), 10), 100);
+        return $this->apiPerPage($request, 25, 100, 10);
     }
 
     private function normalizedStatus(?string $status): string

@@ -202,30 +202,37 @@ class CommunicationService
         abort_unless($recipients->isNotEmpty(), 422, 'No recipients resolved for this audience.');
 
         $now = now();
-        DB::transaction(function () use ($school, $message, $recipients, $now): void {
-            foreach ($recipients as $recipient) {
-                $failedReason = null;
-                if ($message->channel === 'email') {
-                    if ($recipient['type'] === 'user' && blank($recipient['email'] ?? null)) {
-                        $failedReason = 'Recipient email is missing.';
-                    } elseif ($recipient['type'] === 'student') {
-                        $failedReason = 'Student email is not available.';
-                    }
+        $messageId = $message->getKey();
+        $schoolId = $school->getKey();
+        $channel = $message->channel;
+        $deliveries = [];
+        foreach ($recipients as $recipient) {
+            $failedReason = null;
+            if ($channel === 'email') {
+                if ($recipient['type'] === 'user' && blank($recipient['email'] ?? null)) {
+                    $failedReason = 'Recipient email is missing.';
+                } elseif ($recipient['type'] === 'student') {
+                    $failedReason = 'Student email is not available.';
                 }
-
-                MessageDelivery::create([
-                    'school_id' => $school->getKey(),
-                    'communication_message_id' => $message->getKey(),
-                    'recipient_user_id' => $recipient['type'] === 'user' ? $recipient['id'] : null,
-                    'recipient_student_id' => $recipient['type'] === 'student' ? $recipient['id'] : null,
-                    'recipient_label' => $recipient['label'],
-                    'recipient_type' => $recipient['type'],
-                    'channel' => $message->channel,
-                    'status' => $failedReason === null ? MessageDelivery::STATUS_SENT : MessageDelivery::STATUS_FAILED,
-                    'sent_at' => $failedReason === null ? $now : null,
-                    'failure_reason' => $failedReason,
-                ]);
             }
+
+            $deliveries[] = [
+                'school_id' => $schoolId,
+                'communication_message_id' => $messageId,
+                'recipient_user_id' => $recipient['type'] === 'user' ? $recipient['id'] : null,
+                'recipient_student_id' => $recipient['type'] === 'student' ? $recipient['id'] : null,
+                'recipient_label' => $recipient['label'],
+                'recipient_type' => $recipient['type'],
+                'channel' => $channel,
+                'status' => $failedReason === null ? MessageDelivery::STATUS_SENT : MessageDelivery::STATUS_FAILED,
+                'sent_at' => $failedReason === null ? $now : null,
+                'failure_reason' => $failedReason,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        DB::transaction(function () use ($deliveries, $message, $now, $recipients): void {
+            MessageDelivery::query()->insert($deliveries);
 
             $message->update([
                 'status' => CommunicationMessage::STATUS_SENT,

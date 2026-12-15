@@ -52,6 +52,7 @@
         'website.features' => 'features',
         'website.solutions' => 'solutions',
         'website.pricing' => 'pricing',
+        'website.schools' => 'schools',
         'website.about' => 'about',
         'website.help-center' => 'help',
         'website.contact' => 'contact',
@@ -98,6 +99,14 @@
             @section('explore')
             <span class="edunexa-home-kicker"><i aria-hidden="true"></i>Explore</span>
             <h2>Explore {{ strtolower($label) }}</h2>
+            @if (count($cards) > 2)
+                <nav class="page-toc" aria-label="On this page">
+                    <span class="page-toc__label">On this page</span>
+                    @foreach ($cards as $tocCard)
+                        <a href="#{{ Str::slug($tocCard[0]) ?: 'section' }}">{{ $tocCard[0] }}</a>
+                    @endforeach
+                </nav>
+            @endif
             <div class="site-cards">
                 @foreach ($cards as [$heading, $description, $destination])
                     @php
@@ -114,7 +123,7 @@
                     @endphp
                     <article class="site-card" data-reveal>
                         <small class="edunexa-card-number">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</small>
-                        <h3>
+                        <h3 id="{{ Str::slug($heading) ?: 'section-'.$loop->iteration }}">
                             @if ($destination)
                                 <a href="{{ $href }}">{{ $heading }}</a>
                             @else

@@ -18,17 +18,45 @@ class PermissionService
     /** @var array<string, mixed> Per-request memo of allows()/scopeIds() verdicts. */
     private array $memo = [];
 
+    /** @var array<string, bool> */
+    private array $platformAccessMemo = [];
+
+    /** @var array<string, int|null> */
+    private array $permissionIdMemo = [];
+
+    /** @var array<string, array<int, int>> */
+    private array $grantingRolesMemo = [];
+
+    /** @var array<string, bool> */
+    private array $roleMemo = [];
+
     public function hasPlatformAccess(?User $user): bool
     {
         if ($user === null) {
             return false;
         }
 
-        if (app(SuperAdminService::class)->isSuperAdmin($user)) {
-            return true;
+        $key = 'u'.$user->getKey();
+        if (isset($this->platformAccessMemo[$key])) {
+            return $this->platformAccessMemo[$key];
         }
 
-        return DB::table('roles')->whereNull('tenant_id')->where('slug', $user->role)->where('full_platform_access', true)->exists();
+        if (app(SuperAdminService::class)->isSuperAdmin($user)) {
+            return $this->platformAccessMemo[$key] = true;
+        }
+
+        return $this->platformAccessMemo[$key] = DB::table('roles')->whereNull('tenant_id')->where('slug', $user->role)->where('full_platform_access', true)->exists();
+    }
+
+    private function permissionId(string $permission): ?int
+    {
+        if (array_key_exists($permission, $this->permissionIdMemo)) {
+            return $this->permissionIdMemo[$permission];
+        }
+
+        $id = Permission::query()->where('name', $permission)->value('id');
+
+        return $this->permissionIdMemo[$permission] = $id === null ? null : (int) $id;
     }
 
     public function allowsForAction(User $user, string $action): bool
@@ -81,6 +109,14 @@ class PermissionService
     public function allowsResource(User $user, string $permission, Model $resource, string $scopeType = 'resource'): bool
     {
         $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
+        $key = 'resource:t'.($tenantId ?? 0).':u'.$user->getKey().':'.$permission.':'.($scopeType).':'.$resource::class.':'.($resource->getKey() ?? 0);
+
+        return $this->memo[$key] ??= $this->allowsResourceUncached($user, $permission, $resource, $scopeType, $tenantId);
+    }
+
+    private function allowsResourceUncached(User $user, string $permission, Model $resource, string $scopeType = 'resource', ?int $tenantId = null): bool
+    {
+        $tenantId ??= app(TenantResolutionService::class)->tenantIdForUser($user);
         if (! $tenantId) {
             return false;
         }
@@ -109,7 +145,7 @@ class PermissionService
             $branchId ??= $student->branch_id;
             $className ??= $student->class_name;
         }
-        $permissionId = Permission::query()->where('name', $permission)->value('id');
+        $permissionId = $this->permissionId($permission);
         if (! $permissionId) {
             return false;
         }
@@ -295,7 +331,7 @@ class PermissionService
             return true;
         }
         $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
-        $permissionId = Permission::query()->where('name', $permission)->value('id');
+        $permissionId = $this->permissionId($permission);
         if (! $permissionId) {
             return false;
         }
@@ -347,6 +383,17 @@ class PermissionService
                 unset($this->memo[$key]);
             }
         }
+        unset($this->platformAccessMemo['u'.$user->getKey()]);
+        foreach (array_keys($this->grantingRolesMemo) as $key) {
+            if (str_contains($key, $marker)) {
+                unset($this->grantingRolesMemo[$key]);
+            }
+        }
+        foreach (array_keys($this->roleMemo) as $key) {
+            if (str_contains($key, $marker)) {
+                unset($this->roleMemo[$key]);
+            }
+        }
     }
 
     public function scopeIds(User $user, string $permission, string $scopeType): ?array
@@ -363,7 +410,7 @@ class PermissionService
             return null;
         }
         $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
-        $permissionId = Permission::query()->where('name', $permission)->value('id');
+        $permissionId = $this->permissionId($permission);
         if (! $tenantId || ! $permissionId) {
             return [];
         }
@@ -408,7 +455,7 @@ class PermissionService
         if ($this->hasPlatformAccess($user)) {
             return true;
         }
-        $permissionId = Permission::query()->where('name', $permission)->value('id');
+        $permissionId = $this->permissionId($permission);
         if (! $permissionId) {
             return false;
         }
@@ -420,14 +467,19 @@ class PermissionService
     /** @return array<int, int> */
     private function grantingRoleIds(User $user, string $permission, int $tenantId): array
     {
-        $permissionId = Permission::query()->where('name', $permission)->value('id');
+        $key = 't'.$tenantId.':u'.$user->getKey().':'.$permission;
+        if (isset($this->grantingRolesMemo[$key])) {
+            return $this->grantingRolesMemo[$key];
+        }
+
+        $permissionId = $this->permissionId($permission);
         $roleIds = DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id');
         $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
         if ($legacyRoleId) {
             $roleIds->push($legacyRoleId);
         }
 
-        return $permissionId ? DB::table('role_permissions')->where('permission_id', $permissionId)->whereIn('role_id', $roleIds)->pluck('role_id')->map(fn ($id): int => (int) $id)->all() : [];
+        return $this->grantingRolesMemo[$key] = $permissionId ? DB::table('role_permissions')->where('permission_id', $permissionId)->whereIn('role_id', $roleIds)->pluck('role_id')->map(fn ($id): int => (int) $id)->all() : [];
     }
 
     private function allowsForTenant(User $user, int $tenantId, string $permission): bool
@@ -502,11 +554,16 @@ class PermissionService
 
     private function hasRole(User $user, string $role, int $tenantId): bool
     {
-        if ($user->role === $role) {
-            return true;
+        $key = 't'.$tenantId.':u'.$user->getKey().':'.$role;
+        if (isset($this->roleMemo[$key])) {
+            return $this->roleMemo[$key];
         }
 
-        return DB::table('user_roles')
+        if ($user->role === $role) {
+            return $this->roleMemo[$key] = true;
+        }
+
+        return $this->roleMemo[$key] = DB::table('user_roles')
             ->join('roles', 'roles.id', '=', 'user_roles.role_id')
             ->where('user_roles.tenant_id', $tenantId)
             ->where('user_roles.user_id', $user->getKey())

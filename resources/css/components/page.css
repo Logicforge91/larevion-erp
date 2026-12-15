@@ -1,0 +1,61 @@
+/* page components. */
+
+.page-heading,
+.operations-page-heading,
+.vendor-page-heading,
+.marketplace-page-heading,
+.portal-screen-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+
+.page-heading > :first-child,
+.operations-page-heading > :first-child,
+.vendor-page-heading > :first-child,
+.marketplace-page-heading > :first-child,
+.portal-screen-heading > :first-child,
+.module-card__heading > :first-child,
+.panel-heading > :first-child,
+.marketplace-panel-heading > :first-child,
+.portal-panel-heading > :first-child {
+  min-width: 0;
+}
+
+.page-heading h1,
+.operations-page-heading h1,
+.vendor-page-heading h1,
+.marketplace-page-heading h1,
+.portal-screen-heading h1 {
+  margin: 5px 0 7px;
+  color: var(--ui-ink);
+  font-size: clamp(25px, 3vw, 38px);
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.page-heading p,
+.operations-page-heading p,
+.vendor-page-heading p,
+.marketplace-page-heading p,
+.portal-screen-heading p {
+  max-width: 650px;
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 14px;
+}
+
+@media (max-width: 720px) {
+  .page-heading, .operations-page-heading, .vendor-page-heading, .marketplace-page-heading, .portal-screen-heading, .super-admin-hero {
+    align-items: flex-start; flex-direction: column;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .page-heading {
+    align-items: center;
+    margin-bottom: 26px;
+  }
+}
