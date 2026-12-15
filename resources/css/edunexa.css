@@ -239,6 +239,181 @@
 
 .ex-nav__label:first-child { padding-top: 2px; }
 
+.ex-nav__label--clickable {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    padding-right: 8px;
+    cursor: pointer;
+    transition: color 160ms ease;
+}
+
+.ex-nav__label--clickable:hover { color: #fff; }
+
+.ex-nav__label--clickable svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    transition: transform 200ms ease;
+    color: #7e97b3;
+}
+
+.ex-nav__section[hidden] .ex-nav__label--clickable svg,
+.ex-nav__section.collapsed .ex-nav__label--clickable svg {
+    transform: rotate(-90deg);
+}
+
+.ex-nav__section-content {
+    transition: max-height 250ms ease, opacity 200ms ease, padding 200ms ease;
+    overflow: hidden;
+}
+
+.ex-nav__section[hidden] .ex-nav__section-content,
+.ex-nav__section.collapsed .ex-nav__section-content {
+    max-height: 0;
+    opacity: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* Search highlighting */
+.ex-nav-link mark,
+.ex-nav-link--child mark,
+.ex-ws-option mark {
+    background: rgba(45, 212, 191, 0.35);
+    color: #54d6c9;
+    border-radius: 2px;
+    padding: 0 2px;
+    font-weight: 800;
+    font-style: normal;
+}
+
+/* Keyboard shortcuts help panel */
+.ex-shortcuts-panel {
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(5, 15, 26, 0.85);
+    backdrop-filter: blur(8px);
+}
+
+.ex-shortcuts-panel[hidden] { display: none; }
+
+.ex-shortcuts-panel__dialog {
+    width: min(600px, 90vw);
+    max-height: 80vh;
+    overflow-y: auto;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 20px;
+    background: #101f31;
+    box-shadow: 0 32px 72px rgba(2, 10, 20, 0.6);
+    color: #e6eef8;
+    padding: 24px;
+}
+
+.ex-shortcuts-panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ex-shortcuts-panel__head h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.ex-shortcuts-panel__close {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    color: #8fa6bf;
+    cursor: pointer;
+    transition: background 160ms ease, color 160ms ease;
+}
+
+.ex-shortcuts-panel__close:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+
+.ex-shortcuts-panel__category {
+    margin-bottom: 18px;
+}
+
+.ex-shortcuts-panel__category:last-child { margin-bottom: 0; }
+
+.ex-shortcuts-panel__category-title {
+    margin: 0 0 10px;
+    color: #8ba6c4;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.ex-shortcuts-panel__list { display: grid; gap: 6px; }
+
+.ex-shortcuts-panel__item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    color: #c7d5e6;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 160ms ease;
+}
+
+.ex-shortcuts-panel__item:hover { background: rgba(255, 255, 255, 0.07); }
+
+.ex-shortcuts-panel__keys {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-width: 140px;
+}
+
+.ex-shortcuts-panel__key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-family: var(--ui-mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.ex-shortcuts-panel__key + .ex-shortcuts-panel__key::before {
+    content: "+";
+    color: #7e97b3;
+    margin: 0 4px;
+}
+
+.ex-shortcuts-panel__desc { flex: 1; min-width: 0; color: #a9bdd4; font-weight: 500; }
+
 .ex-nav-link {
     position: relative;
     display: flex;
