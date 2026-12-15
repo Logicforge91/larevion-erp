@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\RouteStop;
 use App\Models\School;
@@ -18,6 +19,8 @@ use Illuminate\Validation\Rule;
 
 class TransportManagementController extends Controller
 {
+    use RespondsWithApi;
+
     public function __construct(private readonly TransportService $transport) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse
@@ -159,7 +162,13 @@ class TransportManagementController extends Controller
         $school = $this->school($request, $context);
         $route = $this->routeForSchool($school, $id);
 
-        return response()->json(['data' => $route->stops()->get()]);
+        return $this->paginatedQuery(
+            $route->stops(),
+            $request,
+            ['search' => ['name'], 'sortable' => ['sequence', 'name'], 'default_sort' => 'sequence'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeStop(Request $request, TenantContext $context, int $id): JsonResponse
@@ -439,6 +448,6 @@ class TransportManagementController extends Controller
 
     private function perPage(Request $request): int
     {
-        return max(1, min(100, $request->integer('per_page', 25)));
+        return $this->apiPerPage($request);
     }
 }

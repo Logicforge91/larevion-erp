@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\SchoolAdmin;
 
 use App\Models\AcademicClass;
+use App\Models\AcademicSection;
+use App\Models\AcademicTerm;
 use App\Models\School;
 use App\Models\Subject;
 use App\Models\SubjectAllocation;
@@ -13,57 +15,96 @@ use Illuminate\Validation\Rule;
 
 class AcademicController extends ApiController
 {
-    public function years(School $school): JsonResponse
+    public function years(Request $request, School $school): JsonResponse
     {
-        return response()->json(['data' => $school->academicYears()->with('terms:id,academic_year_id,name,starts_on,ends_on,status')->orderByDesc('is_current')->orderByDesc('starts_on')->get()]);
+        $query = $school->academicYears()->with('terms:id,academic_year_id,name,starts_on,ends_on,status');
+        if (! $request->filled('sort')) {
+            $query->orderByDesc('is_current')->orderByDesc('starts_on');
+        }
+
+        return $this->paginatedQuery($query, $request, [
+            'search' => ['name'],
+            'sortable' => ['name', 'starts_on', 'ends_on'],
+        ], null, $this->lookupPerPage($request));
     }
 
     public function terms(Request $request, School $school): JsonResponse
     {
-        $query = $school->academicYears()->with('terms')->get()->pluck('terms')->flatten();
-        if ($request->filled('academic_year_id')) {
-            $query = $query->where('academic_year_id', (int) $request->input('academic_year_id'))->values();
-        }
-
-        return response()->json(['data' => $query]);
+        return $this->paginatedQuery(
+            AcademicTerm::query()->where('school_id', $school->getKey()),
+            $request,
+            [
+                'exact' => ['academic_year_id', 'status'],
+                'search' => ['name'],
+                'sortable' => ['name', 'starts_on', 'ends_on'],
+                'default_sort' => 'starts_on',
+            ],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function classes(Request $request, School $school): JsonResponse
     {
-        $query = $school->academicClasses()->withCount('sections')->with('sections:id,academic_class_id,name,room,class_teacher_id');
-        if ($request->filled('academic_year_id')) {
-            $query->where('academic_year_id', $request->input('academic_year_id'));
-        }
-
-        return response()->json(['data' => $query->orderBy('name')->get()]);
+        return $this->paginatedQuery(
+            $school->academicClasses()->withCount('sections')->with('sections:id,academic_class_id,name,room,class_teacher_id'),
+            $request,
+            [
+                'exact' => ['academic_year_id'],
+                'search' => ['name', 'code'],
+                'sortable' => ['name', 'code', 'capacity'],
+                'default_sort' => 'name',
+            ],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function sections(Request $request, School $school): JsonResponse
     {
-        $query = $school->academicClasses()->with('sections')->get()->pluck('sections')->flatten();
-        if ($request->filled('academic_class_id')) {
-            $query = $query->where('academic_class_id', (int) $request->input('academic_class_id'))->values();
-        }
-
-        return response()->json(['data' => $query]);
+        return $this->paginatedQuery(
+            AcademicSection::query()->where('school_id', $school->getKey()),
+            $request,
+            [
+                'exact' => ['academic_class_id'],
+                'search' => ['name', 'room'],
+                'sortable' => ['name', 'capacity'],
+                'default_sort' => 'name',
+            ],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
-    public function subjects(School $school): JsonResponse
+    public function subjects(Request $request, School $school): JsonResponse
     {
-        return response()->json(['data' => $school->subjects()->where('is_active', true)->orderBy('name')->get()]);
+        return $this->paginatedQuery(
+            $school->subjects()->where('is_active', true),
+            $request,
+            [
+                'exact' => ['type'],
+                'search' => ['name', 'code'],
+                'sortable' => ['name', 'code', 'maximum_marks'],
+                'default_sort' => 'name',
+            ],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function allocations(Request $request, School $school): JsonResponse
     {
-        $query = SubjectAllocation::query()->where('school_id', $school->getKey())->with(['academicClass:id,name,code', 'subject:id,name,code', 'academicClass.sections:id,academic_class_id,name']);
-        if ($request->filled('academic_class_id')) {
-            $query->where('academic_class_id', $request->input('academic_class_id'));
-        }
-        if ($request->filled('subject_id')) {
-            $query->where('subject_id', $request->input('subject_id'));
-        }
-
-        return response()->json(['data' => $query->orderBy('academic_class_id')->get()]);
+        return $this->paginatedQuery(
+            SubjectAllocation::query()->where('school_id', $school->getKey())->with(['academicClass:id,name,code', 'subject:id,name,code', 'academicClass.sections:id,academic_class_id,name']),
+            $request,
+            [
+                'exact' => ['academic_class_id', 'subject_id'],
+                'sortable' => ['academic_class_id', 'subject_id', 'periods_per_week'],
+                'default_sort' => 'academic_class_id',
+            ],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeClass(Request $request, School $school, AuditService $audit): JsonResponse

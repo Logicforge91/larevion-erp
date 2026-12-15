@@ -703,17 +703,19 @@
 @endswitch
 @else
     {{-- Hero / context header --}}
-    <section class="ex-hero" style="--ex-accent: {{ $workspace['accent'] ?? '#174B80' }}" aria-labelledby="ex-page-title">
+    <section class="ex-hero ex-hero--role" style="--ex-accent: {{ $roleUx['accent'] ?? $workspace['accent'] ?? '#174B80' }}; --ex-accent2: {{ $roleUx['accent2'] ?? '#0E827B' }}" aria-labelledby="ex-page-title" data-cc-widget="hero-{{ $workspaceKey }}">
         <span class="ex-hero__eyebrow">
-            <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $workspace['icon'] }}"/></svg>
-            {{ $workspace['label'] }} workspace
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $roleUx['icon'] ?? $workspace['icon'] }}"/></svg>
+            {{ $workspace['label'] }} workspace · {{ $roleUx['focusLabel'] ?? 'Today' }}
         </span>
         <h1 id="ex-page-title">{{ $greeting }}, {{ explode(' ', $user->name)[0] }}</h1>
-        <p>{{ $workspace['tagline'] }}. {{ $workspace['scope'] }}</p>
+        <p class="ex-hero__line">{{ $roleUx['heroLine'] ?: $workspace['tagline'] }}</p>
+        @if (! empty($workspace['scope']))<p class="ex-hero__scope"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-shield"/></svg>{{ $workspace['scope'] }}</p>@endif
         <div class="ex-hero__chips">
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-school"/></svg>{{ $workspaceKey === 'platform' && ! ($payload['scope']['scoped'] ?? false) ? 'All schools' : ($school->exists ? $school->name : 'All schools') }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-branch"/></svg>{{ $branchName }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>{{ $academicYearName }}</span>
+            <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg>{{ now()->format('l, d M Y') }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>Verified access</span>
         </div>
         <div class="ex-hero__actions">
@@ -735,6 +737,29 @@
             </button>
         </div>
     </section>
+
+    @if (! empty($quickActions))
+        <section class="ex-quick-actions" aria-labelledby="ex-quick-title" data-cc-widget="quick-actions-{{ $workspaceKey }}">
+            <div class="ex-section__head ex-quick-actions__head">
+                <div>
+                    <h2 id="ex-quick-title">{{ $roleUx['createLabel'] ?? 'Quick' }} actions</h2>
+                    <p>Fastest way into your most-used {{ $workspace['label'] }} tasks.</p>
+                </div>
+            </div>
+            <div class="ex-quick-actions__grid">
+                @foreach (array_slice($quickActions, 0, 4) as $action)
+                    <x-edunexa.module-card
+                        :icon="$action['icon'] ?? 'grid'"
+                        :label="$action['label'] ?? 'Open module'"
+                        :description="$workspace['label'].' quick action'"
+                        :accent="$roleUx['accent'] ?? $workspace['accent'] ?? '#174B80'"
+                        :primary="$loop->first"
+                        :href="$action['href'] ?? '#'"
+                    />
+                @endforeach
+            </div>
+        </section>
+    @endif
 
     @if ($workspaceKey === 'platform')
         <div class="ex-scope-banner" role="status">
@@ -767,11 +792,15 @@
         </div>
         <div class="ex-recents__list" data-cc-recents-list></div>
     </section>
-        </x-ui.alert>
-    @endif
 
-    {{-- Key metrics (live, scoped data â€” never placeholders) --}}
-    <section aria-label="Key metrics">
+    {{-- Key metrics (live, scoped data — never placeholders) --}}
+    <section aria-label="Key metrics" data-cc-widget="metrics-{{ $workspaceKey }}">
+        <div class="ex-section__head">
+            <div>
+                <h2>{{ $roleUx['focusLabel'] ?? 'Today' }}</h2>
+                <p>Live numbers for your {{ $workspace['label'] }} workspace.</p>
+            </div>
+        </div>
         <div class="ex-kpis">
             @forelse ($metrics as $metric)
                 <x-ui.kpi

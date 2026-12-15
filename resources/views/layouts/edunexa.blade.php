@@ -28,6 +28,24 @@
     $activeKey = $shellData['activeKey'] ?? $activeKey ?? null;
     $collapsed = $shellData['collapsed'] ?? $collapsed ?? false;
     $breadcrumbs = $shellData['breadcrumbs'] ?? $breadcrumbs ?? [['label' => config('app.name', 'EduNexa')], ['label' => $workspace['label'] ?? 'Dashboard']];
+    $roleUx = $shellData['roleUx'] ?? $roleUx ?? [
+        'key' => $workspaceKey,
+        'label' => $workspace['label'] ?? 'Workspace',
+        'short' => $workspace['short'] ?? $workspace['label'] ?? 'Workspace',
+        'icon' => $workspace['icon'] ?? 'grid',
+        'accent' => $workspace['accent'] ?? '#174B80',
+        'accent2' => $workspace['accent2'] ?? '#0E827B',
+        'tagline' => $workspace['tagline'] ?? '',
+        'scope' => $workspace['scope'] ?? '',
+        'createLabel' => $workspace['create_label'] ?? 'Create',
+        'searchHint' => $workspace['search_hint'] ?? 'Search modules…',
+        'heroLine' => $workspace['hero_line'] ?? $workspace['tagline'] ?? '',
+        'focusLabel' => $workspace['focus_label'] ?? 'Today',
+    ];
+    $roleKey = preg_replace('/[^a-z0-9_-]/', '-', strtolower((string) ($roleUx['key'] ?? $workspaceKey ?? 'workspace')));
+    $shellSchoolName = $shellData['school'] instanceof \App\Models\School && $shellData['school']->exists ? $shellData['school']->name : null;
+    $shellBranchName = $shellData['branchName'] ?? $branchName ?? null;
+    $shellAcademicYearName = $shellData['academicYearName'] ?? $academicYearName ?? null;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -49,11 +67,11 @@
     @endif
     @stack('vite')
 </head>
-<body class="@yield('module-class'){{ $collapsed ? ' ex-sidebar-collapsed' : '' }}" @isset($school) data-school-id="{{ $school?->getKey() }}" @endisset>
+<body class="@yield('module-class') ex-role-{{ $roleKey }}{{ $collapsed ? ' ex-sidebar-collapsed' : '' }}" data-ex-workspace="{{ $roleKey }}" @isset($school) data-school-id="{{ $school?->getKey() }}" @endisset>
     <a class="ex-skip" href="#ex-main-content">Skip to main content</a>
     @include('school-admin.partials.icons')
 
-    <div class="ex-shell">
+    <div class="ex-shell" style="--ex-role-accent: {{ $roleUx['accent'] }}; --ex-role-accent2: {{ $roleUx['accent2'] }}">
         {{-- ================= Sidebar (single app-sidebar for every portal) ================= --}}
         <x-app-sidebar
             :brand-name="$brand['name'] ?? 'Edu'"
@@ -76,7 +94,11 @@
             :user-initials="$shellData['userInitials'] ?? $userInitials ?? null"
             :initials="$initials"
             :show-user="$shellData['showUser'] ?? true"
-            :show-logout="$shellData['showLogout'] ?? false"
+            :show-logout="$shellData['showLogout'] ?? true"
+            :role-ux="$roleUx"
+            :school-name="$shellSchoolName"
+            :branch-name="$shellBranchName"
+            :academic-year-name="$shellAcademicYearName"
         />
 
         {{-- ================= Main ================= --}}
@@ -97,6 +119,10 @@
                     :school-options="$shellSchoolOptions"
                     :selected-school-id="$selectedSchoolId"
                     :breadcrumbs="$breadcrumbs"
+                    :role-ux="$roleUx"
+                    :school-name="$shellSchoolName"
+                    :branch-name="$shellBranchName"
+                    :academic-year-name="$shellAcademicYearName"
                 />
             @endif
 
@@ -110,6 +136,16 @@
             </div>
         </div>
     </div>
+
+    <x-edunexa.mobile-nav
+        :workspace="$workspace"
+        :workspace-key="$workspaceKey"
+        :nav="$nav"
+        :groups="$groups"
+        :quick-actions="$quickActions"
+        :feed-count="$shellData['feedCount'] ?? (count($tasks) + count($notifications))"
+        :user="$user"
+    />
 
     <x-ui.command-palette />
 

@@ -14,7 +14,7 @@ $registerTimetableRoutes = static function (): void {
     Route::post('/timetable-templates', [TimetableManagementController::class, 'storeTemplate'])->middleware('permission');
     Route::get('/timetables', [TimetableManagementController::class, 'timetables'])->middleware('permission');
     Route::post('/timetables', [TimetableManagementController::class, 'storeTimetable'])->middleware('permission');
-    Route::post('/timetables/generate', [TimetableManagementController::class, 'generate'])->middleware('permission');
+    Route::post('/timetables/generate', [TimetableManagementController::class, 'generate'])->middleware(['permission', 'throttle:api-sensitive']);
     Route::get('/timetables/classes/{id}', [TimetableManagementController::class, 'classTimetable'])->middleware('permission')->whereNumber('id');
     Route::get('/timetables/teachers/{id}', [TimetableManagementController::class, 'teacherTimetable'])->middleware('permission')->whereNumber('id');
     Route::put('/timetables/{id}', [TimetableManagementController::class, 'updateEntries'])->middleware('permission')->whereNumber('id');

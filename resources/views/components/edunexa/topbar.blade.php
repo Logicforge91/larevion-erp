@@ -13,6 +13,10 @@
     'showSearch' => true,
     'showThemeToggle' => true,
     'breadcrumbs' => [],
+    'roleUx' => null,
+    'schoolName' => null,
+    'branchName' => null,
+    'academicYearName' => null,
 ])
 
 <?php
@@ -28,6 +32,10 @@ if ($notifications === [] && $tasks === [] && $attention !== []) {
 }
 $feedCount = count($tasks) + count($notifications);
 $breadcrumbs = $breadcrumbs ?? [];
+$roleUx = $roleUx ?? [];
+$createLabel = $roleUx['createLabel'] ?? 'Create';
+$searchHint = $roleUx['searchHint'] ?? 'Search modules…';
+$contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? null, $academicYearName ?? null]));
 ?>
 
 <header class="ex-topbar">
@@ -54,6 +62,14 @@ $breadcrumbs = $breadcrumbs ?? [];
         @endif
     </nav>
 
+    @if (! empty($roleUx['label']))
+        <span class="ex-role-pill" title="{{ $roleUx['label'] }} workspace{{ $contextParts ? ' · '.implode(' · ', $contextParts) : '' }}">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $roleUx['icon'] ?? 'grid' }}"/></svg>
+            <span>{{ $roleUx['short'] ?? $roleUx['label'] }}</span>
+            @if ($contextParts)<small>{{ $contextParts[0] }}</small>@endif
+        </span>
+    @endif
+
     <x-tenant-switcher
         :tenant-options="$tenantOptions"
         :selected-tenant-id="$selectedTenantId"
@@ -66,18 +82,18 @@ $breadcrumbs = $breadcrumbs ?? [];
     @if($showSearch)
         <label class="ex-search">
             <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
-            <input type="search" data-ex-search placeholder="Search modules…" aria-label="Search workspace modules" autocomplete="off">
+            <input type="search" data-ex-search placeholder="{{ $searchHint }}" aria-label="Search workspace modules" autocomplete="off">
             <kbd>⌘K</kbd>
         </label>
     @endif
 
     @if(!empty($quickActions))
         <div class="ex-menu" data-ex-menu>
-            <button class="ex-create-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Create">
-                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-plus"/></svg><span>Create</span>
+            <button class="ex-create-btn" type="button" data-ex-menu-toggle data-ex-create-btn aria-expanded="false" aria-haspopup="menu" aria-label="{{ $createLabel }} menu">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-plus"/></svg><span>{{ $createLabel }}</span>
             </button>
             <div class="ex-menu-panel" data-ex-menu-panel role="menu" hidden>
-                <div class="ex-menu-panel__head">Quick create <span>New</span></div>
+                <div class="ex-menu-panel__head">{{ $createLabel }} <span>Quick actions</span></div>
                 @foreach($quickActions as $action)
                     <a class="ex-menu-item" href="{{ $action['href'] }}" role="menuitem">
                         <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $action['icon'] }}"/></svg></span>
@@ -166,7 +182,7 @@ $breadcrumbs = $breadcrumbs ?? [];
                 <span class="ex-avatar" aria-hidden="true">{{ $initials }}</span>
                 <span class="ex-user-btn__copy">
                     <strong>{{ $user->name }}</strong>
-                    <span>{{ $workspace['short'] ?? $workspace['label'] ?? 'Workspace' }}</span>
+                    <span>{{ $roleUx['short'] ?? $workspace['short'] ?? $workspace['label'] ?? 'Workspace' }}</span>
                 </span>
                 <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-chevron"/></svg>
             </button>

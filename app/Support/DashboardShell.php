@@ -136,7 +136,8 @@ class DashboardShell
             'userRoleLabel' => $options['userRoleLabel'] ?? null,
             'userInitials' => $options['userInitials'] ?? null,
             'showUser' => $options['showUser'] ?? true,
-            'showLogout' => $options['showLogout'] ?? false,
+            'showLogout' => $options['showLogout'] ?? true,
+            'roleUx' => $this->roleUx($workspace),
             'ariaLabel' => $options['ariaLabel'] ?? null,
         ];
     }
@@ -159,6 +160,34 @@ class DashboardShell
         $flat['shell'] = $flat;
 
         return $flat;
+    }
+
+    /**
+     * Role identity + copy derived from the workspace config (config/edunexa.php).
+     * Every authenticated shell gets the same shape; blades fall back to
+     * generic labels when a workspace omits a field.
+     *
+     * @param  array<string, mixed>|null  $workspace
+     * @return array{key: string|null, label: string, short: string, icon: string, accent: string, accent2: string, tagline: string, scope: string, createLabel: string, searchHint: string, heroLine: string, focusLabel: string}
+     */
+    private function roleUx(?array $workspace): array
+    {
+        $workspace ??= [];
+
+        return [
+            'key' => $workspace['key'] ?? null,
+            'label' => (string) ($workspace['label'] ?? 'Workspace'),
+            'short' => (string) ($workspace['short'] ?? $workspace['label'] ?? 'Workspace'),
+            'icon' => (string) ($workspace['icon'] ?? 'grid'),
+            'accent' => (string) ($workspace['accent'] ?? '#174B80'),
+            'accent2' => (string) ($workspace['accent2'] ?? '#0E827B'),
+            'tagline' => (string) ($workspace['tagline'] ?? ''),
+            'scope' => (string) ($workspace['scope'] ?? ''),
+            'createLabel' => (string) ($workspace['create_label'] ?? 'Create'),
+            'searchHint' => (string) ($workspace['search_hint'] ?? 'Search modules…'),
+            'heroLine' => (string) ($workspace['hero_line'] ?? $workspace['tagline'] ?? ''),
+            'focusLabel' => (string) ($workspace['focus_label'] ?? 'Today'),
+        ];
     }
 
     private function resolveWorkspace(?User $user, ?string $workspaceKey): ?array

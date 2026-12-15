@@ -2744,3 +2744,280 @@ body.ex-sidebar-collapsed .ex-main { margin-left: var(--ex-sidebar-w-collapsed);
         scroll-behavior: auto !important;
     }
 }
+
+/* ==========================================================================
+   Role-aware shell polish (2026): per-workspace accent (--ex-role-accent /
+   --ex-role-accent2, set inline on .ex-shell from config/edunexa.php via
+   DashboardShell::roleUx), sidebar filter + context, topbar role pill,
+   contextual hero, quick actions and the mobile bottom tab bar.
+   ========================================================================== */
+
+.ex-role-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    max-width: 240px;
+    padding: 6px 11px;
+    border: 1px solid color-mix(in srgb, var(--ex-role-accent, var(--ui-primary)) 28%, var(--ui-line));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ex-role-accent, var(--ui-primary)) 9%, var(--ui-surface));
+    color: var(--ex-role-accent, var(--ui-primary));
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.ex-role-pill small {
+    overflow: hidden;
+    max-width: 110px;
+    color: var(--ui-muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+}
+
+.ex-nav-filter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 14px 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--ui-line);
+    border-radius: 11px;
+    background: var(--ui-surface-soft);
+    color: var(--ui-muted);
+}
+
+.ex-nav-filter input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    background: transparent;
+    color: var(--ui-ink);
+    font: inherit;
+    font-size: 12.5px;
+    outline: none;
+}
+
+.ex-nav-filter kbd {
+    padding: 1px 6px;
+    border: 1px solid var(--ui-line-strong);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: var(--ui-surface);
+    color: var(--ui-muted);
+    font-family: var(--ui-mono);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.ex-sidebar .ex-nav-link__icon {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--ex-role-accent, var(--ui-primary)) 8%, transparent);
+    color: var(--ex-role-accent, var(--ui-primary));
+    transition: background 150ms ease, color 150ms ease;
+}
+
+.ex-sidebar .ex-nav-link__icon svg { width: 17px; height: 17px; }
+
+.ex-sidebar .ex-nav-link:hover .ex-nav-link__icon,
+.ex-sidebar .ex-nav-link.is-active .ex-nav-link__icon {
+    background: var(--ex-role-accent, var(--ui-primary));
+    color: #fff;
+}
+
+.ex-sidebar .ex-nav-link.is-active {
+    box-shadow: inset 3px 0 0 var(--ex-role-accent, var(--ui-primary));
+}
+
+.ex-nav-link__label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ex-nav-link__key {
+    flex: 0 0 auto;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ex-role-accent2, var(--ui-teal)) 16%, var(--ui-surface));
+    color: var(--ex-role-accent2, var(--ui-teal));
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .02em;
+}
+
+.ex-nav__count {
+    margin-left: auto;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--ui-surface-soft);
+    color: var(--ui-muted);
+    font-size: 10.5px;
+    font-weight: 800;
+}
+
+.ex-ws-tagline {
+    display: block;
+    overflow: hidden;
+    max-width: 150px;
+    color: var(--ui-muted) !important;
+    font-size: 10.5px !important;
+    font-weight: 500 !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ex-side-context {
+    display: grid;
+    gap: 5px;
+    margin: 10px 14px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--ui-line);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--ex-role-accent, var(--ui-primary)) 6%, var(--ui-surface-soft));
+    color: var(--ui-ink-soft);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.ex-side-context span { display: flex; align-items: center; gap: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-side-context svg { flex: 0 0 auto; color: var(--ex-role-accent, var(--ui-primary)); }
+
+.ex-side-hints {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 12px;
+    margin: 10px 16px 0;
+    color: var(--ui-muted);
+    font-size: 10.5px;
+    font-weight: 600;
+}
+
+.ex-side-hints kbd {
+    padding: 0 5px;
+    border: 1px solid var(--ui-line-strong);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: var(--ui-surface);
+    font-family: var(--ui-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+}
+
+.ex-side-user__role {
+    display: inline-block;
+    width: fit-content;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ex-role-accent, var(--ui-primary)) 12%, var(--ui-surface));
+    color: var(--ex-role-accent, var(--ui-primary));
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.ex-hero--role {
+    background:
+        radial-gradient(560px 260px at 88% -30%, color-mix(in srgb, var(--ex-accent2, var(--ui-teal)) 42%, transparent), transparent 65%),
+        linear-gradient(120deg, var(--ex-accent, var(--ui-primary)), color-mix(in srgb, var(--ex-accent, var(--ui-primary)) 72%, var(--ex-accent2, var(--ui-teal))));
+}
+
+.ex-hero__line { max-width: 640px; font-size: 15px; line-height: 1.55; }
+
+.ex-hero__scope {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 640px;
+    opacity: .88;
+    font-size: 12.5px;
+}
+
+.ex-quick-actions { margin-top: 22px; }
+.ex-quick-actions__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+
+@media (max-width: 1100px) { .ex-quick-actions__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ex-quick-actions__grid { grid-template-columns: 1fr; } }
+
+/* Collapsed sidebar: icon rail only — hide text-only adornments. */
+body.ex-sidebar-collapsed .ex-nav-filter,
+body.ex-sidebar-collapsed .ex-side-context,
+body.ex-sidebar-collapsed .ex-side-hints,
+body.ex-sidebar-collapsed .ex-nav__count,
+body.ex-sidebar-collapsed .ex-nav-link__key,
+body.ex-sidebar-collapsed .ex-ws-tagline { display: none !important; }
+
+/* Mobile bottom tab bar (rendered by x-edunexa.mobile-nav; ≤1024px only). */
+.ex-mobile-nav { display: none; }
+
+@media (max-width: 1024px) {
+    .ex-mobile-nav {
+        position: fixed;
+        z-index: 120;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        align-items: stretch;
+        gap: 2px;
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--ui-line);
+        background: color-mix(in srgb, var(--ui-surface) 94%, transparent);
+        backdrop-filter: blur(14px);
+        box-shadow: 0 -8px 28px rgb(23 36 59 / .08);
+    }
+
+    .ex-mobile-nav__tab {
+        position: relative;
+        display: flex;
+        min-width: 0;
+        flex: 1;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 7px 2px 5px;
+        border-radius: 12px;
+        color: var(--ui-muted);
+        font-size: 10px;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .ex-mobile-nav__tab svg { width: 20px; height: 20px; }
+    .ex-mobile-nav__tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ex-mobile-nav__tab.is-active { color: var(--ex-role-accent, var(--ui-primary)); background: color-mix(in srgb, var(--ex-role-accent, var(--ui-primary)) 10%, transparent); }
+
+    .ex-mobile-nav__tab--create {
+        color: #fff;
+        background: linear-gradient(135deg, var(--ex-role-accent, var(--ui-primary)), var(--ex-role-accent2, var(--ui-teal)));
+    }
+
+    .ex-mobile-nav__tab--create.is-active { color: #fff; }
+
+    .ex-mobile-nav__iconwrap { position: relative; display: grid; place-items: center; }
+
+    .ex-mobile-nav__badge {
+        position: absolute;
+        top: -5px;
+        right: -9px;
+        min-width: 16px;
+        padding: 1px 4px;
+        border-radius: 999px;
+        background: var(--ui-red, #b42318);
+        color: #fff;
+        font-size: 9px;
+        font-weight: 800;
+        line-height: 1.3;
+        text-align: center;
+    }
+
+    .ex-content { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+    .ex-role-pill small { display: none; }
+}
+
+@media (max-width: 720px) {
+    .ex-role-pill { display: none; }
+}

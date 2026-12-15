@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\AdmissionEnquiry;
 use App\Models\CorrespondenceRecord;
@@ -20,6 +21,7 @@ use Illuminate\Validation\Rule;
 
 class FrontOfficeManagementController extends Controller
 {
+    use RespondsWithApi;
     public function __construct(private readonly FrontOfficeService $frontOffice) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse
@@ -431,6 +433,6 @@ class FrontOfficeManagementController extends Controller
 
     private function perPage(Request $request): int
     {
-        return max(1, min(100, $request->integer('per_page', 25)));
+        return $this->apiPerPage($request);
     }
 }

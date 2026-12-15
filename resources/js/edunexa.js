@@ -456,7 +456,7 @@ if (searchInput) {
             link.hidden = query !== '' && !matches;
 
             // Highlight matching text via DOM nodes (never innerHTML)
-            const span = link.querySelector('span');
+            const span = link.querySelector('.ex-nav-link__label') ?? link.querySelector('span');
             if (span) {
                 const text = span.textContent ?? '';
                 span.replaceChildren();
@@ -483,6 +483,35 @@ if (searchInput) {
                 }
             }
         });
+
+        // Hide sections (and parent groups) with no visible links while filtering.
+        document.querySelectorAll('.ex-nav__section').forEach((section) => {
+            const links = section.querySelectorAll('[data-ex-nav-link]');
+            if (links.length === 0) return;
+            const anyVisible = [...links].some((link) => !link.hidden);
+            section.hidden = query !== '' && !anyVisible;
+            if (query !== '' && anyVisible) {
+                section.classList.remove('collapsed');
+                section.querySelector('[data-ex-section-toggle]')?.setAttribute('aria-expanded', 'true');
+                section.querySelector('.ex-nav__section-content')?.removeAttribute('hidden');
+            }
+        });
+    });
+}
+
+/* Sidebar filter mirrors the topbar search; typing in either filters both. */
+const navFilterInput = document.querySelector('[data-ex-nav-filter]');
+if (navFilterInput) {
+    navFilterInput.addEventListener('input', () => {
+        if (searchInput && searchInput.value !== navFilterInput.value) {
+            searchInput.value = navFilterInput.value;
+            searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    });
+    searchInput?.addEventListener('input', () => {
+        if (navFilterInput.value !== searchInput.value) {
+            navFilterInput.value = searchInput.value;
+        }
     });
 }
 
@@ -604,14 +633,14 @@ document.addEventListener('keydown', (event) => {
     }
 
     if (event.key === '/') {
-        const search = document.querySelector('[data-ex-search]');
+        const search = document.querySelector('[data-ex-search]') ?? document.querySelector('[data-ex-nav-filter]');
         if (search) {
             event.preventDefault();
             search.focus();
             search.select();
         }
     } else if (event.key.toLowerCase() === 'n') {
-        document.querySelector('[aria-label="Create"]')?.click();
+        document.querySelector('[data-ex-create-btn], [aria-label="Create"]')?.click();
     }
 });
 
@@ -801,7 +830,7 @@ const collectPaletteItems = () => {
         push(link.textContent, link.getAttribute('href'), paletteGroupFor(link));
     });
     document.querySelectorAll('[data-ex-menu-panel]').forEach((panel) => {
-        if (!/quick create/i.test(panel.querySelector('.ex-menu-panel__head')?.textContent || '')) return;
+        if (!/quick (create|actions)|quick actions|^add |^create /i.test(panel.querySelector('.ex-menu-panel__head')?.textContent || '')) return;
         panel.querySelectorAll('a[href]').forEach((link) => {
             push(link.textContent, link.getAttribute('href'), 'Quick actions');
         });

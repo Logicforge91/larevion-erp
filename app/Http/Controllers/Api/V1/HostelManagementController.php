@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\Hostel;
 use App\Models\HostelAllocation;
@@ -21,6 +22,7 @@ use Illuminate\Validation\Rule;
 
 class HostelManagementController extends Controller
 {
+    use RespondsWithApi;
     public function __construct(
         private readonly HostelService $hostel,
         private readonly PermissionService $permissions,
@@ -452,6 +454,6 @@ class HostelManagementController extends Controller
 
     private function perPage(Request $request): int
     {
-        return max(1, min(100, $request->integer('per_page', 25)));
+        return $this->apiPerPage($request);
     }
 }

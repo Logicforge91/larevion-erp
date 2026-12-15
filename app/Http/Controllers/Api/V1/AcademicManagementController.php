@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicClass;
 use App\Models\AcademicHoliday;
@@ -23,11 +24,21 @@ use Illuminate\Validation\Rule;
 
 class AcademicManagementController extends Controller
 {
+    use RespondsWithApi;
+
     public function years(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $query = $school->academicYears()->with('terms');
+        if (! $request->filled('sort')) {
+            $query->orderByDesc('is_current')->orderByDesc('starts_on');
+        }
 
-        return response()->json(['data' => $school->academicYears()->with('terms')->orderByDesc('is_current')->orderByDesc('starts_on')->get()]);
+        return $this->paginatedQuery($query, $request, [
+            'exact' => ['status'],
+            'search' => ['name'],
+            'sortable' => ['name', 'starts_on', 'ends_on'],
+        ], null, $this->lookupPerPage($request));
     }
 
     public function storeYear(Request $request, TenantContext $context, AcademicManagementService $service, AuditService $audit): JsonResponse
@@ -109,12 +120,19 @@ class AcademicManagementController extends Controller
     public function terms(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
-        $query = $school->academicYears()->with('terms')->get()->pluck('terms')->flatten();
-        if ($request->filled('academic_year_id')) {
-            $query = $query->where('academic_year_id', (int) $request->input('academic_year_id'))->values();
-        }
 
-        return response()->json(['data' => $query]);
+        return $this->paginatedQuery(
+            AcademicTerm::query()->where('school_id', $school->id),
+            $request,
+            [
+                'exact' => ['academic_year_id', 'status'],
+                'search' => ['name'],
+                'sortable' => ['name', 'starts_on', 'ends_on'],
+                'default_sort' => 'starts_on',
+            ],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeTerm(Request $request, TenantContext $context, AcademicManagementService $service, AuditService $audit): JsonResponse
@@ -167,12 +185,20 @@ class AcademicManagementController extends Controller
     public function classes(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
-        $query = $school->academicClasses()->with('sections')->withCount('sections');
-        if ($request->filled('academic_year_id')) {
-            $query->where('academic_year_id', $request->integer('academic_year_id'));
-        }
 
-        return response()->json(['data' => $query->orderBy('name')->get()]);
+        return $this->paginatedQuery(
+            $school->academicClasses()->with('sections')->withCount('sections'),
+            $request,
+            [
+                'exact' => ['academic_year_id'],
+                'boolean' => ['is_active'],
+                'search' => ['name', 'code'],
+                'sortable' => ['name', 'code', 'capacity'],
+                'default_sort' => 'name',
+            ],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeClass(Request $request, TenantContext $context, AcademicManagementService $service, AuditService $audit): JsonResponse
@@ -225,9 +251,13 @@ class AcademicManagementController extends Controller
 
     public function sections(Request $request, string $id, TenantContext $context): JsonResponse
     {
-        $class = $this->school($request, $context)->academicClasses()->with('sections')->findOrFail($id);
+        $class = $this->school($request, $context)->academicClasses()->findOrFail($id);
 
-        return response()->json(['data' => $class->sections]);
+        return $this->paginatedQuery($class->sections(), $request, [
+            'search' => ['name', 'room'],
+            'sortable' => ['name', 'capacity'],
+            'default_sort' => 'name',
+        ], null, $this->lookupPerPage($request));
     }
 
     public function storeSection(Request $request, string $id, TenantContext $context, AcademicManagementService $service, AuditService $audit): JsonResponse
@@ -278,7 +308,13 @@ class AcademicManagementController extends Controller
     {
         $school = $this->school($request, $context);
 
-        return response()->json(['data' => $school->subjects()->orderBy('name')->get()]);
+        return $this->paginatedQuery($school->subjects(), $request, [
+            'exact' => ['type'],
+            'boolean' => ['is_active'],
+            'search' => ['name', 'code'],
+            'sortable' => ['name', 'code', 'maximum_marks'],
+            'default_sort' => 'name',
+        ], null, $this->lookupPerPage($request));
     }
 
     public function storeSubject(Request $request, TenantContext $context, AuditService $audit): JsonResponse
@@ -342,7 +378,17 @@ class AcademicManagementController extends Controller
     {
         $school = $this->school($request, $context);
 
-        return response()->json(['data' => SubjectAllocation::query()->where('school_id', $school->id)->with(['academicClass', 'subject'])->get()]);
+        return $this->paginatedQuery(
+            SubjectAllocation::query()->where('school_id', $school->id)->with(['academicClass', 'subject']),
+            $request,
+            [
+                'exact' => ['academic_class_id', 'subject_id', 'teacher_id'],
+                'sortable' => ['academic_class_id', 'subject_id', 'periods_per_week'],
+                'default_sort' => 'academic_class_id',
+            ],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function allocateTeacher(Request $request, TenantContext $context, AcademicManagementService $service, AuditService $audit): JsonResponse
@@ -387,7 +433,18 @@ class AcademicManagementController extends Controller
     {
         $school = $this->school($request, $context);
 
-        return response()->json(['data' => Curriculum::query()->where('school_id', $school->id)->with(['academicYear', 'academicClass', 'subject', 'topics'])->orderBy('name')->get()]);
+        return $this->paginatedQuery(
+            Curriculum::query()->where('school_id', $school->id)->with(['academicYear', 'academicClass', 'subject', 'topics']),
+            $request,
+            [
+                'exact' => ['academic_year_id', 'academic_class_id', 'subject_id'],
+                'search' => ['name'],
+                'sortable' => ['name'],
+                'default_sort' => 'name',
+            ],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeCurriculum(Request $request, TenantContext $context, AcademicManagementService $service, AuditService $audit): JsonResponse
@@ -469,7 +526,7 @@ class AcademicManagementController extends Controller
             $query->where('starts_on', '<=', $request->date('to'));
         }
 
-        return response()->json(['data' => $query->get()]);
+        return $this->paginatedResponse($query->paginate($this->lookupPerPage($request)));
     }
 
     public function storeHoliday(Request $request, TenantContext $context, AcademicManagementService $service, AuditService $audit): JsonResponse

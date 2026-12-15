@@ -26,6 +26,7 @@ class EnsurePermission
     {
         $user = $request->user();
         abort_unless($user, 401);
+        $service = app(PermissionService::class);
         $endpoint = RoutePermissions::endpoint($request->route());
         $requirements = RoutePermissions::requirements([$endpoint]);
         $permissions = $requirements[$endpoint] ?? [];
@@ -51,7 +52,7 @@ class EnsurePermission
 
         foreach ($permissions as $permission) {
             if ($studentListRoute) {
-                abort_unless(app(PermissionService::class)->allowsAnyScope($user, $permission), 403, 'Permission denied.');
+                abort_unless($service->allowsAnyScope($user, $permission), 403, 'Permission denied.');
 
                 continue;
             }
@@ -59,7 +60,7 @@ class EnsurePermission
             if (str_starts_with($routeName, 'api.students.') || str_starts_with($routeUri, 'api/v1/students/')) {
                 if ($resourceId) {
                     $student = $resources['student'] ?? $this->loadResource('student', Student::class, $resourceId);
-                    abort_unless(app(PermissionService::class)->allowsResource($user, $permission, $student, 'branch'), 403, 'Permission denied for this resource.');
+                    abort_unless($service->allowsResource($user, $permission, $student, 'branch'), 403, 'Permission denied for this resource.');
                 }
 
                 continue;
@@ -68,7 +69,7 @@ class EnsurePermission
             if (str_starts_with($routeName, 'api.admissions.') || str_starts_with($routeUri, 'api/v1/admissions/')) {
                 if ($resourceId) {
                     $application = $resources['application'] ?? $this->loadResource('application', AdmissionApplication::class, $resourceId);
-                    abort_unless(app(PermissionService::class)->allowsResource($user, $permission, $application, 'branch'), 403, 'Permission denied for this resource.');
+                    abort_unless($service->allowsResource($user, $permission, $application, 'branch'), 403, 'Permission denied for this resource.');
                 }
 
                 continue;
@@ -82,7 +83,7 @@ class EnsurePermission
                 }
                 $resource = $resources[$parameter] ?? $this->loadResource($parameter, $modelClass, $id);
                 $resources[$parameter] = $resource;
-                abort_unless(app(PermissionService::class)->allowsResource($user, $permission, $resource, 'branch'), 403, 'Permission denied for this resource.');
+                abort_unless($service->allowsResource($user, $permission, $resource, 'branch'), 403, 'Permission denied for this resource.');
                 $matched = true;
                 break;
             }
@@ -95,7 +96,7 @@ class EnsurePermission
             $scopeId = $route->parameter('scope_id');
             $scopeId = $scopeId ? (int) $scopeId : null;
             if (! is_string($scopeType) && $request->filled('branch_id') && $request->filled('class_id')) {
-                abort_unless(app(PermissionService::class)->allows($user, $permission, 'branch', $request->integer('branch_id')) && app(PermissionService::class)->allows($user, $permission, 'class', $request->integer('class_id')), 403, 'Permission denied for this scope.');
+                abort_unless($service->allows($user, $permission, 'branch', $request->integer('branch_id')) && $service->allows($user, $permission, 'class', $request->integer('class_id')), 403, 'Permission denied for this scope.');
 
                 continue;
             } elseif (! is_string($scopeType) && $request->filled('branch_id')) {
@@ -105,7 +106,7 @@ class EnsurePermission
                 $scopeType = 'class';
                 $scopeId = $request->integer('class_id');
             }
-            abort_unless(app(PermissionService::class)->allows($user, $permission, is_string($scopeType) ? $scopeType : null, $scopeId), 403, 'Permission denied.');
+            abort_unless($service->allows($user, $permission, is_string($scopeType) ? $scopeType : null, $scopeId), 403, 'Permission denied.');
         }
 
         return $next($request);

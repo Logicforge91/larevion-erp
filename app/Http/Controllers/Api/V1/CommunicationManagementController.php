@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Models\CommunicationMessage;
@@ -16,6 +17,7 @@ use Illuminate\Validation\Rule;
 
 class CommunicationManagementController extends Controller
 {
+    use RespondsWithApi;
     public function __construct(private readonly CommunicationService $communication) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse
@@ -275,6 +277,6 @@ class CommunicationManagementController extends Controller
 
     private function perPage(Request $request): int
     {
-        return max(1, min(100, $request->integer('per_page', 25)));
+        return $this->apiPerPage($request);
     }
 }

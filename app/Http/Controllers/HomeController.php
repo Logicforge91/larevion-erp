@@ -116,9 +116,32 @@ class HomeController extends Controller
     /**
      * Static marketing pages (features, privacy, …) rendered from dynamic
      * site content instead of literals embedded in the route definitions.
+     *
+     * The schools page doubles as the canonical platform directory:
+     * /schools?workspace=platform (or a bare /schools visit by a platform
+     * user, e.g. the platform global-search form) renders the directory,
+     * while everyone else gets the public marketing page.
      */
-    public function page(string $key, SiteContentService $content): View
+    public function page(Request $request, string $key, SiteContentService $content): View|RedirectResponse
     {
+        if ($key === 'schools') {
+            $workspace = $request->query('workspace');
+            $user = $request->user();
+            $platformAccess = $user && app(\App\Services\PermissionService::class)->hasPlatformAccess($user);
+
+            if ($workspace === 'platform' || (($workspace === null || $workspace === '') && $platformAccess)) {
+                if (!$platformAccess) {
+                    if ($user) {
+                        abort(403);
+                    }
+
+                    return redirect()->route('login', ['module' => 'platform']);
+                }
+
+                return app(SchoolManagementController::class)->index($request);
+            }
+        }
+
         abort_unless(array_key_exists($key, (array) config('site-content.pages', [])), 404);
 
         return view('website-page', $content->page($key));

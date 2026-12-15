@@ -3,6 +3,7 @@ import '../css/workspace-feedback.css';
 import './components/workspace-theme';
 import { showToast, toastResponse } from './workspace-toasts';
 import { readApiResponse } from './api-errors';
+import { apiGet, apiRequest, invalidateApiCache } from './api-client';
 
 const createFeedbackLayer = () => {
     const layer = document.createElement('div');
@@ -174,6 +175,7 @@ const createFeedbackLayer = () => {
 
 const feedback = createFeedbackLayer();
 window.EdunexaUI = feedback;
+window.EdunexaApi = { get: apiGet, request: apiRequest, invalidate: invalidateApiCache };
 
 const displayedFlashes = new Set();
 document.querySelectorAll('[data-flash-toast]').forEach((notice) => {

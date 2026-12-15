@@ -23,6 +23,10 @@
     'showLogout' => false,
     'ariaLabel' => null,
     'collapsed' => false,
+    'roleUx' => null,
+    'schoolName' => null,
+    'branchName' => null,
+    'academicYearName' => null,
 ])
 
 {{--
@@ -86,7 +90,7 @@
     };
 @endphp
 
-<aside class="ex-sidebar" id="{{ $id }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">
+<aside class="ex-sidebar" id="{{ $id }}" style="--ex-role-accent: {{ $roleUx['accent'] ?? $workspace['accent'] ?? '#174B80' }}; --ex-role-accent2: {{ $roleUx['accent2'] ?? '#0E827B' }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">
     <a class="ex-brand" href="{{ $brandHref }}" aria-label="{{ $brandName.$brandAccent }} home">
         @if ($brandIcon)
             <span class="ex-brand-mark" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $brandIcon }}"/></svg></span>
@@ -113,8 +117,9 @@
                     <svg class="icon" aria-hidden="true"><use href="#icon-{{ $workspace['icon'] ?? 'grid' }}"/></svg>
                 </span>
                 <span class="ex-ws-copy">
-                    <small>Workspace</small>
+                    <small>{{ $roleUx['short'] ?? $workspace['short'] ?? 'Workspace' }} workspace</small>
                     <strong>{{ $workspace['label'] ?? 'Workspace' }}</strong>
+                    @if (! empty($roleUx['tagline'] ?? $workspace['tagline'] ?? null))<small class="ex-ws-tagline">{{ $roleUx['tagline'] ?? $workspace['tagline'] }}</small>@endif
                 </span>
                 <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-chevron"/></svg>
             </button>
@@ -139,12 +144,19 @@
         </div>
     @endif
 
+    <label class="ex-nav-filter">
+        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-search"/></svg>
+        <input type="search" data-ex-nav-filter placeholder="{{ $roleUx['searchHint'] ?? 'Filter modules…' }}" aria-label="Filter navigation modules" autocomplete="off">
+        <kbd aria-hidden="true">/</kbd>
+    </label>
+
     <nav class="ex-nav" aria-label="Workspace modules">
         @foreach ($renderGroups as $groupIndex => $group)
             <div class="ex-nav__section" data-section-index="{{ $groupIndex }}" data-section-key="{{ $group['label'] ?? 'section-'.$groupIndex }}">
                 @if (! empty($group['label']))
                     <button class="ex-nav__label ex-nav__label--clickable" type="button" data-ex-section-toggle aria-expanded="true" aria-controls="ex-nav-section-{{ $groupIndex }}" title="Collapse/expand section">
                         <span>{{ $group['label'] }}</span>
+                        <span class="ex-nav__count" aria-label="{{ count($group['items']) }} modules">{{ count($group['items']) }}</span>
                         <svg class="icon icon-xs" aria-hidden="true"><use href="#icon-chevron"/></svg>
                     </button>
                 @endif
@@ -155,16 +167,16 @@
                             @php($parentOpen = $isActive || collect($item['children'])->contains(fn ($child) => $itemIsActive($child)))
                             <div class="ex-nav__item ex-nav__item--has-children {{ $parentOpen ? 'is-active-parent' : '' }}" data-ex-menu>
                                 <button class="ex-nav-link ex-nav-link--parent" type="button" data-ex-menu-toggle aria-expanded="{{ $parentOpen ? 'true' : 'false' }}" aria-haspopup="menu" aria-label="{{ $item['label'] }}" title="{{ $item['label'] }}">
-                                    <svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg>
-                                    <span>{{ $item['label'] }}</span>
+                                    <span class="ex-nav-link__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg></span>
+                                    <span class="ex-nav-link__label">{{ $item['label'] }}</span>
                                     <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-chevron"/></svg>
                                 </button>
                                 <div class="ex-nav__children" data-ex-menu-panel role="menu" @if (! $parentOpen) hidden @endif>
                                     @foreach ($item['children'] as $child)
                                         @php($childActive = $itemIsActive($child))
                                         <a class="ex-nav-link ex-nav-link--child {{ $childActive ? 'is-active' : '' }}" href="{{ $child['href'] ?? '#' }}" {{ $childActive ? 'aria-current="page"' : '' }} aria-label="{{ $child['label'] }}" title="{{ $child['label'] }}" data-ex-nav-link role="menuitem">
-                                            <svg class="icon" aria-hidden="true"><use href="#icon-{{ $child['icon'] ?? 'grid' }}"/></svg>
-                                            <span>{{ $child['label'] }}</span>
+                                            <span class="ex-nav-link__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $child['icon'] ?? 'grid' }}"/></svg></span>
+                                            <span class="ex-nav-link__label">{{ $child['label'] }}</span>
                                             @if ($badge = $itemBadge($child))<b class="ex-nav-link__badge">{{ $badge }}</b>@endif
                                         </a>
                                     @endforeach
@@ -172,10 +184,10 @@
                             </div>
                         @else
                             <a class="ex-nav-link {{ $isActive ? 'is-active' : '' }}" href="{{ $item['href'] ?? '#' }}" {{ $isActive ? 'aria-current="page"' : '' }} aria-label="{{ $item['label'] }}" title="{{ $item['label'] }}" data-ex-nav-link>
-                                <svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg>
-                                <span>{{ $item['label'] }}</span>
+                                <span class="ex-nav-link__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg></span>
+                                <span class="ex-nav-link__label">{{ $item['label'] }}</span>
                                 @if ($badge = $itemBadge($item))<b class="ex-nav-link__badge">{{ $badge }}</b>@endif
-                                @if (! empty($item['primary']))<span class="ex-nav-link__star" aria-label="Primary action">★</span>@endif
+                                @if (! empty($item['primary']))<span class="ex-nav-link__key" title="Primary module for this workspace" aria-label="Primary module">★ Key</span>@endif
                             </a>
                         @endif
                     @endforeach
@@ -184,13 +196,25 @@
         @endforeach
     </nav>
 
+    @if (! empty($schoolName) || ! empty($branchName) || ! empty($academicYearName))
+        <div class="ex-side-context" aria-label="Current school context">
+            @if (! empty($schoolName))<span><svg class="icon icon-xs" aria-hidden="true"><use href="#icon-school"/></svg>{{ $schoolName }}</span>@endif
+            @if (! empty($branchName))<span><svg class="icon icon-xs" aria-hidden="true"><use href="#icon-branch"/></svg>{{ $branchName }}</span>@endif
+            @if (! empty($academicYearName))<span><svg class="icon icon-xs" aria-hidden="true"><use href="#icon-calendar"/></svg>{{ $academicYearName }}</span>@endif
+        </div>
+    @endif
+
+    <div class="ex-side-hints" aria-hidden="true">
+        <span><kbd>⌘K</kbd> Search</span><span><kbd>Ctrl B</kbd> Collapse</span><span><kbd>Alt 1–9</kbd> Sections</span>
+    </div>
+
     @if ($showUser && $userName)
         <div class="ex-side-user">
             <a class="ex-side-user__link" href="{{ route($userHref, $userHomeParams, false) }}" style="text-decoration:none">
                 <span class="ex-avatar" aria-hidden="true">{{ $resolvedInitials ?: '—' }}</span>
                 <span class="ex-side-user__copy">
                     <strong>{{ $userName }}</strong>
-                    @if ($userRoleLabel)<span>{{ $userRoleLabel }}</span>@endif
+                    @if ($userRoleLabel)<span class="ex-side-user__role">{{ $userRoleLabel }}</span>@endif
                 </span>
             </a>
             @if ($showLogout)

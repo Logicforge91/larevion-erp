@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 class AdmissionEnquiryController extends ApiController
 {
+    use RespondsWithApi;
     public function index(Request $request, School $school)
     {
         $query = $school->admissionEnquiries()->select([
@@ -74,6 +75,6 @@ class AdmissionEnquiryController extends ApiController
 
     private function perPage(Request $request): int
     {
-        return min(max($request->integer('per_page', 25), 10), 100);
+        return $this->apiPerPage($request, 25, 100, 10);
     }
 }

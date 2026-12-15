@@ -4,44 +4,46 @@ use App\Http\Controllers\Platform\AccessControlController;
 use App\Http\Controllers\Platform\SiteContentController;
 use App\Http\Controllers\Platform\SubscriptionController;
 use App\Http\Controllers\Platform\SubscriptionPlanController;
-use App\Http\Controllers\SchoolManagementController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\TenantDirectoryController;
 use App\Http\Controllers\VendorController;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/platform/schools', [SchoolManagementController::class, 'index'])
-    ->middleware(['auth', 'platform.access'])
-    ->name('super-admin.schools');
-Route::post('/platform/schools', [SuperAdminController::class, 'storeSchool'])
+// Canonical platform schools directory: GET /schools?workspace=platform
+// (route name `website.schools`, dispatched in HomeController@page because
+// the public marketing page shares /schools). The write routes below keep
+// the super-admin.schools.* names and the platform.access guard.
+Route::post('/schools', [SuperAdminController::class, 'storeSchool'])
     ->middleware(['auth', 'platform.access'])
     ->name('super-admin.schools.store');
-Route::post('/platform/schools/directory', [SuperAdminController::class, 'storeDirectorySchool'])
+Route::post('/schools/directory', [SuperAdminController::class, 'storeDirectorySchool'])
     ->middleware(['auth', 'platform.access'])
     ->name('super-admin.schools.directory.store');
-Route::post('/platform/schools/import', [SuperAdminController::class, 'importSchools'])
+Route::post('/schools/import', [SuperAdminController::class, 'importSchools'])
     ->middleware(['auth', 'platform.access'])
     ->name('super-admin.schools.import');
-Route::patch('/platform/schools/{id}', [SuperAdminController::class, 'updateSchool'])
+Route::patch('/schools/{id}', [SuperAdminController::class, 'updateSchool'])
     ->middleware(['auth', 'platform.access'])
     ->whereNumber('id')
     ->name('super-admin.schools.update');
-Route::delete('/platform/schools/{id}', [SuperAdminController::class, 'destroySchool'])
+Route::delete('/schools/{id}', [SuperAdminController::class, 'destroySchool'])
     ->middleware(['auth', 'platform.access'])
     ->whereNumber('id')
     ->name('super-admin.schools.destroy');
-Route::post('/platform/schools/bulk', [SuperAdminController::class, 'bulkSchoolAction'])
+Route::post('/schools/bulk', [SuperAdminController::class, 'bulkSchoolAction'])
     ->middleware(['auth', 'platform.access'])
     ->name('super-admin.schools.bulk');
-Route::post('/platform/schools/{id}/approve', [SuperAdminController::class, 'approveSchool'])
+Route::post('/schools/{id}/approve', [SuperAdminController::class, 'approveSchool'])
     ->middleware(['auth', 'platform.access'])
     ->whereNumber('id')
     ->name('super-admin.schools.approve');
-Route::post('/platform/schools/{id}/reject', [SuperAdminController::class, 'rejectSchool'])
+Route::post('/schools/{id}/reject', [SuperAdminController::class, 'rejectSchool'])
     ->middleware(['auth', 'platform.access'])
     ->whereNumber('id')
     ->name('super-admin.schools.reject');
-Route::post('/platform/schools/{id}/documents/{document}/review', [SuperAdminController::class, 'reviewSchoolDocument'])
+Route::post('/schools/{id}/documents/{document}/review', [SuperAdminController::class, 'reviewSchoolDocument'])
     ->middleware(['auth', 'platform.access'])
     ->whereNumber(['id', 'document'])
     ->name('super-admin.schools.documents.review');
@@ -102,3 +104,11 @@ Route::get('/{module}', [SuperAdminController::class, 'show'])->middleware(['aut
     'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
     'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
 ])->name('super-admin.module');
+
+// Legacy bookmark compatibility: /platform/schools -> /schools?workspace=platform
+Route::get('/platform/schools', function (Request $request): RedirectResponse {
+    $query = $request->query();
+    unset($query['workspace']);
+
+    return redirect()->to('/schools?'.http_build_query(['workspace' => 'platform', ...$query]), 301);
+})->name('super-admin.schools.legacy');

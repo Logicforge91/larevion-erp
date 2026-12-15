@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\SchoolAdmin\AdmissionApplicationRequest;
 use App\Http\Resources\AdmissionApplicationResource;
@@ -21,6 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdmissionManagementController extends Controller
 {
+    use RespondsWithApi;
     public function enquiries(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
@@ -309,6 +311,6 @@ class AdmissionManagementController extends Controller
 
     private function perPage(Request $request): int
     {
-        return min(max($request->integer('per_page', 25), 10), 100);
+        return $this->apiPerPage($request, 25, 100, 10);
     }
 }

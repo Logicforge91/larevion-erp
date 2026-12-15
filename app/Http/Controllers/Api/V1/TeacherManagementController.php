@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicClass;
 use App\Models\AcademicSection;
@@ -36,6 +37,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TeacherManagementController extends Controller
 {
+    use RespondsWithApi;
+
     public function __construct(
         private readonly TenantContext $tenantContext,
         private readonly TeacherScopeService $teacherScopes,
@@ -49,7 +52,13 @@ class TeacherManagementController extends Controller
             $query->whereKey($request->user()->getKey());
         }
 
-        return response()->json(['data' => $query->orderBy('name')->get()]);
+        return $this->paginatedQuery(
+            $query,
+            $request,
+            ['search' => ['name', 'email'], 'sortable' => ['name', 'email', 'created_at'], 'default_sort' => 'name'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function store(Request $request, RoleService $roles, AuditService $audit): JsonResponse
