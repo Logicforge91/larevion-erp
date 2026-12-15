@@ -875,6 +875,19 @@
         </table>
     </div>
 
+    @if (! ($payload['scope']['scoped'] ?? false) && ! empty($payload['planDistribution']))
+        <div style="margin-top:16px">
+            <p style="margin:14px 0 4px;color:var(--ui-muted);font-size:12px;font-weight:700">SUBSCRIPTIONS BY PLAN</p>
+            @foreach ($payload['planDistribution'] as $planRow)
+                <div style="display:grid;gap:6px;padding:8px 2px;border-bottom:1px solid var(--ui-line)">
+                    <div style="display:flex;justify-content:space-between;gap:10px"><strong style="color:var(--ui-ink);font-size:13px">{{ $planRow['label'] }}</strong><span style="color:var(--ui-muted);font-size:12px">{{ number_format($planRow['count']) }} active</span></div>
+                    <div class="ex-progress" role="progressbar" aria-valuenow="{{ $planRow['count'] }}" aria-valuemin="0" aria-valuemax="{{ $planRow['max'] }}" aria-label="{{ $planRow['label'] }} subscriptions"><span style="width:{{ $planRow['percent'] }}%"></span></div>
+                </div>
+            @endforeach
+            <p style="margin:10px 0 0;color:var(--ui-muted);font-size:12px">+{{ number_format($payload['growth']['newSchools30d'] ?? 0) }} schools onboarded in the last 30 days · {{ number_format($payload['growth']['trials'] ?? 0) }} trials running · {{ number_format($payload['growth']['pastDue'] ?? 0) }} subscriptions past due. Open <a class="ex-section__link" href="{{ route('super-admin.module', ['module' => 'subscriptions']) }}">Subscriptions</a> to act.</p>
+        </div>
+    @endif
+
 @elseif ($workspaceKey === 'school_owner')
     <x-ui.list :items="collect($payload['branches'] ?? [])->map(function ($branch) {
         return [

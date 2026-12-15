@@ -41,7 +41,7 @@ $attributes = $attributes->except(['class'])->merge(
 @push('scripts')
     <script>
         (() => {
-            // Bind by panel id: @push scripts render outside the wrapper, so
+            // Bind by panel id: pushed scripts render outside the wrapper, so
             // document.currentScript.closest('[data-dropdown]') never matches.
             // Positioning is CSS-driven (.ex-dropdown absolute in the wrapper);
             // the previous viewport-coordinate math fought those rules.

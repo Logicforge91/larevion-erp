@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\DB;
 
 class PermissionService
 {
+    /** @var array<string, mixed> Per-request memo of allows()/scopeIds() verdicts. */
+    private array $memo = [];
+
     public function hasPlatformAccess(?User $user): bool
     {
         if ($user === null) {
@@ -281,6 +284,14 @@ class PermissionService
 
     public function allows(User $user, string $permission, ?string $scopeType = null, ?int $scopeId = null): bool
     {
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
+        $key = 'allows:t'.($tenantId ?? 0).':u'.$user->id.':'.$permission.':'.($scopeType ?? '-').':'.($scopeId ?? 0);
+
+        return $this->memo[$key] ??= $this->allowsUncached($user, $permission, $scopeType, $scopeId);
+    }
+
+    private function allowsUncached(User $user, string $permission, ?string $scopeType = null, ?int $scopeId = null): bool
+    {
         if ($this->hasPlatformAccess($user)) {
             return true;
         }
@@ -332,9 +343,23 @@ class PermissionService
     public function clear(User $user, int $tenantId): void
     {
         Cache::forget('rbac:'.$tenantId.':user:'.$user->id);
+        $marker = ':u'.$user->id.':';
+        foreach (array_keys($this->memo) as $key) {
+            if (str_contains($key, $marker)) {
+                unset($this->memo[$key]);
+            }
+        }
     }
 
     public function scopeIds(User $user, string $permission, string $scopeType): ?array
+    {
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
+        $key = 'scopes:t'.($tenantId ?? 0).':u'.$user->id.':'.$permission.':'.$scopeType;
+
+        return $this->memo[$key] ??= $this->scopeIdsUncached($user, $permission, $scopeType);
+    }
+
+    private function scopeIdsUncached(User $user, string $permission, string $scopeType): ?array
     {
         if ($this->hasPlatformAccess($user)) {
             return null;
