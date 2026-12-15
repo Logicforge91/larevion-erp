@@ -29,6 +29,13 @@
     <style>
         .flash-notification__updated{grid-column:1/-1;color:#8b9aae;font-size:.64rem}.flash-notification__actions{grid-column:2;display:flex;align-items:center;gap:6px}.flash-notification__control{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:6px 8px;border:1px solid #c5d5e5;border-radius:8px;background:transparent;color:#174b80;font-size:.8rem;font-weight:800;cursor:pointer}.flash-notification__control:hover{background:#eef5fb}.flash-notification__control--pause{gap:5px;min-width:74px;font-size:.7rem}.flash-notification__control:focus-visible{outline:3px solid #0e827b;outline-offset:2px}@media(max-width:760px){.flash-notification__actions{grid-column:1;justify-self:start}}@media(prefers-color-scheme:dark){.flash-notification__updated{color:#8fa2bb}.flash-notification__control{border-color:#2e4a68;color:#bcd3ee}.flash-notification__control:hover{background:#182c42}}
     </style>
+    <style>
+        .laravel-services-flash{max-width:none;margin-top:0}
+        .laravel-services-flash .flash-notification__message{white-space:normal;font-size:.95rem}
+        .laravel-services-flash .flash-notification__icon{font-size:1rem}
+        .laravel-services-flash a:focus-visible{outline:3px solid #0e827b;outline-offset:2px}
+        @media(prefers-reduced-motion:reduce){.laravel-services-flash .flash-notification__message{transition:none}}
+    </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -54,6 +61,31 @@
         @endforeach
     </div></section>
     <section class="split" id="schools"><div class="lookup"><h2>Already part of a school?</h2><p><label for="school-code">Enter the school code shared by your administrator.</label></p><form class="actions" action="{{ route('login') }}"><input id="school-code" name="school_slug" placeholder="Enter school code" required maxlength="150"><button>Continue</button></form></div><div><h2>Bring {{ config('app.name', 'EduNexa') }} to your school</h2><p>Explore modules, discuss onboarding and request a product demonstration.</p><a class="button" href="{{ route('website.demo') }}">Book a demo</a></div></section>
+    <section aria-label="Laravel development services">
+        <div class="flash-notification flash-notification--notice flash-notification--advanced laravel-services-flash" role="status" aria-live="polite" aria-atomic="true">
+            <div class="flash-notification__heading"><span class="flash-notification__signal"><i class="flash-notification__dot" aria-hidden="true"></i>Laravel services</span><span class="flash-notification__status"><i aria-hidden="true"></i>Available for projects</span></div>
+            <div class="flash-notification__body">
+                <span class="flash-notification__icon" aria-hidden="true">@</span>
+                <span class="flash-notification__copy">
+                    <strong class="flash-notification__title" data-laravel-title>Need a Laravel website?</strong>
+                    <span class="flash-notification__message" data-laravel-message>Professional website development services using the Laravel framework.</span>
+                    <small class="flash-notification__meta" data-laravel-meta>Thank you for your time and consideration — I would be pleased to assist you.</small>
+                </span>
+            </div>
+            <div class="flash-notification__footer">
+                <span class="flash-notification__progress-label">Service updates</span>
+                <span class="flash-notification__progress-count" data-laravel-progress-count>01 / 03</span>
+                <span class="flash-notification__progress"><i data-laravel-progress-bar style="width:33.33%"></i></span>
+                <span class="flash-notification__updated">Email · logicforge073@gmail.com</span>
+            </div>
+            <div class="flash-notification__actions">
+                <a class="flash-notification__control flash-notification__control--pause" href="mailto:logicforge073@gmail.com?subject=Laravel%20website%20development%20enquiry">Email me <span aria-hidden="true">↗</span></a>
+                <button class="flash-notification__control" type="button" data-laravel-prev aria-label="Show previous service update">←</button>
+                <button class="flash-notification__control flash-notification__control--pause" type="button" data-laravel-toggle aria-label="Pause service updates" aria-pressed="false"><span aria-hidden="true">❚❚</span><span data-laravel-toggle-label>Pause</span></button>
+                <button class="flash-notification__control" type="button" data-laravel-next aria-label="Show next service update">→</button>
+            </div>
+        </div>
+    </section>
 </main>
 <footer class="foot"><div><strong>{{ config('app.name', 'EduNexa') }}</strong><small>One school operating system.<br>School management, connected.</small></div><div><strong>Product</strong><a href="#features">Features</a><a href="{{ route('website.demo') }}">School onboarding</a><a href="{{ route('website.help-center') }}">Help center</a></div><div><strong>Company</strong><a href="{{ route('website.about') }}">About</a><a href="{{ route('website.contact') }}">Contact</a><a href="{{ route('website.privacy') }}">Privacy policy</a></div><div><strong>Access</strong><a href="{{ route('login') }}">School sign in</a><a href="{{ $vendorPortal['login_url'] }}">Vendor sign in</a><a href="{{ $vendorPortal['register_url'] }}">Vendor registration</a><a href="{{ route('website.terms') }}">Terms of service</a><small>© {{ config('app.name', 'EduNexa') }} {{ $currentYear }}</small></div></footer>
 <script>
@@ -193,6 +225,96 @@
             updateTime();
         });
 
+        updateToggle();
+    })();
+
+    (() => {
+        const title = document.querySelector('[data-laravel-title]');
+        const message = document.querySelector('[data-laravel-message]');
+        const meta = document.querySelector('[data-laravel-meta]');
+        const toggle = document.querySelector('[data-laravel-toggle]');
+        const toggleLabel = document.querySelector('[data-laravel-toggle-label]');
+        const previous = document.querySelector('[data-laravel-prev]');
+        const next = document.querySelector('[data-laravel-next]');
+        const progressCount = document.querySelector('[data-laravel-progress-count]');
+        const progressBar = document.querySelector('[data-laravel-progress-bar]');
+        const slides = [
+            ['Need a Laravel website?', 'Professional website development services using the Laravel framework.', 'Thank you for your time and consideration — I would be pleased to assist you.'],
+            ['Let’s discuss your requirements', 'Please feel free to contact me to discuss your requirements.', 'Share your idea, timeline or questions to get started.'],
+            ['Get in touch today', 'logicforge073@gmail.com', 'Tap “Email me” to start a conversation about your project.'],
+        ];
+
+        if (!title || !message || !meta || !toggle || !toggleLabel || !previous || !next || !progressCount || !progressBar) {
+            return;
+        }
+
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let index = 0;
+        let isPaused = reducedMotion;
+        let timer;
+
+        const updateProgress = () => {
+            progressCount.textContent = `${String(index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+            progressBar.style.width = `${((index + 1) / slides.length) * 100}%`;
+        };
+
+        const updateToggle = () => {
+            const label = isPaused ? 'Resume' : 'Pause';
+            toggle.setAttribute('aria-label', `${label} service updates`);
+            toggle.setAttribute('aria-pressed', String(isPaused));
+            toggleLabel.textContent = label;
+        };
+
+        const showSlide = (nextIndex) => {
+            index = (nextIndex + slides.length) % slides.length;
+            message.classList.add('is-changing');
+            window.setTimeout(() => {
+                [title.textContent, message.textContent, meta.textContent] = slides[index];
+                message.classList.remove('is-changing');
+                updateProgress();
+            }, 180);
+        };
+
+        const stopTimer = () => {
+            window.clearInterval(timer);
+        };
+
+        const startTimer = () => {
+            stopTimer();
+            timer = window.setInterval(() => showSlide(index + 1), 5200);
+        };
+
+        const pause = () => {
+            isPaused = true;
+            stopTimer();
+            updateToggle();
+        };
+
+        if (reducedMotion) {
+            toggle.hidden = true;
+        } else {
+            startTimer();
+        }
+
+        toggle.addEventListener('click', () => {
+            isPaused = !isPaused;
+            if (isPaused) {
+                stopTimer();
+            } else {
+                startTimer();
+            }
+            updateToggle();
+        });
+        previous.addEventListener('click', () => {
+            pause();
+            showSlide(index - 1);
+        });
+        next.addEventListener('click', () => {
+            pause();
+            showSlide(index + 1);
+        });
+
+        updateProgress();
         updateToggle();
     })();
 </script>
