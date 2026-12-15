@@ -10,6 +10,7 @@ use App\Services\ConfigurationService;
 use App\Services\SuperAdminService;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -36,5 +37,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('layouts.edunexa', WorkspaceRegistry::composeLayout(...));
+
+        Http::globalOptions([
+            'timeout' => (int) config('api.http.timeout', 10),
+            'connect_timeout' => (int) config('api.http.connect_timeout', 3),
+        ]);
     }
 }

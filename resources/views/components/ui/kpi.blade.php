@@ -56,7 +56,7 @@ if (is_string($value)) {
     <div class="ex-kpi__top">
         <span class="ex-kpi__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $icon }}"/></svg></span>
         @if($detailId)
-            <button class="ex-icon-btn" type="button" data-rd-detail="{{ $detailId }}" aria-label="Details for {{ $label }}" style="width:32px;height:32px">
+            <button class="ex-icon-btn" type="button" data-rd-detail="{{ $detailId }}" aria-label="Details for {{ $label }}">
                 <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-info"/></svg>
             </button>
         @endif
@@ -64,10 +64,10 @@ if (is_string($value)) {
     
     @if($link)
         <a href="{{ $link }}" class="ex-kpi__value-link">
-            <div class="ex-kpi__value" @if($numeric !== null && $animate) data-ex-count="{{ $numeric }}" data-ex-prefix="{{ $prefix }}" data-ex-suffix="{{ $suffix }}" data-ex-decimals="{{ $decimals }}" @endif>{{ $value }}</div>
+            <div class="ex-kpi__value" aria-hidden="true" @if($numeric !== null && $animate) data-ex-count="{{ $numeric }}" data-ex-prefix="{{ $prefix }}" data-ex-suffix="{{ $suffix }}" data-ex-decimals="{{ $decimals }}" @endif>{{ $value }}</div><span class="sr-only">{{ $value }}</span>
         </a>
     @else
-        <div class="ex-kpi__value" @if($numeric !== null && $animate) data-ex-count="{{ $numeric }}" data-ex-prefix="{{ $prefix }}" data-ex-suffix="{{ $suffix }}" data-ex-decimals="{{ $decimals }}" @endif>{{ $value }}</div>
+        <div class="ex-kpi__value" aria-hidden="true" @if($numeric !== null && $animate) data-ex-count="{{ $numeric }}" data-ex-prefix="{{ $prefix }}" data-ex-suffix="{{ $suffix }}" data-ex-decimals="{{ $decimals }}" @endif>{{ $value }}</div><span class="sr-only">{{ $value }}</span>
     @endif
     
     <div class="ex-kpi__label">{{ $label }}</div>

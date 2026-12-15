@@ -1,0 +1,70 @@
+/* workspace components. */
+
+.workspace-switcher,
+.portal-profile-card,
+.marketplace-school-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin: 0 0 20px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #e9eeff;
+  text-align: left;
+}
+
+button.workspace-switcher {
+  cursor: pointer;
+}
+
+.workspace-logo,
+.header-school-logo,
+.portal-header-school,
+.portal-avatar,
+.school-avatar,
+.avatar,
+.vendor-avatar,
+.marketplace-school-card__logo {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--school-brand, #dcd8ff);
+  color: var(--school-brand-ink, #4c3fc3);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.workspace-logo img,
+.header-school-logo img,
+.workspace-logo > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .workspace-switcher {
+    min-height: 47px;
+    margin: 0 3px 8px;
+    padding: 7px 8px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .workspace-logo,
+    .school-admin-portal .workspace-switcher > .icon {
+    display: none;
+  }
+}

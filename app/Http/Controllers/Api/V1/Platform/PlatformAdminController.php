@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Platform;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\CommissionRule;
@@ -27,6 +28,8 @@ use Illuminate\Validation\Rule;
 
 class PlatformAdminController extends Controller
 {
+    use RespondsWithApi;
+
     public function dashboard(): JsonResponse
     {
         $activeSubscriptions = Subscription::withoutGlobalScope(TenantScope::class)->whereIn('status', ['trialing', 'active', 'grace_period']);
@@ -186,9 +189,15 @@ class PlatformAdminController extends Controller
         return response()->json(['data' => $vendor->refresh()]);
     }
 
-    public function featureFlags(): JsonResponse
+    public function featureFlags(Request $request): JsonResponse
     {
-        return response()->json(['data' => FeatureFlag::query()->orderBy('sort_order')->orderBy('label')->get()]);
+        return $this->paginatedQuery(
+            FeatureFlag::query(),
+            $request,
+            ['boolean' => ['is_active'], 'exact' => ['module'], 'search' => ['label', 'key'], 'sortable' => ['sort_order', 'label'], 'default_sort' => 'sort_order'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeFeatureFlag(Request $request, PlatformAuditService $audit): JsonResponse

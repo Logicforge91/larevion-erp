@@ -1,0 +1,112 @@
+/* school-admin components. */
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .page-heading h1 {
+    margin: 0;
+    color: #172b44;
+    font-size: 30px;
+    line-height: 1.2;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .page-heading p {
+    margin-top: 5px;
+    color: #5e7188;
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .listing-search kbd {
+    display: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .module-toolbar__actions > * {
+    flex: 1;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page :is(.module-meta, .student-list-meta) strong {
+    color: #172b44; font-size: 18px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page :is(.module-meta, .student-list-meta) > span {
+    color: #5e7188; font-size: 13px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page :is(.data-table, .module-table) thead th {
+    height: 44px;
+    padding: 12px 14px;
+    border: 0;
+    background: #f5f7fb;
+    color: #5e7188;
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page :is(.data-table, .module-table) tbody td {
+    height: 90px;
+    padding: 14px;
+    border-color: #dfe6ef;
+    color: #5e7188;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .school-admin-portal:has(.figma-mobile-screen) {
+    background: #f5f7fb;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal {
+    --workspace-sidebar-width: 248px;
+    background: #f5f7fb;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .workspace-copy strong {
+    display: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .workspace-copy span {
+    color: #5e7188; font-size: 14px; font-weight: 700;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .header-switcher-copy small {
+    display: none;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .header-switcher-copy strong {
+    color: #172b44; font-size: 13px;
+  }
+}
+
+@media (min-width: 721px) {
+  .rd-dashboard--school_admin > section:not(.school-admin-figma-dashboard):not(.school-admin-mobile-dashboard) {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .rd-dashboard--school_admin > :not(.school-admin-mobile-dashboard) {
+    display: none;
+  }
+}

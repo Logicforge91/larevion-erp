@@ -1,0 +1,99 @@
+/* topbar components. */
+
+.topbar,
+.management-topbar,
+.portal-header,
+.marketplace-topbar {
+  position: sticky;
+  z-index: 25;
+  top: 0;
+  display: flex;
+  min-height: 74px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 28px;
+  border-bottom: 1px solid var(--ui-line);
+  background: color-mix(in srgb, var(--ui-surface) 94%, transparent);
+  backdrop-filter: blur(16px);
+}
+
+.topbar-context,
+.topbar-actions,
+.management-topbar__actions,
+.portal-header-context,
+.portal-header-actions,
+.marketplace-topbar-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-actions,
+.management-topbar__actions,
+.portal-header-actions,
+.marketplace-topbar-actions {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+}
+
+.topbar-context,
+.portal-header-context,
+.marketplace-context {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.topbar-context,
+.portal-header-context {
+  flex: 1;
+  overflow: hidden;
+}
+
+@media (max-width: 1180px) {
+  .topbar,
+    .management-topbar,
+    .portal-header,
+    .marketplace-topbar {
+    gap: 10px;
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .topbar-context,
+    .portal-header-context,
+    .marketplace-context,
+    .topbar-actions,
+    .portal-header-actions,
+    .marketplace-topbar-actions {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 720px) {
+  .topbar,
+    .management-topbar,
+    .portal-header,
+    .marketplace-topbar {
+    min-height: 64px; padding: 11px 14px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .topbar {
+    min-height: 68px;
+    padding: 10px 24px;
+    border-bottom: 1px solid #dfe6ef;
+    background: #fff;
+    backdrop-filter: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .school-admin-portal .topbar {
+    display: none;
+  }
+}

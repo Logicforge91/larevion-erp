@@ -6,6 +6,6 @@
         @endif
     @endforeach
     @if (isset($errors) && $errors->any())
-        <span hidden data-flash-toast="error">{{ $errors->first() }}</span>
+        <span hidden data-flash-toast="error">{{ $errors->first() }}{{ $errors->count() > 1 ? ' (+'.($errors->count() - 1).' more — review the highlighted fields)' : '' }}</span>
     @endif
 @endonce

@@ -21,13 +21,24 @@ FROM php:8.3-apache-bookworm
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libicu-dev libonig-dev libpq-dev libzip-dev \
+    && apt-get install -y --no-install-recommends curl default-mysql-client libapache2-mod-brotli libicu-dev libonig-dev libpq-dev libzip-dev postgresql-client procps \
     && docker-php-ext-install bcmath intl mbstring opcache pcntl pdo_pgsql zip \
-    && a2enmod headers rewrite \
+    && pecl install redis-6.2.0 \
+    && docker-php-ext-enable redis \
+    && a2enmod brotli deflate expires headers rewrite \
     && sed -ri -e "s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g" /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
-    && printf '%s\n' '<Directory /var/www/html/public>' '    AllowOverride All' '    Require all granted' '</Directory>' '<Directory /var/www/html/public/build>' '    AllowOverride All' '    Require all granted' '    <FilesMatch "\.(css|js|woff2?|ttf|svg|png|jpe?g|webp|ico)$">' '        Header set Cache-Control "public, max-age=31536000, immutable"' '    </FilesMatch>' '</Directory>' > /etc/apache2/conf-available/laravel.conf \
-    && a2enconf laravel \
     && rm -rf /var/lib/apt/lists/*
+
+# PHP configuration: production ini + tuned OPcache (loaded last via 99-).
+COPY docker/php/php.ini /usr/local/etc/php/php.ini
+COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/99-opcache-tuning.ini
+
+# Apache: server-wide config (security defaults + immutable /build
+# caching) and tuned mod_php prefork workers (entrypoint rewrites
+# MaxRequestWorkers from APACHE_MAX_REQUEST_WORKERS at boot).
+COPY docker/apache/laravel.conf /etc/apache2/conf-available/laravel.conf
+COPY docker/apache/mpm_prefork.conf /etc/apache2/mods-available/mpm_prefork.conf
+RUN a2enconf laravel
 
 WORKDIR /var/www/html
 
@@ -37,6 +48,10 @@ COPY --from=assets /app/public/build ./public/build
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod +x /usr/local/bin/docker-entrypoint.sh
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
+    CMD curl -fsS "http://127.0.0.1:${PORT:-80}/up" || exit 1
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

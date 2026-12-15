@@ -1,0 +1,145 @@
+# Production-like topology (PHP-FPM + nginx image): same services as
+# docker-compose.yml, but app/worker/scheduler build Dockerfile.fpm
+# (nginx + PHP-FPM under supervisor in the app container).
+#
+# Differences from the Apache topology: PHP-FPM pool sizing via
+# PHP_FPM_MAX_CHILDREN, nginx gzip + immutable /build caching, and no
+# mod_php. Everything else (PostgreSQL, PgBouncer profile, Redis,
+# worker/scheduler split, migration gating) is identical by design.
+#
+# Run ONE of the two compose files, not both (they publish the same
+# ports): docker compose -f docker-compose.fpm.yml up -d --build
+
+x-app-environment: &app-environment
+  APP_ENV: production
+  APP_DEBUG: "false"
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_DATABASE: ${POSTGRES_DB:-larevion}
+  DB_USERNAME: ${POSTGRES_USER:-larevion}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-larevion}
+  REDIS_CLIENT: phpredis
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_PERSISTENT: "true"
+  CACHE_STORE: redis
+  QUEUE_CONNECTION: redis
+  SESSION_DRIVER: redis
+  SESSION_STORE: redis
+  RUN_MIGRATIONS: "false"
+  RUN_BACKGROUND_WORKERS: "false"
+  PHP_FPM_MAX_CHILDREN: ${PHP_FPM_MAX_CHILDREN:-16}
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-build-fpm: &build-fpm
+  context: .
+  dockerfile: Dockerfile.fpm
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-larevion}
+      POSTGRES_USER: ${POSTGRES_USER:-larevion}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-larevion}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${FORWARD_DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-larevion} -d $${POSTGRES_DB:-larevion}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    logging: *default-logging
+
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    profiles: ["pooled"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-larevion}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-larevion}
+    volumes:
+      - ./docker/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./docker/pgbouncer/entrypoint.sh:/opt/pgbouncer-entrypoint.sh:ro
+    command: ["/bin/sh", "/opt/pgbouncer-entrypoint.sh"]
+    ports:
+      - "127.0.0.1:${FORWARD_PGBOUNCER_PORT:-6432}:6432"
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    command: >
+      redis-server --appendonly yes
+      --maxmemory ${REDIS_MAXMEMORY:-256mb}
+      --maxmemory-policy volatile-lru
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:${FORWARD_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *default-logging
+
+  app:
+    build: *build-fpm
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      <<: *app-environment
+      RUN_MIGRATIONS: "true"
+    ports:
+      - "${FORWARD_APP_PORT:-8000}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/up || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+    logging: *default-logging
+
+  worker:
+    build: *build-fpm
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment: *app-environment
+    command: php artisan queue:work redis --queue=notifications,default --tries=3 --timeout=300 --sleep=3 --max-time=3600
+    stop_grace_period: 320s
+    restart: unless-stopped
+    logging: *default-logging
+
+  scheduler:
+    build: *build-fpm
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment: *app-environment
+    command: php artisan schedule:work
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  postgres-data:
+  redis-data:

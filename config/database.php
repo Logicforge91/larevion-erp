@@ -38,15 +38,25 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
+            // WAL + busy timeout stop "database is locked" failures when
+            // web and queue workers share a local SQLite file.
+            // Production uses PostgreSQL; these only affect local/dev.
+            'busy_timeout' => (int) env('DB_BUSY_TIMEOUT', 5000),
+            'journal_mode' => env('DB_JOURNAL_MODE', 'WAL'),
+            'synchronous' => env('DB_SYNCHRONOUS', 'NORMAL'),
             'transaction_mode' => 'DEFERRED',
         ],
 
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DB_URL'),
+            // Optional read/write split: set DB_READ_HOST to a replica
+            // and reads are balanced off the primary. `sticky` keeps
+            // read-your-writes inside a request (post-write reads hit
+            // the primary). With no DB_READ_HOST both point at DB_HOST.
+            'read' => ['host' => env('DB_READ_HOST', env('DB_HOST', '127.0.0.1'))],
+            'write' => ['host' => env('DB_HOST', '127.0.0.1')],
+            'sticky' => env('DB_STICKY', true),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),
@@ -61,6 +71,10 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // Reuse the PDO connection across requests in the same
+                // FPM/mod_php worker. Opt-in: persistent connections
+                // can carry stale session state on some drivers.
+                PDO::ATTR_PERSISTENT => env('DB_PERSISTENT_CONNECTION', false),
             ]) : [],
         ],
 
@@ -87,6 +101,13 @@ return [
         'pgsql' => [
             'driver' => 'pgsql',
             'url' => env('DB_URL'),
+            // Optional read/write split: set DB_READ_HOST to a replica
+            // and reads are balanced off the primary. `sticky` keeps
+            // read-your-writes inside a request (post-write reads hit
+            // the primary). With no DB_READ_HOST both point at DB_HOST.
+            'read' => ['host' => env('DB_READ_HOST', env('DB_HOST', '127.0.0.1'))],
+            'write' => ['host' => env('DB_HOST', '127.0.0.1')],
+            'sticky' => env('DB_STICKY', true),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '5432'),
             'database' => env('DB_DATABASE', 'laravel'),
@@ -97,6 +118,12 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Reuse the PDO connection across requests in the same
+            // FPM/mod_php worker. Opt-in: persistent connections can
+            // carry stale session state on some drivers.
+            'options' => array_filter([
+                PDO::ATTR_PERSISTENT => env('DB_PERSISTENT_CONNECTION', false),
+            ]),
         ],
 
         'sqlsrv' => [
@@ -164,6 +191,8 @@ return [
             'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
+            'timeout' => (float) env('REDIS_TIMEOUT', 5),
+            'read_timeout' => (float) env('REDIS_READ_TIMEOUT', 5),
         ],
 
         'cache' => [
@@ -177,6 +206,8 @@ return [
             'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
+            'timeout' => (float) env('REDIS_TIMEOUT', 5),
+            'read_timeout' => (float) env('REDIS_READ_TIMEOUT', 5),
         ],
 
     ],

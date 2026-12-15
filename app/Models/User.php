@@ -4,6 +4,8 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Models\Scopes\TenantScope;
+use App\Notifications\PasswordResetNotification;
+use App\Notifications\VerifyEmailNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -146,5 +148,23 @@ class User extends Authenticatable implements MustVerifyEmail
     public function assignedSubstitutions(): HasMany
     {
         return $this->hasMany(TeacherSubstitution::class, 'substitute_teacher_id');
+    }
+
+    /**
+     * Password-reset mail goes through the `notifications` queue instead
+     * of the synchronous framework notification.
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token)
+    {
+        $this->notify(new PasswordResetNotification($token));
+    }
+
+    /**
+     * Email-verification mail goes through the `notifications` queue
+     * instead of the synchronous framework notification.
+     */
+    public function sendEmailVerificationNotification()
+    {
+        $this->notify(new VerifyEmailNotification);
     }
 }

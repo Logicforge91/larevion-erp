@@ -1,0 +1,66 @@
+@theme {
+    --color-edunexa-indigo: #174B80;
+    --color-edunexa-sky: #174B80;
+    --color-edunexa-mint: #0B7168;
+    --color-edunexa-sun: #e9a426;
+    --color-edunexa-coral: #B42318;
+    --color-edunexa-ink: #17243B;
+    --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+    --ui-ink: #17243B;
+    --ui-ink-soft: #3d4c63;
+    --ui-muted: #5d6f88;
+    --ui-line: #dde5ee;
+    --ui-line-strong: #c3d0de;
+    --ui-surface: #ffffff;
+    --ui-surface-soft: #eef3f8;
+    --ui-canvas: #F1F5F9;
+    --ui-sidebar: #0d2338;
+    --ui-sidebar-soft: #16324f;
+    --ui-primary: #174B80;
+    --ui-primary-dark: #0f3a66;
+    --ui-primary-soft: #e3edf7;
+    --ui-teal: #0B7168;
+    --ui-teal-soft: #ddf2f0;
+    --ui-blue: #174B80;
+    --ui-blue-soft: #e3edf7;
+    --ui-orange: #9A6700;
+    --ui-orange-soft: #fbf0d7;
+    --ui-red: #B42318;
+    --ui-red-soft: #fdecea;
+    --ui-green: #16794B;
+    --ui-green-soft: #e2f4e9;
+    --ui-purple: #5b4db8;
+    --ui-purple-soft: #ece9fb;
+    --ui-radius-sm: 8px;
+    --ui-radius-md: 12px;
+    --ui-radius-lg: 16px;
+    --ui-shadow-sm: 0 1px 2px rgba(23, 36, 59, 0.06), 0 8px 24px rgba(23, 36, 59, 0.06);
+    --ui-shadow-md: 0 24px 60px rgba(15, 42, 67, 0.18);
+    --workspace-sidebar-width: 256px;
+    --workspace-sidebar-collapsed-width: 72px;
+    --portal-sidebar-width: 256px;
+    --marketplace-sidebar-width: 256px;
+    --ui-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --ui-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --ui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 40%, transparent);
+    --ui-space-1: 4px;
+    --ui-space-2: 8px;
+    --ui-space-3: 12px;
+    --ui-space-4: 16px;
+    --ui-space-5: 20px;
+    --ui-space-6: 24px;
+    --ui-control-h: 40px;
+    --ui-control-h-sm: 34px;
+    --ui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 28%, transparent);
+    --ui-row-pad-y: 10px;
+    --ui-row-pad-x: 12px;
+    --ui-header-h: 64px;
+}
+
+:root {
+    --ex-sidebar-w: 256px;
+    --ex-sidebar-w-collapsed: 72px;
+}

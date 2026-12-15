@@ -1,0 +1,248 @@
+/* attendance components. */
+
+.metric strong,
+.operations-stat-card > strong,
+.vendor-stat-card > strong,
+.finance-review-stats article > strong,
+.exam-review-stats article > strong,
+.academic-stat-card > strong,
+.attendance-summary-total,
+.admission-stat-card > strong,
+.portal-stat-card > strong {
+  display: block;
+  color: var(--ui-ink);
+  font-size: 25px;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.finance-filter-card > label,
+.exam-filter-card > label,
+.attendance-filter-card > .attendance-field,
+.attendance-toolbar-card > .attendance-field {
+  display: grid;
+  min-width: 145px;
+  flex: 1 1 145px;
+  gap: 5px;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.finance-filter-card > label select,
+.finance-filter-card > label input,
+.exam-filter-card > label select,
+.exam-filter-card > label input,
+.attendance-filter-card > .attendance-field > select,
+.attendance-filter-card > .attendance-field > .attendance-input-wrap,
+.attendance-toolbar-card > .attendance-field > select,
+.attendance-toolbar-card > .attendance-field > .attendance-input-wrap {
+  width: 100%;
+}
+
+.finance-search-field > div,
+.attendance-input-wrap {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  min-height: 37px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+}
+
+.attendance-toolbar-card {
+  align-items: end;
+}
+
+.attendance-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.75fr);
+  gap: 18px;
+}
+
+.attendance-side-column {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+
+.attendance-notification-preview__body {
+  padding: 0 22px;
+}
+
+.attendance-notification-preview__body p,
+.attendance-notification-preview__body ul {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.attendance-notification-preview__body ul {
+  padding-left: 18px;
+  color: var(--ui-ink);
+}
+
+.attendance-notification-preview__body li + li {
+  margin-top: 8px;
+}
+
+.attendance-list-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.attendance-list-heading h2 {
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: 16px;
+}
+
+.attendance-list-heading p {
+  margin: 4px 0 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+.attendance-status-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.attendance-status-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.attendance-status-button.is-active {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+}
+
+.attendance-status-button b {
+  font-size: 10px;
+}
+
+.attendance-status-button span {
+  font-size: 10px;
+}
+
+.attendance-remarks-card > textarea,
+.attendance-approval-card > textarea {
+  width: calc(100% - 44px);
+  margin: 20px 22px 0;
+}
+
+.attendance-remark-hint,
+.attendance-reviewer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 22px 20px;
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+
+.attendance-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 22px 20px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.attendance-workflow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 7px;
+  padding: 18px 22px 4px;
+}
+
+.attendance-workflow > div {
+  display: grid;
+  gap: 4px;
+}
+
+.attendance-workflow > div > span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ui-line);
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.attendance-workflow > div.is-current > span {
+  background: var(--ui-primary);
+  color: #fff;
+}
+
+.attendance-workflow > div strong {
+  color: var(--ui-ink);
+  font-size: 10px;
+}
+
+.attendance-workflow > div small {
+  color: var(--ui-muted);
+  font-size: 9px;
+}
+
+.attendance-workflow > i {
+  height: 1px;
+  background: var(--ui-line);
+}
+
+.attendance-rate, .finance-rate {
+  color: var(--ui-green); font-weight: 800;
+}
+
+.attendance-status-button, .attendance-row-button {
+  min-height: 32px; padding: 6px 9px; border: 1px solid var(--ui-line); border-radius: 7px; background: var(--ui-surface); color: var(--ui-ink-soft); font-size: 10px; font-weight: 700;
+}
+
+.attendance-status-button.is-present, .attendance-row-button--approve {
+  border-color: #a9ddca; background: var(--ui-green-soft); color: var(--ui-green);
+}
+
+.attendance-status-button.is-absent, .attendance-row-button--reject {
+  border-color: #f1b9c3; background: var(--ui-red-soft); color: var(--ui-red);
+}
+
+.attendance-calendar-grid {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; padding: 17px;
+}
+
+.attendance-calendar-day {
+  min-height: 65px; padding: 8px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-surface-soft); color: var(--ui-ink-soft); font-size: 11px;
+}
+
+.attendance-calendar-day.is-today {
+  border-color: var(--ui-primary); background: var(--ui-primary-soft); color: var(--ui-primary);
+}
+
+@media (max-width: 720px) {
+  .attendance-workflow {
+    grid-template-columns: 1fr; gap: 9px;
+  }
+}
+
+@media (max-width: 720px) {
+  .attendance-workflow > i {
+    display: none;
+  }
+}

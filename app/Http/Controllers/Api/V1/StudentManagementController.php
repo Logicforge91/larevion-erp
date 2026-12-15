@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\SchoolAdmin\StudentManagementRequest;
 use App\Http\Resources\StudentResource;
@@ -34,6 +35,8 @@ use Throwable;
 
 class StudentManagementController extends Controller
 {
+    use RespondsWithApi;
+
     public function index(Request $request, TenantContext $context, PermissionService $permissions, GuardianService $guardians): JsonResponse
     {
         $school = $this->school($request, $context);
@@ -458,6 +461,6 @@ class StudentManagementController extends Controller
 
     private function perPage(Request $request): int
     {
-        return min(max($request->integer('per_page', 25), 10), 100);
+        return $this->apiPerPage($request, 25, 100, 10);
     }
 }

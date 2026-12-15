@@ -12,25 +12,4 @@
     <button class="portal-primary-button" @disabled($role === 'parent' && ! $selectedStudentId)>Submit request</button>
     <p role="status" aria-live="polite"></p>
 </form>
-<script>
-    document.getElementById('leave-request').addEventListener('submit', async function (event) {
-        event.preventDefault();
-        const button = this.querySelector('button');
-        const status = this.querySelector('[role="status"]');
-        if (button.disabled) return;
-        button.disabled = true;
-        try {
-            const headers = {Accept: 'application/json'};
-            const token = document.querySelector('meta[name="api-token"]').content;
-            if (token) headers.Authorization = 'Bearer ' + token;
-            const response = await fetch(this.action, {method: 'POST', headers, body: new FormData(this)});
-            const result = await response.json();
-            if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Request failed.');
-            this.reset();
-            window.location.reload();
-        } catch (error) {
-            status.textContent = error.message;
-            button.disabled = false;
-        }
-    });
-</script>
+@vite('resources/js/dashboard.js')

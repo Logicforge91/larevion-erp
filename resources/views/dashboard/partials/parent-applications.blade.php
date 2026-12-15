@@ -1,5 +1,5 @@
 @php
-    $isCreate = request()->boolean('create');
+    $isCreate = session('open_parent_application_create') || $errors->any() || request()->boolean('create');
     $defaultValues = $data['defaults'] ?? [];
     $builtInFields = ['first_name', 'last_name', 'date_of_birth', 'gender', 'blood_group', 'admission_date', 'class', 'class_name', 'guardian_name', 'guardian_phone', 'guardian_email'];
 @endphp

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryCategory;
 use App\Models\InventoryItem;
@@ -20,6 +21,8 @@ use Illuminate\Validation\Rule;
 
 class InventoryManagementController extends Controller
 {
+    use RespondsWithApi;
+
     public function __construct(private readonly InventoryService $inventory) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse
@@ -33,7 +36,13 @@ class InventoryManagementController extends Controller
     {
         $school = $this->school($request, $context);
 
-        return response()->json(['data' => InventoryCategory::query()->where('school_id', $school->getKey())->orderBy('name')->get()]);
+        return $this->paginatedQuery(
+            InventoryCategory::query()->where('school_id', $school->getKey()),
+            $request,
+            ['boolean' => ['is_active'], 'search' => ['name', 'description'], 'sortable' => ['name'], 'default_sort' => 'name'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeCategory(Request $request, TenantContext $context): JsonResponse
@@ -57,7 +66,13 @@ class InventoryManagementController extends Controller
     {
         $school = $this->school($request, $context);
 
-        return response()->json(['data' => InventoryWarehouse::query()->where('school_id', $school->getKey())->orderBy('name')->get()]);
+        return $this->paginatedQuery(
+            InventoryWarehouse::query()->where('school_id', $school->getKey()),
+            $request,
+            ['boolean' => ['is_active'], 'search' => ['name', 'location'], 'sortable' => ['name'], 'default_sort' => 'name'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeWarehouse(Request $request, TenantContext $context): JsonResponse
@@ -435,6 +450,6 @@ class InventoryManagementController extends Controller
 
     private function perPage(Request $request): int
     {
-        return max(1, min(100, $request->integer('per_page', 25)));
+        return $this->apiPerPage($request);
     }
 }

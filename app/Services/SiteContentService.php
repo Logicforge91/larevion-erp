@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\SiteContent;
-use Illuminate\Support\Facades\Cache;
+use App\Support\TenantCache;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -18,11 +18,18 @@ use Throwable;
  */
 class SiteContentService
 {
-    private const CACHE_PREFIX = 'site-content.';
+    /**
+     * TenantCache group for platform site copy. Platform scope by design:
+     * public pages are shared across every tenant.
+     */
+    private const CACHE_GROUP = 'site-content';
 
     private const CACHE_MINUTES = 5;
 
-    public function __construct(private readonly ConfigurationService $config) {}
+    public function __construct(
+        private readonly ConfigurationService $config,
+        private readonly TenantCache $tenantCache,
+    ) {}
 
     /**
      * Flattened config defaults keyed by storage key, e.g.
@@ -52,7 +59,7 @@ class SiteContentService
     public function get(string $key, mixed $default = null): mixed
     {
         try {
-            return Cache::remember(self::CACHE_PREFIX.$key, now()->addMinutes(self::CACHE_MINUTES), function () use ($key, $default) {
+            return $this->tenantCache->rememberForScope('platform', self::CACHE_GROUP, now()->addMinutes(self::CACHE_MINUTES), function () use ($key, $default) {
                 if (! Schema::hasTable('site_contents')) {
                     return $default;
                 }
@@ -60,7 +67,7 @@ class SiteContentService
                 $row = SiteContent::query()->where('key', $key)->where('is_active', true)->first();
 
                 return $row !== null ? $row->value : $default;
-            });
+            }, [$key]);
         } catch (Throwable) {
             return $default;
         }
@@ -148,8 +155,12 @@ class SiteContentService
                 ['key' => $key],
                 ['value' => $value, 'is_active' => true],
             );
-            Cache::forget(self::CACHE_PREFIX.$key);
+            $this->tenantCache->forgetForScope('platform', self::CACHE_GROUP, [$key]);
         }
+
+        // Belt and braces: a group bump also drops any key written
+        // outside setMany() since the last explicit forget above.
+        $this->tenantCache->bumpVersionForScope('platform', self::CACHE_GROUP);
     }
 
     /**

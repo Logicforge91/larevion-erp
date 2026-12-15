@@ -20,6 +20,8 @@ class PdfGenerationJob implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 4;
 
+    public int $timeout = 300;
+
     public array $backoff = [5, 20, 60];
 
     public int $uniqueFor = 3600;

@@ -59,7 +59,12 @@ class SessionTokenService
 
     public function touchToken(int $tokenId): void
     {
-        DB::table('personal_access_tokens')->where('id', $tokenId)->update(['last_used_at' => now()]);
+        // Avoid a write on every authenticated request: only refresh
+        // last_used_at when it is missing or stale by more than 5 minutes.
+        DB::table('personal_access_tokens')
+            ->where('id', $tokenId)
+            ->where(fn ($query) => $query->whereNull('last_used_at')->orWhere('last_used_at', '<', now()->subMinutes(5)))
+            ->update(['last_used_at' => now()]);
     }
 
     public function retargetTokenTenant(int $tokenId, int $userId, ?int $tenantId): void

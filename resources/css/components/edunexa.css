@@ -1,0 +1,613 @@
+/* edunexa components. */
+
+.edunexa-dashboard-card {
+  position: absolute;
+  z-index: 1;
+  top: 6%;
+  right: 5%;
+  width: min(100%, 640px);
+  overflow: hidden;
+  border-color: rgba(216, 224, 241, 0.8);
+  box-shadow: 0 28px 65px rgba(53, 63, 111, 0.18);
+  transform: rotate(-2deg);
+}
+
+.edunexa-dashboard-card__top {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid #edf0f7;
+  color: #66738c;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.edunexa-dashboard-card__window {
+  display: flex;
+  gap: 4px;
+}
+
+.edunexa-dashboard-card__window i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d4dced;
+}
+
+.edunexa-dashboard-card__top > b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #48b9a6;
+  font-size: 9px;
+}
+
+.edunexa-dashboard-card__top > b i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #48b9a6;
+}
+
+.edunexa-dashboard-card__body {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  min-height: 360px;
+}
+
+.edunexa-dashboard-card__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 17px;
+  padding: 18px 0;
+  background: #0e1f1b;
+}
+
+.edunexa-dashboard-card__rail strong {
+  color: #fff;
+}
+
+.edunexa-dashboard-card__rail i,
+.edunexa-dashboard-card__rail span {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: #3d4a6a;
+}
+
+.edunexa-dashboard-card__rail span {
+  margin-top: auto;
+  border-radius: 50%;
+  background: #67d2be;
+}
+
+.edunexa-dashboard-card__content {
+  padding: 23px;
+  background: #fafbfe;
+}
+
+.edunexa-dashboard-card__welcome,
+.edunexa-dashboard-card__section-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.edunexa-dashboard-card__welcome > div {
+  display: grid;
+  gap: 4px;
+}
+
+.edunexa-dashboard-card__welcome span:first-child,
+.edunexa-dashboard-card__section-label small {
+  color: #5f7268;
+  font-size: 9px;
+}
+
+.edunexa-dashboard-card__welcome strong {
+  color: #0e1f1b;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+
+.edunexa-dashboard-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 11px;
+  background: #e6e3ff;
+  color: #5a4dcc;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.edunexa-dashboard-card__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.edunexa-dashboard-card__metrics > div {
+  display: grid;
+  gap: 4px;
+  padding: 11px;
+  border: 1px solid #e8ecf4;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.edunexa-dashboard-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 3px;
+  place-items: center;
+  border-radius: 7px;
+}
+
+.edunexa-dashboard-icon.is-indigo {
+  background: #def3ec; color: #0b7a66;
+}
+
+.edunexa-dashboard-icon.is-teal {
+  background: #e0f4f5; color: #14919b;
+}
+
+.edunexa-dashboard-icon.is-peach {
+  background: #fbf0d7; color: #8a5f14;
+}
+
+.edunexa-dashboard-card__metrics small,
+.edunexa-dashboard-card__metrics em {
+  color: #5f7268;
+  font-size: 9px;
+  font-style: normal;
+}
+
+.edunexa-dashboard-card__metrics strong {
+  color: #0e1f1b;
+  font-size: 17px;
+}
+
+.edunexa-dashboard-card__lower {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.edunexa-dashboard-card__chart,
+.edunexa-dashboard-card__agenda {
+  padding: 13px;
+  border: 1px solid #e8ecf4;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.edunexa-dashboard-card__section-label strong {
+  color: #0e1f1b;
+  font-size: 10px;
+}
+
+.edunexa-dashboard-card__bars {
+  display: flex;
+  height: 90px;
+  align-items: end;
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.edunexa-dashboard-card__bars i {
+  flex: 1;
+  min-height: 20%;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(#8178f5, #c7c3ff);
+}
+
+.edunexa-dashboard-card__bars i:nth-child(2) {
+  height: 52%;
+}
+
+.edunexa-dashboard-card__bars i:nth-child(3) {
+  height: 76%;
+}
+
+.edunexa-dashboard-card__bars i:nth-child(4) {
+  height: 61%;
+}
+
+.edunexa-dashboard-card__bars i:nth-child(5) {
+  height: 87%;
+}
+
+.edunexa-dashboard-card__bars i:nth-child(6) {
+  height: 70%;
+}
+
+.edunexa-dashboard-card__bars i:nth-child(7) {
+  height: 93%;
+}
+
+.edunexa-dashboard-card__labels {
+  display: flex;
+  justify-content: space-between;
+  color: #66738c;
+  font-size: 8px;
+}
+
+.edunexa-dashboard-card__agenda > div:not(.edunexa-dashboard-card__section-label) {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 11px;
+}
+
+.edunexa-dashboard-card__agenda > div > i {
+  width: 6px;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 50%;
+}
+
+.edunexa-dashboard-card__agenda span {
+  display: grid;
+  gap: 2px;
+}
+
+.edunexa-dashboard-card__agenda strong {
+  color: #0e1f1b;
+  font-size: 9px;
+}
+
+.edunexa-dashboard-card__agenda small {
+  color: #66738c;
+  font-size: 8px;
+}
+
+@media (max-width: 720px) {
+  .edunexa-dashboard-card {
+    right: 0; width: 100%; transform: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .edunexa-dashboard-card__body {
+    grid-template-columns: 36px 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .edunexa-dashboard-card__content {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 720px) {
+  .edunexa-dashboard-card__metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .edunexa-dashboard-card__lower {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .edunexa-dashboard-card__chart {
+    display: none;
+  }
+}
+
+.edunexa-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 2rem;
+  margin: 1rem auto;
+  width: min(94%, 90rem);
+  padding: clamp(1.5rem, 4vw, 4rem);
+  border-radius: 1.25rem;
+  background: #f5f7fb;
+  color: #172b44;
+}
+
+.edunexa-intro small {
+  color: #2455a4;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.edunexa-intro h1 {
+  margin: 1.5rem 0;
+  font-size: clamp(2rem, 3.4vw, 3.25rem);
+  line-height: 1.1;
+}
+
+.edunexa-intro p {
+  color: #526781;
+}
+
+.edunexa-intro aside {
+  background: white;
+  border: 1px solid #dfe6ef;
+  border-radius: .75rem;
+  padding: clamp(1rem, 2vw, 2rem);
+}
+
+.edunexa-intro h2 {
+  font-size: 1.5rem;
+}
+
+.edunexa-intro-actions, .edunexa-workspaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: 2rem;
+}
+
+.edunexa-intro a {
+  display: inline-block;
+  border-radius: .5rem;
+  padding: .75rem 1rem;
+  background: #e9effa;
+  color: #2455a4;
+  font-weight: 600;
+}
+
+.edunexa-intro-actions a:first-child {
+  background: #2455a4; color: white;
+}
+
+.edunexa-intro a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 48rem) {
+  .edunexa-intro {
+    grid-template-columns: 1fr;
+  }
+}
+
+.edunexa-dashboard {
+  background: #f5f7fb;
+  color: #172b44;
+  min-height: 100vh;
+}
+
+.edunexa-dashboard .rd-hero h1 {
+  color: #172b44;
+}
+
+.edunexa-recovery-form .auth-form input {
+  border: 1px solid #dfe6ef; border-radius: .45rem; background: white;
+}
+
+.edunexa-recovery-form .auth-form > button {
+  margin-top: 1rem;
+}
+
+@media (min-width: 47rem) {
+  .edunexa-recovery-form > .auth-form > button {
+    margin-top: auto;
+  }
+}
+
+.edunexa-access-form .auth-form input:focus-visible {
+  border-color: #2455a4;
+  outline: 2px solid #2455a4;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.edunexa-header-actions a, .edunexa-intro-actions a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 42px;
+  border-radius: 8px;
+  padding: .6rem 1.5rem;
+  background: #e8effb;
+  color: #2455a4;
+  font-size: .875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.edunexa-site header nav [aria-current="page"], .edunexa-card-number {
+  color: #2455a4;
+}
+
+.edunexa-card-number {
+  font-weight: 700; margin-bottom: 1rem;
+}
+
+@media (min-width: 64rem) {
+  .edunexa-intro {
+    width: calc(100% - 5.56%);
+    max-width: 1360px;
+    min-height: clamp(320px, 29.2vw, 420px);
+    grid-template-columns: minmax(0, 1.27fr) minmax(0, 1fr);
+    padding: clamp(2rem, 2.9vw, 42px) clamp(2rem, 3.1vw, 45px) clamp(2rem, 2.9vw, 42px) clamp(1.5rem, 2.5vw, 36px);
+  }
+}
+
+@media (min-width: 64rem) {
+  .edunexa-intro > div, .edunexa-intro aside {
+    align-self: stretch;
+  }
+}
+
+@media (min-width: 64rem) {
+  .edunexa-intro > div {
+    display: flex; flex-direction: column; align-items: start;
+  }
+}
+
+@media (min-width: 64rem) {
+  .edunexa-intro > div > p {
+    font-size: clamp(1rem, 1.4vw, 1.25rem); margin-block: auto;
+  }
+}
+
+@media (min-width: 64rem) {
+  .edunexa-intro-actions {
+    margin: 0 0 1rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .edunexa-intro-actions a {
+    min-width: clamp(135px, 12.5vw, 180px);
+  }
+}
+
+@media (min-width: 64rem) {
+  .edunexa-intro h1 {
+    font-size: clamp(2.2rem, 3.2vw, 46px);
+  }
+}
+
+.edunexa-header, .edunexa-header-nav {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 1rem;
+}
+
+.edunexa-header {
+  justify-content: space-between; padding: 1rem clamp(1rem, 3.34vw, 3rem);
+}
+
+.edunexa-explore {
+  padding: 2.5rem clamp(1rem, 3.34vw, 3rem) 3.25rem;
+}
+
+.edunexa-explore h2 {
+  margin-bottom: 1.25rem;
+}
+
+@media (max-width: 46rem) {
+  .edunexa-header {
+    gap: .75rem;
+  }
+}
+
+.edunexa-footer {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2rem clamp(1rem, 3.34vw, 3rem);
+  background: #172b44;
+  color: white;
+}
+
+.edunexa-footer strong {
+  font-size: 1.5rem;
+}
+
+.edunexa-footer small {
+  display: block; margin-top: 1rem; color: #c8d3e2;
+}
+
+.edunexa-footer nav, .edunexa-policy-links {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 1.25rem;
+}
+
+.edunexa-footer nav {
+  margin: .5rem auto;
+}
+
+.edunexa-footer a {
+  color: white; text-decoration: none;
+}
+
+.edunexa-footer a:hover, .edunexa-policy-links a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 46rem) {
+  .edunexa-footer nav {
+    margin: 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  body.edunexa-home .edunexa-dashboard-card__content {
+    background: #0f2233;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  body.edunexa-home .edunexa-dashboard-card__metrics > div,
+    body.edunexa-home .edunexa-dashboard-card__chart,
+    body.edunexa-home .edunexa-dashboard-card__agenda {
+    background: #122334; border-color: #2e4a68;
+  }
+}
+
+body.edunexa-home .edunexa-hero-band {
+  background: linear-gradient(90deg, var(--ui-primary), var(--ui-teal));
+}
+
+body.edunexa-home .edunexa-dashboard-icon.is-indigo {
+  background: #e3edf7; color: #3f8df5;
+}
+
+body.edunexa-site .edunexa-card-number {
+  color: var(--ui-teal);
+}
+
+.edunexa-dashboard-card {
+  --preview-accent: #174B80;
+}
+
+.edunexa-dashboard-card__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #edf0f7;
+  background: #fff;
+}
+
+.edunexa-dashboard-card__tabs button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #dfe6f0;
+  border-radius: 999px;
+  background: #f6f9fd;
+  color: #5d6a82;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.edunexa-dashboard-card__tabs button:hover {
+  border-color: var(--preview-accent);
+  color: var(--preview-accent);
+}
+
+.edunexa-dashboard-card__tabs button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--preview-accent) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.edunexa-dashboard-avatar {
+  background: color-mix(in srgb, var(--preview-accent) 14%, #fff);
+  color: var(--preview-accent);
+}
+
+.edunexa-dashboard-card__bars i {
+  background: linear-gradient(
+  color-mix(in srgb, var(--preview-accent) 72%, #fff),
+  color-mix(in srgb, var(--preview-accent) 42%, #fff)
+  );
+}

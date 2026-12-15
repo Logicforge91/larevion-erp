@@ -1,0 +1,115 @@
+/* academic components. */
+
+.academic-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 20px 22px 0;
+}
+
+.academic-form-card > form {
+  display: grid;
+  gap: 18px;
+}
+
+.academic-layout--split {
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+}
+
+.academic-row-actions,
+.attendance-row-actions,
+.exam-row-actions,
+.finance-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.academic-row-action,
+.academic-code,
+.academic-class-pill,
+.academic-type,
+.attendance-change-pill,
+.attendance-channel-pill {
+  display: inline-flex;
+  min-height: 29px;
+  align-items: center;
+  padding: 5px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  background: var(--ui-surface);
+  color: var(--ui-primary);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.academic-row-action:hover {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+}
+
+.academic-row-action--danger {
+  color: var(--ui-red);
+}
+
+.academic-capacity {
+  display: grid;
+  min-width: 105px;
+  gap: 5px;
+}
+
+.academic-capacity > span,
+.attendance-rate > span {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ui-line);
+}
+
+.academic-capacity > span > i,
+.attendance-rate > span > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-teal);
+}
+
+.academic-capacity b,
+.attendance-rate b {
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.academic-teacher,
+.attendance-student,
+.exam-student {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.academic-live,
+.attendance-live,
+.attendance-required,
+.attendance-optional {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-green);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.academic-live i,
+.attendance-live i,
+.attendance-required i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}

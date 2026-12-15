@@ -1,0 +1,51 @@
+/* content components. */
+
+.content,
+.portal-content,
+.vendor-content,
+.marketplace-content,
+.management-content {
+  width: min(100%, 1480px);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 32px 32px 64px;
+}
+
+.super-admin-module-page .content,
+.super-admin-portal .content {
+  padding-top: 29px;
+}
+
+@media (max-width: 980px) {
+  .content, .portal-content, .vendor-content, .marketplace-content, .management-content, .document-center {
+    padding-right: 20px; padding-left: 20px;
+  }
+}
+
+@media (max-width: 720px) {
+  .content, .portal-content, .vendor-content, .marketplace-content, .management-content, .document-center {
+    padding: 23px 14px 45px;
+  }
+}
+
+@media print {
+  .content, .portal-content, .marketplace-content {
+    width: 100%; padding: 0;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .content.rd-dashboard--school_admin {
+    width: 100%; max-width: none; padding: 24px 32px 42px;
+  }
+}
+
+@media (max-width: 720px) {
+  .school-admin-portal .content.rd-dashboard--school_admin {
+    display: block;
+    width: 100%;
+    min-height: 100dvh;
+    padding: 0;
+    background: #f5f7fb;
+  }
+}
