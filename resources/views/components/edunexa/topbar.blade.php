@@ -156,6 +156,10 @@ $breadcrumbs = $breadcrumbs ?? [];
         </button>
     @endif
 
+    <button class="ex-icon-btn" type="button" data-cc-shortcuts-trigger aria-label="Keyboard shortcuts (Shift+?)" title="Keyboard shortcuts (Shift+?)">
+        <svg class="icon" aria-hidden="true"><use href="#icon-question"/></svg>
+    </button>
+
     @if($user)
         <div class="ex-menu" data-ex-menu>
             <button class="ex-user-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Account menu">

@@ -45,6 +45,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -85,7 +86,7 @@ class SuperAdminController extends Controller
             'branch_code' => ['nullable', 'string', 'max:30', 'alpha_dash'],
             'admin_name' => ['required', 'string', 'max:150'],
             'admin_email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
-            'admin_password' => ['required', 'string', 'min:12', 'confirmed'],
+            'admin_password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
 
         $school = DB::transaction(function () use ($data, $provisioning, $request): School {
@@ -366,7 +367,7 @@ class SuperAdminController extends Controller
                 Rule::excludeIf($request->input('role') === 'super_admin'),
                 Rule::exists('schools', 'id')->where(fn ($query) => $query->where('status', 'active')->whereNotNull('tenant_id')),
             ],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
 
         $school = null;
@@ -766,7 +767,6 @@ class SuperAdminController extends Controller
         }
 
         $sidebarGroups = $this->portalNavigation->groups('platform_menu', $request);
-        $supportItem = collect($sidebarGroups)->pluck('items')->collapse()->firstWhere('key', 'support-tickets');
 
         return view('super-admin.module', [
             'shell' => DashboardShell::flatten($this->shell->build($request, [
@@ -775,13 +775,9 @@ class SuperAdminController extends Controller
                 'groups' => $sidebarGroups,
                 'activeKey' => $module,
                 'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
-                'contextLabel' => 'Workspace',
-                'contextTitle' => 'Platform workspace',
-                'contextSubtitle' => 'Super Admin portal',
                 'userRoleLabel' => 'Platform administrator',
                 'showLogout' => true,
                 'ariaLabel' => 'Super Admin navigation',
-                'support' => $supportItem ? ['title' => 'Need a hand?', 'copy' => 'Open support workspace', 'href' => $supportItem['href'], 'label' => 'Support tickets'] : null,
                 'school' => null,
                 'resolveSchool' => false,
                 'notifications' => [],

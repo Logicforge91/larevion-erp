@@ -1,146 +1,446 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#174B80">
-    <meta name="description" content="{{ config('app.name', 'EduNexa') }} — one connected, role-based school platform for admissions, academics, fees and daily operations.">
+    <meta name="description" content="{{ $content['summary'] }}">
+    <link rel="canonical" href="{{ url('/') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ config('app.name', 'EduNexa') }} — One connected school platform">
+    <meta property="og:description" content="{{ $content['summary'] }}">
+    <meta property="og:url" content="{{ url('/') }}">
+    <meta property="og:image" content="{{ asset('og-image.png') }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="{{ asset('og-image.png') }}">
+    <title>{{ config('app.name', 'EduNexa') }} · School ERP — One connected school platform</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-    <title>{{ config('app.name', 'EduNexa') }} · School ERP</title>
-    <style>
-        *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:#17243b;font:16px/1.55 system-ui,sans-serif}a{color:#174b80}h1,h2,h3,p{margin:0 0 .65em}h1{font-size:clamp(2.6rem,4vw,4rem);line-height:1.13;letter-spacing:-.04em}h2{line-height:1.2}small{display:block}section,header,footer{padding:clamp(24px,4vw,64px) max(5%,calc((100% - 1320px)/2))}header,nav,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:1rem}header{justify-content:space-between;padding-top:16px;padding-bottom:16px}header strong{color:#174b80;font-size:1.6rem}nav a,footer a{text-decoration:none}a:hover{text-decoration:underline}.button,button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#174b80;color:white;border:0;padding:.72rem 1.3rem;border-radius:7px;font:inherit;text-decoration:none;cursor:pointer}.secondary{background:#e6edf5;color:#174b80}.pale,article,.lookup{background:#f1f5f9}.split,.grid,.stats,.foot{display:grid;gap:1.4rem}.split{grid-template-columns:1fr 1.1fr;align-items:center}.grid,.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.preview,article,.lookup{padding:clamp(16px,2vw,32px);border-radius:12px}.preview,.roles article{background:white}.preview .grid,.preview .split{gap:.7rem;margin:.8rem 0}.preview article{padding:12px}.preview b{display:block}.bar{display:flex;align-items:center;gap:8px;font-size:.75rem}.bar i{display:block;height:9px;border-radius:4px;background:#0e827b}.stats{background:#174b80;color:white;padding-top:20px;padding-bottom:20px}.eyebrow{color:#0a675f;font-weight:700}.role{display:inline-flex;align-items:center;min-height:44px;font-size:.88rem;font-weight:600;margin:0 .4rem .55rem 0;padding:.5rem .85rem;border:1px solid #b9cbdd;border-radius:999px;background:#fff;color:#174b80;text-decoration:none}.role:hover{background:#e3edf7;text-decoration:none}.lookup input{flex:1;min-width:8rem;min-height:44px;padding:.8rem;border:1px solid #bdcad7;border-radius:6px}.skip{position:fixed;z-index:10;top:12px;left:12px;padding:10px 14px;border-radius:8px;background:#17243b;color:#fff;transform:translateY(-220%);transition:transform 180ms ease}.skip:focus-visible{transform:none;color:#fff;text-decoration:none}.foot{background:#17243b;color:white;grid-template-columns:2fr repeat(3,1fr)}footer a{display:block;color:#e6edf5;padding:.35rem 0}nav a{display:inline-flex;align-items:center;min-height:40px;padding:.4rem .3rem}.development-banner{background:linear-gradient(110deg,#0d2338,#174b80 65%,#0e827b);color:#fff;padding:14px max(5%,calc((100% - 1320px)/2));box-shadow:0 10px 26px rgba(23,75,128,.16)}.development-banner__inner{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px;max-width:1320px;margin:0 auto}.development-banner__badge{display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(255,255,255,.1);font-size:.68rem;font-weight:800;letter-spacing:.09em;white-space:nowrap}.development-banner__dot{width:8px;height:8px;border-radius:50%;background:#f7c75d;box-shadow:0 0 0 5px rgba(247,199,93,.16);animation:banner-pulse 1.8s ease-in-out infinite}.development-banner p{margin:0;min-width:0}.development-banner strong{display:block;font-size:.98rem;color:#fff}.development-banner__message{display:block;color:#dcebf6;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity 180ms ease,transform 180ms ease}.development-banner__message.is-changing{opacity:0;transform:translateY(4px)}.development-banner__action{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid rgba(255,255,255,.35);border-radius:8px;color:#fff;font-size:.86rem;font-weight:700;white-space:nowrap;text-decoration:none}.development-banner__action:hover{background:rgba(255,255,255,.12);text-decoration:none}.hero-section{background:radial-gradient(circle at 82% 16%,rgba(14,130,123,.15),transparent 28%),linear-gradient(135deg,#eef5fb,#f1f5f9)}.hero-kicker{display:inline-flex;align-items:center;gap:8px;margin-bottom:16px;color:#174b80;font-size:.76rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}.hero-kicker i{width:9px;height:9px;border-radius:50%;background:#0e827b;box-shadow:0 0 0 5px #d5efec}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #0e827b;outline-offset:3px}@keyframes banner-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.75)}}
-        @media(max-width:760px){.split,.grid,.foot{grid-template-columns:1fr}.stats{grid-template-columns:1fr}.preview .grid{grid-template-columns:repeat(3,1fr)}header nav{order:3;width:100%}.development-banner__inner{grid-template-columns:1fr;gap:10px}.development-banner__action{justify-self:start}.development-banner__message{white-space:normal}.hero-kicker{margin-bottom:10px}}
-        @media(max-width:480px){.preview .grid{grid-template-columns:1fr}.preview .split{grid-template-columns:1fr}}
-        @media(prefers-color-scheme:dark){body{background:#0a1622;color:#e8eef6}a{color:#7db1e2}.pale,article,.lookup{background:#122334}.preview,.roles article{background:#182c42}.secondary{background:#182c42;color:#bcd3ee}.stats{background:#0f3a66}.role{background:#182c42;color:#bcd3ee;border-color:#2e4a68}.lookup input{background:#0a1622;color:#e8eef6;border-color:#2e4a68}}
-        @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.development-banner__dot{animation:none}.development-banner__message{transition:none}}
-    </style>
-    <style>
-        .flash-notification{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;max-width:620px;margin-top:26px;padding:14px 16px;border:1px solid rgba(23,75,128,.18);border-radius:16px;background:rgba(255,255,255,.78);box-shadow:0 16px 35px rgba(23,75,128,.12);backdrop-filter:blur(12px)}.flash-notification__signal{display:inline-flex;align-items:center;gap:8px;padding:7px 9px;border-radius:999px;background:#e4f7f4;color:#0a675f;font-size:.66rem;font-weight:800;letter-spacing:.08em;white-space:nowrap}.flash-notification__dot{width:7px;height:7px;border-radius:50%;background:#0e827b;box-shadow:0 0 0 5px rgba(14,130,123,.13);animation:flash-pulse 1.8s ease-in-out infinite}.flash-notification__copy{min-width:0}.flash-notification__title{display:block;color:#174b80;font-size:.74rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.flash-notification__message{display:block;color:#526781;font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity 180ms ease,transform 180ms ease}.flash-notification__message.is-changing{opacity:0;transform:translateY(4px)}.flash-notification__toggle{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:6px 9px;border:1px solid #c5d5e5;border-radius:8px;background:transparent;color:#174b80;font-size:.72rem;font-weight:700;cursor:pointer}.flash-notification__toggle:hover{background:#eef5fb}.flash-notification__toggle span:first-child{font-size:.8rem;line-height:1}.flash-notification__toggle[aria-pressed=true] span:first-child{font-size:.65rem}@keyframes flash-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.78)}}
-        @media(max-width:760px){.flash-notification{grid-template-columns:auto minmax(0,1fr);gap:10px;margin-top:20px}.flash-notification__toggle{grid-column:2;justify-self:start}.flash-notification__message{white-space:normal}}
-        @media(prefers-color-scheme:dark){.flash-notification{border-color:#2e4a68;background:rgba(18,35,52,.88)}.flash-notification__signal{background:#143c3d;color:#9be3da}.flash-notification__title{color:#bcd3ee}.flash-notification__message{color:#b0c2d8}.flash-notification__toggle{border-color:#2e4a68;color:#bcd3ee}.flash-notification__toggle:hover{background:#182c42}}
-        @media(prefers-reduced-motion:reduce){.flash-notification__dot{animation:none}.flash-notification__message{transition:none}}
-    </style>
+    <script>document.documentElement.classList.add('js');</script>
+    @include('partials.head-fonts')
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560;1,9..144,650&display=swap" rel="stylesheet">
+    @if ($hasViteAssets)
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/home.css', 'resources/js/home.js'])
+    @endif
+    <script type="application/ld+json">
+        {!! json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'SoftwareApplication',
+            'name' => config('app.name', 'EduNexa'),
+            'applicationCategory' => 'BusinessApplication',
+            'operatingSystem' => 'Web',
+            'description' => $content['summary'],
+            'offers' => ['@type' => 'Offer', 'url' => route('website.pricing')],
+        ], JSON_UNESCAPED_SLASHES) !!}
+    </script>
+    @if (! empty($content['faq']))
+        <script type="application/ld+json">
+            {!! json_encode([
+                '@context' => 'https://schema.org',
+                '@type' => 'FAQPage',
+                'mainEntity' => collect($content['faq'])->map(fn ($item) => [
+                    '@type' => 'Question',
+                    'name' => $item[0],
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => $item[1]],
+                ])->values()->all(),
+            ], JSON_UNESCAPED_SLASHES) !!}
+        </script>
+    @endif
 </head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header><strong>{{ config('app.name', 'EduNexa') }}</strong><nav aria-label="Main navigation"><a href="#features">Features</a><a href="#portals">Workspaces</a><a href="#schools">For schools</a><a href="{{ route('website.help-center') }}">Support</a></nav><div class="actions"><a class="button secondary" href="{{ route('login') }}">Sign in</a><a class="button" href="{{ route('website.demo') }}">Book a demo</a></div></header>
-<div class="development-banner" role="status" aria-live="polite" aria-atomic="true"><div class="development-banner__inner"><span class="development-banner__badge"><i class="development-banner__dot" aria-hidden="true"></i>BUILDING IN PUBLIC</span><p><strong>EduNexa is under development</strong><span class="development-banner__message" data-development-message>We’re shaping a calmer way to run every school day.</span></p><a class="development-banner__action" href="{{ route('website.demo') }}">Join the journey <span aria-hidden="true">↗</span></a></div></div>
-<main id="main" tabindex="-1">
-    <section class="split pale hero-section">
-        <div><span class="hero-kicker"><i aria-hidden="true"></i>{{ $content['eyebrow'] }}</span><h1>@foreach ($content['title_lines'] as $line){{ $line }}@if (! $loop->last)<br>@endif @endforeach</h1><p>{{ $content['summary'] }}</p><p class="actions"><a class="button" href="{{ route('website.demo') }}">Request a demo</a><a class="button secondary" href="#schools">Find your school</a></p><small>For school leaders, staff, students and families.</small><div class="flash-notification" role="status" aria-live="polite" aria-atomic="true"><span class="flash-notification__signal"><i class="flash-notification__dot" aria-hidden="true"></i>LIVE SIGNAL</span><span class="flash-notification__copy"><strong class="flash-notification__title" data-flash-title>EARLY ACCESS</strong><span class="flash-notification__message" data-flash-message>School leaders are helping shape a calmer school day.</span></span><button class="flash-notification__toggle" type="button" data-flash-toggle aria-label="Pause live updates" aria-pressed="false"><span aria-hidden="true">Ⅱ</span><span data-flash-toggle-label>Pause</span></button></div></div>
-        <aside class="preview"><strong>{{ config('app.name', 'EduNexa') }} / School overview</strong><small>Live platform overview</small><div class="grid">@foreach ($previewStats as $stat)<article><small>{{ $stat['label'] }}</small><b>{{ $stat['value'] }}</b></article>@endforeach</div><div class="split"><article><b>Recent attendance</b>@forelse ($previewBars as $bar)<div class="bar" role="img" aria-label="{{ $bar['label'] }} attendance {{ $bar['width'] }} percent">{{ $bar['label'] }} <i aria-hidden="true" style="width:{{ $bar['width'] }}%"></i></div>@empty<small>No attendance recorded yet</small>@endforelse</article><article><b>Upcoming tasks</b><small>{!! e(implode('<br>', $previewTasks)) !!}</small></article></div><small>Aggregated live totals · Your authorized school data stays scoped to your workspace.</small></aside>
-    </section>
-    <section class="stats" aria-label="Platform overview">@foreach ($content['stats'] as $stat)<div><strong>{{ $stat[0] }}</strong><small>{{ $stat[1] }}</small></div>@endforeach</section>
-    <section id="features"><h2>{{ $content['features_title'] }}</h2><p>{{ $content['features_summary'] }}</p><div class="grid">
-        @foreach ($content['features'] as $feature)
-            <article><small class="eyebrow">{{ sprintf('%02d',$loop->iteration) }}</small><h3>{{ $feature[0] }}</h3><p>{{ $feature[1] }}</p></article>
-        @endforeach
-    </div></section>
-    <section id="portals" class="roles pale"><h2>A workspace for every role</h2><p>Sign in to see the features assigned by your school or platform administrator.</p><div class="grid">
-        @foreach (['Leadership'=>['super_admin','school_owner','school_admin','principal'],'Learning'=>['teacher','student','parent'],'Operations'=>['accountant','hr','librarian','transport_manager']] as $group=>$roles)
-            <article><h3>{{ $group }}</h3>@foreach ($roles as $role)
-                @php($portal = collect(array_merge($managementPortals,$learnerPortals))->firstWhere('role',$role))
-                <a class="role edunexa-home-{{ in_array($role,['student','parent']) ? 'role' : 'team' }}-card--{{ $portal['tone'] }}" href="{{ $portal['login_url'] }}">{{ $portal['label'] }}</a>
-            @endforeach</article>
-        @endforeach
-    </div></section>
-    <section class="split" id="schools"><div class="lookup"><h2>Already part of a school?</h2><p><label for="school-code">Enter the school code shared by your administrator.</label></p><form class="actions" action="{{ route('login') }}"><input id="school-code" name="school_slug" placeholder="Enter school code" required maxlength="150"><button>Continue</button></form></div><div><h2>Bring {{ config('app.name', 'EduNexa') }} to your school</h2><p>Explore modules, discuss onboarding and request a product demonstration.</p><a class="button" href="{{ route('website.demo') }}">Book a demo</a></div></section>
-</main>
-<footer class="foot"><div><strong>{{ config('app.name', 'EduNexa') }}</strong><small>One school operating system.<br>School management, connected.</small></div><div><strong>Product</strong><a href="#features">Features</a><a href="{{ route('website.demo') }}">School onboarding</a><a href="{{ route('website.help-center') }}">Help center</a></div><div><strong>Company</strong><a href="{{ route('website.about') }}">About</a><a href="{{ route('website.contact') }}">Contact</a><a href="{{ route('website.privacy') }}">Privacy policy</a></div><div><strong>Access</strong><a href="{{ route('login') }}">School sign in</a><a href="{{ $vendorPortal['login_url'] }}">Vendor sign in</a><a href="{{ $vendorPortal['register_url'] }}">Vendor registration</a><a href="{{ route('website.terms') }}">Terms of service</a><small>© {{ config('app.name', 'EduNexa') }} {{ $currentYear }}</small></div></footer>
-<script>
-    (() => {
-        const message = document.querySelector('[data-development-message]');
-        const messages = [
-            'We’re shaping a calmer way to run every school day.',
-            'Admissions, academics and finance are coming together in one workspace.',
-            'Early schools can help us turn good ideas into useful tools.',
-        ];
+@php
+    $featureIcons = ['graduation', 'book', 'calculator', 'users', 'store', 'bell'];
+    $featureTones = ['edunexa-home-feature-card--large', 'edunexa-home-feature-card--teal', 'edunexa-home-feature-card--peach'];
+    $featureIconTones = ['is-indigo', 'is-teal', 'is-peach'];
+    $featureLinks = [
+        ['website.feature', 'admissions', 'Explore admissions', '#5B5BD6', '#4446B8', 'Admissions'],
+        ['website.feature', 'academics', 'Explore academics', '#0B7168', '#0B7168', 'Academics'],
+        ['website.feature', 'fees', 'Explore fees & accounting', '#B47A1E', '#8A5F14', 'Fees'],
+        ['website.feature', 'hr-payroll', 'Explore HR & payroll', '#1B7FA8', '#146482', 'HR & payroll'],
+        ['website.feature', 'library-transport', 'Explore library & transport', '#1E7A4F', '#17623F', 'Library & transport'],
+        ['website.feature', 'communication', 'Explore communication', '#174B80', '#174B80', 'Communication'],
+    ];
+    $dayAccents = ['admissions' => '#5B5BD6', 'academics' => '#0B7168', 'fees' => '#8A5F14', 'hr-payroll' => '#146482', 'library-transport' => '#17623F', 'communication' => '#174B80'];
+    $previewRoles = $content['preview_roles'] ?? [];
+    $teamPortals = collect($managementPortals)->reject(fn ($portal) => ($portal['key'] ?? null) === 'platform')->values();
+    $portalCount = count($learnerPortals) + count($teamPortals);
+@endphp
+<body class="edunexa-home" data-section="home">
+    @include('school-admin.partials.icons')
+    <a class="skip-link" href="#content">Skip to content</a>
+    <div class="home-scroll-progress" data-home-progress aria-hidden="true"></div>
 
-        if (!message || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            return;
-        }
+    <div class="public-school-announcement home-announcement" data-home-announcement>
+        <span><i aria-hidden="true"></i>Early access</span>
+        <span>{{ config('app.name', 'EduNexa') }} is under development — sign-in opens at launch.</span>
+        <a href="{{ route('website.demo') }}">Join founding schools <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-arrow" /></svg></a>
+        <button type="button" class="home-announcement__close" data-home-announcement-close aria-label="Dismiss announcement"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-close" /></svg></button>
+    </div>
 
-        let index = 0;
+    @include('partials.edunexa-header')
 
-        window.setInterval(() => {
-            message.classList.add('is-changing');
+    <main id="content" tabindex="-1">
+        <section class="edunexa-home-hero home-hero">
+            <div class="edunexa-home-hero__copy home-hero__copy">
+                <span class="edunexa-home-kicker home-hero__badge"><i aria-hidden="true"></i>{{ $content['eyebrow'] }}</span>
+                <h1>
+                    @foreach ($content['title_lines'] as $line)
+                        @if ($loop->last)
+                            <em>{{ $line }}</em>
+                        @else
+                            {{ $line }}<br>
+                        @endif
+                    @endforeach
+                </h1>
+                <p>{{ $content['summary'] }}</p>
+                <div class="edunexa-home-hero__actions home-hero__actions">
+                    <a class="edunexa-home-button edunexa-home-button--primary home-hero__cta" href="{{ route('website.demo') }}">Book a demo <span aria-hidden="true">→</span></a>
+                    <a class="edunexa-home-button edunexa-home-button--quiet" href="{{ route('website.features') }}">Explore features</a>
+                </div>
+                <p class="home-hero__micro">A guided walkthrough for your school — no commitment, no card required.</p>
+                <div class="edunexa-home-assurances home-hero__assurances">
+                    <span><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-check" /></svg>Role-based workspaces</span>
+                    <span><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-check" /></svg>Multi-school ready</span>
+                    <span><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-check" /></svg>Secure sign-in</span>
+                </div>
+                <div class="home-hero__foot">
+                    <span class="home-hero__avatars" aria-hidden="true"><i>P</i><i>T</i><i>A</i><i>+</i></span>
+                    <span>
+                        <a class="edunexa-home-hero__school-link" href="#schools">Already at a school? Find your school <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-arrow" /></svg></a>
+                        <small>Principals, teachers, staff, students &amp; parents — each in their own workspace.</small>
+                    </span>
+                </div>
+            </div>
 
-            window.setTimeout(() => {
-                index = (index + 1) % messages.length;
-                message.textContent = messages[index];
-                message.classList.remove('is-changing');
-            }, 180);
-        }, 4600);
-    })();
+            <div class="edunexa-home-hero__visual home-hero__visual">
+                <div class="edunexa-home-hero__glow" aria-hidden="true"></div>
+                <div class="edunexa-home-orbit edunexa-home-orbit--one" aria-hidden="true"></div>
+                <div class="edunexa-home-orbit edunexa-home-orbit--two" aria-hidden="true"></div>
+                <div class="home-hero__tilt" data-home-tilt>
+                    <aside class="edunexa-dashboard-card home-preview-card" style="--preview-accent:{{ $previewRoles[0]['accent'] ?? '#174B80' }}" data-preview-card aria-label="{{ config('app.name', 'EduNexa') }} school overview preview">
+                        <div class="edunexa-dashboard-card__top">
+                            <span class="edunexa-dashboard-card__window" aria-hidden="true"><i></i><i></i><i></i></span>
+                            <b><i aria-hidden="true"></i>School overview</b>
+                            <span>Live totals</span>
+                        </div>
+                        @if (! empty($previewRoles))
+                            <div class="edunexa-dashboard-card__tabs" role="group" aria-label="Preview as a role">
+                                @foreach ($previewRoles as $roleIndex => $role)
+                                    <button type="button" class="{{ $roleIndex === 0 ? 'is-active' : '' }}" data-preview-role="{{ $role['key'] }}" data-preview-role-label="{{ $role['label'] }}" data-preview-accent="{{ $role['accent'] }}" data-preview-headline="{{ $role['headline'] }}" data-preview-focus="{{ $role['focus'] }}" data-preview-priority="{{ implode(',', (array) ($role['priority'] ?? [])) }}" aria-pressed="{{ $roleIndex === 0 ? 'true' : 'false' }}">{{ $role['label'] }}</button>
+                                @endforeach
+                            </div>
+                            <p class="home-preview-card__hint">Preview the workspace as a role — totals stay live.</p>
+                        @endif
+                        <div class="edunexa-dashboard-card__body">
+                            <div class="edunexa-dashboard-card__rail" aria-hidden="true">
+                                <strong>{{ strtoupper(substr(config('app.name', 'EduNexa'), 0, 1)) }}</strong>
+                                <i class="is-active"></i><i></i><i></i><i></i>
+                                <span></span>
+                            </div>
+                            <div class="edunexa-dashboard-card__content">
+                                <div class="edunexa-dashboard-card__welcome">
+                                    <div>
+                                        <span data-preview-greeting>Good morning{{ ! empty($previewRoles) ? ' · '.$previewRoles[0]['label'].' view' : '' }}</span>
+                                        <strong data-preview-headline>{{ $previewRoles[0]['headline'] ?? 'Your school day, at a glance' }}</strong>
+                                    </div>
+                                    <span class="edunexa-dashboard-avatar" aria-hidden="true">{{ strtoupper(substr(config('app.name', 'EduNexa'), 0, 1)) }}</span>
+                                </div>
+                                <div class="edunexa-dashboard-card__metrics">
+                                    @foreach ($previewStats as $index => $stat)
+                                        <div class="{{ $index === 0 ? 'is-focus' : '' }}" data-preview-metric>
+                                            <span class="edunexa-dashboard-icon {{ $featureIconTones[$index % count($featureIconTones)] }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $featureIcons[$index % count($featureIcons)] }}" /></svg></span>
+                                            <small>{{ $stat['label'] }}</small>
+                                            <strong data-countup="{{ $stat['value'] }}">{{ $stat['value'] }}</strong>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <div class="edunexa-dashboard-card__lower">
+                                    <div class="edunexa-dashboard-card__chart">
+                                        <div class="edunexa-dashboard-card__section-label"><strong>Recent attendance</strong><small>Last days</small></div>
+                                        <div class="edunexa-dashboard-card__bars" role="img" aria-label="Recent attendance">
+                                            @forelse ($previewBars as $bar)
+                                                <i style="height:{{ max($bar['width'], 8) }}%" title="{{ $bar['label'] }}: {{ $bar['width'] }}%"></i>
+                                            @empty
+                                                <i style="height:35%"></i><i style="height:55%"></i><i style="height:47%"></i><i style="height:70%"></i>
+                                            @endforelse
+                                        </div>
+                                        <div class="edunexa-dashboard-card__labels" aria-hidden="true">
+                                            @foreach ($previewBars as $bar)<span>{{ $bar['label'] }}</span>@endforeach
+                                        </div>
+                                    </div>
+                                    <div class="edunexa-dashboard-card__agenda" data-preview-agenda>
+                                        <div class="edunexa-dashboard-card__section-label"><strong>Upcoming tasks</strong><small>Today</small></div>
+                                        @foreach (array_slice($previewTasks, 0, 3) as $taskIndex => $task)
+                                            <div>
+                                                <i class="{{ $featureIconTones[$taskIndex % count($featureIconTones)] === 'is-indigo' ? 'is-teal' : $featureIconTones[$taskIndex % count($featureIconTones)] }}"></i>
+                                                <span><strong>{{ $task }}</strong><small>School workspace</small></span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+                <div class="edunexa-home-float edunexa-home-float--families home-float-chip" aria-hidden="true">
+                    <i><svg class="icon icon-sm"><use href="#icon-users" /></svg></i>
+                    <span><b>Families connected</b><small>Homework, fees &amp; notices</small></span>
+                </div>
+                <div class="edunexa-home-float edunexa-home-float--secure home-float-chip" aria-hidden="true">
+                    <i><svg class="icon icon-sm"><use href="#icon-shield" /></svg></i>
+                    <span><b>Role-based access</b><small>Scoped to your school</small></span>
+                </div>
+            </div>
 
-    (() => {
-        const title = document.querySelector('[data-flash-title]');
-        const message = document.querySelector('[data-flash-message]');
-        const toggle = document.querySelector('[data-flash-toggle]');
-        const toggleLabel = document.querySelector('[data-flash-toggle-label]');
-        const flashMessages = [
-            ['EARLY ACCESS', 'School leaders are helping shape a calmer school day.'],
-            ['ONE CLEAR VIEW', 'Admissions, academics and fees are finding their place together.'],
-            ['MADE FOR PEOPLE', 'Every role gets the right tools without the busywork.'],
-            ['NEXT UP', 'A more connected school day starts with one conversation.'],
-        ];
+            <a class="home-hero__scroll" href="#features" aria-label="Scroll to features">
+                <span aria-hidden="true"></span>
+                <small>See what’s inside</small>
+            </a>
+        </section>
 
-        if (!title || !message || !toggle) {
-            return;
-        }
+        <nav class="home-spectrum-ribbon home-spectrum" aria-label="Explore EduNexa features">
+            @foreach ($featureLinks as $link)
+                <a class="home-spectrum-ribbon__segment" style="--ribbon-accent:{{ $link[3] }};--ribbon-ink:{{ $link[4] }}" href="{{ route($link[0], $link[1]) }}" aria-label="{{ $link[2] }}"><span aria-hidden="true">{{ $link[5] }}</span></a>
+            @endforeach
+        </nav>
 
-        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        let index = 0;
-        let isPaused = reducedMotion;
-        let timer;
+        <section class="edunexa-home-proof home-proof" aria-label="Platform overview" data-reveal>
+            @foreach ($content['stats'] as $stat)
+                <div><strong>{{ $stat[0] }}</strong><span>{{ $stat[1] }}</span></div>
+            @endforeach
+            <div><strong>Transparent plans</strong><span><a href="{{ route('website.pricing') }}">Compare pricing</a> — plans grow with your school.</span></div>
+        </section>
 
-        const updateToggle = () => {
-            const label = isPaused ? 'Resume' : 'Pause';
-            toggle.setAttribute('aria-label', `${label} live updates`);
-            toggle.setAttribute('aria-pressed', String(isPaused));
-            toggleLabel.textContent = label;
-        };
+        <section class="edunexa-home-section" id="features">
+            <div class="edunexa-home-section__heading" data-reveal>
+                <div>
+                    <span class="edunexa-home-kicker"><i aria-hidden="true"></i>01 · Features</span>
+                    <h2>{{ $content['features_title'] }}</h2>
+                </div>
+                <p>{{ $content['features_summary'] }} <a href="{{ route('website.features') }}">See everything in Features</a>.</p>
+            </div>
+            <div class="edunexa-home-feature-grid home-feature-grid">
+                @foreach ($content['features'] as $index => $feature)
+                    @php
+                        $link = $featureLinks[$index % count($featureLinks)];
+                    @endphp
+                    <article class="edunexa-home-feature-card home-feature-card {{ $featureTones[$index % count($featureTones)] }}" data-reveal style="--reveal-delay:{{ $index * 70 }}ms;--card-accent:{{ $link[3] }}">
+                        <span class="edunexa-home-feature-card__icon {{ $featureIconTones[$index % count($featureIconTones)] }}"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $featureIcons[$index % count($featureIcons)] }}" /></svg></span>
+                        <span class="edunexa-home-feature-card__eyebrow">{{ sprintf('%02d', $loop->iteration) }}</span>
+                        <h3>{{ $feature[0] }}</h3>
+                        <p>{{ $feature[1] }}</p>
+                        <a class="edunexa-home-feature-card__link" href="{{ route($link[0], $link[1]) }}">{{ $link[2] }} <span class="home-feature-card__arrow" aria-hidden="true">→</span></a>
+                    </article>
+                @endforeach
+            </div>
+            @if (! empty($content['day_steps']))
+                <div class="home-day" data-reveal>
+                    <div class="home-day__heading">
+                        <div>
+                            <span class="edunexa-home-kicker"><i aria-hidden="true"></i>A day in EduNexa</span>
+                            <h3>{{ $content['day_title'] ?? 'A day in EduNexa' }}</h3>
+                        </div>
+                        <p>{{ $content['day_summary'] ?? '' }}</p>
+                    </div>
+                    <ol class="home-day__steps">
+                        @foreach ($content['day_steps'] as $stepIndex => $step)
+                            <li>
+                                <a class="home-day__step" style="--day-accent:{{ $dayAccents[$step[3] ?? ''] ?? '#174B80' }};--reveal-delay:{{ $stepIndex * 80 }}ms" data-reveal href="{{ route('website.feature', $step[3]) }}" aria-label="{{ $step[0] }}: {{ $step[1] }} — explore the feature">
+                                    <time>{{ $step[0] }}</time>
+                                    <h4>{{ $step[1] }}</h4>
+                                    <p>{{ $step[2] }}</p>
+                                    <span aria-hidden="true">Explore →</span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ol>
+                </div>
+            @endif
+        </section>
 
-        const showNextMessage = () => {
-            if (isPaused) {
-                return;
-            }
+        <section class="edunexa-home-section home-portals-section" id="portals">
+            <div data-portal-finder>
+                <div class="edunexa-home-section__heading" data-reveal>
+                    <div>
+                        <span class="edunexa-home-kicker"><i aria-hidden="true"></i>02 · Workspaces</span>
+                        <h2>A workspace for <em>every role</em></h2>
+                    </div>
+                    <p>Sign in to see the features assigned by your school or platform administrator.</p>
+                </div>
 
-            message.classList.add('is-changing');
+                <div class="edunexa-home-portal-tools home-portal-tools" data-reveal>
+                    <label class="edunexa-home-portal-search">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-search" /></svg>
+                        <input type="search" data-portal-search placeholder="Find your portal…" aria-label="Search portals">
+                        <kbd aria-hidden="true">/</kbd>
+                    </label>
+                    <div class="edunexa-home-portal-filters" role="group" aria-label="Filter portals">
+                        <button type="button" class="is-active" data-portal-filter="all" aria-pressed="true">All portals</button>
+                        <button type="button" data-portal-filter="learner" aria-pressed="false">Learners &amp; families</button>
+                        <button type="button" data-portal-filter="team" aria-pressed="false">School teams</button>
+                    </div>
+                    <span class="edunexa-home-portal-count" data-portal-count aria-live="polite">{{ $portalCount }} portals available</span>
+                </div>
+            </div>
 
-            window.setTimeout(() => {
-                index = (index + 1) % flashMessages.length;
-                title.textContent = flashMessages[index][0];
-                message.textContent = flashMessages[index][1];
-                message.classList.remove('is-changing');
-            }, 180);
-        };
+            <div class="edunexa-home-team-heading" data-portal-group-heading="learner" data-reveal>
+                <h3>Learners &amp; families</h3>
+                <span>Student and parent workspaces</span>
+            </div>
+            <div class="edunexa-home-role-grid edunexa-home-role-grid--learners" data-portal-group-grid="learner">
+                @foreach ($learnerPortals as $portal)
+                    <article class="edunexa-home-role-card home-portal-card edunexa-home-role-card--{{ $portal['tone'] }}" data-portal-card data-reveal data-portal-group="learner" data-portal-search-text="{{ strtolower(($portal['label'] ?? '') . ' ' . ($portal['tagline'] ?? $portal['description'] ?? '') . ' learner family') }}">
+                        <span class="edunexa-home-role-card__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $portal['icon'] ?? 'users' }}" /></svg></span>
+                        <span>
+                            <span class="edunexa-home-role-card__label">{{ $portal['key'] === 'student' ? 'For students' : 'For families' }}</span>
+                            <h3>{{ $portal['label'] }}</h3>
+                            <p>{{ $portal['tagline'] ?? $portal['description'] }}</p>
+                        </span>
+                        <span class="edunexa-home-role-card__links">
+                            <a href="{{ $portal['login_url'] }}">Sign in <span aria-hidden="true">→</span></a>
+                        </span>
+                    </article>
+                @endforeach
+            </div>
 
-        const startTimer = () => {
-            window.clearInterval(timer);
-            timer = window.setInterval(showNextMessage, 5200);
-        };
+            <div class="edunexa-home-team-heading" data-portal-group-heading="team" data-reveal>
+                <h3>School teams</h3>
+                <span>Leadership, teaching and operations</span>
+            </div>
+            <div class="edunexa-home-role-grid edunexa-home-role-grid--team" data-portal-group-grid="team">
+                @foreach ($teamPortals as $portal)
+                    <a class="edunexa-home-team-card home-portal-card edunexa-home-team-card--{{ $portal['tone'] }}" href="{{ $portal['login_url'] }}" data-portal-card data-reveal data-portal-group="team" data-portal-search-text="{{ strtolower(($portal['label'] ?? '') . ' ' . ($portal['tagline'] ?? $portal['description'] ?? '') . ' team staff') }}">
+                        <span class="edunexa-home-team-card__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $portal['icon'] ?? 'users' }}" /></svg></span>
+                        <span>
+                            <strong>{{ $portal['label'] }}</strong>
+                            <small>{{ $portal['tagline'] ?? $portal['description'] }}</small>
+                        </span>
+                        <span class="edunexa-home-team-card__mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#icon-arrow" /></svg></span>
+                    </a>
+                @endforeach
+            </div>
 
-        if (reducedMotion) {
-            toggle.hidden = true;
-        } else {
-            startTimer();
-        }
+            <p class="edunexa-home-portal-empty" data-portal-empty hidden>No portal matches your search. <a href="{{ route('website.help-center') }}">Visit the Help center</a> for access help.</p>
 
-        toggle.addEventListener('click', () => {
-            isPaused = !isPaused;
-            updateToggle();
+            <p class="edunexa-home-role-note">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-shield" /></svg>
+                Access is granted by your school administrator — your data stays scoped to your workspace.
+                <a href="{{ route('website.help-center') }}">Need help signing in?</a>
+            </p>
+        </section>
 
-            if (isPaused) {
-                window.clearInterval(timer);
-            } else {
-                startTimer();
-            }
-        });
+        <section class="edunexa-home-admin home-admin" data-reveal>
+            <div class="edunexa-home-admin__intro">
+                <span class="edunexa-home-kicker"><i aria-hidden="true"></i>03 · Platform owner</span>
+                <h2>Run the school network from one place.</h2>
+                <p>Governance for tenant workspaces, onboarding, subscriptions and marketplace operations lives in a separate Super Admin workspace.</p>
+            </div>
+            <div class="edunexa-home-admin__card">
+                <span class="edunexa-home-admin__icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield" /></svg></span>
+                <div>
+                    <strong>Platform administration</strong>
+                    <small>Restricted to authorized platform administrators. Schools use their own role workspaces above.</small>
+                </div>
+                <a class="edunexa-home-button edunexa-home-button--light" href="{{ route('platform.owner.home') }}">Open platform page <span aria-hidden="true">→</span></a>
+            </div>
+        </section>
 
-        updateToggle();
-    })();
-</script>
+        <section class="edunexa-home-trust home-trust" data-reveal>
+            <span class="edunexa-home-trust__mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield" /></svg></span>
+            <div>
+                <span class="edunexa-home-kicker"><i aria-hidden="true"></i>04 · Trust &amp; security</span>
+                <h2>Every school’s data stays in its own workspace.</h2>
+                <p>Tenant-scoped records and permission-aware workspaces mean people only see what their role allows — from principals to parents.</p>
+            </div>
+            <ul class="edunexa-home-trust__points home-trust__points">
+                <li><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-check" /></svg>Tenant-scoped school data</li>
+                <li><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-check" /></svg>Permission-aware role workspaces</li>
+                <li><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-check" /></svg><a href="{{ route('website.status') }}">Live system status</a></li>
+            </ul>
+        </section>
+
+        <section class="edunexa-home-section home-schools" id="schools">
+            <div class="edunexa-home-section__heading" data-reveal>
+                <div>
+                    <span class="edunexa-home-kicker"><i aria-hidden="true"></i>05 · For schools</span>
+                    <h2>Find your school, or bring {{ config('app.name', 'EduNexa') }} home</h2>
+                </div>
+                <p>Two simple paths: existing members sign in with their school code; new schools talk to us about onboarding.</p>
+            </div>
+            <div class="home-schools__grid">
+                <article class="home-path-card home-school-card" data-reveal>
+                    <span class="home-path-card__step" aria-hidden="true">Step 1</span>
+                    <h3>Already part of a school?</h3>
+                    <p>Enter the school code shared by your administrator to continue to your workspace sign-in.</p>
+                    <form class="home-school-form" action="{{ route('login') }}" method="get">
+                        <label class="sr-only" for="school-code">School code</label>
+                        <input id="school-code" name="school_slug" placeholder="Enter school code" required maxlength="150" autocomplete="off" aria-describedby="school-code-hint">
+                        <button class="edunexa-home-button edunexa-home-button--primary" type="submit">Continue <span aria-hidden="true">→</span></button>
+                    </form>
+                    <p class="home-path-card__hint" id="school-code-hint">Forgot your code? Ask your school administrator, or <a href="{{ route('website.help-center') }}">read the access help</a>.</p>
+                </article>
+                <article class="home-path-card home-school-card" data-reveal style="--reveal-delay:90ms">
+                    <span class="home-path-card__step" aria-hidden="true">Step 2</span>
+                    <h3>Bring {{ config('app.name', 'EduNexa') }} to your school</h3>
+                    <p>Explore modules, discuss onboarding and see a guided walkthrough tailored to your campuses and workflows.</p>
+                    <ol class="home-path-card__steps">
+                        <li>Book a short demo</li>
+                        <li>Pick the modules you need</li>
+                        <li>Onboard your first school</li>
+                    </ol>
+                    <div class="home-path-card__actions">
+                        <a class="edunexa-home-button edunexa-home-button--primary" href="{{ route('website.demo') }}">Book a demo</a>
+                        <a href="{{ route('website.pricing') }}">Compare plans <span aria-hidden="true">→</span></a>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        @if (! empty($content['faq']))
+            <section class="edunexa-home-section home-faq-section" id="faq" style="padding-top:0">
+                <div class="edunexa-home-section__heading" data-reveal>
+                    <div>
+                        <span class="edunexa-home-kicker"><i aria-hidden="true"></i>06 · FAQ</span>
+                        <h2>{{ $content['faq_title'] ?? 'Questions, answered' }}</h2>
+                    </div>
+                    <p>Still curious? <a href="{{ route('website.help-center') }}">Visit the Help center</a> or <a href="{{ route('website.contact') }}">talk to our team</a>.</p>
+                </div>
+                <div class="public-school-faq-list home-faq-list" data-home-faq data-reveal>
+                    @foreach ($content['faq'] as $item)
+                        <details>
+                            <summary>{{ $item[0] }}</summary>
+                            <p>{{ $item[1] }}</p>
+                        </details>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        <section class="edunexa-home-partner home-partner" data-reveal>
+            <span class="edunexa-home-partner__icon"><svg class="icon" aria-hidden="true"><use href="#icon-school" /></svg></span>
+            <div>
+                <span class="edunexa-home-kicker"><i aria-hidden="true"></i>For school leaders</span>
+                <h2>See EduNexa in action</h2>
+                <p>Request a guided walkthrough — no commitment, just a clearer school day.</p>
+            </div>
+            <div class="edunexa-home-partner__actions">
+                <a class="edunexa-home-button edunexa-home-button--primary" href="{{ route('website.demo') }}">Book a demo <span aria-hidden="true">→</span></a>
+                <a href="{{ route('website.contact') }}">Talk to our team <span aria-hidden="true">→</span></a>
+            </div>
+        </section>
+
+        <aside class="home-services-strip" aria-label="Laravel development services">
+            <span><span class="home-services-strip__label">Laravel services</span> · <strong>Need a Laravel website?</strong> Professional website development services using the Laravel framework — thank you for your time and consideration.</span>
+            <a href="mailto:logicforge073@gmail.com?subject=Laravel%20website%20development%20enquiry">logicforge073@gmail.com <span aria-hidden="true">↗</span></a>
+        </aside>
+    </main>
+
+    <button type="button" class="home-back-to-top" data-home-top aria-label="Back to top" hidden>
+        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-chevron" /></svg>
+    </button>
+
+    @include('partials.edunexa-footer')
+    @include('partials.workspace-toast-flash')
 </body>
 </html>

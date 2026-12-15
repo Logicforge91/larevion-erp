@@ -8,6 +8,7 @@ use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TenantSettingsController extends Controller
 {
@@ -25,9 +26,11 @@ class TenantSettingsController extends Controller
         abort_unless($permissions->allowsForAction($request->user(), __CLASS__.'::update / tenant settings update'), 403, 'Permission denied.');
         $data = $request->validate(['settings' => ['required', 'array', 'min:1'], 'settings.*.key' => ['required', 'string', 'max:100'], 'settings.*.value' => ['nullable'], 'settings.*.is_sensitive' => ['sometimes', 'boolean']]);
         $tenant = $context->get();
-        foreach ($data['settings'] as $setting) {
-            $tenant->settings()->updateOrCreate(['key' => $setting['key']], ['value' => $setting['value'], 'is_sensitive' => $setting['is_sensitive'] ?? false]);
-        }
+        DB::transaction(function () use ($data, $tenant): void {
+            foreach ($data['settings'] as $setting) {
+                $tenant->settings()->updateOrCreate(['key' => $setting['key']], ['value' => $setting['value'], 'is_sensitive' => $setting['is_sensitive'] ?? false]);
+            }
+        });
 
         return $this->index($context, $request, $permissions);
     }

@@ -10,5 +10,13 @@ sed -i "s/<VirtualHost \*:80>/<VirtualHost *:${application_port}>/" /etc/apache2
 php artisan migrate --force
 php artisan config:cache
 php artisan view:cache
+php artisan route:cache || true
+
+php artisan queue:work --tries=3 --timeout=90 &
+
+while true; do
+    php artisan schedule:run
+    sleep 60
+done &
 
 exec apache2-foreground

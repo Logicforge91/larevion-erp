@@ -25,9 +25,12 @@ use App\Models\TimetableEntry;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\WorkspaceRecord;
+use App\Support\CurrencySymbol;
+use App\Support\Percentage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -124,7 +127,9 @@ class RoleDashboardService
                     'count' => (int) $count,
                 ])->values()->all(),
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'platform');
+
             return [
                 'openTickets' => 0,
                 'recentTickets' => [],
@@ -270,7 +275,9 @@ class RoleDashboardService
                 'notices' => $notices,
                 'canCreateHomework' => true,
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'teacher');
+
             return $this->emptyDashboard('teacher');
         }
     }
@@ -365,7 +372,9 @@ class RoleDashboardService
                 'nextExam' => $parentData['examination']['nextExam'] ?? ['name' => '—', 'date' => 'No upcoming exams', 'days' => '—'],
                 'canSubmit' => true,
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'student');
+
             return $this->emptyDashboard('student');
         }
     }
@@ -472,7 +481,9 @@ class RoleDashboardService
                     'other' => 'Other',
                 ],
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'parent');
+
             return $this->emptyDashboard('parent');
         }
     }
@@ -585,7 +596,9 @@ class RoleDashboardService
                 'averageResult' => $latestResultAvg !== null ? number_format((float) $latestResultAvg, 1).'%' : '—',
                 'canAnnounce' => $user ? $this->canDo($user, 'communication.create') : false,
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'principal');
+
             return $this->emptyDashboard('principal');
         }
     }
@@ -720,7 +733,9 @@ class RoleDashboardService
                     'upi' => 'UPI',
                 ],
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'accountant');
+
             return $this->emptyDashboard('accountant');
         }
     }
@@ -757,7 +772,7 @@ class RoleDashboardService
                 $this->metric('check', 'green', (string) $presentToday, 'Present today', 'Marked attendance', $details, 'metric-present', [
                     'Present today' => $presentToday,
                     'Employee records' => $employees,
-                    'Rate' => $employees > 0 ? round(($presentToday / $employees) * 100).'%' : '—',
+                    'Rate' => Percentage::format($presentToday, $employees),
                 ]),
                 $this->metric('calendar', 'orange', (string) $pendingLeave, 'Leave pending', 'Awaiting a decision', $details, 'metric-leave', [
                     'Pending leave' => $pendingLeave,
@@ -848,7 +863,9 @@ class RoleDashboardService
                     'transport_manager' => 'Transport manager',
                 ],
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'hr');
+
             return $this->emptyDashboard('hr');
         }
     }
@@ -919,7 +936,9 @@ class RoleDashboardService
                 'newEnquiries' => $newEnquiries,
                 'canEnquiry' => true,
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'school_admin');
+
             return $this->emptyWorkspace('school_admin');
         }
     }
@@ -987,7 +1006,9 @@ class RoleDashboardService
                 ],
                 'canBranch' => true,
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'school_owner');
+
             return $this->emptyWorkspace('school_owner');
         }
     }
@@ -1058,7 +1079,9 @@ class RoleDashboardService
                 'overdueUrl' => route('school-admin.operations.screen', ['module' => 'library', 'screen' => 'overdue']),
                 'issueUrl' => route('school-admin.operations.screen', ['module' => 'library', 'screen' => 'issue']),
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'librarian');
+
             return $this->emptyWorkspace('librarian');
         }
     }
@@ -1126,7 +1149,9 @@ class RoleDashboardService
                 'routeBuilderUrl' => route('school-admin.operations.screen', ['module' => 'transport', 'screen' => 'route-builder']),
                 'maintenanceUrl' => route('school-admin.operations.screen', ['module' => 'transport', 'screen' => 'maintenance']),
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'transport_manager');
+
             return $this->emptyWorkspace('transport_manager');
         }
     }
@@ -1299,24 +1324,29 @@ class RoleDashboardService
         ])->values()->all();
     }
 
+    private function reportFailure(Throwable $exception, string $workspace): void
+    {
+        Log::warning('role_dashboard.payload_failed', [
+            'workspace' => $workspace,
+            'exception' => $exception::class,
+            'message' => Str::limit($exception->getMessage(), 500, ''),
+        ]);
+    }
+
     private function canDo(User $user, string $permission): bool
     {
         try {
             return $this->permissions->allowsAnyScope($user, $permission);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->reportFailure($e, 'permission_check');
+
             return false;
         }
     }
 
     private function currencySymbol(School $school): string
     {
-        return match (strtoupper((string) ($school->currency ?: 'INR'))) {
-            'INR' => '₹',
-            'USD' => '$',
-            'EUR' => '€',
-            'GBP' => '£',
-            default => (string) ($school->currency ?: '₹'),
-        };
+        return CurrencySymbol::forSchool($school);
     }
 
     /** @return array<string, mixed> */

@@ -7,6 +7,9 @@ use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Services\PermissionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -16,8 +19,8 @@ use Throwable;
  * migrated vendor/marketplace/platform pages) receives the same shell
  * shape from here: workspace configuration, permission-filtered workspace
  * navigation, contextual quick actions, a notifications + tasks feed,
- * tenant/school switcher options with the current selection, brand and
- * context card data, breadcrumbs and the signed-in user. Role dashboards
+ * tenant/school switcher options with the current selection, brand data,
+ * breadcrumbs and the signed-in user. Role dashboards
  * are variations of this view-model (workspace config + payload), never
  * separate shell implementations.
  *
@@ -28,6 +31,8 @@ use Throwable;
  */
 class DashboardShell
 {
+    private const OPTIONS_CACHE_TTL_SECONDS = 300;
+
     public function __construct(
         private readonly SchoolWorkspace $schools,
         private readonly TenantContext $tenantContext,
@@ -42,11 +47,7 @@ class DashboardShell
      *     quickActions?: array<int, array<string, mixed>>|null,
      *     activeKey?: string|null,
      *     badges?: array<string, mixed>,
-     *     support?: array<string, mixed>|null,
      *     brand?: array<string, mixed>,
-     *     contextLabel?: string|null,
-     *     contextTitle?: string|null,
-     *     contextSubtitle?: string|null,
      *     payload?: array<string, mixed>|null,
      *     notifications?: array<int, array<string, mixed>>|null,
      *     tasks?: array<int, array<string, mixed>>|null,
@@ -76,7 +77,12 @@ class DashboardShell
         if ($groups === [] && $nav === [] && $workspace !== null) {
             try {
                 ['nav' => $nav, 'quickActions' => $quickActions] = WorkspaceRegistry::navigation($workspace, $request);
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                Log::warning('dashboard.navigation_failed', [
+                    'workspace' => $workspaceKey,
+                    'exception' => $e::class,
+                    'message' => Str::limit($e->getMessage(), 500, ''),
+                ]);
                 // Non-EduNexa workspaces (vendor) supply their own groups.
                 $nav = [];
                 $quickActions = [];
@@ -114,9 +120,6 @@ class DashboardShell
             'school' => $school,
             'branchName' => $branchName,
             'academicYearName' => $academicYearName,
-            'contextLabel' => $options['contextLabel'] ?? null,
-            'contextTitle' => $options['contextTitle'] ?? null,
-            'contextSubtitle' => $options['contextSubtitle'] ?? null,
             'brand' => array_merge([
                 'name' => 'Edu',
                 'accent' => 'Nexa',
@@ -124,7 +127,6 @@ class DashboardShell
                 'icon' => null,
                 'href' => null,
             ], $options['brand'] ?? []),
-            'support' => $options['support'] ?? null,
             'breadcrumbs' => $options['breadcrumbs'] ?? [
                 ['label' => 'EduNexa'],
                 ['label' => $workspace['label'] ?? 'Dashboard'],
@@ -265,7 +267,7 @@ class DashboardShell
                     'kind' => 'notification',
                     'title' => 'School scope: '.$stats['scopeSchoolName'],
                     'copy' => number_format((int) ($stats['scopedStudents'] ?? 0)).' students · '.number_format((int) ($stats['scopedStaff'] ?? 0)).' staff accounts in this school. Clear the scope from the top bar to return to platform-wide metrics.',
-                    'icon' => 'school', 'tone' => 'teal', 'href' => route('dashboard', [], false),
+                    'icon' => 'school', 'tone' => 'teal', 'href' => WorkspaceRegistry::dashboardUrl('platform'),
                 ];
             } else {
                 $notifications[] = [
@@ -289,27 +291,35 @@ class DashboardShell
             return [];
         }
         try {
-            $memberships = $user->tenantMemberships()
-                ->withoutGlobalScope(TenantScope::class)
-                ->where('status', 'active')
-                ->with('tenant:id,name,slug,status')
-                ->orderBy('id')
-                ->get();
+            /** @var list<array{id: int, name: string}> $bases */
+            $bases = Cache::remember(
+                'shell:tenant-options:'.$user->getKey(),
+                self::OPTIONS_CACHE_TTL_SECONDS,
+                fn (): array => $user->tenantMemberships()
+                    ->withoutGlobalScope(TenantScope::class)
+                    ->where('status', 'active')
+                    ->with('tenant:id,name,slug,status')
+                    ->orderBy('id')
+                    ->get()
+                    ->filter(fn ($membership) => $membership->tenant !== null)
+                    ->map(fn ($membership) => [
+                        'id' => (int) $membership->tenant_id,
+                        'name' => $membership->tenant->name,
+                    ])
+                    ->values()
+                    ->all(),
+            );
         } catch (Throwable) {
             return [];
         }
         $selectedId = $this->tenantContext->id()
             ?? ($request->hasSession() ? $request->session()->get('tenant_id') : null);
 
-        return $memberships
-            ->filter(fn ($membership) => $membership->tenant !== null)
-            ->map(fn ($membership) => [
-                'id' => (int) $membership->tenant_id,
-                'name' => $membership->tenant->name,
-                'selected' => $selectedId !== null && (int) $selectedId === (int) $membership->tenant_id,
-            ])
-            ->values()
-            ->all();
+        return array_map(fn (array $base): array => [
+            'id' => $base['id'],
+            'name' => $base['name'],
+            'selected' => $selectedId !== null && (int) $selectedId === (int) $base['id'],
+        ], $bases);
     }
 
     /**
@@ -340,17 +350,27 @@ class DashboardShell
         }
         try {
             if (app(PermissionService::class)->hasPlatformAccess($user)) {
-                return School::withoutGlobalScope(TenantScope::class)
-                    ->orderBy('name')
-                    ->limit(200)
-                    ->get(['id', 'name'])
-                    ->map(fn (School $option) => [
-                        'id' => (int) $option->getKey(),
-                        'name' => $option->name,
-                        'selected' => $school?->exists && (int) $school->getKey() === (int) $option->getKey(),
-                    ])
-                    ->values()
-                    ->all();
+                /** @var list<array{id: int, name: string}> $bases */
+                $bases = Cache::remember(
+                    'shell:school-options:platform',
+                    self::OPTIONS_CACHE_TTL_SECONDS,
+                    fn (): array => School::withoutGlobalScope(TenantScope::class)
+                        ->orderBy('name')
+                        ->limit(200)
+                        ->get(['id', 'name'])
+                        ->map(fn (School $option) => [
+                            'id' => (int) $option->getKey(),
+                            'name' => $option->name,
+                        ])
+                        ->values()
+                        ->all(),
+                );
+
+                return array_map(fn (array $base): array => [
+                    'id' => $base['id'],
+                    'name' => $base['name'],
+                    'selected' => $school?->exists && (int) $school->getKey() === (int) $base['id'],
+                ], $bases);
             }
             if ($user->school_id && $user->school) {
                 return [[

@@ -100,8 +100,8 @@
     top: 20px;
     right: 14px;
     display: grid;
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     place-items: center;
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 9px;
@@ -239,14 +239,189 @@
 
 .ex-nav__label:first-child { padding-top: 2px; }
 
+.ex-nav__label--clickable {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    padding-right: 8px;
+    cursor: pointer;
+    transition: color 160ms ease;
+}
+
+.ex-nav__label--clickable:hover { color: #fff; }
+
+.ex-nav__label--clickable svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    transition: transform 200ms ease;
+    color: #7e97b3;
+}
+
+.ex-nav__section[hidden] .ex-nav__label--clickable svg,
+.ex-nav__section.collapsed .ex-nav__label--clickable svg {
+    transform: rotate(-90deg);
+}
+
+.ex-nav__section-content {
+    transition: max-height 250ms ease, opacity 200ms ease, padding 200ms ease;
+    overflow: hidden;
+}
+
+.ex-nav__section[hidden] .ex-nav__section-content,
+.ex-nav__section.collapsed .ex-nav__section-content {
+    max-height: 0;
+    opacity: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* Search highlighting */
+.ex-nav-link mark,
+.ex-nav-link--child mark,
+.ex-ws-option mark {
+    background: rgba(45, 212, 191, 0.35);
+    color: #54d6c9;
+    border-radius: 2px;
+    padding: 0 2px;
+    font-weight: 800;
+    font-style: normal;
+}
+
+/* Keyboard shortcuts help panel */
+.ex-shortcuts-panel {
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(5, 15, 26, 0.85);
+    backdrop-filter: blur(8px);
+}
+
+.ex-shortcuts-panel[hidden] { display: none; }
+
+.ex-shortcuts-panel__dialog {
+    width: min(600px, 90vw);
+    max-height: 80vh;
+    overflow-y: auto;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 20px;
+    background: #101f31;
+    box-shadow: 0 32px 72px rgba(2, 10, 20, 0.6);
+    color: #e6eef8;
+    padding: 24px;
+}
+
+.ex-shortcuts-panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ex-shortcuts-panel__head h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.ex-shortcuts-panel__close {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    color: #8fa6bf;
+    cursor: pointer;
+    transition: background 160ms ease, color 160ms ease;
+}
+
+.ex-shortcuts-panel__close:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+
+.ex-shortcuts-panel__category {
+    margin-bottom: 18px;
+}
+
+.ex-shortcuts-panel__category:last-child { margin-bottom: 0; }
+
+.ex-shortcuts-panel__category-title {
+    margin: 0 0 10px;
+    color: #8ba6c4;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.ex-shortcuts-panel__list { display: grid; gap: 6px; }
+
+.ex-shortcuts-panel__item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    color: #c7d5e6;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 160ms ease;
+}
+
+.ex-shortcuts-panel__item:hover { background: rgba(255, 255, 255, 0.07); }
+
+.ex-shortcuts-panel__keys {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-width: 140px;
+}
+
+.ex-shortcuts-panel__key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-family: var(--ui-mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.ex-shortcuts-panel__key + .ex-shortcuts-panel__key::before {
+    content: "+";
+    color: #7e97b3;
+    margin: 0 4px;
+}
+
+.ex-shortcuts-panel__desc { flex: 1; min-width: 0; color: #a9bdd4; font-weight: 500; }
+
 .ex-nav-link {
     position: relative;
     display: flex;
     align-items: center;
     gap: 11px;
-    min-height: 40px;
+    min-height: 44px;
     margin-bottom: 2px;
-    padding: 9px 11px;
+    padding: 11px 11px;
     border-radius: 11px;
     color: #a9bdd4;
     font-size: 13px;
@@ -276,40 +451,6 @@
     font-weight: 800;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-}
-
-.ex-context-card {
-    margin-top: 14px;
-    padding: 13px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.045);
-}
-
-.ex-context-card small {
-    display: block;
-    color: #8ba6c4;
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
-}
-
-.ex-context-card strong {
-    display: block;
-    margin-top: 3px;
-    overflow: hidden;
-    color: #fff;
-    font-size: 12.5px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ex-context-card span {
-    display: block;
-    margin-top: 2px;
-    color: #8fa6bf;
-    font-size: 11px;
 }
 
 .ex-side-user {
@@ -409,42 +550,6 @@ body.ex-sidebar-collapsed .marketplace-shell:has(> .ex-sidebar) .marketplace-mai
     .ex-sidebar-close { display: grid; }
 }
 
-.ex-help-card {
-    display: grid;
-    gap: 8px;
-    margin-top: 14px;
-    padding: 13px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.045);
-}
-
-.ex-help-card__icon {
-    display: grid;
-    width: 28px;
-    height: 28px;
-    place-items: center;
-    border-radius: 9px;
-    background: rgba(14, 130, 123, 0.25);
-    color: #54d6c9;
-}
-
-.ex-help-card__copy strong { display: block; color: #fff; font-size: 12.5px; }
-
-.ex-help-card__copy small { display: block; margin-top: 2px; color: #8fa6bf; font-size: 11px; }
-
-.ex-help-card__link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: #54d6c9;
-    font-size: 12px;
-    font-weight: 700;
-    text-decoration: none;
-}
-
-.ex-help-card__link:hover { color: #fff; }
-
 .ex-side-user__link {
     display: flex;
     flex: 1;
@@ -468,8 +573,7 @@ body.ex-sidebar-collapsed .marketplace-shell:has(> .ex-sidebar) .marketplace-mai
 
 .ex-side-user__logout:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
-body.ex-sidebar-collapsed .ex-nav-link__badge,
-body.ex-sidebar-collapsed .ex-help-card { display: none; }
+body.ex-sidebar-collapsed .ex-nav-link__badge { display: none; }
 
 /* Collapsed (desktop) */
 body.ex-sidebar-collapsed .ex-sidebar { width: var(--ex-sidebar-w-collapsed); padding-right: 10px; padding-left: 10px; }
@@ -482,7 +586,6 @@ body.ex-sidebar-collapsed .ex-ws-button > svg,
 body.ex-sidebar-collapsed .ex-nav__label,
 body.ex-sidebar-collapsed .ex-nav-link span,
 body.ex-sidebar-collapsed .ex-nav-link__star,
-body.ex-sidebar-collapsed .ex-context-card,
 body.ex-sidebar-collapsed .ex-side-user__copy { display: none; }
 
 body.ex-sidebar-collapsed .ex-collapse { right: 0; }
@@ -1778,15 +1881,17 @@ body.ex-sidebar-collapsed .ex-main { margin-left: var(--ex-sidebar-w-collapsed);
     transition: border-color 160ms ease, background 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
     cursor: pointer;
     white-space: nowrap;
+    min-height: 44px;
 }
 
 .ex-btn:hover { transform: translateY(-1px); }
 .ex-btn:disabled, .ex-btn.ex-btn-disabled { opacity: 0.58; cursor: not-allowed; transform: none; }
+.ex-btn:focus-visible { box-shadow: var(--ui-focus-ring); outline: none; }
 .ex-btn-full { width: 100%; }
-.ex-btn-sm { min-height: 34px; padding: 6px 10px; font-size: 12px; }
-.ex-btn-md { min-height: 40px; padding: 9px 15px; }
-.ex-btn-lg { min-height: 46px; padding: 11px 20px; font-size: 14px; }
-.ex-btn-xl { min-height: 52px; padding: 13px 24px; font-size: 15px; }
+.ex-btn-sm { min-height: 36px; padding: 6px 10px; font-size: 12px; }
+.ex-btn-md { min-height: 44px; padding: 9px 15px; }
+.ex-btn-lg { min-height: 48px; padding: 11px 20px; font-size: 14px; }
+.ex-btn-xl { min-height: 54px; padding: 13px 24px; font-size: 15px; }
 
 .ex-btn-primary {
     background: var(--ui-primary);
@@ -1808,6 +1913,7 @@ body.ex-sidebar-collapsed .ex-main { margin-left: var(--ex-sidebar-w-collapsed);
     color: var(--ui-ink-soft);
 }
 .ex-btn-outline:hover { border-color: var(--ui-primary); color: var(--ui-primary); }
+.ex-btn-outline:focus-visible { box-shadow: var(--ui-focus-ring); border-color: var(--ui-primary); }
 
 .ex-btn-ghost {
     background: transparent;

@@ -94,14 +94,14 @@ class UnifiedAuthTest extends TestCase
     public function test_any_role_signs_in_through_the_single_web_login(): void
     {
         $teacher = $this->userFor('teacher');
-        $this->webLogin($teacher)->assertRedirect('/dashboard');
+        $this->webLogin($teacher)->assertRedirect('/dashboard?workspace=teacher');
         $this->assertAuthenticatedAs($teacher);
 
         $this->post('/logout')->assertRedirect(route('login', ['module' => 'teacher'], false));
         $this->assertGuest();
 
         $admin = $this->userFor('super_admin');
-        $this->webLogin($admin)->assertRedirect('/dashboard');
+        $this->webLogin($admin)->assertRedirect('/dashboard?workspace=platform');
         $this->assertAuthenticatedAs($admin);
     }
 
@@ -110,13 +110,13 @@ class UnifiedAuthTest extends TestCase
         $teacher = $this->userFor('teacher');
 
         $this->webLogin($teacher, 'student')
-            ->assertRedirect('/dashboard')
+            ->assertRedirect('/dashboard?workspace=teacher')
             ->assertSessionHasNoErrors();
         $this->assertAuthenticatedAs($teacher);
 
         $this->post('/logout');
         $admin = $this->userFor('super_admin');
-        $this->webLogin($admin, 'teacher')->assertRedirect('/dashboard');
+        $this->webLogin($admin, 'teacher')->assertRedirect('/dashboard?workspace=platform');
         $this->assertAuthenticatedAs($admin);
     }
 
@@ -125,7 +125,7 @@ class UnifiedAuthTest extends TestCase
         $vendor = $this->vendorUser();
 
         $this->webLogin($vendor, 'vendor')
-            ->assertRedirect(route('vendor.dashboard', [], false));
+            ->assertRedirect(route('vendor.dashboard', ['workspace' => 'vendor'], false));
         $this->assertAuthenticatedAs($vendor);
 
         $this->post('/logout')
@@ -169,7 +169,7 @@ class UnifiedAuthTest extends TestCase
         $this->assertGuest();
 
         $this->get('/login?module=teacher')->assertOk();
-        $this->webLogin($teacher)->assertRedirect('/dashboard');
+        $this->webLogin($teacher)->assertRedirect('/dashboard?workspace=teacher');
         $this->assertAuthenticatedAs($teacher);
     }
 
@@ -201,7 +201,7 @@ class UnifiedAuthTest extends TestCase
         ];
 
         $this->post('/register', $payload)
-            ->assertRedirect(route('vendor.dashboard', [], false));
+            ->assertRedirect(route('vendor.dashboard', ['workspace' => 'vendor'], false));
         $this->assertDatabaseHas('vendors', ['business_name' => 'Gamma Goods', 'status' => 'pending']);
         $this->post('/logout');
 
@@ -259,7 +259,7 @@ class UnifiedAuthTest extends TestCase
             ->assertSessionHasErrors('code');
 
         $this->post('/login/challenge/otp', ['code' => '424242'])
-            ->assertRedirect('/dashboard');
+            ->assertRedirect('/dashboard?workspace=teacher');
         $this->assertAuthenticatedAs($teacher);
     }
 

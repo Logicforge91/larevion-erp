@@ -8,11 +8,8 @@ use App\Http\Controllers\Api\SchoolAdmin\AttendanceController as ApiAttendanceCo
 use App\Http\Controllers\Api\SchoolAdmin\FeeManagementController as ApiFeeManagementController;
 use App\Http\Controllers\Api\SchoolAdmin\FinanceController as ApiFinanceController;
 use App\Http\Controllers\Api\SchoolAdmin\PaymentController as ApiPaymentController;
-use App\Http\Controllers\Api\SchoolAdmin\ReportController as ApiReportController;
-use App\Http\Controllers\Api\SchoolAdmin\SettingsController as ApiSettingsController;
 use App\Http\Controllers\Api\SchoolAdmin\StudentController as ApiStudentController;
 use App\Http\Middleware\EnsureSchoolAccess;
-use App\Services\SchoolAdmin\ReportService;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['auth.token', 'auth', EnsureSchoolAccess::class])->group(function (): void {
@@ -133,9 +130,4 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
     Route::post('fee-invoices/{invoice}/adjustments', [ApiFeeManagementController::class, 'storeAdjustment'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.adjustments');
     Route::post('fee-invoices/{invoice}/penalties', [ApiFeeManagementController::class, 'storePenalty'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.penalties');
     Route::post('fee-invoices/{invoice}/cancel', [ApiFeeManagementController::class, 'cancelInvoice'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('invoice')->name('api.fee-invoices.cancel');
-
-    Route::get('reports', [ApiReportController::class, 'index'])->middleware('permission')->name('api.reports.index');
-    Route::get('reports/{category}', [ApiReportController::class, 'show'])->middleware('permission')->whereIn('category', ReportService::CATEGORIES)->name('api.reports.show');
-    Route::get('settings', [ApiSettingsController::class, 'index'])->middleware('permission')->name('api.settings.index');
-    Route::put('settings', [ApiSettingsController::class, 'update'])->middleware('permission')->name('api.settings.update');
 });

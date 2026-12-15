@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Services\SchoolAdmin\AuditService;
 use App\Services\StudentService;
 use App\Services\TenantService;
+use App\Support\CurrencySymbol;
+use App\Support\Percentage;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -229,7 +231,7 @@ class StudentController extends Controller
                 $monthTotal = $month->count();
                 $monthPresent = $month->whereIn('status', ['present', 'late'])->count();
 
-                return ['month' => $name, 'present' => $monthPresent, 'absent' => $month->where('status', 'absent')->count(), 'rate' => $monthTotal > 0 ? round(($monthPresent / $monthTotal) * 100).'%' : '0%'];
+                return ['month' => $name, 'present' => $monthPresent, 'absent' => $month->where('status', 'absent')->count(), 'rate' => Percentage::format($monthPresent, $monthTotal)];
             })->values()->all(),
             'average' => data_get($record->metadata, 'academic_average', '—'),
             'outstanding' => $this->money($outstanding, $school),
@@ -330,6 +332,6 @@ class StudentController extends Controller
 
     private function money(float|int|string|null $amount, School $school): string
     {
-        return ($school->currency === 'INR' || ! $school->currency ? '₹' : $school->currency.' ').number_format((float) $amount, 2);
+        return CurrencySymbol::forSchool($school).number_format((float) $amount, 2);
     }
 }

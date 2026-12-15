@@ -10,6 +10,7 @@ use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentMedicalRecord;
 use App\Services\HealthService;
+use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,11 +18,15 @@ use Illuminate\Validation\Rule;
 
 class HealthManagementController extends Controller
 {
-    public function __construct(private readonly HealthService $health) {}
+    public function __construct(
+        private readonly HealthService $health,
+        private readonly PermissionService $permissions,
+    ) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         return response()->json(['data' => $this->health->dashboardStats($school)]);
     }
@@ -29,6 +34,7 @@ class HealthManagementController extends Controller
     public function medicalRecords(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = StudentMedicalRecord::query()->where('school_id', $school->getKey())->with(['student', 'recorder'])->latest();
         if ($request->filled('student_id')) {
@@ -50,6 +56,7 @@ class HealthManagementController extends Controller
     public function emergencyContacts(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = EmergencyContact::query()->where('school_id', $school->getKey())->with(['student', 'creator'])->orderByDesc('is_primary')->latest();
         if ($request->filled('student_id')) {
@@ -88,6 +95,7 @@ class HealthManagementController extends Controller
     public function clinicVisits(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = ClinicVisit::query()->where('school_id', $school->getKey())->with(['student', 'attendingUser', 'recorder'])->latest('visited_at');
         if ($request->filled('status')) {
@@ -137,6 +145,7 @@ class HealthManagementController extends Controller
     public function incidents(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = HealthIncident::query()->where('school_id', $school->getKey())->with(['student', 'user', 'reporter'])->latest('incident_at');
         if ($request->filled('status')) {
@@ -247,6 +256,11 @@ class HealthManagementController extends Controller
             'severity' => ['sometimes', Rule::in(HealthIncident::SEVERITIES)],
             'action_taken' => ['nullable', 'string', 'max:5000'],
         ];
+    }
+
+    private function assertViewPermission(Request $request, School $school): void
+    {
+        abort_unless($this->permissions->allows($request->user(), 'health.view', 'school', (int) $school->getKey()), 403, 'Permission denied.');
     }
 
     private function school(Request $request, TenantContext $context): School

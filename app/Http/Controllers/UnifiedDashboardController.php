@@ -14,13 +14,17 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Services\GuardianService;
 use App\Services\RoleDashboardService;
+use App\Support\CurrencySymbol;
 use App\Support\DashboardShell;
+use App\Support\Percentage;
 use App\Support\SchoolWorkspace;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
@@ -28,13 +32,15 @@ use Throwable;
 /**
  * EduNexa single dashboard.
  *
- * One route (/dashboard), one Blade shell (layouts.edunexa), eleven role
- * workspaces (config/edunexa.php). The workspace is resolved server-side
- * from the authenticated user's role — a signed-in user can only open their
- * own workspace; every other workspace is shown in the switcher as locked
- * (sign in with that account) rather than silently impersonated. All module
- * links target the pre-existing functional routes, which keep enforcing
- * tenant, role and permission checks server-side.
+ * One route (/dashboard?workspace=<key>), one Blade shell
+ * (layouts.edunexa), eleven role workspaces (config/edunexa.php). The
+ * workspace is selected by the canonical `workspace` query parameter
+ * and must match the workspace resolved server-side from the
+ * authenticated user's role — a signed-in user can only open their own
+ * workspace; every other workspace is shown in the switcher as locked
+ * (sign in with that account) rather than silently impersonated. All
+ * module links target the pre-existing functional routes, which keep
+ * enforcing tenant, role and permission checks server-side.
  */
 class UnifiedDashboardController extends Controller
 {
@@ -45,15 +51,38 @@ class UnifiedDashboardController extends Controller
         private readonly DashboardShell $shell,
     ) {}
 
-    public function index(Request $request, ?string $workspace = null): View
+    public function index(Request $request): View|RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
         $ownKey = WorkspaceRegistry::edunexaKeyForRole($user->role);
-        $selectedKey = $workspace ?? $ownKey ?? 'platform';
-        $workspaceConfig = WorkspaceRegistry::edunexaWorkspace($selectedKey);
+        $requested = $request->query('workspace');
+
+        if (! is_string($requested) || $requested === '') {
+            // Canonical form: /dashboard?workspace=<own key>. Bare
+            // /dashboard (and legacy bare links) redirect there,
+            // preserving every other query value (school_id, ...).
+            if ($ownKey !== null) {
+                return redirect()->to(WorkspaceRegistry::dashboardUrl($ownKey, $request->query()));
+            }
+            if ($user->role === 'vendor') {
+                return redirect()->to(WorkspaceRegistry::dashboardUrl('vendor', $request->query()));
+            }
+            abort(403, 'This account does not have a dashboard workspace.');
+        }
+
+        if ($requested === 'vendor') {
+            abort_unless($user->role === 'vendor', 403, 'You do not have access to this workspace. Sign in with an authorised account.');
+            $query = $request->query();
+            unset($query['workspace']);
+
+            return redirect()->to(WorkspaceRegistry::dashboardUrl('vendor', $query));
+        }
+
+        $workspaceConfig = WorkspaceRegistry::edunexaWorkspace($requested);
         abort_unless(is_array($workspaceConfig), 404, 'Unknown workspace.');
         abort_unless(($workspaceConfig['role'] ?? null) === $user->role, 403, 'You do not have access to this workspace. Sign in with an authorised account.');
+        $selectedKey = $requested;
 
         $school = $this->workspace->current();
         $branchId = $school->exists ? $this->workspace->selectedBranchId($school) : null;
@@ -63,8 +92,6 @@ class UnifiedDashboardController extends Controller
             : 'All branches';
 
         [$payload, $linkedStudents, $selectedStudent] = $this->payloadFor($user, $school, $selectedKey);
-
-        $platformScoped = $selectedKey === 'platform' && $school->exists && $request->filled('school_id');
 
         ['nav' => $nav, 'quickActions' => $quickActions] = WorkspaceRegistry::navigation($workspaceConfig, $request);
         $primaryItem = collect($nav)->firstWhere('primary', true);
@@ -78,14 +105,6 @@ class UnifiedDashboardController extends Controller
             'school' => $school,
             'branchName' => $branchName,
             'academicYearName' => $academicYear?->name ?: 'No academic year configured',
-            // The platform workspace is school-scoped only when a school is
-            // explicitly selected; otherwise its context is all schools,
-            // never whichever school SchoolWorkspace resolved first.
-            'contextLabel' => $selectedKey === 'platform' ? 'Scope' : null,
-            'contextTitle' => $selectedKey === 'platform' ? ($platformScoped ? $school->name : 'All schools') : null,
-            'contextSubtitle' => $selectedKey === 'platform'
-                ? ($platformScoped ? $branchName.' · '.($academicYear?->name ?: 'No academic year configured') : 'Platform-wide · pick a school from the top bar to scope')
-                : null,
         ]));
 
         return view('dashboard.index', [
@@ -134,7 +153,8 @@ class UnifiedDashboardController extends Controller
                     'applications' => $school->admissionApplications()->count(),
                 ];
             }
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('dashboard.data_unavailable', ['context' => 'school_counts', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
             // Dashboard stays renderable with honest zeroes when data is unavailable.
         }
 
@@ -165,7 +185,8 @@ class UnifiedDashboardController extends Controller
                     ->with(['school', 'branch', 'academicYear'])
                     ->orderBy('first_name')->orderBy('id')->get();
             }
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('dashboard.data_unavailable', ['context' => 'linked_students', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
             $linked = collect();
         }
 
@@ -188,9 +209,7 @@ class UnifiedDashboardController extends Controller
     private function parentData(?Student $student, School $fallbackSchool): array
     {
         $school = $student?->school ?: $fallbackSchool;
-        $currency = match (strtoupper((string) ($school->currency ?: 'INR'))) {
-            'USD' => '$', 'EUR' => '€', 'GBP' => '£', default => '₹',
-        };
+        $currency = CurrencySymbol::forSchool($school);
 
         $present = $absent = $leave = 0;
         $invoices = collect();
@@ -218,7 +237,8 @@ class UnifiedDashboardController extends Controller
 
                 $invoices = $student->feeInvoices()->with('transactions')->latest('due_date')->get();
                 $assignments = $this->studentAssignments($student);
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                Log::warning('dashboard.data_unavailable', ['context' => 'student_dashboard', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
                 // Honest zeroes/empties below.
             }
         }
@@ -232,7 +252,7 @@ class UnifiedDashboardController extends Controller
                 'present' => (string) $present,
                 'absent' => (string) $absent,
                 'leave' => (string) $leave,
-                'percentage' => $total ? round(($present / $total) * 100).'%' : '—',
+                'percentage' => Percentage::format($present, $total),
             ],
             'fees' => [
                 'summary' => [
@@ -293,7 +313,9 @@ class UnifiedDashboardController extends Controller
                     },
                     'feedback' => null,
                 ])->values();
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('dashboard.data_unavailable', ['context' => 'feedback', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
+
             return collect();
         }
     }
@@ -334,13 +356,15 @@ class UnifiedDashboardController extends Controller
                     ->where('school_id', $school->getKey())->count();
                 try {
                     $scopedStaff = $school->users()->count();
-                } catch (Throwable) {
+                } catch (Throwable $e) {
+                    Log::warning('dashboard.data_unavailable', ['context' => 'scoped_staff', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
                     $scopedStaff = 0;
                 }
                 try {
                     $scopedBranchesTotal = $school->branches()->withoutGlobalScope(TenantScope::class)->count();
                     $scopedBranchesActive = $school->branches()->withoutGlobalScope(TenantScope::class)->where('is_active', true)->count();
-                } catch (Throwable) {
+                } catch (Throwable $e) {
+                    Log::warning('dashboard.data_unavailable', ['context' => 'scoped_branches', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
                     $scopedBranchesTotal = $scopedBranchesActive = 0;
                 }
             } else {
@@ -375,7 +399,8 @@ class UnifiedDashboardController extends Controller
                     'percent' => $distributionMax > 0 ? (int) round(((int) $row->aggregate_count / $distributionMax) * 100) : 0,
                 ])->values()->all();
             }
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('dashboard.data_unavailable', ['context' => 'platform_dashboard', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
             // Keep the platform dashboard available while the database is unavailable.
         }
 
@@ -390,9 +415,7 @@ class UnifiedDashboardController extends Controller
                 $mrrCurrency = (string) $currency;
             }
         }
-        $mrrSymbol = match (strtoupper($mrrCurrency)) {
-            'USD' => '$', 'EUR' => '€', 'GBP' => '£', default => '₹',
-        };
+        $mrrSymbol = CurrencySymbol::forCode($mrrCurrency);
         $mrrFormatted = $mrrSymbol.number_format($mrrCents / 100);
 
         $payload['metrics'] = $scoped ? [
@@ -432,7 +455,7 @@ class UnifiedDashboardController extends Controller
             'name' => $row->name,
             'status' => Str::headline((string) ($row->status ?: 'active')),
             'tone' => in_array($row->status, ['active', 'approved'], true) ? 'green' : 'orange',
-            'href' => route('dashboard', ['school_id' => $row->getKey()], false),
+            'href' => WorkspaceRegistry::dashboardUrl('platform', ['school_id' => $row->getKey()]),
         ])->values()->all();
         $payload['platformStats'] = [
             'activeSchools' => $activeSchools,
