@@ -703,7 +703,7 @@
 @endswitch
 @else
     {{-- Hero / context header --}}
-    <section class="ex-hero" aria-labelledby="ex-page-title">
+    <section class="ex-hero" style="--ex-accent: {{ $workspace['accent'] ?? '#174B80' }}" aria-labelledby="ex-page-title">
         <span class="ex-hero__eyebrow">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $workspace['icon'] }}"/></svg>
             {{ $workspace['label'] }} workspace
@@ -729,6 +729,10 @@
                     {{ $quickActions[0]['label'] }}
                 </a>
             @endif
+            <button class="ex-btn-ghostlight" type="button" data-cc-open-palette>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-search"/></svg>
+                Search modules <kbd aria-hidden="true">⌘K</kbd>
+            </button>
         </div>
     </section>
 
@@ -746,8 +750,23 @@
 
     @if (count($attention) > 0)
         <x-ui.alert variant="warning" :title="count($attention) . ' item' . (count($attention) === 1 ? '' : 's') . ' need attention'">
-            {{ $attention[0]['title'] }} â€” {{ $attention[0]['copy'] }}
+            {{ $attention[0]['title'] }} — {{ $attention[0]['copy'] }}
             <a class="ex-section__link" href="{{ $attention[0]['href'] }}">Review now</a>
+            @if (count($attention) > 1)
+                <small>+ {{ count($attention) - 1 }} more in the bell menu</small>
+            @endif
+        </x-ui.alert>
+    @endif
+
+    <section class="ex-recents" data-cc-recents hidden aria-labelledby="ex-recents-title">
+        <div class="ex-section__head">
+            <div>
+                <h2 id="ex-recents-title">Recently used</h2>
+                <p>Jump back into your last modules.</p>
+            </div>
+        </div>
+        <div class="ex-recents__list" data-cc-recents-list></div>
+    </section>
         </x-ui.alert>
     @endif
 

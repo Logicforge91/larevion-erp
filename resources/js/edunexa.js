@@ -238,6 +238,185 @@ document.querySelectorAll('form[data-en-form]').forEach((form) => {
     });
 });
 
+/* Move focus to the first error summary so keyboard/screen-reader users
+   land on what went wrong instead of reading the whole form again. */
+const authAlert = document.querySelector('.en-alert[role="alert"]');
+if (authAlert) {
+    authAlert.setAttribute('tabindex', '-1');
+    authAlert.focus();
+}
+
+/* Caps-lock warning on every password field. */
+document.querySelectorAll('input[type="password"]').forEach((input) => {
+    const hint = document.createElement('small');
+    hint.className = 'en-caps-hint';
+    hint.hidden = true;
+    hint.textContent = 'Caps Lock is on';
+    (input.closest('.en-field') ?? input).append(hint);
+
+    const updateCapsLock = (event) => {
+        hint.hidden = !event.getModifierState?.('CapsLock');
+    };
+    input.addEventListener('keydown', updateCapsLock);
+    input.addEventListener('keyup', updateCapsLock);
+    input.addEventListener('blur', () => { hint.hidden = true; });
+});
+
+/* Six-box OTP entry: digits advance automatically, paste fills all boxes,
+   and the form submits as soon as the sixth digit lands. The single
+   hidden #code input stays the submitted value (no-JS fallback). */
+const otpBoxes = document.querySelectorAll('[data-en-otp-boxes] .en-otp-box');
+const otpTarget = document.querySelector('#code');
+
+if (otpBoxes.length && otpTarget) {
+    const syncOtp = () => {
+        otpTarget.value = [...otpBoxes].map((box) => box.value).join('');
+    };
+    otpBoxes.forEach((box, index) => {
+        box.addEventListener('input', () => {
+            box.value = box.value.replace(/\D/g, '').slice(-1);
+            syncOtp();
+            if (box.value && otpBoxes[index + 1]) {
+                otpBoxes[index + 1].focus();
+            }
+            if (otpTarget.value.length === otpBoxes.length) {
+                box.closest('form')?.requestSubmit();
+            }
+        });
+        box.addEventListener('keydown', (event) => {
+            if (event.key === 'Backspace' && !box.value && otpBoxes[index - 1]) {
+                otpBoxes[index - 1].focus();
+            }
+            if (event.key === 'ArrowLeft' && otpBoxes[index - 1]) {
+                otpBoxes[index - 1].focus();
+            }
+            if (event.key === 'ArrowRight' && otpBoxes[index + 1]) {
+                otpBoxes[index + 1].focus();
+            }
+        });
+        box.addEventListener('paste', (event) => {
+            const digits = (event.clipboardData?.getData('text') ?? '').replace(/\D/g, '').slice(0, otpBoxes.length);
+            if (!digits) {
+                return;
+            }
+            event.preventDefault();
+            otpBoxes.forEach((item, itemIndex) => {
+                item.value = digits[itemIndex] ?? '';
+            });
+            syncOtp();
+            otpBoxes[Math.min(digits.length, otpBoxes.length - 1)]?.focus();
+            if (digits.length === otpBoxes.length) {
+                box.closest('form')?.requestSubmit();
+            }
+        });
+    });
+}
+
+/* Tabbed registration (school register): one fieldset panel at a time,
+   with the server-rendered active panel restored after validation errors. */
+const regTabs = document.querySelectorAll('[data-en-reg-tab]');
+const regForm = document.querySelector('form[data-en-reg-active]');
+
+if (regTabs.length && regForm) {
+    const regPanels = {
+        school: document.querySelector('#reg-panel-school'),
+        owner: document.querySelector('#reg-panel-owner'),
+        documents: document.querySelector('#reg-panel-documents'),
+    };
+
+    const activateRegTab = (key, focusTab = false) => {
+        if (!regPanels[key]) {
+            return;
+        }
+        regTabs.forEach((tab) => {
+            const selected = tab.dataset.enRegTab === key;
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            if (selected && focusTab) {
+                tab.focus();
+            }
+        });
+        Object.entries(regPanels).forEach(([panelKey, panel]) => {
+            if (panel) {
+                panel.hidden = panelKey !== key;
+            }
+        });
+    };
+
+    const errorPanel = regForm.querySelector('.en-tab-panel [aria-invalid="true"], .en-tab-panel .en-field__error');
+    activateRegTab(errorPanel?.closest('.en-tab-panel')?.id.replace('reg-panel-', '') ?? regForm.dataset.enRegActive ?? 'school');
+
+    regTabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => activateRegTab(tab.dataset.enRegTab));
+        tab.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') {
+                return;
+            }
+            event.preventDefault();
+            const offset = event.key === 'ArrowRight' ? 1 : -1;
+            const next = regTabs[(index + offset + regTabs.length) % regTabs.length];
+            activateRegTab(next.dataset.enRegTab, true);
+        });
+    });
+
+    regForm.querySelectorAll('[data-en-reg-goto]').forEach((button) => {
+        button.addEventListener('click', () => {
+            activateRegTab(button.dataset.enRegGoto);
+            regForm.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+    });
+}
+
+/* Tabbed sign-in: step 1 chooses the workspace, step 2 signs in. The
+   server renders the active tab (sign-in step when errors are present);
+   without JS both steps simply stack in one form. */
+const loginTabs = document.querySelectorAll('[data-en-login-tab]');
+const loginPanels = {
+    workspace: document.querySelector('#login-panel-workspace'),
+    signin: document.querySelector('#auth-form'),
+};
+
+if (loginTabs.length && loginPanels.workspace && loginPanels.signin) {
+    const activateLoginTab = (key, focusTab = false) => {
+        if (!loginPanels[key]) {
+            return;
+        }
+        loginTabs.forEach((tab) => {
+            const selected = tab.dataset.enLoginTab === key;
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            if (selected && focusTab) {
+                tab.focus();
+            }
+        });
+        Object.entries(loginPanels).forEach(([panelKey, panel]) => {
+            if (panel) {
+                panel.hidden = panelKey !== key;
+            }
+        });
+        if (key === 'signin') {
+            document.querySelector('#login')?.focus({ preventScroll: true });
+        }
+    };
+
+    loginTabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => activateLoginTab(tab.dataset.enLoginTab));
+        tab.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') {
+                return;
+            }
+            event.preventDefault();
+            const offset = event.key === 'ArrowRight' ? 1 : -1;
+            const next = loginTabs[(index + offset + loginTabs.length) % loginTabs.length];
+            activateLoginTab(next.dataset.enLoginTab, true);
+        });
+    });
+
+    document.querySelectorAll('[data-en-login-goto]').forEach((button) => {
+        button.addEventListener('click', () => activateLoginTab(button.dataset.enLoginGoto));
+    });
+}
+
 /* Workspace-grid selector on the auth page mirrors the hidden <select>. */
 const workspaceGrid = document.querySelector('[data-en-workspace-grid]');
 const workspaceSelect = document.querySelector('[data-en-workspace-select]');
@@ -307,14 +486,27 @@ if (searchInput) {
     });
 }
 
-/* Section collapse/expand in sidebar */
-const saveSectionState = debounce((index, isCollapsed) => {
+/* Section collapse/expand in sidebar. State is keyed by the section label
+   (data-section-key), not its position, so menus stay correct when a role's
+   groups are reordered or differ between workspaces. The section holding
+   the current page is always expanded, whatever the saved state says. */
+const saveSectionState = debounce((key, isCollapsed) => {
     try {
-        const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
-        states[index] = isCollapsed;
-        localStorage.setItem('edunexa-section-states', JSON.stringify(states));
+        const states = JSON.parse(localStorage.getItem('edunexa-section-states-v2') || '{}');
+        states[key] = isCollapsed;
+        localStorage.setItem('edunexa-section-states-v2', JSON.stringify(states));
     } catch { /* storage unavailable */ }
 }, 100);
+
+const sectionHasActiveLink = (section) => Boolean(
+    section?.querySelector('[aria-current="page"], .is-active')
+);
+
+const expandSection = (section) => {
+    section?.classList.remove('collapsed');
+    section?.querySelector('[data-ex-section-toggle]')?.setAttribute('aria-expanded', 'true');
+    section?.querySelector('.ex-nav__section-content')?.removeAttribute('hidden');
+};
 
 document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -325,19 +517,18 @@ document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
         if (content) {
             content.hidden = isCollapsed;
         }
-        const index = section?.dataset.sectionIndex;
-        if (index !== undefined) {
-            saveSectionState(index, isCollapsed);
+        const key = section?.dataset.sectionKey;
+        if (key !== undefined) {
+            saveSectionState(key, isCollapsed);
         }
     });
 });
 
-// Restore section collapse states
+// Restore section collapse states (never for the active section).
 try {
-    const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
-    document.querySelectorAll('.ex-nav__section[data-section-index]').forEach((section) => {
-        const index = section.dataset.sectionIndex;
-        if (states[index]) {
+    const states = JSON.parse(localStorage.getItem('edunexa-section-states-v2') || '{}');
+    document.querySelectorAll('.ex-nav__section[data-section-key]').forEach((section) => {
+        if (states[section.dataset.sectionKey] && !sectionHasActiveLink(section)) {
             section.classList.add('collapsed');
             const btn = section.querySelector('[data-ex-section-toggle]');
             const content = section.querySelector('.ex-nav__section-content');
@@ -346,6 +537,87 @@ try {
         }
     });
 } catch { /* storage unavailable */ }
+
+/* Sidebar scroll memory: returning from a module keeps your place in the
+   menu, and the current page's link is scrolled into view either way. */
+const navScroll = document.querySelector('.ex-nav');
+if (navScroll && navScroll.scrollHeight > navScroll.clientHeight) {
+    const scrollKey = 'cc-nav-scroll';
+    try {
+        const saved = Number(sessionStorage.getItem(scrollKey));
+        if (Number.isFinite(saved) && saved > 0) {
+            navScroll.scrollTop = saved;
+        }
+    } catch { /* storage unavailable */ }
+
+    const activeLink = navScroll.querySelector('[aria-current="page"]');
+    if (activeLink) {
+        const navRect = navScroll.getBoundingClientRect();
+        const linkRect = activeLink.getBoundingClientRect();
+        if (linkRect.top < navRect.top || linkRect.bottom > navRect.bottom) {
+            navScroll.scrollTop += linkRect.top - navRect.top - (navRect.height / 2) + (linkRect.height / 2);
+        }
+    }
+
+    navScroll.addEventListener('scroll', debounce(() => {
+        try { sessionStorage.setItem(scrollKey, String(Math.round(navScroll.scrollTop))); } catch { /* storage unavailable */ }
+    }, 150), { passive: true });
+}
+
+/* Documented shell shortcuts (see the ? help panel): Ctrl+B collapse,
+   Alt+1-9 jump to a menu section, / focuses search, N opens Create,
+   Ctrl+S submits the current form. Plain-key shortcuts never fire while
+   typing in a field. */
+document.addEventListener('keydown', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const isTyping = Boolean(target?.closest('input, textarea, select, [contenteditable="true"]'));
+
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && window.innerWidth > 1024) {
+        event.preventDefault();
+        collapseButton?.click();
+        return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        const form = target?.closest('form') ?? document.querySelector('.ex-content form, main form');
+        if (form) {
+            event.preventDefault();
+            form.requestSubmit();
+        }
+        return;
+    }
+
+    if (event.altKey && /^[1-9]$/.test(event.key)) {
+        const sections = [...document.querySelectorAll('.ex-nav__section')];
+        const section = sections[Number(event.key) - 1];
+        if (section) {
+            event.preventDefault();
+            expandSection(section);
+            saveSectionState(section.dataset.sectionKey, false);
+            section.querySelector('.ex-nav__section-content a[href], .ex-nav__section-content button')?.focus();
+        }
+        return;
+    }
+
+    if (isTyping || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+    }
+
+    if (event.key === '/') {
+        const search = document.querySelector('[data-ex-search]');
+        if (search) {
+            event.preventDefault();
+            search.focus();
+            search.select();
+        }
+    } else if (event.key.toLowerCase() === 'n') {
+        document.querySelector('[aria-label="Create"]')?.click();
+    }
+});
+
+document.querySelectorAll('[data-cc-open-palette]').forEach((button) => {
+    button.addEventListener('click', () => openCommandPalette());
+});
 
 })(); // End DOMContentLoaded
 
@@ -484,6 +756,20 @@ document.addEventListener('click', (event) => {
     const group = section?.querySelector('.ex-nav__label')?.textContent?.trim() || 'Workspace';
     recordRecent(link.textContent, link.getAttribute('href'), group);
 });
+
+/* Dashboard-home "Recently used" strip, fed by the same recents. */
+const recentsSection = document.querySelector('[data-cc-recents]');
+const recentsList = document.querySelector('[data-cc-recents-list]');
+if (recentsSection && recentsList && readRecents().length > 0) {
+    readRecents().forEach((recent) => {
+        const chip = document.createElement('a');
+        chip.className = 'ex-recents__chip';
+        chip.href = recent.href;
+        chip.textContent = recent.label;
+        recentsList.append(chip);
+    });
+    recentsSection.hidden = false;
+}
 
 /* ---- Command palette: harvests the already permission-filtered nav ---- */
 const palette = document.querySelector('[data-cc-palette]');

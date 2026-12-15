@@ -27,9 +27,9 @@
                 <label class="en-field__label" for="email">Email address</label>
                 <div class="en-input-wrap">
                     <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-mail"/></svg>
-                    <input id="email" class="en-input" type="email" name="email" value="{{ old('email') }}" autocomplete="email" placeholder="Enter your account email" required autofocus>
+                    <input id="email" class="en-input" type="email" name="email" value="{{ old('email') }}" autocomplete="email" placeholder="Enter your account email" required autofocus @if ($errors->has('email')) aria-invalid="true" aria-describedby="email-error" @endif>
                 </div>
-                @error('email')<small class="en-field__error">{{ $message }}</small>@enderror
+                @error('email')<small class="en-field__error" id="email-error">{{ $message }}</small>@enderror
             </div>
             <button class="en-submit" type="submit"><span data-en-submit-label>Send reset link</span></button>
         </form>
@@ -41,26 +41,27 @@
                 <label class="en-field__label" for="email">Email address</label>
                 <div class="en-input-wrap">
                     <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-mail"/></svg>
-                    <input id="email" class="en-input" type="email" name="email" value="{{ old('email', $email) }}" autocomplete="email" required autofocus>
+                    <input id="email" class="en-input" type="email" name="email" value="{{ old('email', $email) }}" autocomplete="email" placeholder="Enter your account email" required autofocus @if ($errors->has('email')) aria-invalid="true" aria-describedby="email-error" @endif>
                 </div>
-                @error('email')<small class="en-field__error">{{ $message }}</small>@enderror
+                @error('email')<small class="en-field__error" id="email-error">{{ $message }}</small>@enderror
             </div>
             <div class="en-field">
                 <label class="en-field__label" for="password">New password</label>
                 <div class="en-input-wrap">
                     <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
-                    <input id="password" class="en-input" type="password" name="password" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" required>
+                    <input id="password" class="en-input" type="password" name="password" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" required @if ($errors->has('password')) aria-invalid="true" aria-describedby="password-error" @endif>
                     <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></button>
                 </div>
-                @error('password')<small class="en-field__error">{{ $message }}</small>@enderror
+                @error('password')<small class="en-field__error" id="password-error">{{ $message }}</small>@enderror
             </div>
             <div class="en-field">
                 <label class="en-field__label" for="password-confirmation">Confirm new password</label>
                 <div class="en-input-wrap">
                     <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
-                    <input id="password-confirmation" class="en-input" type="password" name="password_confirmation" autocomplete="new-password" minlength="12" placeholder="Repeat the new password" required>
+                    <input id="password-confirmation" class="en-input" type="password" name="password_confirmation" autocomplete="new-password" minlength="12" placeholder="Repeat the new password" required @if ($errors->has('password_confirmation')) aria-invalid="true" aria-describedby="password-confirmation-error" @endif>
                     <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></button>
                 </div>
+                @error('password_confirmation')<small class="en-field__error" id="password-confirmation-error">{{ $message }}</small>@enderror
             </div>
             <button class="en-submit" type="submit"><span data-en-submit-label>Reset password</span></button>
         </form>

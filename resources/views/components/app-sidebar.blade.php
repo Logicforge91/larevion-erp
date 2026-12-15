@@ -152,13 +152,14 @@
                     @foreach ($group['items'] as $item)
                         @php($isActive = $itemIsActive($item))
                         @if (! empty($item['children']))
-                            <div class="ex-nav__item ex-nav__item--has-children {{ collect($item['children'])->contains(fn ($child) => $itemIsActive($child)) ? 'is-active-parent' : '' }}" data-ex-menu>
-                                <button class="ex-nav-link ex-nav-link--parent" type="button" data-ex-menu-toggle aria-expanded="{{ $isActive ? 'true' : 'false' }}" aria-haspopup="menu" aria-label="{{ $item['label'] }}" title="{{ $item['label'] }}">
+                            @php($parentOpen = $isActive || collect($item['children'])->contains(fn ($child) => $itemIsActive($child)))
+                            <div class="ex-nav__item ex-nav__item--has-children {{ $parentOpen ? 'is-active-parent' : '' }}" data-ex-menu>
+                                <button class="ex-nav-link ex-nav-link--parent" type="button" data-ex-menu-toggle aria-expanded="{{ $parentOpen ? 'true' : 'false' }}" aria-haspopup="menu" aria-label="{{ $item['label'] }}" title="{{ $item['label'] }}">
                                     <svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg>
                                     <span>{{ $item['label'] }}</span>
                                     <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-chevron"/></svg>
                                 </button>
-                                <div class="ex-nav__children" data-ex-menu-panel role="menu" @if (! $isActive) hidden @endif>
+                                <div class="ex-nav__children" data-ex-menu-panel role="menu" @if (! $parentOpen) hidden @endif>
                                     @foreach ($item['children'] as $child)
                                         @php($childActive = $itemIsActive($child))
                                         <a class="ex-nav-link ex-nav-link--child {{ $childActive ? 'is-active' : '' }}" href="{{ $child['href'] ?? '#' }}" {{ $childActive ? 'aria-current="page"' : '' }} aria-label="{{ $child['label'] }}" title="{{ $child['label'] }}" data-ex-nav-link role="menuitem">

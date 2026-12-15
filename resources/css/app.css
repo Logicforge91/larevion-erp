@@ -4646,6 +4646,29 @@ kbd {
 
 .portal-panel { overflow: hidden; }
 
+.portal-panel {
+    transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+.portal-panel:hover {
+    border-color: var(--ui-line-strong);
+    box-shadow: 0 10px 28px rgba(15, 42, 67, 0.07);
+}
+.portal-panel:focus-within {
+    border-color: var(--ui-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 14%, transparent);
+}
+.portal-stat-card {
+    transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.portal-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px rgba(15, 42, 67, 0.09);
+}
+@media (prefers-reduced-motion: reduce) {
+    .portal-panel, .portal-stat-card { transition: none; }
+    .portal-stat-card:hover { transform: none; }
+}
+
 .portal-empty-state {
     display: grid;
     min-height: 280px;
@@ -10258,6 +10281,43 @@ html[data-motion="reduced"] .ex-card:hover {
 .site-footer__col a:hover { color: #fff; text-decoration: underline; }
 .site-footer__col a[aria-current="page"] { color: #fff; font-weight: 700; }
 
+.site-footer__cta-row { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1.1rem; }
+.site-footer__cta {
+    padding: .5rem .95rem;
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 999px;
+    color: #fff;
+    font-size: .82rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.site-footer__cta:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .5); transform: translateY(-1px); }
+.site-footer__cta:focus-visible,
+.site-footer__legal a:focus-visible,
+.site-footer__top:focus-visible { outline: 2px solid #8ec5ff; outline-offset: 3px; }
+
+.site-footer__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1.5rem;
+    max-width: 96rem;
+    margin: 2.25rem auto 0;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, .14);
+}
+.site-footer__legal { display: flex; flex-wrap: wrap; gap: .45rem 1.4rem; }
+.site-footer__legal a { color: #a9bcd4; font-size: .82rem; text-decoration: none; }
+.site-footer__legal a:hover { color: #fff; text-decoration: underline; }
+.site-footer__top { color: #c8d3e2; font-size: .82rem; font-weight: 700; text-decoration: none; }
+.site-footer__top:hover { color: #fff; text-decoration: underline; }
+
+@media (max-width: 34rem) {
+    .site-footer__bottom { flex-direction: column; align-items: flex-start; }
+}
+
 @media (max-width: 56rem) {
     .site-footer__grid { grid-template-columns: 1fr 1fr; }
 }
@@ -10813,6 +10873,7 @@ body[data-section="feature-admissions"] { --accent: #0b7168; --accent-2: #174b80
 body[data-section="solutions"] { --accent: #174b80; --accent-2: #0b7168; --accent-soft: #e3edf7; }
 body[data-section="pricing"],
 body[data-section="feature-fees"] { --accent: #8a5f14; --accent-2: #e9a426; --accent-soft: #fdf3e0; }
+body[data-section="schools"] { --accent: #0b7168; --accent-2: #1b7fa8; --accent-soft: #def3ec; }
 body[data-section="about"] { --accent: #1b7fa8; --accent-2: #174b80; --accent-soft: #e0f2f7; }
 body[data-section="help"] { --accent: #1b7fa8; --accent-2: #0b7168; --accent-soft: #e0f2f7; }
 body[data-section="contact"] { --accent: #5b5bd6; --accent-2: #174b80; --accent-soft: #e8e9fb; }

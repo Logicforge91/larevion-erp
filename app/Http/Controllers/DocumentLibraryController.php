@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\IdCardGenerationJob;
 use App\Models\Certificate;
 use App\Models\Document;
 use App\Models\DocumentTemplate;
@@ -231,9 +232,9 @@ class DocumentLibraryController extends Controller
             abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::generateIdCards / certificates generate', $student, 'branch'), 403);
         }
 
-        $path = $idCards->generate($school, $students, $request->user());
+        IdCardGenerationJob::dispatch($school->getKey(), $students->modelKeys(), $request->user()->getKey())->afterCommit();
 
-        return redirect()->route('school-admin.id-cards.preview.show', ['file' => basename($path)]);
+        return back()->with('status', 'ID card generation queued. It will appear when the PDF is ready.');
     }
 
     public function showIdCards(Request $request, string $file): StreamedResponse

@@ -120,7 +120,7 @@ class ExaminationManagementController extends Controller
     public function gradingSystems(Request $request): JsonResponse
     {
         $school = $this->school($request);
-        $systems = GradingSystem::query()->with('gradeRanges')->where('school_id', $school->getKey())->latest()->get();
+        $systems = GradingSystem::query()->with('gradeRanges')->where('school_id', $school->getKey())->latest()->limit(20)->get();
 
         return response()->json(['data' => $systems]);
     }

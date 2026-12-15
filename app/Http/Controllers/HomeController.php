@@ -195,6 +195,7 @@ class HomeController extends Controller
             '/features',
             '/solutions',
             '/pricing',
+            '/schools',
             '/about',
             '/help',
             '/contact',
@@ -203,7 +204,6 @@ class HomeController extends Controller
             '/terms',
             '/accessibility',
             '/status',
-            '/platform',
         ];
 
         foreach (array_keys((array) config('site-content.features', [])) as $slug) {
@@ -216,14 +216,6 @@ class HomeController extends Controller
                 'lastModified' => now()->toDateString(),
             ])
             ->header('Content-Type', 'application/xml; charset=UTF-8');
-    }
-
-    public function platformOwner(SiteContentService $content): View
-    {
-        return view('platform-owner', [
-            'currentYear' => now()->year,
-            'content' => $content->section('platform_owner'),
-        ]);
     }
 
     /**

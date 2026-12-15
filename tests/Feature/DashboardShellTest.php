@@ -79,6 +79,30 @@ class DashboardShellTest extends TestCase
             ->assertSee('class="main-panel"', false);
     }
 
+    public function test_sidebar_menu_is_keyed_and_renders_the_shell_shortcuts(): void
+    {
+        $this->actingAs($this->userFor('super_admin'))
+            ->get(route('super-admin.module', ['module' => 'tenants']))
+            ->assertOk()
+            ->assertSee('data-section-key=', false)
+            ->assertSee('data-ex-section-toggle', false)
+            ->assertSee('data-cc-shortcuts-panel', false)
+            ->assertSee('data-cc-palette', false);
+    }
+
+    public function test_dashboard_home_has_role_recents_strip_and_accent_hero(): void
+    {
+        $user = $this->userFor('principal');
+        TenantMembership::forceCreate(['tenant_id' => $this->tenant->id, 'user_id' => $user->id, 'role' => 'principal', 'status' => 'active']);
+
+        $this->actingAs($user)
+            ->get(route('dashboard', ['workspace' => 'principal']))
+            ->assertOk()
+            ->assertSee('data-cc-recents', false)
+            ->assertSee('--ex-accent:', false)
+            ->assertSee('data-cc-open-palette', false);
+    }
+
     public function test_vendor_dashboard_renders_inside_the_unified_shell(): void
     {
         $user = $this->userFor('vendor');

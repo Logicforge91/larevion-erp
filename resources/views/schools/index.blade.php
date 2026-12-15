@@ -330,7 +330,7 @@
                     confirmAction = () => {
                         const form = document.createElement('form');
                         form.method = 'POST';
-                        form.action = `${@json(url('/schools'))}/${target.dataset.id}`;
+                        form.action = `${@json(url('/platform/schools'))}/${target.dataset.id}`;
                         form.innerHTML = `<input type="hidden" name="_token" value="${@json(csrf_token())}"><input type="hidden" name="_method" value="DELETE">`;
                         document.body.append(form);
                         submitDirectoryMutation(form);
@@ -341,7 +341,7 @@
                 document.querySelectorAll('[data-confirm-cancel]').forEach((button) => button.addEventListener('click', () => closeModal(confirmModal)));
                 document.querySelectorAll('[data-row-edit]').forEach((button) => button.addEventListener('click', (event) => {
                     const target = event.currentTarget.closest('[data-listing-row], [data-listing-card]');
-                    editForm.action = `${@json(url('/schools'))}/${target.dataset.id}`;
+                    editForm.action = `${@json(url('/platform/schools'))}/${target.dataset.id}`;
                     editForm.querySelector('[data-edit-field="name"]').value = target.dataset.name || '';
                     editForm.querySelector('[data-edit-field="email"]').value = target.dataset.email || '';
                     editForm.querySelector('[data-edit-field="phone"]').value = target.dataset.phone || '';

@@ -143,6 +143,11 @@ body.en-page .en-home-link svg {
     transform: rotate(180deg);
 }
 
+/* Back links use the forward arrow glyph; flip it to point back. */
+body.en-page .en-back svg {
+    transform: rotate(180deg);
+}
+
 body.en-page .en-trust {
     display: flex;
     flex-wrap: wrap;
@@ -210,6 +215,313 @@ body.en-page .en-workspace-grid button.is-selected {
 
 body.en-page .en-alert {
     border-radius: 14px;
+}
+
+/* With JS the workspace button grid is the control; the <select> that
+   mirrors it (the no-JS fallback) would only duplicate it. Without JS
+   the grid buttons cannot sync the select, so the select is the single
+   control. Exactly one workspace control is ever visible. */
+html.js body.en-page .en-workspace-select-field {
+    display: none;
+}
+
+html:not(.js) body.en-page .en-workspace-grid--login {
+    display: none;
+}
+
+/* Compact workspace chooser: twelve full-size buttons pushed the sign-in
+   form far down the page (especially on mobile). */
+body.en-page .en-workspace-grid {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+body.en-page .en-workspace-grid button {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 13px;
+}
+
+body.en-page .en-workspace-grid button svg {
+    width: 16px;
+    height: 16px;
+}
+
+@media (max-width: 560px) {
+    body.en-page .en-workspace-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    body.en-page .en-workspace-grid button {
+        min-height: 42px;
+        padding: 9px 10px;
+        font-size: 12.5px;
+    }
+}
+
+body.en-page .en-alert:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--home-primary, var(--ui-primary)) 45%, transparent);
+    outline-offset: 2px;
+}
+
+body.en-page .en-caps-hint {
+    display: block;
+    margin-top: 8px;
+    color: #b47a1e;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+body.en-page .en-caps-hint[hidden] { display: none; }
+
+/* Six-box OTP (JS); the single input remains the no-JS fallback. */
+body.en-page .en-otp-boxes {
+    display: none;
+    gap: 10px;
+}
+
+html.js body.en-page .en-otp-boxes {
+    display: flex;
+}
+
+html.js body.en-page .en-otp-single {
+    display: none;
+}
+
+body.en-page .en-otp-box {
+    width: 52px;
+    height: 60px;
+    padding: 0;
+    border: 1.5px solid var(--ui-line);
+    border-radius: 14px;
+    background: var(--ui-surface);
+    color: var(--ui-ink);
+    font-size: 22px;
+    font-weight: 800;
+    text-align: center;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+body.en-page .en-otp-box:focus {
+    border-color: var(--home-primary, var(--ui-primary));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 14%, transparent);
+    outline: none;
+}
+
+@media (max-width: 420px) {
+    body.en-page .en-otp-box {
+        width: 44px;
+        height: 54px;
+        font-size: 19px;
+    }
+}
+
+/* Grouped long forms (school registration). */
+body.en-page .en-fieldset {
+    min-width: 0;
+    margin: 26px 0 0;
+    padding: 22px 0 4px;
+    border: 0;
+    border-top: 1px solid var(--ui-line);
+}
+
+body.en-page .en-fieldset legend {
+    padding: 0 10px 0 0;
+    color: var(--home-primary, var(--ui-primary));
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+body.en-page .en-fieldset > .en-field:first-of-type { margin-top: 14px; }
+
+/* School registration is a long grouped form: widen its card and lay the
+   fields out in two columns so it reads as one scannable page instead of
+   a single narrow column. Full-width fields keep their own row. */
+body.en-page .en-card:has(#school-name) {
+    width: min(100%, 760px);
+}
+
+body.en-page .en-card:has(#school-name) .en-fieldset {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 18px;
+}
+
+body.en-page .en-card:has(#school-name) .en-fieldset > legend,
+body.en-page .en-card:has(#school-name) .en-fieldset > .en-field__hint,
+body.en-page .en-card:has(#school-name) .en-field:has(#school-address),
+body.en-page .en-card:has(#school-name) .en-field:has(#school-plan),
+body.en-page .en-card:has(#school-name) .en-field:has(#owner-email),
+body.en-page .en-card:has(#school-name) .en-field:has(#document-type-0),
+body.en-page .en-card:has(#school-name) .en-field:has(#document-type-1) {
+    grid-column: 1 / -1;
+}
+
+body.en-page .en-card:has(#school-name) .en-fieldset .en-field {
+    min-width: 0;
+}
+
+@media (max-width: 640px) {
+    body.en-page .en-card:has(#school-name) .en-fieldset {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Tabbed registration steps: only rendered as tabs with JS; without JS
+   every panel stays visible (the [hidden] attributes are overridden). */
+body.en-page .en-reg-tabs {
+    display: none;
+}
+
+html.js body.en-page .en-reg-tabs {
+    display: flex;
+    gap: 6px;
+    margin-top: 22px;
+    padding: 5px;
+    border: 1px solid var(--ui-line);
+    border-radius: 16px;
+    background: var(--ui-surface-soft, var(--ui-surface));
+}
+
+body.en-page .en-reg-tabs [role="tab"] {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ui-muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+body.en-page .en-reg-tabs [role="tab"] span {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--home-primary, var(--ui-primary)) 12%, var(--ui-surface));
+    color: var(--home-primary, var(--ui-primary));
+    font-size: 11px;
+    font-weight: 800;
+}
+
+body.en-page .en-reg-tabs [role="tab"][aria-selected="true"] {
+    background: linear-gradient(135deg, var(--home-primary, var(--ui-primary)), color-mix(in srgb, var(--home-primary, var(--ui-primary)) 62%, var(--home-teal, var(--ui-teal))));
+    color: #fff;
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 28%, transparent);
+}
+
+body.en-page .en-reg-tabs [role="tab"][aria-selected="true"] span {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+}
+
+html.js body.en-page .en-tab-panel[hidden] {
+    display: none !important;
+}
+
+html:not(.js) body.en-page .en-tab-panel[hidden] {
+    display: grid;
+}
+
+body.en-page .en-tab-panel .en-submit {
+    grid-column: 1 / -1;
+}
+
+body.en-page .en-reg-panel-nav {
+    display: flex;    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    grid-column: 1 / -1;
+    margin-top: 18px;
+}
+
+body.en-page .en-reg-panel-nav .en-reg-next {
+    margin-left: auto;
+}
+
+body.en-page :is(.en-reg-next, .en-reg-back) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 11px 18px;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1)), background-color 180ms ease, color 180ms ease;
+}
+
+body.en-page .en-reg-next {
+    border: 1px solid var(--home-primary, var(--ui-primary));
+    background: var(--home-primary, var(--ui-primary));
+    color: #fff;
+}
+
+body.en-page .en-reg-next:hover {
+    background: var(--home-primary-dark, var(--ui-primary-dark));
+    transform: translateY(-1px);
+}
+
+body.en-page .en-reg-back {
+    border: 1px solid var(--ui-line);
+    background: transparent;
+    color: var(--ui-ink);
+}
+
+body.en-page .en-reg-back svg { transform: rotate(180deg); }
+body.en-page .en-reg-back:hover { border-color: var(--home-primary, var(--ui-primary)); color: var(--home-primary, var(--ui-primary)); }
+
+@media (max-width: 560px) {
+    body.en-page .en-reg-tabs [role="tab"] { font-size: 12px; padding: 9px 8px; }
+    body.en-page .en-reg-tabs [role="tab"] span { display: none; }
+}
+
+/* Login tabs reuse the registration tab styles (.en-reg-tabs). */
+
+body.en-page .en-login-tabs {
+    margin-top: 0;
+    margin-bottom: 18px;
+}
+
+body.en-page .en-login-panel-nav {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 4px;
+}
+
+html.js body.en-page .en-login-panel[hidden] {
+    display: none !important;
+}
+
+/* No-JS fallback: the sign-in form panel is always shown (the workspace
+   grid stays hidden and its <select> mirror in the form takes over). */
+html:not(.js) body.en-page form.en-login-panel[hidden] {
+    display: block;
+}
+
+html:not(.js) body.en-page .en-login-back {
+    display: none;
+}
+
+body.en-page .en-login-back {
+    margin-bottom: 16px;
 }
 
 body.en-page :is(a, button, input, select, summary):focus-visible {

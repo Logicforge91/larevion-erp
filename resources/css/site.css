@@ -307,6 +307,46 @@ body.edunexa-site > main {
     gap: 16px;
 }
 
+/* On-this-page anchor chips for long linked pages (legal, help, about…). */
+
+:is(body.edunexa-site, body.platform-owner-home) .page-toc {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 26px;
+}
+
+:is(body.edunexa-site, body.platform-owner-home) .page-toc__label {
+    color: var(--site-accent);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+:is(body.edunexa-site, body.platform-owner-home) .page-toc a {
+    padding: 7px 13px;
+    border: 1px solid var(--site-line);
+    border-radius: 999px;
+    background: var(--site-surface);
+    color: var(--ui-ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: border-color 180ms ease, color 180ms ease, transform 180ms var(--site-ease);
+}
+
+:is(body.edunexa-site, body.platform-owner-home) .page-toc a:hover {
+    border-color: var(--site-accent);
+    color: var(--site-accent);
+    transform: translateY(-1px);
+}
+
+:is(body.edunexa-site, body.platform-owner-home) .site-card h3 {
+    scroll-margin-top: 120px;
+}
+
 :is(body.edunexa-site, body.platform-owner-home) .site-card {
     position: relative;
     display: flex;

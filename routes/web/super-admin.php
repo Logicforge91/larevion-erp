@@ -10,38 +10,38 @@ use App\Http\Controllers\TenantDirectoryController;
 use App\Http\Controllers\VendorController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/schools', [SchoolManagementController::class, 'index'])
+Route::get('/platform/schools', [SchoolManagementController::class, 'index'])
     ->middleware(['auth', 'platform.access'])
     ->name('super-admin.schools');
-Route::post('/schools', [SuperAdminController::class, 'storeSchool'])
+Route::post('/platform/schools', [SuperAdminController::class, 'storeSchool'])
     ->middleware(['auth', 'platform.access'])
     ->name('super-admin.schools.store');
-Route::post('/schools/directory', [SuperAdminController::class, 'storeDirectorySchool'])
+Route::post('/platform/schools/directory', [SuperAdminController::class, 'storeDirectorySchool'])
     ->middleware(['auth', 'platform.access'])
     ->name('super-admin.schools.directory.store');
-Route::post('/schools/import', [SuperAdminController::class, 'importSchools'])
+Route::post('/platform/schools/import', [SuperAdminController::class, 'importSchools'])
     ->middleware(['auth', 'platform.access'])
     ->name('super-admin.schools.import');
-Route::patch('/schools/{id}', [SuperAdminController::class, 'updateSchool'])
+Route::patch('/platform/schools/{id}', [SuperAdminController::class, 'updateSchool'])
     ->middleware(['auth', 'platform.access'])
     ->whereNumber('id')
     ->name('super-admin.schools.update');
-Route::delete('/schools/{id}', [SuperAdminController::class, 'destroySchool'])
+Route::delete('/platform/schools/{id}', [SuperAdminController::class, 'destroySchool'])
     ->middleware(['auth', 'platform.access'])
     ->whereNumber('id')
     ->name('super-admin.schools.destroy');
-Route::post('/schools/bulk', [SuperAdminController::class, 'bulkSchoolAction'])
+Route::post('/platform/schools/bulk', [SuperAdminController::class, 'bulkSchoolAction'])
     ->middleware(['auth', 'platform.access'])
     ->name('super-admin.schools.bulk');
-Route::post('/schools/{id}/approve', [SuperAdminController::class, 'approveSchool'])
+Route::post('/platform/schools/{id}/approve', [SuperAdminController::class, 'approveSchool'])
     ->middleware(['auth', 'platform.access'])
     ->whereNumber('id')
     ->name('super-admin.schools.approve');
-Route::post('/schools/{id}/reject', [SuperAdminController::class, 'rejectSchool'])
+Route::post('/platform/schools/{id}/reject', [SuperAdminController::class, 'rejectSchool'])
     ->middleware(['auth', 'platform.access'])
     ->whereNumber('id')
     ->name('super-admin.schools.reject');
-Route::post('/schools/{id}/documents/{document}/review', [SuperAdminController::class, 'reviewSchoolDocument'])
+Route::post('/platform/schools/{id}/documents/{document}/review', [SuperAdminController::class, 'reviewSchoolDocument'])
     ->middleware(['auth', 'platform.access'])
     ->whereNumber(['id', 'document'])
     ->name('super-admin.schools.documents.review');

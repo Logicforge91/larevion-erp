@@ -205,7 +205,7 @@
             @endforeach
         </nav>
 
-        <section class="edunexa-home-proof home-proof" aria-label="Platform overview" data-reveal>
+        <section class="edunexa-home-proof home-proof" id="pricing" aria-label="Platform overview and pricing" data-reveal>
             @foreach ($content['stats'] as $stat)
                 <div><strong>{{ $stat[0] }}</strong><span>{{ $stat[1] }}</span></div>
             @endforeach
@@ -334,7 +334,7 @@
             <div class="edunexa-home-admin__intro">
                 <span class="edunexa-home-kicker"><i aria-hidden="true"></i>03 · Platform owner</span>
                 <h2>Run the school network from one place.</h2>
-                <p>Governance for tenant workspaces, onboarding, subscriptions and marketplace operations lives in a separate Super Admin workspace.</p>
+                <p>Governance for tenant workspaces, onboarding, subscriptions and marketplace operations lives behind platform sign-in — one unified workspace, no separate platform home page.</p>
             </div>
             <div class="edunexa-home-admin__card">
                 <span class="edunexa-home-admin__icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield" /></svg></span>
@@ -342,7 +342,7 @@
                     <strong>Platform administration</strong>
                     <small>Restricted to authorized platform administrators. Schools use their own role workspaces above.</small>
                 </div>
-                <a class="edunexa-home-button edunexa-home-button--light" href="{{ route('platform.owner.home') }}">Open platform page <span aria-hidden="true">→</span></a>
+                <a class="edunexa-home-button edunexa-home-button--light" href="{{ route('login', ['module' => 'platform'], false) }}">Platform sign in <span aria-hidden="true">→</span></a>
             </div>
         </section>
 
