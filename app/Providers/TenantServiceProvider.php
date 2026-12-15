@@ -7,6 +7,7 @@ use App\Models\TenantFeature;
 use App\Models\TenantMembership;
 use App\Models\TenantSetting;
 use App\Models\TenantUsage;
+use App\Support\TenantCache;
 use App\Support\TenantContext;
 use App\Support\TenantUserProvider;
 use Illuminate\Contracts\Foundation\Application;
@@ -22,6 +23,7 @@ class TenantServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(TenantContext::class);
+        $this->app->scoped(TenantCache::class);
     }
 
     public function boot(): void

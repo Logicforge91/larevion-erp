@@ -67,7 +67,7 @@ class DynamicSiteContentTest extends TestCase
         $this->get('/pricing')->assertOk()->assertSee('Plans that grow with you')->assertSee('pricing-card', false)->assertSee('data-reveal', false);
         $this->get('/contact')->assertOk()->assertSee('Talk to our team');
         $this->get('/demo')->assertOk()->assertSee('See EduNexa in action');
-        $this->get('/platform')->assertOk()->assertSee('Tenant and school network');
+        $this->get('/platform')->assertStatus(301)->assertRedirect('/login?module=platform');
     }
 
     public function test_database_site_content_overrides_public_pages(): void
@@ -137,18 +137,8 @@ class DynamicSiteContentTest extends TestCase
         $this->assertDatabaseMissing('site_contents', ['key' => 'pages.features.title']);
     }
 
-    public function test_platform_owner_page_uses_dynamic_capabilities(): void
+    public function test_platform_role_has_no_separate_home_page(): void
     {
-        SiteContent::create([
-            'key' => 'platform_owner.capabilities',
-            'value' => [['school', 'purple', 'Custom Capability', 'Custom capability copy.']],
-            'is_active' => true,
-        ]);
-
-        $this->get('/platform')
-            ->assertOk()
-            ->assertSee('Custom Capability')
-            ->assertSee('Custom capability copy.')
-            ->assertDontSee('Tenant and school network');
+        $this->get('/platform')->assertStatus(301)->assertRedirect('/login?module=platform');
     }
 }

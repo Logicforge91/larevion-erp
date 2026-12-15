@@ -20,19 +20,19 @@ const restoreSidebar = () => {
             document.body.classList.add('ex-sidebar-collapsed');
         }
     } catch {
-        /* Storage unavailable — sidebar still works expanded. */
+        /* Storage unavailable â€” sidebar still works expanded. */
     }
 };
 
 restoreSidebar();
 
 document.querySelectorAll('[data-mobile-record-search]').forEach(input => {
-    input.addEventListener('input', () => {
+    input.addEventListener('input', debounce(() => {
         const query = input.value.trim().toLowerCase();
         input.closest('.figma-mobile-content')?.querySelectorAll('[data-mobile-record]').forEach(record => {
             record.hidden = !record.dataset.search.includes(query);
         });
-    });
+    }, 150));
 });
 
 document.querySelectorAll('[data-mobile-school-admin-open]').forEach(button => {
@@ -213,71 +213,19 @@ if (!reducedMotion) {
     });
 }
 
-/* Auth module: password visibility toggle + submit loading state. */
-document.querySelectorAll('[data-en-password-toggle]').forEach((button) => {
-    button.addEventListener('click', () => {
-        const input = button.closest('.en-input-wrap')?.querySelector('input');
-        if (!input) return;
-        const show = input.type === 'password';
-        input.type = show ? 'text' : 'password';
-        button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-        button.setAttribute('aria-pressed', String(show));
-        button.querySelector('use')?.setAttribute('href', show ? '#icon-eye-off' : '#icon-eye');
-        input.focus();
-    });
-});
-
-document.querySelectorAll('form[data-en-form]').forEach((form) => {
-    form.addEventListener('submit', () => {
-        form.querySelectorAll('button[type="submit"]').forEach((button) => {
-            button.disabled = true;
-            button.setAttribute('aria-busy', 'true');
-            const label = button.querySelector('[data-en-submit-label]');
-            if (label) label.textContent = 'Please wait…';
-        });
-    });
-});
-
-/* Workspace-grid selector on the auth page mirrors the hidden <select>. */
-const workspaceGrid = document.querySelector('[data-en-workspace-grid]');
-const workspaceSelect = document.querySelector('[data-en-workspace-select]');
-
-if (workspaceGrid && workspaceSelect) {
-    workspaceGrid.querySelectorAll('button[data-en-workspace]').forEach((button) => {
-        button.addEventListener('click', () => {
-            const value = button.dataset.enWorkspace;
-            workspaceSelect.value = value;
-            workspaceSelect.dispatchEvent(new Event('change', { bubbles: true }));
-            workspaceGrid.querySelectorAll('button').forEach((item) => {
-                item.classList.toggle('is-selected', item === button);
-                item.setAttribute('aria-pressed', String(item === button));
-        });
-    });
-    });
-}
-
-/* Keep the workspace <select> (accessible fallback) in sync. */
-workspaceSelect?.addEventListener('change', () => {
-    workspaceGrid?.querySelectorAll('button[data-en-workspace]').forEach((item) => {
-        const active = item.dataset.enWorkspace === workspaceSelect.value;
-        item.classList.toggle('is-selected', active);
-        item.setAttribute('aria-pressed', String(active));
-    });
-});
-
 root.dataset.edunexaReady = 'true';
 
-/* Topbar search filters the sidebar module links live (⌘K to focus). */
+/* Topbar search filters the sidebar module links live (âŒ˜K to focus). */
 const searchInput = document.querySelector('[data-ex-search]');
 if (searchInput) {
-    searchInput.addEventListener('input', () => {
+    searchInput.addEventListener('input', debounce(() => {
         const query = searchInput.value.trim().toLowerCase();
         document.querySelectorAll('[data-ex-nav-link]').forEach((link) => {
             const matches = query !== '' && link.textContent.toLowerCase().includes(query);
             link.hidden = query !== '' && !matches;
 
             // Highlight matching text via DOM nodes (never innerHTML)
-            const span = link.querySelector('span');
+            const span = link.querySelector('.ex-nav-link__label') ?? link.querySelector('span');
             if (span) {
                 const text = span.textContent ?? '';
                 span.replaceChildren();
@@ -304,17 +252,59 @@ if (searchInput) {
                 }
             }
         });
+
+        // Hide sections (and parent groups) with no visible links while filtering.
+        document.querySelectorAll('.ex-nav__section').forEach((section) => {
+            const links = section.querySelectorAll('[data-ex-nav-link]');
+            if (links.length === 0) return;
+            const anyVisible = [...links].some((link) => !link.hidden);
+            section.hidden = query !== '' && !anyVisible;
+            if (query !== '' && anyVisible) {
+                section.classList.remove('collapsed');
+                section.querySelector('[data-ex-section-toggle]')?.setAttribute('aria-expanded', 'true');
+                section.querySelector('.ex-nav__section-content')?.removeAttribute('hidden');
+            }
+        });
+    }, 120));
+}
+
+/* Sidebar filter mirrors the topbar search; typing in either filters both. */
+const navFilterInput = document.querySelector('[data-ex-nav-filter]');
+if (navFilterInput) {
+    navFilterInput.addEventListener('input', () => {
+        if (searchInput && searchInput.value !== navFilterInput.value) {
+            searchInput.value = navFilterInput.value;
+            searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    });
+    searchInput?.addEventListener('input', () => {
+        if (navFilterInput.value !== searchInput.value) {
+            navFilterInput.value = searchInput.value;
+        }
     });
 }
 
-/* Section collapse/expand in sidebar */
-const saveSectionState = debounce((index, isCollapsed) => {
+/* Section collapse/expand in sidebar. State is keyed by the section label
+   (data-section-key), not its position, so menus stay correct when a role's
+   groups are reordered or differ between workspaces. The section holding
+   the current page is always expanded, whatever the saved state says. */
+const saveSectionState = debounce((key, isCollapsed) => {
     try {
-        const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
-        states[index] = isCollapsed;
-        localStorage.setItem('edunexa-section-states', JSON.stringify(states));
+        const states = JSON.parse(localStorage.getItem('edunexa-section-states-v2') || '{}');
+        states[key] = isCollapsed;
+        localStorage.setItem('edunexa-section-states-v2', JSON.stringify(states));
     } catch { /* storage unavailable */ }
 }, 100);
+
+const sectionHasActiveLink = (section) => Boolean(
+    section?.querySelector('[aria-current="page"], .is-active')
+);
+
+const expandSection = (section) => {
+    section?.classList.remove('collapsed');
+    section?.querySelector('[data-ex-section-toggle]')?.setAttribute('aria-expanded', 'true');
+    section?.querySelector('.ex-nav__section-content')?.removeAttribute('hidden');
+};
 
 document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -325,19 +315,18 @@ document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
         if (content) {
             content.hidden = isCollapsed;
         }
-        const index = section?.dataset.sectionIndex;
-        if (index !== undefined) {
-            saveSectionState(index, isCollapsed);
+        const key = section?.dataset.sectionKey;
+        if (key !== undefined) {
+            saveSectionState(key, isCollapsed);
         }
     });
 });
 
-// Restore section collapse states
+// Restore section collapse states (never for the active section).
 try {
-    const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
-    document.querySelectorAll('.ex-nav__section[data-section-index]').forEach((section) => {
-        const index = section.dataset.sectionIndex;
-        if (states[index]) {
+    const states = JSON.parse(localStorage.getItem('edunexa-section-states-v2') || '{}');
+    document.querySelectorAll('.ex-nav__section[data-section-key]').forEach((section) => {
+        if (states[section.dataset.sectionKey] && !sectionHasActiveLink(section)) {
             section.classList.add('collapsed');
             const btn = section.querySelector('[data-ex-section-toggle]');
             const content = section.querySelector('.ex-nav__section-content');
@@ -346,6 +335,87 @@ try {
         }
     });
 } catch { /* storage unavailable */ }
+
+/* Sidebar scroll memory: returning from a module keeps your place in the
+   menu, and the current page's link is scrolled into view either way. */
+const navScroll = document.querySelector('.ex-nav');
+if (navScroll && navScroll.scrollHeight > navScroll.clientHeight) {
+    const scrollKey = 'cc-nav-scroll';
+    try {
+        const saved = Number(sessionStorage.getItem(scrollKey));
+        if (Number.isFinite(saved) && saved > 0) {
+            navScroll.scrollTop = saved;
+        }
+    } catch { /* storage unavailable */ }
+
+    const activeLink = navScroll.querySelector('[aria-current="page"]');
+    if (activeLink) {
+        const navRect = navScroll.getBoundingClientRect();
+        const linkRect = activeLink.getBoundingClientRect();
+        if (linkRect.top < navRect.top || linkRect.bottom > navRect.bottom) {
+            navScroll.scrollTop += linkRect.top - navRect.top - (navRect.height / 2) + (linkRect.height / 2);
+        }
+    }
+
+    navScroll.addEventListener('scroll', debounce(() => {
+        try { sessionStorage.setItem(scrollKey, String(Math.round(navScroll.scrollTop))); } catch { /* storage unavailable */ }
+    }, 150), { passive: true });
+}
+
+/* Documented shell shortcuts (see the ? help panel): Ctrl+B collapse,
+   Alt+1-9 jump to a menu section, / focuses search, N opens Create,
+   Ctrl+S submits the current form. Plain-key shortcuts never fire while
+   typing in a field. */
+document.addEventListener('keydown', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const isTyping = Boolean(target?.closest('input, textarea, select, [contenteditable="true"]'));
+
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && window.innerWidth > 1024) {
+        event.preventDefault();
+        collapseButton?.click();
+        return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        const form = target?.closest('form') ?? document.querySelector('.ex-content form, main form');
+        if (form) {
+            event.preventDefault();
+            form.requestSubmit();
+        }
+        return;
+    }
+
+    if (event.altKey && /^[1-9]$/.test(event.key)) {
+        const sections = [...document.querySelectorAll('.ex-nav__section')];
+        const section = sections[Number(event.key) - 1];
+        if (section) {
+            event.preventDefault();
+            expandSection(section);
+            saveSectionState(section.dataset.sectionKey, false);
+            section.querySelector('.ex-nav__section-content a[href], .ex-nav__section-content button')?.focus();
+        }
+        return;
+    }
+
+    if (isTyping || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+    }
+
+    if (event.key === '/') {
+        const search = document.querySelector('[data-ex-search]') ?? document.querySelector('[data-ex-nav-filter]');
+        if (search) {
+            event.preventDefault();
+            search.focus();
+            search.select();
+        }
+    } else if (event.key.toLowerCase() === 'n') {
+        document.querySelector('[data-ex-create-btn], [aria-label="Create"]')?.click();
+    }
+});
+
+document.querySelectorAll('[data-cc-open-palette]').forEach((button) => {
+    button.addEventListener('click', () => openCommandPalette());
+});
 
 })(); // End DOMContentLoaded
 
@@ -485,6 +555,20 @@ document.addEventListener('click', (event) => {
     recordRecent(link.textContent, link.getAttribute('href'), group);
 });
 
+/* Dashboard-home "Recently used" strip, fed by the same recents. */
+const recentsSection = document.querySelector('[data-cc-recents]');
+const recentsList = document.querySelector('[data-cc-recents-list]');
+if (recentsSection && recentsList && readRecents().length > 0) {
+    readRecents().forEach((recent) => {
+        const chip = document.createElement('a');
+        chip.className = 'ex-recents__chip';
+        chip.href = recent.href;
+        chip.textContent = recent.label;
+        recentsList.append(chip);
+    });
+    recentsSection.hidden = false;
+}
+
 /* ---- Command palette: harvests the already permission-filtered nav ---- */
 const palette = document.querySelector('[data-cc-palette]');
 const paletteInput = palette?.querySelector('[data-cc-palette-input]');
@@ -515,7 +599,7 @@ const collectPaletteItems = () => {
         push(link.textContent, link.getAttribute('href'), paletteGroupFor(link));
     });
     document.querySelectorAll('[data-ex-menu-panel]').forEach((panel) => {
-        if (!/quick create/i.test(panel.querySelector('.ex-menu-panel__head')?.textContent || '')) return;
+        if (!/quick (create|actions)|quick actions|^add |^create /i.test(panel.querySelector('.ex-menu-panel__head')?.textContent || '')) return;
         panel.querySelectorAll('a[href]').forEach((link) => {
             push(link.textContent, link.getAttribute('href'), 'Quick actions');
         });
@@ -742,7 +826,7 @@ document.querySelectorAll('form[data-cc-filter-bar]').forEach((form) => {
         storage.set(key, views);
         populate();
         if (select) select.value = name;
-        toast(`View “${name}” saved.`);
+        toast(`View â€œ${name}â€ saved.`);
     });
 
     select?.addEventListener('change', () => {
@@ -801,7 +885,7 @@ document.querySelectorAll('[data-cc-bulk-scope]').forEach((scope) => {
             if (window.EdunexaUI?.confirm) {
                 confirmed = await window.EdunexaUI.confirm({
                     heading: `${label} ${ids.length} selected item${ids.length === 1 ? '' : 's'}?`,
-                    message: `This will apply “${label}” to the ${ids.length} selected row${ids.length === 1 ? '' : 's'}. This action can be reviewed before it is finalised.`,
+                    message: `This will apply â€œ${label}â€ to the ${ids.length} selected row${ids.length === 1 ? '' : 's'}. This action can be reviewed before it is finalised.`,
                     action: label,
                     danger: /delete|remove/i.test(label),
                 });

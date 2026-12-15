@@ -430,7 +430,7 @@ class FinanceController extends Controller
             return [];
         }
 
-        return FeeStructure::query()->with(['academicYear', 'academicClass', 'branch', 'items'])->where('school_id', $school->getKey())->latest()->get()->map(function (FeeStructure $structure) use ($school): array {
+        return FeeStructure::query()->with(['academicYear', 'academicClass', 'branch', 'items'])->where('school_id', $school->getKey())->latest()->limit(20)->get()->map(function (FeeStructure $structure) use ($school): array {
             $total = $structure->items->sum(fn ($item): int => Money::toMinor($item->amount));
 
             return [
@@ -452,7 +452,7 @@ class FinanceController extends Controller
             return [];
         }
 
-        return Scholarship::query()->with('student')->where('school_id', $school->getKey())->latest()->get()->map(function (Scholarship $scholarship) use ($school): array {
+        return Scholarship::query()->with('student')->where('school_id', $school->getKey())->latest()->limit(20)->get()->map(function (Scholarship $scholarship) use ($school): array {
             $value = $scholarship->discount_type === 'percent'
                 ? $scholarship->discount_value.'%'
                 : $this->money(Money::toMinor($scholarship->discount_value), $school);

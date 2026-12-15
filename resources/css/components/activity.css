@@ -1,0 +1,42 @@
+/* activity components. */
+
+.activity-list,
+.operations-activity-card,
+.notification-list,
+.portal-activity-list,
+.portal-event-list,
+.portal-notification-list {
+  display: grid;
+  gap: 0;
+}
+
+.activity-item,
+.portal-activity-item,
+.portal-event-list > div,
+.portal-notification-list > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.activity-item:last-child,
+.portal-activity-item:last-child,
+.portal-event-list > div:last-child,
+.portal-notification-list > div:last-child {
+  border-bottom: 0;
+}
+
+.activity-symbol,
+.portal-activity-icon,
+.portal-info-icon {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+}

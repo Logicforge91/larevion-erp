@@ -4,14 +4,24 @@ namespace App\Notifications;
 
 use App\Models\Subscription;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class SubscriptionRenewalReminder extends Notification
+class SubscriptionRenewalReminder extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public Subscription $subscription) {}
+    public int $tries = 3;
+
+    /** @var array<int, int> */
+    public array $backoff = [10, 30, 60];
+
+    public function __construct(public Subscription $subscription)
+    {
+        $this->afterCommit();
+        $this->onQueue('notifications');
+    }
 
     /**
      * Get the notification's delivery channels.

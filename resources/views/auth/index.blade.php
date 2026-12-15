@@ -27,10 +27,13 @@
             <svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg><span>{{ session('status') }}</span>
         </div>
     @endif
-    @if ($errors->any())
+    @if (session('warning'))
         <div class="en-alert" role="alert">
-            <svg class="icon" aria-hidden="true"><use href="#icon-warning"/></svg><span>{{ $errors->first() }}</span>
+            <svg class="icon" aria-hidden="true"><use href="#icon-warning"/></svg><span>{{ session('warning') }}</span>
         </div>
+    @endif
+    @if ($errors->any())
+        <x-ui.error-summary class="en-alert" />
     @endif
 
     @if ($mode === 'register' && ! $module)
@@ -51,8 +54,13 @@
         </div>
         <p class="en-foot"><a class="en-link" href="{{ route('login', [], false) }}">Already have an account? Sign in</a></p>
     @else
+        @php($loginActiveTab = $errors->any() ? 'signin' : 'workspace')
         @if ($isLogin && ! $module)
-            <div class="en-workspace-grid" data-en-workspace-grid role="group" aria-label="Choose your workspace">
+            <div class="en-reg-tabs en-login-tabs" role="tablist" aria-label="Sign-in steps">
+                <button type="button" role="tab" id="login-tab-workspace" aria-controls="login-panel-workspace" aria-selected="{{ $loginActiveTab === 'workspace' ? 'true' : 'false' }}" tabindex="{{ $loginActiveTab === 'workspace' ? '0' : '-1' }}" data-en-login-tab="workspace"><span aria-hidden="true">1</span>Workspace</button>
+                <button type="button" role="tab" id="login-tab-signin" aria-controls="auth-form" aria-selected="{{ $loginActiveTab === 'signin' ? 'true' : 'false' }}" tabindex="{{ $loginActiveTab === 'signin' ? '0' : '-1' }}" data-en-login-tab="signin"><span aria-hidden="true">2</span>Sign in</button>
+            </div>
+            <div class="en-workspace-grid en-workspace-grid--login en-login-panel" id="login-panel-workspace" data-en-workspace-grid role="tabpanel" aria-labelledby="login-tab-workspace" tabindex="0" {{ $loginActiveTab === 'workspace' ? '' : 'hidden' }}>
                 <button type="button" data-en-workspace="auto" class="{{ ($selectedModuleKey ?? 'auto') === 'auto' ? 'is-selected' : '' }}" aria-pressed="{{ ($selectedModuleKey ?? 'auto') === 'auto' ? 'true' : 'false' }}">
                     <svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg><span>Auto-detect</span>
                 </button>
@@ -61,6 +69,9 @@
                         <svg class="icon" aria-hidden="true"><use href="#icon-{{ $wsOption['icon'] }}"/></svg><span>{{ $wsOption['label'] }}</span>
                     </button>
                 @endforeach
+                <div class="en-login-panel-nav">
+                    <button class="en-reg-next" type="button" data-en-login-goto="signin">Continue to sign in <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+                </div>
             </div>
         @elseif ($selectedModule)
             <div class="en-alert en-alert--success" role="status" style="margin-bottom:18px">
@@ -69,11 +80,12 @@
             </div>
         @endif
 
-        <form id="auth-form" method="POST" action="{{ $isLogin ? $loginAction : $registerAction }}" data-en-form data-vendor-registration="{{ $isVendorModule ? 'true' : 'false' }}">
+        <form id="auth-form" method="POST" action="{{ $isLogin ? $loginAction : $registerAction }}" data-en-form data-vendor-registration="{{ $isVendorModule ? 'true' : 'false' }}" @if ($isLogin && ! $module) class="en-login-panel" role="tabpanel" aria-labelledby="login-tab-signin" tabindex="0" {{ $loginActiveTab === 'signin' ? '' : 'hidden' }} @endif>
             @csrf
             @if ($isLogin)
                 @if (! $module)
-                    <div class="en-field">
+                    <button class="en-reg-back en-login-back" type="button" data-en-login-goto="workspace"><svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg> Back to workspace</button>
+                    <div class="en-field en-workspace-select-field">
                         <label class="en-field__label" for="auth-module">Workspace</label>
                         <select id="auth-module" class="en-input" name="module" data-en-workspace-select required>
                             <option value="auto" data-requires-school="false" @selected(($selectedModuleKey ?? 'auto') === 'auto')>Auto-detect my workspace</option>
@@ -87,7 +99,7 @@
                 @endif
 
                 <details data-school-field @if ($requiresSchoolIdentification || old('school_slug', is_string(request()->query('school_slug')) ? request()->query('school_slug') : '') || $errors->has('school_slug')) open @endif>
-                    <summary class="en-field__label en-disclosure__summary">School workspace <span data-school-required-label>{{ $requiresSchoolIdentification ? '(required)' : '(optional)' }}</span></summary>
+                    <summary class="en-field__label en-disclosure__summary">School workspace <span data-school-required-label>{{ $requiresSchoolIdentification ? '*' : '(optional)' }}</span></summary>
                     <div class="en-field">
                         <label class="en-field__label" for="school-slug">School workspace slug</label>
                         <div class="en-input-wrap">
@@ -100,7 +112,7 @@
                 </details>
 
                 <div class="en-field">
-                    <label class="en-field__label" for="login">Email address or username</label>
+                    <label class="en-field__label" for="login">Email address or username <span aria-hidden="true">*</span></label>
                     <div class="en-input-wrap">
                         <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-users"/></svg>
                         <input id="login" class="en-input" type="text" name="login" value="{{ old('login') }}" required autocomplete="username" autofocus placeholder="you@school.edu" @if ($errors->has('login')) aria-invalid="true" aria-describedby="login-error" @endif>
@@ -109,7 +121,7 @@
                 </div>
 
                 <div class="en-field">
-                    <label class="en-field__label" for="password">Password</label>
+                    <label class="en-field__label" for="password">Password <span aria-hidden="true">*</span></label>
                     <div class="en-input-wrap">
                         <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
                         <input id="password" class="en-input" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password" @if ($errors->has('password')) aria-invalid="true" aria-describedby="password-error" @endif>
@@ -126,7 +138,7 @@
                 <input type="hidden" name="module" value="{{ $selectedModuleKey ?? '' }}">
                 @if ($requiresSchoolRegistration)
                     <div class="en-field">
-                        <label class="en-field__label" for="reg-school">School workspace <span>(required)</span></label>
+                        <label class="en-field__label" for="reg-school">School workspace <span aria-hidden="true">*</span></label>
                         <div class="en-input-wrap">
                             <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-school"/></svg>
                             <input id="reg-school" class="en-input" type="text" name="school_slug" value="{{ old('school_slug') }}" placeholder="e.g. greenwood-academy" autocomplete="organization" required>
@@ -136,7 +148,7 @@
                 @endif
                 <div data-vendor-fields @if (! $isVendorModule) hidden @endif>
                     <div class="en-field">
-                        <label class="en-field__label" for="business-name">Business name</label>
+                        <label class="en-field__label" for="business-name">Business name <span aria-hidden="true">*</span></label>
                         <input id="business-name" class="en-input" type="text" name="business_name" value="{{ old('business_name') }}" autocomplete="organization" @disabled(! $isVendorModule)>
                         @error('business_name')<small class="en-field__error">{{ $message }}</small>@enderror
                     </div>
@@ -147,30 +159,35 @@
                     </div>
                 </div>
                 <div class="en-field">
-                    <label class="en-field__label" for="reg-email">Email address <span>(required)</span></label>
+                    <label class="en-field__label" for="reg-email">Email address <span aria-hidden="true">*</span></label>
                     <div class="en-input-wrap">
                         <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-mail"/></svg>
-                        <input id="reg-email" class="en-input" type="email" name="email" value="{{ old('email') }}" required autocomplete="email" placeholder="you@business.com">
+                        <input id="reg-email" class="en-input" type="email" name="email" value="{{ old('email') }}" required autocomplete="email" placeholder="you@business.com" @if ($errors->has('email')) aria-invalid="true" aria-describedby="reg-email-error" @endif>
                     </div>
-                    @error('email')<small class="en-field__error">{{ $message }}</small>@enderror
+                    @error('email')<small class="en-field__error" id="reg-email-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="en-field">
-                    <label class="en-field__label" for="reg-name">Your name</label>
-                    <input id="reg-name" class="en-input" type="text" name="name" value="{{ old('name') }}" required autocomplete="name">
-                    @error('name')<small class="en-field__error">{{ $message }}</small>@enderror
+                    <label class="en-field__label" for="reg-name">Your name <span aria-hidden="true">*</span></label>
+                    <input id="reg-name" class="en-input" type="text" name="name" value="{{ old('name') }}" required autocomplete="name" placeholder="Your full name" @if ($errors->has('name')) aria-invalid="true" aria-describedby="reg-name-error" @endif>
+                    @error('name')<small class="en-field__error" id="reg-name-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="en-field">
-                    <label class="en-field__label" for="reg-password">Password</label>
+                    <label class="en-field__label" for="reg-password">Password <span aria-hidden="true">*</span></label>
                     <div class="en-input-wrap">
                         <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
-                        <input id="reg-password" class="en-input" type="password" name="password" required autocomplete="new-password" @if ($errors->has('password')) aria-invalid="true" aria-describedby="reg-password-error" @endif>
+                        <input id="reg-password" class="en-input" type="password" name="password" required autocomplete="new-password" minlength="12" placeholder="At least 12 characters" @if ($errors->has('password')) aria-invalid="true" aria-describedby="reg-password-error" @endif>
                         <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></button>
                     </div>
                     @error('password')<small class="en-field__error" id="reg-password-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="en-field">
-                    <label class="en-field__label" for="reg-password-confirmation">Confirm password</label>
-                    <input id="reg-password-confirmation" class="en-input" type="password" name="password_confirmation" required autocomplete="new-password">
+                    <label class="en-field__label" for="reg-password-confirmation">Confirm password <span aria-hidden="true">*</span></label>
+                    <div class="en-input-wrap">
+                        <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
+                        <input id="reg-password-confirmation" class="en-input" type="password" name="password_confirmation" required autocomplete="new-password" minlength="12" placeholder="Repeat your password" @if ($errors->has('password_confirmation')) aria-invalid="true" aria-describedby="reg-password-confirmation-error" @endif>
+                        <button class="en-password-toggle" type="button" data-en-password-toggle aria-label="Show password" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-eye"/></svg></button>
+                    </div>
+                    @error('password_confirmation')<small class="en-field__error" id="reg-password-confirmation-error">{{ $message }}</small>@enderror
                 </div>
                 <label class="en-check-label" data-terms-field @if (! $isVendorModule) hidden @endif style="margin-bottom:16px">
                     <input type="checkbox" name="terms" value="1" @checked(old('terms')) @disabled(! $isVendorModule)> I agree to the marketplace terms.
@@ -210,7 +227,7 @@
                 const requiresSchool = selectedOption ? selectedOption.dataset.requiresSchool === 'true' : @json($requiresSchoolIdentification);
                 schoolInput.required = requiresSchool;
                 if (requiresSchool && schoolField) schoolField.open = true;
-                if (schoolRequiredLabel) schoolRequiredLabel.textContent = requiresSchool ? '(required)' : '(optional)';
+                if (schoolRequiredLabel) schoolRequiredLabel.textContent = requiresSchool ? '*' : '(optional)';
             };
             roleSelect?.addEventListener('change', syncSchoolRequirement);
             schoolInput?.addEventListener('invalid', () => { if (schoolField) schoolField.open = true; });

@@ -38,7 +38,10 @@ class AuthenticateAccessToken
             if ($token->tenant_id) {
                 app(TenantContext::class)->set($this->tenants->forTokenTenant($user, (int) $token->tenant_id));
             }
-            $this->sessions->touchToken((int) $token->id);
+            $lastUsedAt = $token->last_used_at ?? null;
+            if ($lastUsedAt === null || strtotime((string) $lastUsedAt) < time() - 300) {
+                $this->sessions->touchToken((int) $token->id);
+            }
             $request->attributes->set('access_token_id', $token->id);
         } elseif (! $request->user()) {
             abort(401, 'Unauthenticated.');

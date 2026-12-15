@@ -1,0 +1,85 @@
+/* icon components. */
+
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+svg.icon,
+svg.ui-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.icon-sm,
+.ui-icon.icon-sm {
+  width: 15px;
+  height: 15px;
+}
+
+.edunexa-home-role-note .icon {
+  color: #14919b;
+}
+
+.edunexa-home-trust__points .icon {
+  color: #5ed3b3;
+}
+
+.public-school-site--2026 .public-school-hero__promise .icon {
+  color: #16a88b;
+}
+
+.public-school-site--2026 .public-school-branch-card__top > .icon {
+  color: var(--school-primary);
+}
+
+.public-school-site--2026 .public-school-contact__details--2026 .icon {
+  color: #0b7a66;
+}
+
+.public-school-enquiry-points .icon {
+  color: #0b7a66;
+}
+
+.public-school-form-success .icon {
+  width: 17px;
+}
+
+.admin-help-card > .icon {
+  color: #9ea9c1;
+}
+
+.admin-quick-actions__grid > a > .icon:last-child {
+  color: var(--ui-muted);
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .side-link > .icon {
+    display: none;
+  }
+}
+
+.feature-nav a .icon {
+  color: var(--ui-teal);
+}
+
+.site-nav-toggle .icon-close-open {
+  display: none;
+}
+
+.site-header.is-nav-open .site-nav-toggle .icon-menu-open {
+  display: none;
+}
+
+.site-header.is-nav-open .site-nav-toggle .icon-close-open {
+  display: block;
+}

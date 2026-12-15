@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamType;
@@ -18,6 +19,8 @@ use Illuminate\Validation\Rule;
 
 class ExaminationManagementController extends Controller
 {
+    use RespondsWithApi;
+
     public function __construct(
         private readonly ExaminationService $examinationService,
         private readonly GuardianService $guardianService,
@@ -36,14 +39,20 @@ class ExaminationManagementController extends Controller
             $searchQuery->where('name', 'like', $search)->orWhere('code', 'like', $search);
         }));
 
-        return response()->json(['data' => $query->latest()->paginate(min($request->integer('per_page', 25), 100))]);
+        return response()->json(['data' => $query->latest()->paginate($this->apiPerPage($request))]);
     }
 
     public function examTypes(Request $request): JsonResponse
     {
         $school = $this->school($request);
 
-        return response()->json(['data' => ExamType::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->get()]);
+        return $this->paginatedQuery(
+            ExamType::query()->where('school_id', $school->getKey())->where('is_active', true),
+            $request,
+            ['search' => ['name', 'code'], 'sortable' => ['name', 'code'], 'default_sort' => 'name'],
+            null,
+            $this->lookupPerPage($request),
+        );
     }
 
     public function storeExamType(Request $request): JsonResponse
@@ -120,7 +129,7 @@ class ExaminationManagementController extends Controller
     public function gradingSystems(Request $request): JsonResponse
     {
         $school = $this->school($request);
-        $systems = GradingSystem::query()->with('gradeRanges')->where('school_id', $school->getKey())->latest()->get();
+        $systems = GradingSystem::query()->with('gradeRanges')->where('school_id', $school->getKey())->latest()->limit(20)->get();
 
         return response()->json(['data' => $systems]);
     }

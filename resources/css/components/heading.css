@@ -1,0 +1,58 @@
+/* heading components. */
+
+.heading-actions,
+.operations-heading-actions,
+.vendor-heading-actions,
+.marketplace-heading-actions,
+.module-form-actions,
+.operations-form-footer,
+.vendor-form-actions,
+.admission-form-actions,
+.exam-form-actions,
+.portal-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.heading-actions > span:first-child,
+.module-form-actions > span,
+.operations-form-footer > span,
+.vendor-form-actions > span,
+.admission-form-actions > span {
+  margin-right: auto;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 720px) {
+  .module-card__heading > .heading-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .heading-actions, .operations-heading-actions, .vendor-heading-actions, .marketplace-heading-actions {
+    width: 100%; justify-content: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .heading-actions > span:first-child, .module-form-actions > span, .operations-form-footer > span, .vendor-form-actions > span, .admission-form-actions > span {
+    width: 100%; margin-right: 0;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .heading-actions {
+    gap: 16px;
+  }
+}
+
+.super-admin-dashboard-page .super-admin-heading > div,
+.super-admin-dashboard-page .super-admin-heading .heading-actions {
+  position: relative;
+  z-index: 1;
+}

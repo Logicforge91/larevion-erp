@@ -10,6 +10,6 @@ class PermissionController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(['data' => Permission::query()->orderBy('module')->orderBy('action')->get()]);
+        return response()->json(['data' => Permission::query()->select(['id', 'name', 'module', 'action', 'description'])->orderBy('module')->orderBy('action')->get()]);
     }
 }

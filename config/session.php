@@ -16,6 +16,10 @@ return [
     | Supported: "file", "cookie", "database", "memcached",
     |            "redis", "dynamodb", "array"
     |
+    | Production uses Redis (see SESSION_DRIVER in .env.example): session
+    | reads/writes avoid a database round-trip per request and scale
+    | horizontally. Local development may fall back to `database`.
+    |
     */
 
     'driver' => env('SESSION_DRIVER', 'database'),
@@ -99,9 +103,13 @@ return [
     |
     | Affects: "dynamodb", "memcached", "redis"
     |
+    | Defaults to the `redis` cache store so sessions live in the same
+    | low-latency store as the application cache. Ignored by the
+    | database/file drivers.
+    |
     */
 
-    'store' => env('SESSION_STORE'),
+    'store' => env('SESSION_STORE', 'redis'),
 
     /*
     |--------------------------------------------------------------------------
@@ -114,7 +122,7 @@ return [
     |
     */
 
-    'lottery' => [2, 100],
+    'lottery' => [(int) env('SESSION_LOTTERY_ATTEMPTS', 2), 100],
 
     /*
     |--------------------------------------------------------------------------

@@ -1,98 +1,115 @@
 <?php
 
 use App\Http\Controllers\OperationsController;
+use App\Http\Controllers\SuperAdminController;
+use App\Support\WorkspaceRegistry;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin,school_owner,librarian,transport_manager,super_admin,principal,accountant,hr', 'subscription.module'])->group(function (): void {
-    Route::get('/workspace/modules/settings/users', [OperationsController::class, 'show'])
+    Route::get('/settings/users', [OperationsController::class, 'show'])
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->defaults('module', 'settings')
         ->defaults('screen', 'users')
         ->name('school-admin.users.index');
-    Route::post('/workspace/modules/settings/users', [OperationsController::class, 'storeUser'])
+    Route::post('/settings/users', [OperationsController::class, 'storeUser'])
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.users.store');
-    Route::post('/workspace/modules/settings/branches', [OperationsController::class, 'storeBranch'])
+    Route::post('/settings/branches', [OperationsController::class, 'storeBranch'])
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.branches.store');
-    Route::patch('/workspace/modules/settings/branches/{branch}', [OperationsController::class, 'updateBranch'])
+    Route::patch('/settings/branches/{branch}', [OperationsController::class, 'updateBranch'])
         ->whereNumber('branch')
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.branches.update');
-    Route::delete('/workspace/modules/settings/branches/{branch}', [OperationsController::class, 'destroyBranch'])
+    Route::delete('/settings/branches/{branch}', [OperationsController::class, 'destroyBranch'])
         ->whereNumber('branch')
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.branches.destroy');
-    Route::post('/workspace/modules/hr/departments', [OperationsController::class, 'storeDepartment'])
+    Route::post('/hr/departments', [OperationsController::class, 'storeDepartment'])
         ->middleware(['auth', 'permission', 'module.permission:hr'])
         ->name('school-admin.departments.store');
-    Route::patch('/workspace/modules/hr/departments/{department}', [OperationsController::class, 'updateDepartment'])
+    Route::patch('/hr/departments/{department}', [OperationsController::class, 'updateDepartment'])
         ->whereNumber('department')
         ->middleware(['auth', 'permission', 'module.permission:hr'])
         ->name('school-admin.departments.update');
-    Route::delete('/workspace/modules/hr/departments/{department}', [OperationsController::class, 'destroyDepartment'])
+    Route::delete('/hr/departments/{department}', [OperationsController::class, 'destroyDepartment'])
         ->whereNumber('department')
         ->middleware(['auth', 'permission', 'module.permission:hr'])
         ->name('school-admin.departments.destroy');
-    Route::patch('/workspace/modules/settings/profile', [OperationsController::class, 'updateSchoolProfile'])
+    Route::patch('/settings/profile', [OperationsController::class, 'updateSchoolProfile'])
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.school-profile.update');
-    Route::post('/workspace/modules/settings/branding', [OperationsController::class, 'updateBranding'])
+    Route::post('/settings/branding', [OperationsController::class, 'updateBranding'])
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.branding.update');
-    Route::patch('/workspace/modules/settings/{screen}', [OperationsController::class, 'updateSchoolSettings'])
+    Route::patch('/settings/{screen}', [OperationsController::class, 'updateSchoolSettings'])
         ->whereIn('screen', ['general', 'academic', 'notifications', 'security'])
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.settings.update');
-    Route::patch('/workspace/modules/settings/users/{user}', [OperationsController::class, 'updateUserStatus'])
+    Route::patch('/settings/users/{user}', [OperationsController::class, 'updateUserStatus'])
         ->whereNumber('user')
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.users.status');
-    Route::post('/workspace/modules/settings/roles', [OperationsController::class, 'createRole'])
+    Route::post('/settings/roles', [OperationsController::class, 'createRole'])
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.roles.store');
-    Route::put('/workspace/modules/settings/roles/{role}/permissions', [OperationsController::class, 'updateRolePermissions'])
+    Route::put('/settings/roles/{role}/permissions', [OperationsController::class, 'updateRolePermissions'])
         ->whereNumber('role')
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.roles.permissions');
-    Route::put('/workspace/modules/settings/users/{user}/roles', [OperationsController::class, 'assignUserRoles'])
+    Route::put('/settings/users/{user}/roles', [OperationsController::class, 'assignUserRoles'])
         ->whereNumber('user')
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.users.roles');
-    Route::post('/workspace/modules/{module}/{screen}/records/import', [OperationsController::class, 'importRecords'])
+    Route::post('/{module}/{screen}/records/import', [OperationsController::class, 'importRecords'])
         ->whereIn('module', OperationsController::modules())
         ->where('screen', '[a-z0-9-]+')
         ->middleware('module.permission')
         ->name('school-admin.workspace.records.import');
-    Route::post('/workspace/modules/{module}/{screen}/records/bulk', [OperationsController::class, 'bulkRecords'])
+    Route::post('/{module}/{screen}/records/bulk', [OperationsController::class, 'bulkRecords'])
         ->whereIn('module', OperationsController::modules())
         ->where('screen', '[a-z0-9-]+')
         ->middleware('module.permission')
         ->name('school-admin.workspace.records.bulk');
-    Route::post('/workspace/modules/{module}/{screen}/records', [OperationsController::class, 'storeRecord'])
+    Route::post('/{module}/{screen}/records', [OperationsController::class, 'storeRecord'])
         ->whereIn('module', OperationsController::modules())
         ->where('screen', '[a-z0-9-]+')
         ->middleware('module.permission')
         ->name('school-admin.workspace.records.store');
-    Route::patch('/workspace/modules/{module}/{screen}/records/{record}', [OperationsController::class, 'updateRecord'])
+    Route::patch('/{module}/{screen}/records/{record}', [OperationsController::class, 'updateRecord'])
         ->whereIn('module', OperationsController::modules())
         ->where('screen', '[a-z0-9-]+')
         ->whereNumber('record')
         ->middleware('module.permission')
         ->name('school-admin.workspace.records.update');
-    Route::delete('/workspace/modules/{module}/{screen}/records/{record}', [OperationsController::class, 'destroyRecord'])
+    Route::delete('/{module}/{screen}/records/{record}', [OperationsController::class, 'destroyRecord'])
         ->whereIn('module', OperationsController::modules())
         ->where('screen', '[a-z0-9-]+')
         ->whereNumber('record')
         ->middleware('module.permission')
         ->name('school-admin.workspace.records.destroy');
-    Route::get('/workspace/modules/{module}', [OperationsController::class, 'index'])
-        ->whereIn('module', OperationsController::modules())
+    Route::get('/{module}', [OperationsController::class, 'index'])
+        ->whereIn('module', [...OperationsController::modules(), ...SuperAdminController::modules()])
         ->middleware('module.permission')
-        ->name('school-admin.operations.index');
-    Route::get('/workspace/modules/{module}/{screen}', [OperationsController::class, 'show'])
+        ->name('super-admin.module');
+    Route::get('/{module}/{screen}', [OperationsController::class, 'show'])
         ->whereIn('module', OperationsController::modules())
         ->where('screen', '[a-z0-9-]+')
         ->middleware('module.permission')
         ->name('school-admin.operations.screen');
 });
+
+// Legacy bookmark compatibility: /workspace/modules/{path} -> /{path}?workspace=…
+Route::get('/workspace/modules/{path}', function (Request $request, string $path): RedirectResponse {
+    $query = $request->query();
+    if (! isset($query['workspace']) || $query['workspace'] === '') {
+        $key = WorkspaceRegistry::workspaceKeyForUser($request->user());
+        if ($key !== null) {
+            $query = ['workspace' => $key, ...$query];
+        }
+    }
+
+    return redirect()->to('/'.$path.($query === [] ? '' : '?'.http_build_query($query)), 301);
+})->where('path', '.+')->name('school-admin.workspace.legacy');

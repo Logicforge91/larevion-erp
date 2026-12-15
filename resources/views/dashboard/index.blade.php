@@ -18,7 +18,7 @@
 @case('parent-applications')
 @php $data = $screenData; @endphp
 @php
-    $isCreate = request()->boolean('create');
+    $isCreate = session('open_parent_application_create') || $errors->any() || request()->boolean('create');
     $defaultValues = $data['defaults'] ?? [];
     $builtInFields = ['first_name', 'last_name', 'date_of_birth', 'gender', 'blood_group', 'admission_date', 'class', 'class_name', 'guardian_name', 'guardian_phone', 'guardian_email'];
 @endphp
@@ -188,28 +188,8 @@
     <button class="portal-primary-button" @disabled($role === 'parent' && ! $selectedStudentId)>Submit request</button>
     <p role="status" aria-live="polite"></p>
 </form>
-<script>
-    document.getElementById('leave-request').addEventListener('submit', async function (event) {
-        event.preventDefault();
-        const button = this.querySelector('button');
-        const status = this.querySelector('[role="status"]');
-        if (button.disabled) return;
-        button.disabled = true;
-        try {
-            const headers = {Accept: 'application/json'};
-            const token = document.querySelector('meta[name="api-token"]').content;
-            if (token) headers.Authorization = 'Bearer ' + token;
-            const response = await fetch(this.action, {method: 'POST', headers, body: new FormData(this)});
-            const result = await response.json();
-            if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Request failed.');
-            this.reset();
-            window.location.reload();
-        } catch (error) {
-            status.textContent = error.message;
-            button.disabled = false;
-        }
-    });
-</script>
+<script>window.__studentHomeworkUrl = @js(route('student.screen', ['screen' => 'homework']));</script>
+@vite('resources/js/dashboard.js')
 </article><article class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Review process</span><h2>How approval works</h2></div></div><div class="portal-step-list"><div><b>1</b><span><strong>Request submitted</strong><small>The class teacher receives your request.</small></span></div><div><b>2</b><span><strong>Teacher review</strong><small>Attendance and dates are checked.</small></span></div><div><b>3</b><span><strong>School approval</strong><small>You receive a notification with the decision.</small></span></div></div></article></section>
     <section class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Request history</span><h2>Leave applications</h2></div></div><div class="portal-request-list">@forelse ($data['requests'] as $request)<div><span><strong>{{ $request['type'] }}</strong><small>{{ $request['dates'] }} Â· {{ $request['reason'] }}</small></span><em class="portal-status portal-status--{{ $request['tone'] }}">{{ $request['status'] }}</em></div>@empty<div class="portal-empty-state"><strong>No leave requests</strong><span>Submitted requests and approval status will appear here.</span></div>@endforelse</div></section>
 </section>
@@ -253,47 +233,7 @@
     <section class="portal-detail-grid"><article class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Assignment brief</span><h2>Instructions</h2></div><span class="portal-status portal-status--{{ $canSubmit ? 'warning' : 'approved' }}">{{ $assignment['status'] }}</span></div><p class="portal-long-copy">{{ $assignment['instructions'] }}</p>@if (! empty($assignment['materials']))<div class="portal-upload-list">@foreach ($assignment['materials'] as $material)<div><span class="portal-document-icon"><svg class="icon icon-sm"><use href="#icon-report"/></svg></span><span><strong>{{ $material['name'] }}</strong><small>{{ $material['size'] }} Â· {{ $material['status'] }}</small></span></div>@endforeach</div>                @endif @if (! empty($assignment['feedback']))<div class="portal-submission-note"><svg class="icon icon-sm"><use href="#icon-check"/></svg><span><strong>Teacher feedback:</strong> {{ $assignment['feedback'] }}</span></div>@endif<div class="portal-submission-note"><svg class="icon icon-sm"><use href="#icon-info"/></svg><span>Accepted files: PDF, DOCX, JPG or PNG Â· Maximum 10 MB per file</span></div></article><article class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Submission checklist</span><h2>Ready to submit?</h2></div></div><div class="portal-check-list"><span><i></i>Review your files</span><span><i></i>Add any notes for your teacher</span><span><i></i>Confirm submission before the deadline</span></div></article></section>
     <section class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Upload work</span><h2>Files and notes</h2></div><button class="portal-text-button" type="button" data-student-add-file @disabled(! $canSubmit)><svg class="icon icon-sm"><use href="#icon-plus"/></svg>Add file</button></div><form data-student-submission data-assignment-id="{{ $assignment['id'] }}" enctype="multipart/form-data"><input type="file" name="attachments[]" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip" multiple hidden data-student-file-input @disabled(! $canSubmit)><div class="portal-upload-drop" data-student-file-drop role="button" tabindex="0" aria-disabled="{{ $canSubmit ? 'false' : 'true' }}"><span><svg class="icon"><use href="#icon-upload"/></svg></span><strong>Drop files here or choose from your device</strong><small>Upload your completed assignment and supporting images.</small><button class="portal-outline-button" type="button" data-student-add-file @disabled(! $canSubmit)>Choose files</button></div><div class="portal-upload-list" data-student-file-list>@foreach ($data['files'] as $file)<div><span class="portal-document-icon"><svg class="icon icon-sm"><use href="#icon-report"/></svg></span><span><strong>{{ $file['name'] }}</strong><small>{{ $file['size'] }} Â· {{ $file['status'] }}</small></span></div>@endforeach</div><label class="portal-form portal-submission-comment"><span>Comment for your teacher</span><textarea name="content" rows="3" placeholder="Add a note about your submission" @disabled(! $canSubmit)>{{ $assignment['comment'] }}</textarea></label><div class="portal-form-actions"><a class="portal-outline-button" href="{{ route('student.screen', ['screen' => 'homework']) }}">Back to homework</a><button class="portal-primary-button" type="submit" @disabled(! $canSubmit)>{{ $canSubmit ? 'Submit assignment' : 'Submission complete' }} <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></button></div><p class="portal-form-error" data-student-submission-error role="alert" hidden></p></form></section>
 </section>
-<script>
-    (() => {
-        const form = document.querySelector('[data-student-submission]');
-        const fileInput = form?.querySelector('[data-student-file-input]');
-        const fileDrop = form?.querySelector('[data-student-file-drop]');
-        const fileList = form?.querySelector('[data-student-file-list]');
-        const error = form?.querySelector('[data-student-submission-error]');
-        const apiToken = () => document.querySelector('meta[name="api-token"]')?.content;
-        const headers = () => ({ Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '', ...(apiToken() ? { Authorization: `Bearer ${apiToken()}` } : {}) });
-        const formatSize = (size) => `${(size / 1024).toFixed(1)} KB`;
-        const renderFiles = () => {
-            if (!fileList || !fileInput) return;
-            fileList.innerHTML = [...fileInput.files].map((file) => `<div><span class="portal-document-icon"><svg class="icon icon-sm"><use href="#icon-report"/></svg></span><span><strong>${file.name.replace(/[&<>\"']/g, '')}</strong><small>${formatSize(file.size)} Â· Ready</small></span></div>`).join('');
-        };
-        document.querySelectorAll('[data-student-add-file]').forEach((button) => button.addEventListener('click', () => fileInput?.click()));
-        fileDrop?.addEventListener('click', (event) => { if (!event.target.closest('button')) fileInput?.click(); });
-        fileDrop?.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); fileInput?.click(); } });
-        fileInput?.addEventListener('change', renderFiles);
-        form?.addEventListener('submit', async (event) => {
-            event.preventDefault();
-            if (!fileInput || !form.dataset.assignmentId || !form.reportValidity()) return;
-            if (!form.elements.content.value.trim() && !fileInput.files.length) {
-                if (error) { error.textContent = 'Add a note or at least one file before submitting.'; error.hidden = false; }
-                return;
-            }
-            const submit = form.querySelector('[type="submit"]');
-            submit.disabled = true;
-            if (error) error.hidden = true;
-            const payload = new FormData(form);
-            try {
-                const response = await fetch(`/api/v1/assignments/${form.dataset.assignmentId}/submit`, { method: 'POST', credentials: 'same-origin', headers: headers(), body: payload });
-                const result = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Unable to submit assignment.');
-                window.location.assign(`{{ route('student.screen', ['screen' => 'homework']) }}`);
-            } catch (submissionError) {
-                if (error) { error.textContent = submissionError.message; error.hidden = false; }
-                submit.disabled = false;
-            }
-        });
-    })();
-</script>
+
 @break
 @case('student-calendar')
 @php $data = $screenData; @endphp
@@ -412,134 +352,7 @@
     <section class="portal-panel" id="teacher-homework-review-panel" hidden><div class="portal-panel-heading"><div><span class="portal-eyebrow">Submission review</span><h2 id="teacher-homework-review-title">Assignment submissions</h2></div><button class="portal-row-button" type="button" data-teacher-close-review>Close</button></div><div class="portal-assignment-list" id="teacher-homework-submissions"></div></section>
     <section class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Assignments</span><h2>Homework workflow</h2></div><select class="portal-select"><option>All classes</option>@foreach ($classes as $class)<option>{{ $class }}</option>@endforeach</select></div><div class="portal-assignment-list portal-teacher-assignment-list">@forelse ($data['assignments'] as $assignment)<article><span class="portal-assignment-icon portal-stat-icon--{{ $assignment['tone'] }}"><svg class="icon icon-sm"><use href="#icon-book"/></svg></span><span><strong>{{ $assignment['title'] }}</strong><small>{{ $assignment['class'] }} Â· Due {{ $assignment['due'] }}</small></span><strong>{{ $assignment['submitted'] }}</strong><em class="portal-status portal-status--{{ $assignment['tone'] }}">{{ $assignment['status'] }}</em>@if (strtolower($assignment['status'] ?? '') === 'draft')<button class="portal-row-button" type="button" data-teacher-publish-assignment="{{ $assignment['id'] }}">Publish</button>@endif<button class="portal-row-button" type="button" data-teacher-review-assignment="{{ $assignment['id'] }}" data-teacher-review-title="{{ $assignment['title'] }}">Review <svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></button></article>@empty<div class="portal-empty-state"><strong>No homework records</strong><span>Create an assignment to start the review workflow.</span></div>@endforelse</div></section>
 </section>
-<script>
-    (() => {
-        const panel = document.querySelector('#teacher-homework-form-panel');
-        const form = document.querySelector('[data-teacher-homework-form]');
-        const open = document.querySelector('[data-teacher-open-homework-form]');
-        const close = document.querySelectorAll('[data-teacher-close-homework-form]');
-        const reviewPanel = document.querySelector('#teacher-homework-review-panel');
-        const reviewTitle = document.querySelector('#teacher-homework-review-title');
-        const submissionsPanel = document.querySelector('#teacher-homework-submissions');
-        const apiToken = () => document.querySelector('meta[name="api-token"]')?.content;
-        const apiHeaders = (json = true) => ({
-            Accept: 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-            ...(json ? { 'Content-Type': 'application/json' } : {}),
-            ...(apiToken() ? { Authorization: 'Bearer ' + apiToken() } : {}),
-        });
-        const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#039;' })[character]);
-        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
-        open?.addEventListener('click', () => {
-            if (panel) panel.hidden = false;
-            form?.querySelector('select, input')?.focus();
-        });
-        close.forEach((button) => button.addEventListener('click', () => { if (panel) panel.hidden = true; }));
-        document.querySelectorAll('[data-teacher-close-review]').forEach((button) => button.addEventListener('click', () => {
-            if (reviewPanel) reviewPanel.hidden = true;
-        }));
-        const renderSubmissions = (assignment) => {
-            if (!submissionsPanel) return;
-            const submissions = assignment.submissions || [];
-            if (!submissions.length) {
-                submissionsPanel.innerHTML = '<div class="portal-empty-state"><strong>No submissions yet</strong><span>Student submissions will appear here after they submit their work.</span></div>';
-                return;
-            }
-            submissionsPanel.innerHTML = submissions.map((submission) => {
-                const evaluation = submission.evaluation || {};
-                const studentName = submission.student?.full_name || [submission.student?.first_name, submission.student?.last_name].filter(Boolean).join(' ') || submission.student?.name || 'Student';
-                return `<article class="portal-submission-review"><span><strong>${escapeHtml(studentName)}</strong><small>${escapeHtml(submission.status || 'Submitted')} Â· Attempt ${escapeHtml(submission.attempt || 1)}</small></span><form data-teacher-evaluation="${submission.id}"><div class="portal-form-grid"><label><span>Marks</span><input name="marks" type="number" min="0" max="${escapeHtml(assignment.max_marks || '')}" step="0.01" value="${escapeHtml(evaluation.marks || '')}" required></label><label><span>Feedback</span><input name="feedback" maxlength="10000" value="${escapeHtml(evaluation.feedback || '')}"></label></div><label class="portal-checkbox"><input name="publish_feedback" type="checkbox" ${evaluation.status === 'published' ? 'checked disabled' : ''}><span>Publish feedback</span></label><button class="portal-row-button" type="submit" ${evaluation.status === 'published' ? 'disabled' : ''}>${evaluation.status === 'published' ? 'Feedback published' : 'Save evaluation'}</button></form></article>`;
-            }).join('');
-            submissionsPanel.querySelectorAll('[data-teacher-evaluation]').forEach((evaluationForm) => evaluationForm.addEventListener('submit', async (event) => {
-                event.preventDefault();
-                const submit = evaluationForm.querySelector('[type="submit"]');
-                submit.disabled = true;
-                try {
-                    const response = await fetch('/api/v1/submissions/' + evaluationForm.dataset.teacherEvaluation + '/evaluation', {
-                        method: 'PATCH',
-                        credentials: 'same-origin',
-                        headers: apiHeaders(),
-                        body: JSON.stringify({
-                            marks: Number(evaluationForm.elements.marks.value),
-                            feedback: evaluationForm.elements.feedback.value || null,
-                            publish_feedback: evaluationForm.elements.publish_feedback.checked,
-                        }),
-                    });
-                    const result = await response.json().catch(() => ({}));
-                    if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Unable to save evaluation.');
-                    toast('Evaluation saved.', 'success');
-                    await openReview(assignment.id, assignment.title);
-                } catch (error) {
-                    toast(error.message, 'error');
-                    submit.disabled = false;
-                }
-            }));
-        };
-        const openReview = async (assignmentId, title) => {
-            if (!reviewPanel || !submissionsPanel) return;
-            reviewPanel.hidden = false;
-            reviewTitle.textContent = title || 'Assignment submissions';
-            submissionsPanel.innerHTML = '<div class="portal-empty-state"><strong>Loading submissionsâ€¦</strong></div>';
-            try {
-                const response = await fetch('/api/v1/assignments/' + assignmentId, { credentials: 'same-origin', headers: apiHeaders() });
-                const result = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(result.message || 'Unable to load submissions.');
-                renderSubmissions(result.data || {});
-            } catch (error) {
-                submissionsPanel.innerHTML = `<div class="portal-empty-state"><strong>${escapeHtml(error.message)}</strong></div>`;
-            }
-        };
-        document.querySelectorAll('[data-teacher-review-assignment]').forEach((button) => button.addEventListener('click', () => openReview(button.dataset.teacherReviewAssignment, button.dataset.teacherReviewTitle)));
-        document.querySelectorAll('[data-teacher-publish-assignment]').forEach((button) => button.addEventListener('click', async () => {
-            button.disabled = true;
-            try {
-                const response = await fetch('/api/v1/assignments/' + button.dataset.teacherPublishAssignment + '/publish', {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: apiHeaders(),
-                });
-                const result = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Unable to publish homework.');
-                toast('Homework published and notifications queued.', 'success');
-                window.setTimeout(() => window.location.reload(), 450);
-            } catch (error) {
-                toast(error.message, 'error');
-                button.disabled = false;
-            }
-        }));
-        form?.addEventListener('submit', async (event) => {
-            event.preventDefault();
-            const submit = form.querySelector('[type="submit"]');
-            const context = form.elements.context.value.split(':');
-            const selected = form.elements.context.selectedOptions[0];
-            if (context.length !== 2 || !selected?.dataset.academicYear) {
-                toast('Select an assigned class and subject.');
-                return;
-            }
-            const payload = new FormData(form);
-            payload.delete('context');
-            payload.append('academic_year_id', selected.dataset.academicYear);
-            payload.append('academic_class_id', context[0]);
-            payload.append('subject_id', context[1]);
-            submit.disabled = true;
-            try {
-                const response = await fetch('/api/v1/assignments', {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: apiHeaders(false),
-                    body: payload,
-                });
-                const result = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Unable to save homework.');
-                toast('Homework draft saved.', 'success');
-                window.setTimeout(() => window.location.reload(), 450);
-            } catch (error) {
-                toast(error.message, 'error');
-                submit.disabled = false;
-            }
-        });
-    })();
-</script>
+
 @break
 @case('teacher-leave')
 @php $data = $screenData; @endphp
@@ -561,28 +374,7 @@
     <button class="portal-primary-button" @disabled($role === 'parent' && ! $selectedStudentId)>Submit request</button>
     <p role="status" aria-live="polite"></p>
 </form>
-<script>
-    document.getElementById('leave-request').addEventListener('submit', async function (event) {
-        event.preventDefault();
-        const button = this.querySelector('button');
-        const status = this.querySelector('[role="status"]');
-        if (button.disabled) return;
-        button.disabled = true;
-        try {
-            const headers = {Accept: 'application/json'};
-            const token = document.querySelector('meta[name="api-token"]').content;
-            if (token) headers.Authorization = 'Bearer ' + token;
-            const response = await fetch(this.action, {method: 'POST', headers, body: new FormData(this)});
-            const result = await response.json();
-            if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Request failed.');
-            this.reset();
-            window.location.reload();
-        } catch (error) {
-            status.textContent = error.message;
-            button.disabled = false;
-        }
-    });
-</script>
+
 </article><article class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Request history</span><h2>My applications</h2></div></div><div class="portal-request-list">@forelse ($data['requests'] as $request)<div><span><strong>{{ $request['type'] }}</strong><small>{{ $request['dates'] }} Â· {{ $request['reason'] }}</small></span><em class="portal-status portal-status--{{ $request['tone'] }}">{{ $request['status'] }}</em></div>@empty<div class="portal-empty-state"><strong>No leave requests</strong><span>Submitted requests and approval status will appear here.</span></div>@endforelse</div></article></section>
 </section>
 @break
@@ -594,54 +386,7 @@
     <section class="portal-panel" id="teacher-plan-form-panel" hidden><div class="portal-panel-heading"><div><span class="portal-eyebrow">New plan</span><h2>Add lesson plan</h2></div><button class="portal-row-button" type="button" data-teacher-close-plan-form>Close</button></div><form class="portal-form" data-teacher-plan-form><label><span>Assigned class and subject</span><select name="context" required><option value="">Select an assigned subject</option>@foreach ($data['contexts'] ?? [] as $context)<option value="{{ $context['class_id'] }}:{{ $context['subject_id'] }}" data-academic-year="{{ $context['academic_year_id'] }}">{{ $context['class'] }} Â· {{ $context['subject'] }}</option>@endforeach</select></label><div class="portal-form-grid"><label><span>Lesson title</span><input name="title" required maxlength="200" placeholder="Lesson title"></label><label><span>Plan date</span><input name="plan_date" type="date" required value="{{ now()->toDateString() }}"></label></div><label><span>Objectives</span><textarea name="objectives" rows="2" maxlength="10000"></textarea></label><label><span>Activities and resources</span><textarea name="activities" rows="3" maxlength="10000"></textarea></label><div class="portal-inline-actions"><button class="portal-outline-button" type="button" data-teacher-close-plan-form>Cancel</button><button class="portal-primary-button" type="submit">Save draft <svg class="icon icon-sm"><use href="#icon-check"/></svg></button></div></form></section>
     <section class="portal-detail-grid"><article class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">This week</span><h2>Lesson calendar</h2></div></div><div class="portal-plan-list">@forelse ($data['plans'] as $plan)<div><span class="portal-event-date portal-event-date--{{ $plan['tone'] }}"><strong>{{ explode(' ', $plan['date'])[0] }}</strong><small>{{ explode(' ', $plan['date'])[1] }}</small></span><span><strong>{{ $plan['lesson'] }}</strong><small>{{ $plan['class'] }} Â· {{ $plan['progress'] }}</small></span></div>@empty<div class="portal-empty-state"><strong>No lesson plans</strong><span>Upcoming lesson plans will appear here.</span></div>@endforelse</div></article><article class="portal-panel"><div class="portal-panel-heading"><div><span class="portal-eyebrow">Syllabus</span><h2>Completion progress</h2></div></div><div class="portal-syllabus-list">@forelse ($data['syllabus'] as $unit)<div><span><strong>{{ $unit['name'] }}</strong><small>{{ $unit['completed'] }}</small></span><b>{{ $unit['progress'] }}%</b><i><em></em></i></div>@empty<div class="portal-empty-state"><strong>No syllabus progress</strong><span>Assigned curriculum progress will appear here.</span></div>@endforelse</div></article></section>
 </section>
-<script>
-    (() => {
-        const panel = document.querySelector('#teacher-plan-form-panel');
-        const form = document.querySelector('[data-teacher-plan-form]');
-        const open = document.querySelector('[data-teacher-open-plan-form]');
-        const close = document.querySelectorAll('[data-teacher-close-plan-form]');
-        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
-        open?.addEventListener('click', () => { if (panel) panel.hidden = false; form?.querySelector('select, input')?.focus(); });
-        close.forEach((button) => button.addEventListener('click', () => { if (panel) panel.hidden = true; }));
-        form?.addEventListener('submit', async (event) => {
-            event.preventDefault();
-            const submit = form.querySelector('[type="submit"]');
-            const context = form.elements.context.value.split(':');
-            const selected = form.elements.context.selectedOptions[0];
-            if (context.length !== 2 || !selected?.dataset.academicYear) {
-                toast('Select an assigned class and subject.');
-                return;
-            }
-            const payload = {
-                academic_year_id: Number(selected.dataset.academicYear),
-                academic_class_id: Number(context[0]),
-                subject_id: Number(context[1]),
-                title: form.elements.title.value,
-                plan_date: form.elements.plan_date.value,
-                objectives: form.elements.objectives.value || null,
-                activities: form.elements.activities.value || null,
-                status: 'draft',
-            };
-            submit.disabled = true;
-            try {
-                const token = document.querySelector('meta[name="api-token"]')?.content;
-                const response = await fetch('/api/v1/lesson-plans', {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-                    body: JSON.stringify(payload),
-                });
-                const result = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Unable to save lesson plan.');
-                toast('Lesson plan saved.', 'success');
-                window.setTimeout(() => window.location.reload(), 450);
-            } catch (error) {
-                toast(error.message, 'error');
-                submit.disabled = false;
-            }
-        });
-    })();
-</script>
+
 @break
 @case('teacher-marks-entry')
 @php $data = $screenData; @endphp
@@ -703,17 +448,19 @@
 @endswitch
 @else
     {{-- Hero / context header --}}
-    <section class="ex-hero" aria-labelledby="ex-page-title">
+    <section class="ex-hero ex-hero--role" style="--ex-accent: {{ $roleUx['accent'] ?? $workspace['accent'] ?? '#174B80' }}; --ex-accent2: {{ $roleUx['accent2'] ?? '#0E827B' }}" aria-labelledby="ex-page-title" data-cc-widget="hero-{{ $workspaceKey }}">
         <span class="ex-hero__eyebrow">
-            <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $workspace['icon'] }}"/></svg>
-            {{ $workspace['label'] }} workspace
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $roleUx['icon'] ?? $workspace['icon'] }}"/></svg>
+            {{ $workspace['label'] }} workspace · {{ $roleUx['focusLabel'] ?? 'Today' }}
         </span>
         <h1 id="ex-page-title">{{ $greeting }}, {{ explode(' ', $user->name)[0] }}</h1>
-        <p>{{ $workspace['tagline'] }}. {{ $workspace['scope'] }}</p>
+        <p class="ex-hero__line">{{ $roleUx['heroLine'] ?: $workspace['tagline'] }}</p>
+        @if (! empty($workspace['scope']))<p class="ex-hero__scope"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-shield"/></svg>{{ $workspace['scope'] }}</p>@endif
         <div class="ex-hero__chips">
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-school"/></svg>{{ $workspaceKey === 'platform' && ! ($payload['scope']['scoped'] ?? false) ? 'All schools' : ($school->exists ? $school->name : 'All schools') }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-branch"/></svg>{{ $branchName }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>{{ $academicYearName }}</span>
+            <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg>{{ now()->format('l, d M Y') }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>Verified access</span>
         </div>
         <div class="ex-hero__actions">
@@ -729,8 +476,35 @@
                     {{ $quickActions[0]['label'] }}
                 </a>
             @endif
+            <button class="ex-btn-ghostlight" type="button" data-cc-open-palette>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-search"/></svg>
+                Search modules <kbd aria-hidden="true">⌘K</kbd>
+            </button>
         </div>
     </section>
+
+    @if (! empty($quickActions))
+        <section class="ex-quick-actions" aria-labelledby="ex-quick-title" data-cc-widget="quick-actions-{{ $workspaceKey }}">
+            <div class="ex-section__head ex-quick-actions__head">
+                <div>
+                    <h2 id="ex-quick-title">{{ $roleUx['createLabel'] ?? 'Quick' }} actions</h2>
+                    <p>Fastest way into your most-used {{ $workspace['label'] }} tasks.</p>
+                </div>
+            </div>
+            <div class="ex-quick-actions__grid">
+                @foreach (array_slice($quickActions, 0, 4) as $action)
+                    <x-edunexa.module-card
+                        :icon="$action['icon'] ?? 'grid'"
+                        :label="$action['label'] ?? 'Open module'"
+                        :description="$workspace['label'].' quick action'"
+                        :accent="$roleUx['accent'] ?? $workspace['accent'] ?? '#174B80'"
+                        :primary="$loop->first"
+                        :href="$action['href'] ?? '#'"
+                    />
+                @endforeach
+            </div>
+        </section>
+    @endif
 
     @if ($workspaceKey === 'platform')
         <div class="ex-scope-banner" role="status">
@@ -746,13 +520,32 @@
 
     @if (count($attention) > 0)
         <x-ui.alert variant="warning" :title="count($attention) . ' item' . (count($attention) === 1 ? '' : 's') . ' need attention'">
-            {{ $attention[0]['title'] }} â€” {{ $attention[0]['copy'] }}
+            {{ $attention[0]['title'] }} — {{ $attention[0]['copy'] }}
             <a class="ex-section__link" href="{{ $attention[0]['href'] }}">Review now</a>
+            @if (count($attention) > 1)
+                <small>+ {{ count($attention) - 1 }} more in the bell menu</small>
+            @endif
         </x-ui.alert>
     @endif
 
-    {{-- Key metrics (live, scoped data â€” never placeholders) --}}
-    <section aria-label="Key metrics">
+    <section class="ex-recents" data-cc-recents hidden aria-labelledby="ex-recents-title">
+        <div class="ex-section__head">
+            <div>
+                <h2 id="ex-recents-title">Recently used</h2>
+                <p>Jump back into your last modules.</p>
+            </div>
+        </div>
+        <div class="ex-recents__list" data-cc-recents-list></div>
+    </section>
+
+    {{-- Key metrics (live, scoped data — never placeholders) --}}
+    <section aria-label="Key metrics" data-cc-widget="metrics-{{ $workspaceKey }}">
+        <div class="ex-section__head">
+            <div>
+                <h2>{{ $roleUx['focusLabel'] ?? 'Today' }}</h2>
+                <p>Live numbers for your {{ $workspace['label'] }} workspace.</p>
+            </div>
+        </div>
         <div class="ex-kpis">
             @forelse ($metrics as $metric)
                 <x-ui.kpi

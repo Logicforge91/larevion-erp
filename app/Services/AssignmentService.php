@@ -64,7 +64,7 @@ class AssignmentService
                 });
             });
 
-        $paginator = $query->orderBy('due_at')->orderByDesc('id')->paginate($filters['per_page'] ?? 25);
+        $paginator = $query->orderBy('due_at')->orderByDesc('id')->paginate(min(max((int) ($filters['per_page'] ?? 25), 1), 100));
         if ($students !== null) {
             $paginator->getCollection()->each(function (Assignment $assignment): void {
                 $assignment->setAttribute('workflow_status', $this->workflowStatus($assignment));

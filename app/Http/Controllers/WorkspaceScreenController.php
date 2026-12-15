@@ -56,9 +56,22 @@ class WorkspaceScreenController extends Controller
 
     ) {}
 
-    public function parentScreen(string $screen): View
+    public function parentScreen(Request $request, string $screen): View|RedirectResponse
     {
         abort_unless(array_key_exists($screen, $this->parentScreensMeta()), 404);
+
+        // Unique listing form: /parent/applications keeps no ?create=1
+        // trigger in the URL. "New application" links still carry it;
+        // redirect to the clean listing URL (other params preserved)
+        // and carry the open-form intent in flash data instead.
+        if ($screen === 'applications' && $request->exists('create')) {
+            $query = $request->query();
+            unset($query['create']);
+
+            return redirect()
+                ->route('parent.screen', ['screen' => 'applications', ...$query])
+                ->with('open_parent_application_create', true);
+        }
 
         return $this->render('parent', $screen);
     }

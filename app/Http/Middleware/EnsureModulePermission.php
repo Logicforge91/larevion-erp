@@ -20,6 +20,13 @@ class EnsureModulePermission
         $user = $request->user();
         abort_unless($user, 401);
 
+        // Platform users reach school modules through the unified
+        // /{module} dispatcher (and bypass via allowsAnyScope below);
+        // school module policies only gate school-workspace users.
+        if (app(PermissionService::class)->hasPlatformAccess($user)) {
+            return $next($request);
+        }
+
         $modules = $permissions ?: [(string) $request->route('module')];
         foreach ($modules as $module) {
             $base = 'MODULE '.$module;

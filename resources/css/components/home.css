@@ -1,0 +1,291 @@
+/* home components. */
+
+.home-schools {
+  padding-top: 0;
+}
+
+.home-schools__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.home-path-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 28px;
+  border: 1px solid #e1e7f0;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.home-path-card h3 {
+  margin: 0; color: #0e1f1b; font-size: 22px; letter-spacing: -.03em;
+}
+
+.home-path-card p {
+  margin: 0; color: #5d6a82; font-size: 13px; line-height: 1.65;
+}
+
+.home-path-card__actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px;
+}
+
+.home-school-form {
+  display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px;
+}
+
+.home-school-form input {
+  flex: 1 1 220px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #c3d0de;
+  border-radius: 10px;
+  font: inherit;
+}
+
+@media (max-width: 720px) {
+  .home-schools__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.home-services-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  width: min(100% - 40px, 1280px);
+  margin: 0 auto 48px;
+  padding: 16px 20px;
+  border: 1px dashed #c3d0de;
+  border-radius: 14px;
+  color: #5d6f88;
+  font-size: 12px;
+}
+
+.home-services-strip strong {
+  color: #17243b;
+}
+
+.home-services-strip__label {
+  color: #0a675f; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 10px;
+}
+
+.home-services-strip a {
+  color: var(--ui-primary); font-weight: 800; text-decoration: none; white-space: nowrap;
+}
+
+.home-services-strip a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .home-services-strip {
+    width: min(100% - 28px, 1280px);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  body.edunexa-home .home-services-strip {
+    border-color: #2e4a68; color: #aebbd4;
+  }
+}
+
+.home-spectrum-ribbon {
+  display: flex;
+  gap: 6px;
+  width: min(100% - 40px, 1280px);
+  margin: 0 auto;
+}
+
+.home-spectrum-ribbon__segment {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--ribbon-ink, #174b80);
+  text-decoration: none;
+}
+
+.home-spectrum-ribbon__segment::before {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ribbon-accent, #174b80);
+  content: "";
+  transition: height 180ms ease, filter 180ms ease;
+}
+
+.home-spectrum-ribbon__segment span {
+  display: block;
+  margin-top: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.home-spectrum-ribbon__segment:hover::before,
+.home-spectrum-ribbon__segment:focus-visible::before {
+  height: 10px;
+  filter: brightness(1.08);
+}
+
+.home-spectrum-ribbon__segment:focus-visible {
+  border-radius: 8px;
+  outline: 3px solid color-mix(in srgb, var(--ribbon-accent, #174b80) 55%, transparent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .home-spectrum-ribbon {
+    width: min(100% - 28px, 1280px);
+  }
+}
+
+@media (max-width: 720px) {
+  .home-spectrum-ribbon__segment span {
+    font-size: 10px;
+  }
+}
+
+.home-day {
+  margin-top: 56px;
+}
+
+.home-day__heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+.home-day__heading h3 {
+  margin: 0;
+  color: #17243b;
+  font-size: clamp(24px, 3vw, 34px);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.home-day__heading p {
+  max-width: 460px;
+  margin: 0;
+  color: #5d6a82;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.home-day__steps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-day__step {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 44px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 16px 16px;
+  border: 1px solid #e0e7f0;
+  border-radius: 16px;
+  background: #fff;
+  text-decoration: none;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.home-day__step::before {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 3px;
+  border-radius: 16px 16px 0 0;
+  background: var(--day-accent, #174b80);
+  content: "";
+}
+
+.home-day__step time {
+  color: var(--day-accent, #174b80);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-day__step h4 {
+  margin: 0;
+  color: #17243b;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.home-day__step p {
+  flex: 1;
+  margin: 0;
+  color: #5f7268;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.home-day__step span {
+  color: var(--day-accent, #174b80);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.home-day__step:hover {
+  border-color: color-mix(in srgb, var(--day-accent, #174b80) 45%, #e0e7f0);
+  box-shadow: 0 14px 28px rgba(15, 42, 67, 0.10);
+  transform: translateY(-3px);
+}
+
+.home-day__step:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--day-accent, #174b80) 55%, transparent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1100px) {
+  .home-day__steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 1100px) {
+  .home-day__steps li:last-child {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-day__heading {
+    flex-direction: column; align-items: start;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-day__steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-day__steps li:last-child {
+    grid-column: auto;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  body.edunexa-home .home-day__step {
+    border-color: #22374f; background: #122334;
+  }
+}

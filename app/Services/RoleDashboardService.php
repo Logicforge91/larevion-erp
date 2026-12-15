@@ -1075,7 +1075,7 @@ class RoleDashboardService
                 'overdueList' => $overdueList,
                 'canCreate' => auth()->user() ? $this->canDo(auth()->user(), 'library.create') : false,
                 'recordStatuses' => WorkspaceRecord::STATUSES,
-                'libraryUrl' => route('school-admin.operations.index', ['module' => 'library']),
+                'libraryUrl' => route('super-admin.module', ['module' => 'library']),
                 'overdueUrl' => route('school-admin.operations.screen', ['module' => 'library', 'screen' => 'overdue']),
                 'issueUrl' => route('school-admin.operations.screen', ['module' => 'library', 'screen' => 'issue']),
             ];
@@ -1145,7 +1145,7 @@ class RoleDashboardService
                 'routes' => $routeRows,
                 'canCreate' => auth()->user() ? $this->canDo(auth()->user(), 'transport.create') : false,
                 'recordStatuses' => WorkspaceRecord::STATUSES,
-                'transportUrl' => route('school-admin.operations.index', ['module' => 'transport']),
+                'transportUrl' => route('super-admin.module', ['module' => 'transport']),
                 'routeBuilderUrl' => route('school-admin.operations.screen', ['module' => 'transport', 'screen' => 'route-builder']),
                 'maintenanceUrl' => route('school-admin.operations.screen', ['module' => 'transport', 'screen' => 'maintenance']),
             ];

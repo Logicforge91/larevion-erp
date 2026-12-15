@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GenerateCertificateRequest;
 use App\Http\Requests\StoreDocumentRequest;
@@ -22,6 +23,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentManagementController extends Controller
 {
+    use RespondsWithApi;
+
     public function index(Request $request, TenantContext $context, PermissionService $permissions): JsonResponse
     {
         $school = $this->school($request, $context);
@@ -35,7 +38,7 @@ class DocumentManagementController extends Controller
         if ($request->filled('student_id')) {
             $query->where('student_id', $request->integer('student_id'));
         }
-        $documents = $query->paginate(min(max($request->integer('per_page', 25), 10), 100));
+        $documents = $query->paginate($this->apiPerPage($request, 25, 100, 10));
         $documents->getCollection()->transform(function (Document $document) use ($request, $permissions): array {
             $this->authorizeDocument($request, $permissions, $document, __CLASS__.'::index / documents view');
 

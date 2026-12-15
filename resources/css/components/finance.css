@@ -1,0 +1,142 @@
+/* finance components. */
+
+.module-meta > strong,
+.listing-meta > strong,
+.super-admin-listing__meta > strong,
+.operations-list-meta > strong,
+.vendor-list-meta > strong,
+.finance-count {
+  color: var(--ui-ink);
+  font-size: 12px;
+}
+
+.finance-filter-card,
+.exam-filter-card,
+.attendance-filter-card,
+.attendance-toolbar-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 15px 18px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.finance-filter-status,
+.exam-filter-status,
+.attendance-filter-note,
+.attendance-toolbar-status {
+  display: inline-flex;
+  min-height: 37px;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.finance-filter-status i,
+.exam-filter-status i,
+.attendance-filter-note i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ui-teal);
+}
+
+.finance-search-field > div input,
+.attendance-input-wrap input {
+  min-height: 33px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ui-ink);
+}
+
+.operations-toolbar select,
+.finance-filter-status,
+.exam-filter-status,
+.student-filter-select,
+.attendance-toolbar-status,
+.attendance-month-nav select {
+  min-height: 37px;
+  padding: 7px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+  font-size: 11px;
+}
+
+.finance-ring {
+  display: grid; width: 140px; height: 140px; place-items: center; margin: auto; border-radius: 50%; background: conic-gradient(var(--ui-primary) 0 74%, var(--ui-line) 74% 100%);
+}
+
+.finance-ring::after {
+  display: grid; width: 105px; height: 105px; place-items: center; border-radius: 50%; background: var(--ui-surface); color: var(--ui-ink); content: attr(data-value); font-size: 22px; font-weight: 800;
+}
+
+.finance-category-bars, .admin-progress-list, .finance-ledger-list, .attendance-report-bars {
+  display: grid; gap: 13px; padding: 18px;
+}
+
+.finance-category-bars > div, .admin-progress-list > div, .attendance-report-bars > div {
+  display: grid; gap: 6px;
+}
+
+.finance-category-bars header, .admin-progress-list header, .attendance-report-bars header {
+  display: flex; align-items: center; justify-content: space-between; color: var(--ui-ink-soft); font-size: 11px;
+}
+
+.finance-ledger-date {
+  padding: 10px 18px 0; color: var(--ui-muted); font-size: 10px; font-weight: 800; text-transform: uppercase;
+}
+
+.finance-ledger-list > div {
+  display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--ui-line);
+}
+
+.finance-ledger-list > div:last-child {
+  border-bottom: 0;
+}
+
+.finance-ledger-list > div > span:nth-child(2) {
+  display: grid; flex: 1; gap: 2px;
+}
+
+.finance-ledger-list strong {
+  color: var(--ui-ink); font-size: 12px;
+}
+
+.finance-ledger-list small {
+  color: var(--ui-muted); font-size: 10px;
+}
+
+.finance-mono {
+  font-family: var(--ui-mono); font-size: 11px;
+}
+
+@media (max-width: 720px) {
+  .finance-filter-card,
+    .exam-filter-card,
+    .attendance-filter-card,
+    .attendance-toolbar-card {
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 720px) {
+  .finance-filter-status,
+    .exam-filter-status,
+    .attendance-filter-note,
+    .attendance-toolbar-status {
+    width: 100%; margin-left: 0;
+  }
+}

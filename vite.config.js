@@ -5,11 +5,47 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/super-admin.js', 'resources/js/edunexa.js', 'resources/css/home.css', 'resources/js/home.js', 'resources/css/site.css', 'resources/js/site.js', 'resources/css/auth.css'],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.js',
+                'resources/js/super-admin-module.js',
+                'resources/js/edunexa.js',
+                'resources/js/academic.js',
+                'resources/js/attendance.js',
+                'resources/js/finance.js',
+                'resources/js/student.js',
+                'resources/js/admission.js',
+                'resources/js/examination.js',
+                'resources/js/operations.js',
+                'resources/js/dashboard.js',
+                'resources/js/schools.js',
+                'resources/js/timetable.js',
+                'resources/js/role-dashboard.js',
+                'resources/js/marketplace.js',
+                'resources/js/vendor.js',
+                'resources/js/super-admin-scripts.js',
+                'resources/js/tabs.js',
+                'resources/js/user-menu.js',
+                'resources/js/auth.js',
+                'resources/css/home.css',
+                'resources/js/home.js',
+                'resources/css/site.css',
+                'resources/js/site.js',
+                'resources/css/auth.css',
+                'resources/css/edunexa.css',
+            ],
             refresh: true,
         }),
         tailwindcss(),
     ],
+    build: {
+        // Production minification uses Vite's built-in (Rolldown) minifier;
+        // sourcemaps stay off so no debug payload ships to clients. No
+        // explicit `target`: forcing es2020 makes LightningCSS duplicate
+        // :is() rules as :-webkit-any() fallbacks, doubling those files.
+        sourcemap: false,
+        reportCompressedSize: false,
+    },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],

@@ -1,0 +1,158 @@
+/* btn components. */
+
+.btn,
+.ui-button,
+.edunexa-home-button,
+.public-school-button,
+.operations-page-button,
+.vendor-page-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.1;
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.btn:hover,
+.ui-button:hover,
+.edunexa-home-button:hover,
+.public-school-button:hover,
+.operations-page-button:hover,
+.vendor-page-button:hover {
+  transform: translateY(-1px);
+}
+
+.btn-primary,
+.ui-button--primary,
+.edunexa-home-button--primary,
+.public-school-button--primary,
+.operations-page-button--primary,
+.vendor-page-button--primary {
+  background: var(--ui-primary);
+  color: #fff;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--ui-primary) 25%, transparent);
+}
+
+.btn-primary:hover,
+.ui-button--primary:hover,
+.edunexa-home-button--primary:hover,
+.public-school-button--primary:hover {
+  background: var(--ui-primary-dark);
+}
+
+.btn-quiet,
+.ui-button--quiet,
+.edunexa-home-button--quiet,
+.public-school-button--quiet,
+.ui-button--outline,
+.btn-outline {
+  border-color: var(--ui-line-strong);
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+}
+
+.btn-quiet:hover,
+.ui-button--quiet:hover,
+.edunexa-home-button--quiet:hover,
+.public-school-button--quiet:hover,
+.ui-button--outline:hover,
+.btn-outline:hover {
+  border-color: var(--ui-primary);
+  color: var(--ui-primary);
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .heading-actions .btn {
+    min-width: 150px;
+    min-height: 42px;
+    justify-content: center;
+    border: 0;
+    border-radius: 8px;
+    box-shadow: none;
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .heading-actions .btn-quiet {
+    background: #e8effb; color: #2455a4;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .heading-actions .btn-primary {
+    min-width: 194px; background: #2455a4; color: #fff;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .figma-filter-bar > .btn {
+    min-height: 42px;
+    justify-content: center;
+    border: 0;
+    border-radius: 8px;
+    box-shadow: none;
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .figma-filter-bar > .btn-quiet {
+    background: #e8effb; color: #2455a4;
+  }
+}
+
+@media (min-width: 721px) {
+  .school-admin-portal .figma-listing-page .figma-filter-bar > .btn-primary {
+    background: #2455a4; color: #fff;
+  }
+}
+
+.btn-primary,
+.ui-button--primary {
+  background: var(--ui-primary);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.btn-primary:hover,
+.ui-button--primary:hover {
+  background: var(--ui-primary-dark);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.super-admin-dashboard-page .super-admin-heading .btn-quiet {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.super-admin-dashboard-page .super-admin-heading .btn-quiet:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.super-admin-dashboard-page .super-admin-heading :is(h1, .btn-quiet) {
+  color: var(--ui-ink);
+}
+
+.super-admin-dashboard-page .super-admin-heading .btn-quiet,
+.super-admin-dashboard-page .super-admin-heading .btn-quiet:hover {
+  border-color: var(--ui-line);
+  background: var(--ui-surface);
+}
+
+:root[data-theme="dark"] :is(.btn-primary, .ui-button--primary, .ex-btn-primary, .ex-display-toggle button[aria-pressed="true"]) {
+  background: #2b6cb0;
+  color: #fff;
+}
+
+:root[data-theme="dark"] :is(.btn-primary, .ui-button--primary, .ex-btn-primary):hover {
+  background: #245a94;
+}

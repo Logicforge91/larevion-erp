@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/api/v1/payments/webhooks/{provider}', [ApiPaymentController::class, 'webhook'])
     ->where('provider', '[A-Za-z0-9_-]+')
     ->withoutMiddleware([ValidateCsrfToken::class])
+    ->middleware('throttle:webhooks')
     ->name('api.payments.webhook');
 
 Route::prefix('api/v1')->group(function (): void {
@@ -143,7 +144,7 @@ Route::middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member'])->gr
     Route::get('/api/v1/certificate-templates', [DocumentManagementController::class, 'templates'])->middleware('permission');
     Route::post('/api/v1/certificate-templates', [DocumentManagementController::class, 'storeTemplate'])->middleware('permission');
     Route::patch('/api/v1/certificate-templates/{id}', [DocumentManagementController::class, 'updateTemplate'])->middleware('permission')->whereNumber('id');
-    Route::post('/api/v1/certificates/generate', [DocumentManagementController::class, 'generate'])->middleware('permission');
+    Route::post('/api/v1/certificates/generate', [DocumentManagementController::class, 'generate'])->middleware(['permission', 'throttle:api-sensitive']);
     Route::get('/api/v1/certificates/{id}/download', [DocumentManagementController::class, 'downloadCertificate'])->middleware('permission')->whereNumber('id');
 });
 
@@ -213,8 +214,8 @@ Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'te
 
     Route::get('/students', [StudentManagementController::class, 'index'])->middleware(['permission', 'subscription.feature:students']);
     Route::post('/students', [StudentManagementController::class, 'store'])->middleware(['permission', 'subscription.feature:students', 'subscription.limit:limit.students']);
-    Route::get('/students/export', [StudentManagementController::class, 'export'])->middleware(['permission', 'subscription.feature:students']);
-    Route::post('/students/import', [StudentManagementController::class, 'import'])->middleware(['permission', 'subscription.feature:students', 'subscription.limit:limit.students']);
+    Route::get('/students/export', [StudentManagementController::class, 'export'])->middleware(['permission', 'subscription.feature:students', 'throttle:api-sensitive']);
+    Route::post('/students/import', [StudentManagementController::class, 'import'])->middleware(['permission', 'subscription.feature:students', 'subscription.limit:limit.students', 'throttle:api-sensitive']);
     Route::post('/students/promotions/preview', [StudentManagementController::class, 'previewPromotion'])->middleware(['permission', 'subscription.feature:students']);
     Route::post('/students/promotions/execute', [StudentManagementController::class, 'executePromotion'])->middleware(['permission', 'subscription.feature:students']);
     Route::get('/students/{id}', [StudentManagementController::class, 'show'])->whereNumber('id')->middleware(['permission', 'subscription.feature:students']);
