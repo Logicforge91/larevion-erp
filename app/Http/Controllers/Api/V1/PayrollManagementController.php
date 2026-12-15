@@ -18,6 +18,7 @@ use Illuminate\Validation\Rule;
 class PayrollManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function __construct(private readonly PayrollService $payroll) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse

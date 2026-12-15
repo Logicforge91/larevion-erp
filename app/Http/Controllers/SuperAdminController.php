@@ -35,6 +35,16 @@ class SuperAdminController extends Controller
 {
     public function __construct(private readonly SchoolWorkspace $workspace, private readonly DashboardShell $shell, private readonly PortalNavigation $portalNavigation) {}
 
+    /** @return list<string> Platform module slugs served at /{module}?workspace=platform. */
+    public static function modules(): array
+    {
+        return [
+            'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
+            'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
+            'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
+        ];
+    }
+
     public function storeSchool(Request $request, SchoolOnboardingService $onboarding, PlatformAuditService $audit): RedirectResponse
     {
         $data = $request->validate([
@@ -517,7 +527,7 @@ class SuperAdminController extends Controller
     public function show(Request $request, string $module): View|RedirectResponse
     {
         if ($module === 'create-school') {
-            return redirect()->route('super-admin.schools', ['create' => 1]);
+            return redirect()->route('website.schools', ['workspace' => 'platform', 'create' => 1]);
         }
 
         if ($module === 'roles-permissions') {

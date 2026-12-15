@@ -75,7 +75,7 @@ erp-2026 school-admin-portal admission-module
     <form class="module-card admission-form-card admission-enquiry-form" method="POST" action="{{ route('school-admin.admissions.enquiries.store') }}">
         @csrf
         @if ($errors->any())
-            <div class="vendor-error-notice" role="alert">{{ $errors->first() }}</div>
+            <x-ui.error-summary class="vendor-error-notice" />
         @endif
         <div class="admission-form-heading"><h2>Enquiry details</h2><p>Keep contact details clear so the admissions team can follow up quickly.</p></div>
         <div class="admission-field-grid">

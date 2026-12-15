@@ -41,7 +41,7 @@ class CourseService
             })
             ->when($filters['academic_year_id'] ?? null, fn (Builder $builder, int $yearId): Builder => $builder->where('academic_year_id', $yearId))
             ->orderByDesc('published_at')->orderByDesc('id')
-            ->paginate($filters['per_page'] ?? 25);
+            ->paginate(min(max((int) ($filters['per_page'] ?? 25), 1), 100));
     }
 
     public function findForViewer(School $school, User $viewer, int $courseId): Course

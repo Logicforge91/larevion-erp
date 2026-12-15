@@ -236,20 +236,45 @@ svg.ui-icon {
     color: var(--ui-ink);
 }
 
-/* ===== Accessibility: Universal focus ring ===== */
+/* ===== Accessibility: Universal focus ring =====
+   A solid outline guarantees a >=3:1 indicator (WCAG 1.4.11 / 2.4.7);
+   the soft shadow alone drops to ~2.2:1 and disappears entirely in
+   forced-colors mode. */
 *:focus-visible {
-    outline: none;
+    outline: 3px solid var(--ui-primary);
+    outline-offset: 2px;
     box-shadow: var(--ui-focus-ring);
 }
 
-/* Ensure sticky topbar doesn't obscure focused content */
-.ex-topbar,
-.ex-header,
-.edunexa-home-header,
-.public-school-header,
-.operations-page-header,
-.vendor-page-header {
+@media (forced-colors: active) {
+    *:focus-visible {
+        outline: 3px solid Highlight;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+
+    .ex-nav-link svg {
+        opacity: 1;
+    }
+}
+
+/* Ensure the sticky topbar doesn't obscure focused content.
+   scroll-padding applies to the scroll container (html), not to the
+   sticky elements themselves. */
+html {
     scroll-padding-top: calc(var(--ex-header-h, 64px) + 16px);
+}
+
+/* Error summary (ui/error-summary): every validation error, linked. */
+.ui-error-summary ul {
+    margin: 6px 0 0;
+    padding-left: 20px;
+}
+
+.ui-error-summary a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 /* Minimum 44x44 touch targets for interactive elements */
@@ -295,7 +320,7 @@ svg.ui-icon {
 .operations-page-button,
 .vendor-page-button {
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
     align-items: center;
     justify-content: center;
     gap: 8px;
@@ -366,7 +391,7 @@ svg.ui-icon {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    min-height: 34px;
+    min-height: 44px;
     padding: 7px 10px;
     border-radius: 8px;
     background: transparent;
@@ -375,7 +400,7 @@ svg.ui-icon {
 }
 
 .ui-button--icon {
-    width: 38px;
+    width: 44px;
     justify-content: center;
     border: 1px solid var(--ui-line);
     background: var(--ui-surface);
@@ -6301,7 +6326,7 @@ form.operations-settings-card {
 }
 
 .operations-row-button--icon {
-    width: 34px;
+    width: 44px;
     justify-content: center;
     padding-right: 6px;
     padding-left: 6px;
@@ -10170,7 +10195,7 @@ html[data-motion="reduced"] .ex-card:hover {
 
 .listing-action {
     display: inline-flex;
-    min-height: 36px;
+    min-height: 44px;
     align-items: center;
     justify-content: center;
     gap: 6px;

@@ -16,7 +16,6 @@ use Illuminate\Http\Request;
 
 class StudentController extends ApiController
 {
-    use RespondsWithApi;
     public function index(Request $request, School $school, PermissionService $permissions, GuardianService $guardians)
     {
         $query = $school->students()->select(['id', 'school_id', 'branch_id', 'academic_year_id', 'admission_number', 'first_name', 'last_name', 'date_of_birth', 'gender', 'class_name', 'section', 'roll_number', 'status', 'guardian_name', 'guardian_phone', 'guardian_email', 'created_at']);

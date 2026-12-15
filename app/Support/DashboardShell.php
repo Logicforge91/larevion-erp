@@ -303,7 +303,7 @@ class DashboardShell
                     'kind' => 'notification',
                     'title' => 'Platform health at a glance',
                     'copy' => ($stats['activeSchools'] ?? 0).' active schools · '.($stats['openTickets'] ?? 0).' open tickets · '.($stats['expiringSoon'] ?? 0).' renewals due soon. Pick a school in the top bar to scope this dashboard.',
-                    'icon' => 'chart', 'tone' => 'blue', 'href' => route('super-admin.schools', [], false),
+                    'icon' => 'chart', 'tone' => 'blue', 'href' => route('website.schools', ['workspace' => 'platform'], false),
                 ];
             }
         }

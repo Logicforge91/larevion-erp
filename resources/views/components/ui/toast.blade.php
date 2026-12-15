@@ -32,8 +32,17 @@ $classes = [
     $typeClasses[$type] ?? $typeClasses['info'],
 ];
 
-$attributes = $attributes->except(['class', 'role'])->merge(
-    ['class' => implode(' ', array_filter($classes)), 'role' => 'alert', 'aria-live' => 'polite', 'data-toast-duration' => $duration]
+// role="alert" already implies aria-live="assertive" (and role="status"
+// implies "polite"); specifying the opposite live value as well makes
+// announcement behaviour undefined. Errors announce assertively,
+// everything else politely — never both attributes at once.
+$isUrgent = in_array($type, ['danger', 'error'], true);
+$liveAttributes = $isUrgent
+    ? ['role' => 'alert', 'aria-atomic' => 'true']
+    : ['role' => 'status', 'aria-live' => 'polite', 'aria-atomic' => 'true'];
+
+$attributes = $attributes->except(['class', 'role', 'aria-live', 'aria-atomic'])->merge(
+    ['class' => implode(' ', array_filter($classes)), 'data-toast-duration' => $duration] + $liveAttributes
 );
 
 $iconName = $iconMap[$type] ?? 'info';
@@ -72,21 +81,30 @@ $id = $id ?? 'toast-' . uniqid();
             
             const duration = parseInt(toast.dataset.toastDuration || '5000', 10);
             const dismissBtn = toast.querySelector('.ex-toast__dismiss');
-            
+            let dismissTimer = null;
+
             const dismiss = () => {
+                if (dismissTimer) clearTimeout(dismissTimer);
                 toast.style.animation = 'ex-toast-slide-out 200ms ease forwards';
                 setTimeout(() => toast.remove(), 200);
             };
-            
+
+            const scheduleDismiss = () => {
+                if (duration > 0) dismissTimer = setTimeout(dismiss, duration);
+            };
+
             dismissBtn?.addEventListener('click', dismiss);
-            
-            if (duration > 0) {
-                setTimeout(dismiss, duration);
-            }
-            
-            // Pause on hover
-            toast.addEventListener('mouseenter', () => toast.dataset.paused = 'true');
-            toast.addEventListener('mouseleave', () => delete toast.dataset.paused);
+
+            // Pause auto-dismiss while the user is interacting with the
+            // toast (hover or keyboard focus) so its action stays reachable.
+            const pause = () => { if (dismissTimer) clearTimeout(dismissTimer); };
+            const resume = () => { pause(); scheduleDismiss(); };
+            toast.addEventListener('mouseenter', pause);
+            toast.addEventListener('mouseleave', resume);
+            toast.addEventListener('focusin', pause);
+            toast.addEventListener('focusout', resume);
+
+            scheduleDismiss();
         })();
     </script>
 @endpush

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\OperationsController;
+use App\Http\Controllers\SuperAdminController;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -90,9 +91,9 @@ Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin
         ->middleware('module.permission')
         ->name('school-admin.workspace.records.destroy');
     Route::get('/{module}', [OperationsController::class, 'index'])
-        ->whereIn('module', OperationsController::modules())
+        ->whereIn('module', [...OperationsController::modules(), ...SuperAdminController::modules()])
         ->middleware('module.permission')
-        ->name('school-admin.operations.index');
+        ->name('super-admin.module');
     Route::get('/{module}/{screen}', [OperationsController::class, 'show'])
         ->whereIn('module', OperationsController::modules())
         ->where('screen', '[a-z0-9-]+')

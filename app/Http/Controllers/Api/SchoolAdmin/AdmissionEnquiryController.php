@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\DB;
 
 class AdmissionEnquiryController extends ApiController
 {
-    use RespondsWithApi;
     public function index(Request $request, School $school)
     {
         $query = $school->admissionEnquiries()->select([

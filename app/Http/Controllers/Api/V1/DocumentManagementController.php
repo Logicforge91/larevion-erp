@@ -24,6 +24,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class DocumentManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function index(Request $request, TenantContext $context, PermissionService $permissions): JsonResponse
     {
         $school = $this->school($request, $context);

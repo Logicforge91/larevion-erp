@@ -47,7 +47,7 @@
                 @endif
 
                 @if ($errors->any())
-                    <div class="public-school-form-error" role="alert">{{ $errors->first() }}</div>
+                    <x-ui.error-summary class="public-school-form-error" />
                 @endif
 
                 <form method="POST" action="{{ $storeUrl }}" class="public-school-enquiry-form">

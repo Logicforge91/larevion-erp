@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\MessageBag;
 use Tests\TestCase;
 
 /**
@@ -44,5 +45,45 @@ class DesignSystemComponentsTest extends TestCase
             $html = Blade::render($blade);
             $this->assertNotSame('', trim($html), "Component {$name} rendered empty output");
         }
+    }
+
+    public function test_error_summary_lists_all_errors_with_field_anchors(): void
+    {
+        $errors = new MessageBag([
+            'login' => ['The login field is required.'],
+            'school_slug' => ['The school workspace field is required.'],
+        ]);
+
+        view()->share('errors', $errors);
+
+        $html = Blade::render('<x-ui.error-summary />');
+
+        $this->assertStringContainsString('The login field is required.', $html);
+        $this->assertStringContainsString('The school workspace field is required.', $html);
+        $this->assertStringContainsString('href="#login"', $html);
+        $this->assertStringContainsString('href="#school-slug"', $html);
+        $this->assertStringContainsString('role="alert"', $html);
+    }
+
+    public function test_toast_uses_one_live_region_semantics_per_type(): void
+    {
+        $success = Blade::render('<x-ui.toast message="Done" type="success" />');
+
+        $this->assertStringContainsString('role="status"', $success);
+        $this->assertStringContainsString('aria-live="polite"', $success);
+        $this->assertStringNotContainsString('role="alert"', $success);
+
+        $error = Blade::render('<x-ui.toast message="Failed" type="error" />');
+
+        $this->assertStringContainsString('role="alert"', $error);
+        $this->assertStringNotContainsString('aria-live="polite"', $error);
+    }
+
+    public function test_kpi_exposes_final_value_to_assistive_technology(): void
+    {
+        $html = Blade::render('<x-ui.kpi label="Users" value="42" />');
+
+        $this->assertStringContainsString('class="sr-only">42</span>', $html);
+        $this->assertStringContainsString('aria-hidden="true"', $html);
     }
 }

@@ -23,6 +23,7 @@ use Illuminate\Validation\Rule;
 class HrManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function __construct(private readonly HrService $hr) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse

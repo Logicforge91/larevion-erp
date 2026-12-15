@@ -19,9 +19,7 @@
         </div>
     @endif
     @if ($errors->any())
-        <div class="en-alert" role="alert">
-            <svg class="icon" aria-hidden="true"><use href="#icon-warning"/></svg><span>{{ $errors->first() }}</span>
-        </div>
+        <x-ui.error-summary class="en-alert" />
     @endif
 
     <form method="POST" action="{{ route('school.register.store', [], false) }}" enctype="multipart/form-data" data-en-form data-en-reg-active="{{ $regActiveTab }}">

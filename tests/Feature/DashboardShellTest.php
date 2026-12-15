@@ -62,7 +62,7 @@ class DashboardShellTest extends TestCase
     public function test_super_admin_schools_directory_renders_inside_the_unified_shell(): void
     {
         $this->actingAs($this->userFor('super_admin'))
-            ->get(route('super-admin.schools'))
+            ->get(route('website.schools', ['workspace' => 'platform']))
             ->assertOk()
             ->assertSee('management-page super-admin-portal schools-directory-page', false)
             ->assertSee('Schools &amp; branches', false)

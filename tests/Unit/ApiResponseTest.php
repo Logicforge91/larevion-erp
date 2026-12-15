@@ -77,6 +77,23 @@ class ApiResponseTest extends TestCase
         $this->assertSame(10, $controller->perPageFor(['per_page' => 10]));
     }
 
+    public function test_per_page_honours_custom_minimum(): void
+    {
+        $controller = new class
+        {
+            use RespondsWithApi;
+
+            public function perPageFor(array $query): int
+            {
+                return $this->apiPerPage(Request::create('/api/v1/students', 'GET', $query), 25, 100, 10);
+            }
+        };
+
+        $this->assertSame(10, $controller->perPageFor(['per_page' => 5]));
+        $this->assertSame(50, $controller->perPageFor(['per_page' => 50]));
+        $this->assertSame(100, $controller->perPageFor(['per_page' => 99999]));
+    }
+
     public function test_lookup_per_page_uses_lookup_caps(): void
     {
         $controller = new class

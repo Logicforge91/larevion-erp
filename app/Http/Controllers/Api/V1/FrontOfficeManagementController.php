@@ -22,6 +22,7 @@ use Illuminate\Validation\Rule;
 class FrontOfficeManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function __construct(private readonly FrontOfficeService $frontOffice) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse

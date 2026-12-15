@@ -36,6 +36,7 @@ use Throwable;
 class StudentManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function index(Request $request, TenantContext $context, PermissionService $permissions, GuardianService $guardians): JsonResponse
     {
         $school = $this->school($request, $context);

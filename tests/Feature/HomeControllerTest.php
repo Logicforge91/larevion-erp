@@ -319,7 +319,7 @@ class HomeControllerTest extends TestCase
             ->assertSee(route('website.pricing'), false);
 
         $this->get('/')->assertSee('id="schools"', false);
-        $this->assertStringEndsWith('/platform/schools', route('super-admin.schools', [], false));
+        $this->assertSame('/schools?workspace=platform', route('website.schools', ['workspace' => 'platform'], false));
     }
 
     public function test_home_anchor_urls_redirect_to_dedicated_pages(): void

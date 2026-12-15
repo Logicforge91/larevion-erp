@@ -27,7 +27,7 @@ class SidebarNavigationTest extends TestCase
             ->whereNull('roles.tenant_id')
             ->where('roles.slug', $workspace)
             ->where('role_menu_items.placement', 'nav')
-            ->where('workspace_menu_items.route', 'school-admin.operations.index')
+            ->where('workspace_menu_items.route', 'super-admin.module')
             ->pluck('workspace_menu_items.params');
 
         return $rows

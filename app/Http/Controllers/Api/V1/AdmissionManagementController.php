@@ -23,6 +23,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class AdmissionManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function enquiries(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);

@@ -32,6 +32,7 @@ use Illuminate\Validation\Rule;
 class AttendanceManagementController extends Controller
 {
     use RespondsWithApi;
+
     private const STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'ON_LEAVE', 'HALF_DAY', 'NOT_MARKED'];
 
     /** @var array<string, string> */

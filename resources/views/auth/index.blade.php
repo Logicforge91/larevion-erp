@@ -33,9 +33,7 @@
         </div>
     @endif
     @if ($errors->any())
-        <div class="en-alert" role="alert">
-            <svg class="icon" aria-hidden="true"><use href="#icon-warning"/></svg><span>{{ $errors->first() }}</span>
-        </div>
+        <x-ui.error-summary class="en-alert" />
     @endif
 
     @if ($mode === 'register' && ! $module)

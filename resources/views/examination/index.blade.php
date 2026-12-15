@@ -203,7 +203,7 @@ erp-2026 school-admin-portal examination-module
             try {
                 await request('/api/v1/exams', 'POST', payload);
                 toast('Examination saved.', 'success');
-                window.setTimeout(() => { window.location.href = workspace.dataset.afterCreateUrl || '/workspace/modules/examinations'; }, 350);
+                window.setTimeout(() => { window.location.href = workspace.dataset.afterCreateUrl || '/examinations'; }, 350);
             } catch (error) {
                 toast(error.message, 'error');
                 setBusy(submit, false);

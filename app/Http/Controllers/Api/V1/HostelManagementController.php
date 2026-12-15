@@ -23,6 +23,7 @@ use Illuminate\Validation\Rule;
 class HostelManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function __construct(
         private readonly HostelService $hostel,
         private readonly PermissionService $permissions,

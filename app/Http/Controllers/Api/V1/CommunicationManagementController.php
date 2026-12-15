@@ -18,6 +18,7 @@ use Illuminate\Validation\Rule;
 class CommunicationManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function __construct(private readonly CommunicationService $communication) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse

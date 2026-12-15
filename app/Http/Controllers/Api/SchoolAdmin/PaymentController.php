@@ -28,7 +28,6 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PaymentController extends ApiController
 {
-    use RespondsWithApi;
     public function index(Request $request, School $school, GuardianService $guardians): AnonymousResourceCollection
     {
         $query = $school->payments()->with(['student:id,admission_number,first_name,last_name', 'invoice:id,invoice_number,total,amount_paid,status', 'receipt']);

@@ -20,6 +20,7 @@ use Illuminate\Validation\Rule;
 class HealthManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function __construct(
         private readonly HealthService $health,
         private readonly PermissionService $permissions,

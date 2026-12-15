@@ -17,6 +17,7 @@ use Illuminate\Validation\Rule;
 class EventsManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function __construct(private readonly EventsService $events) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse

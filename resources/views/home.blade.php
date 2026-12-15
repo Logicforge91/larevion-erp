@@ -151,7 +151,7 @@
                                         <div class="{{ $index === 0 ? 'is-focus' : '' }}" data-preview-metric>
                                             <span class="edunexa-dashboard-icon {{ $featureIconTones[$index % count($featureIconTones)] }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $featureIcons[$index % count($featureIcons)] }}" /></svg></span>
                                             <small>{{ $stat['label'] }}</small>
-                                            <strong data-countup="{{ $stat['value'] }}">{{ $stat['value'] }}</strong>
+                                            <strong data-countup="{{ $stat['value'] }}" aria-hidden="true">{{ $stat['value'] }}</strong><span class="sr-only">{{ $stat['value'] }}</span>
                                         </div>
                                     @endforeach
                                 </div>

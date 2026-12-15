@@ -99,11 +99,11 @@ Route::middleware(['auth', 'platform.access'])->group(function (): void {
     Route::patch('/site-content', [SiteContentController::class, 'update'])->name('super-admin.site-content.update');
 });
 
-Route::get('/{module}', [SuperAdminController::class, 'show'])->middleware(['auth', 'platform.access'])->whereIn('module', [
-    'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
-    'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
-    'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
-])->name('super-admin.module');
+// GET /{module} (name: super-admin.module) is registered once in
+// routes/web/school-admin/operations.php as the unified workspace
+// dispatcher: OperationsController@index renders platform modules via
+// ?workspace=platform and school operations modules otherwise. A second
+// /{module} registration here would replace it (same method + URI).
 
 // Legacy bookmark compatibility: /platform/schools -> /schools?workspace=platform
 Route::get('/platform/schools', function (Request $request): RedirectResponse {

@@ -15,6 +15,7 @@ use Illuminate\Validation\Rule;
 class HelpDeskManagementController extends Controller
 {
     use RespondsWithApi;
+
     public function __construct(private readonly HelpDeskService $helpDesk) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse
