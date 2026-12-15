@@ -8,7 +8,7 @@ erp-2026 school-admin-portal operations-module operations-module--certificates
 @endsection
 
 @section('content')
-<main class="operations-content document-center" id="main-content">
+<div class="operations-content document-center" id="main-content">
                 <header class="document-center__hero">
                     <div><span class="document-center__eyebrow">Records & credentials</span><h1>Document center</h1><p>Private school records, verified files and printable student credentials.</p></div>
                     <span class="document-center__secure"><svg class="icon icon-sm"><use href="#icon-check"/></svg> Private workspace</span>
@@ -114,6 +114,6 @@ erp-2026 school-admin-portal operations-module operations-module--certificates
                         <div class="document-center__table-wrap"><table class="document-center__table"><thead><tr><th scope="col">Receipt</th><th scope="col">Student</th><th scope="col">Payment</th><th scope="col">Amount</th><th scope="col">Issued</th><th scope="col">Print</th></tr></thead><tbody>@foreach($receipts as $receipt)<tr><td><strong>{{ $receipt->receipt_number }}</strong></td><td>{{ $receipt->payment?->student?->full_name ?? 'School account' }}</td><td>{{ $receipt->payment?->payment_number }}</td><td>{{ $receipt->currency }} {{ $receipt->amount() }}</td><td>{{ $receipt->issued_at->format('d M Y') }}</td><td><a class="ui-button ui-button--quiet" href="{{ route('school-admin.payment-receipts.print', $receipt->id) }}">Print / save</a></td></tr>@endforeach</tbody></table></div>
                     </section>
                 @endif
-            </main>
+            </div>
 
 @endsection

@@ -58,7 +58,7 @@
         <script>
             (() => {
                 try {
-                    const savedTheme = localStorage.getItem('larevion-theme');
+                    const savedTheme = localStorage.getItem('edunexa-theme') || localStorage.getItem('larevion-theme');
                     document.documentElement.dataset.theme = savedTheme || 'light';
                 } catch (error) {
                     document.documentElement.dataset.theme = 'light';
@@ -92,6 +92,16 @@
                 ->values();
             $openHouse = is_array(data_get($brandingSettings, 'open_house')) ? data_get($brandingSettings, 'open_house') : [];
             $openHouseDate = (string) data_get($openHouse, 'date', '');
+            $pillars = collect(data_get($brandingSettings, 'pillars', []))
+                ->filter(fn ($pillar): bool => is_array($pillar) && filled($pillar['title'] ?? null))
+                ->values();
+            if ($pillars->isEmpty()) {
+                $pillars = collect([
+                    ['icon' => 'heart', 'tone' => 'purple', 'kicker' => 'BELONGING', 'title' => 'Known by name', 'copy' => 'Warm relationships and thoughtful support help every learner feel safe enough to try, question and grow.'],
+                    ['icon' => 'book', 'tone' => 'blue', 'kicker' => 'CURIOSITY', 'title' => 'Learning that travels', 'copy' => 'Strong foundations, creative thinking and real-world experiences make learning matter beyond the classroom.'],
+                    ['icon' => 'users', 'tone' => 'green', 'kicker' => 'PARTNERSHIP', 'title' => 'Growing together', 'copy' => 'Families and educators share the same clear view, so the right encouragement arrives at the right time.'],
+                ]);
+            }
             $hasOpenHouse = filled(data_get($openHouse, 'title'))
                 && ($openHouseDate === '' || (preg_match('/^\d{4}-\d{2}-\d{2}$/', $openHouseDate) === 1 && $openHouseDate >= now()->toDateString()));
         @endphp
@@ -113,7 +123,7 @@
                 @else
                     <span>{{ $initials }}</span>
                 @endif
-                <span class="public-school-brand__copy"><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'Larevion') }}</small></span>
+                <span class="public-school-brand__copy"><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'EduNexa') }}</small></span>
             </a>
             <nav class="public-school-nav public-school-nav--2026" aria-label="Public website navigation">
                 <a href="{{ $homeUrl }}#about">Our story</a>
@@ -182,9 +192,9 @@
                     <p>{{ $aboutDescription }}</p>
                 </div>
                 <div class="public-school-feature-grid public-school-feature-grid--2026">
-                    <article><span class="public-school-feature-icon public-school-feature-icon--purple"><svg class="icon"><use href="#icon-heart" /></svg></span><span class="public-school-card-kicker">01 · BELONGING</span><h3>Known by name</h3><p>Warm relationships and thoughtful support help every learner feel safe enough to try, question and grow.</p></article>
-                    <article><span class="public-school-feature-icon public-school-feature-icon--blue"><svg class="icon"><use href="#icon-book" /></svg></span><span class="public-school-card-kicker">02 · CURIOSITY</span><h3>Learning that travels</h3><p>Strong foundations, creative thinking and real-world experiences make learning matter beyond the classroom.</p></article>
-                    <article><span class="public-school-feature-icon public-school-feature-icon--green"><svg class="icon"><use href="#icon-users" /></svg></span><span class="public-school-card-kicker">03 · PARTNERSHIP</span><h3>Growing together</h3><p>Families and educators share the same clear view, so the right encouragement arrives at the right time.</p></article>
+                    @foreach ($pillars as $pillar)
+                        <article><span class="public-school-feature-icon public-school-feature-icon--{{ $pillar['tone'] ?? 'blue' }}"><svg class="icon"><use href="#icon-{{ $pillar['icon'] ?? 'book' }}" /></svg></span><span class="public-school-card-kicker">{{ str_pad((string) ($loop->iteration), 2, '0', STR_PAD_LEFT) }} · {{ $pillar['kicker'] ?? '' }}</span><h3>{{ $pillar['title'] }}</h3><p>{{ $pillar['copy'] ?? '' }}</p></article>
+                    @endforeach
                 </div>
             </section>
 
@@ -256,7 +266,7 @@
             </section>
         </main>
 
-        <footer class="public-school-footer public-school-footer--2026"><a href="{{ $homeUrl }}"><span class="public-school-footer__mark">{{ $initials }}</span><span><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'Larevion') }}</small></span></a><span>© {{ now()->year }} {{ $schoolName }}</span><a href="{{ route('home', [], false) }}">{{ config('app.name', 'Larevion') }} School OS <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a></footer>
+        <footer class="public-school-footer public-school-footer--2026"><a href="{{ $homeUrl }}"><span class="public-school-footer__mark">{{ $initials }}</span><span><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'EduNexa') }}</small></span></a><span>© {{ now()->year }} {{ $schoolName }}</span><a href="{{ route('home', [], false) }}">{{ config('app.name', 'EduNexa') }} <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a></footer>
         @include('partials.workspace-toast-flash')
     </body>
 </html>

@@ -19,7 +19,7 @@ controls.forEach((control) => {
         const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
         root.dataset.theme = theme;
         try {
-            localStorage.setItem('larevion-theme', theme);
+            localStorage.setItem('edunexa-theme', theme);
         } catch {
             // Theme switching still works when browser storage is unavailable.
         }

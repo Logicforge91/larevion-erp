@@ -429,7 +429,7 @@
             ...(apiToken() ? { Authorization: 'Bearer ' + apiToken() } : {}),
         });
         const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#039;' })[character]);
-        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
         open?.addEventListener('click', () => {
             if (panel) panel.hidden = false;
             form?.querySelector('select, input')?.focus();
@@ -600,7 +600,7 @@
         const form = document.querySelector('[data-teacher-plan-form]');
         const open = document.querySelector('[data-teacher-open-plan-form]');
         const close = document.querySelectorAll('[data-teacher-close-plan-form]');
-        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
         open?.addEventListener('click', () => { if (panel) panel.hidden = false; form?.querySelector('select, input')?.focus(); });
         close.forEach((button) => button.addEventListener('click', () => { if (panel) panel.hidden = true; }));
         form?.addEventListener('submit', async (event) => {
@@ -711,7 +711,7 @@
         <h1 id="ex-page-title">{{ $greeting }}, {{ explode(' ', $user->name)[0] }}</h1>
         <p>{{ $workspace['tagline'] }}. {{ $workspace['scope'] }}</p>
         <div class="ex-hero__chips">
-            <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-school"/></svg>{{ $school->exists ? $school->name : 'All schools' }}</span>
+            <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-school"/></svg>{{ $workspaceKey === 'platform' && ! ($payload['scope']['scoped'] ?? false) ? 'All schools' : ($school->exists ? $school->name : 'All schools') }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-branch"/></svg>{{ $branchName }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>{{ $academicYearName }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>Verified access</span>
@@ -731,6 +731,18 @@
             @endif
         </div>
     </section>
+
+    @if ($workspaceKey === 'platform')
+        <div class="ex-scope-banner" role="status">
+            <svg class="icon" aria-hidden="true"><use href="#icon-school"/></svg>
+            @if ($payload['scope']['scoped'] ?? false)
+                <p><strong>School scope:</strong> headline metrics below cover <strong>{{ $payload['scope']['schoolName'] }}</strong> only. Platform queues (approvals, renewals, tickets) stay platform-wide.</p>
+                <a class="ex-section__link" href="{{ route('dashboard') }}">View all schools</a>
+            @else
+                <p><strong>Platform scope:</strong> showing every school on EduNexa. Use the school switcher in the top bar to scope this dashboard to a single school.</p>
+            @endif
+        </div>
+    @endif
 
     @if (count($attention) > 0)
         <x-ui.alert variant="warning" :title="count($attention) . ' item' . (count($attention) === 1 ? '' : 's') . ' need attention'">
@@ -821,7 +833,7 @@
                 <x-ui.card>
                     <x-slot name="header">
                         <h3>{{ $primaryItem['label'] ?? 'Workspace activity' }}</h3>
-                        <p>Live records scoped to your role and school context.</p>
+                        <p>{{ $workspaceKey === 'platform' ? (($payload['scope']['scoped'] ?? false) ? 'Recently onboarded schools — select one to rescope this dashboard.' : 'Recently onboarded schools across the platform — select a school to scope the dashboard to it.') : 'Live records scoped to your role and school context.' }}</p>
                     </x-slot>
                     @if ($primaryItem)
                         <x-slot name="actions">
@@ -841,13 +853,40 @@
             <thead><tr><th>School</th><th>Status</th></tr></thead>
             <tbody>
             @forelse ($payload['recentSchools'] ?? [] as $row)
-                <tr><td><strong>{{ $row['name'] }}</strong></td><td><span class="ex-status ex-status--{{ $row['tone'] ?? 'blue' }}">{{ $row['status'] }}</span></td></tr>
+                <tr>
+                    <td>
+                        @if (! empty($row['href']))
+                            <a class="ex-section__link" href="{{ $row['href'] }}"><strong>{{ $row['name'] }}</strong></a>
+                        @else
+                            <strong>{{ $row['name'] }}</strong>
+                        @endif
+                    </td>
+                    <td>
+                        <span class="ex-status ex-status--{{ $row['tone'] ?? 'blue' }}">{{ $row['status'] }}</span>
+                        @if (($payload['scope']['schoolId'] ?? null) !== null && (int) ($payload['scope']['schoolId'] ?? 0) === (int) ($row['id'] ?? 0))
+                            <span class="ex-status ex-status--blue">In scope</span>
+                        @endif
+                    </td>
+                </tr>
             @empty
                 <tr><td colspan="2">{!! $emptyState('No schools yet', 'Schools appear here as soon as they are onboarded to the platform.', 'school') !!}</td></tr>
             @endforelse
             </tbody>
         </table>
     </div>
+
+    @if (! ($payload['scope']['scoped'] ?? false) && ! empty($payload['planDistribution']))
+        <div style="margin-top:16px">
+            <p style="margin:14px 0 4px;color:var(--ui-muted);font-size:12px;font-weight:700">SUBSCRIPTIONS BY PLAN</p>
+            @foreach ($payload['planDistribution'] as $planRow)
+                <div style="display:grid;gap:6px;padding:8px 2px;border-bottom:1px solid var(--ui-line)">
+                    <div style="display:flex;justify-content:space-between;gap:10px"><strong style="color:var(--ui-ink);font-size:13px">{{ $planRow['label'] }}</strong><span style="color:var(--ui-muted);font-size:12px">{{ number_format($planRow['count']) }} active</span></div>
+                    <div class="ex-progress" role="progressbar" aria-valuenow="{{ $planRow['count'] }}" aria-valuemin="0" aria-valuemax="{{ $planRow['max'] }}" aria-label="{{ $planRow['label'] }} subscriptions"><span style="width:{{ $planRow['percent'] }}%"></span></div>
+                </div>
+            @endforeach
+            <p style="margin:10px 0 0;color:var(--ui-muted);font-size:12px">+{{ number_format($payload['growth']['newSchools30d'] ?? 0) }} schools onboarded in the last 30 days · {{ number_format($payload['growth']['trials'] ?? 0) }} trials running · {{ number_format($payload['growth']['pastDue'] ?? 0) }} subscriptions past due. Open <a class="ex-section__link" href="{{ route('super-admin.module', ['module' => 'subscriptions']) }}">Subscriptions</a> to act.</p>
+        </div>
+    @endif
 
 @elseif ($workspaceKey === 'school_owner')
     <x-ui.list :items="collect($payload['branches'] ?? [])->map(function ($branch) {
@@ -1030,7 +1069,7 @@
                     <x-ui.card class="mb-4">
                         <x-slot name="header">
                             <h3>{{ $workspaceKey === 'platform' ? 'Schools by status' : 'Attendance trend' }}</h3>
-                            <p>{{ $workspaceKey === 'platform' ? 'Platform-wide school lifecycle counts.' : 'Last five recorded days (present rate).' }}</p>
+                            <p>{{ $workspaceKey === 'platform' ? (($payload['scope']['scoped'] ?? false) ? 'Selected school only.' : 'Platform-wide school lifecycle counts.') : 'Last five recorded days (present rate).' }}</p>
                         </x-slot>
                         <x-slot name="body">
                             <div class="ex-chart" role="img" aria-label="Bar chart: {{ collect($chartData)->map(fn ($p) => ($p['label'] ?? $p['status'] ?? '').': '.($p['rate'] ?? $p['count'] ?? 0))->implode(', ') }}">

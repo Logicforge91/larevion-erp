@@ -2,7 +2,7 @@
     $kind = $screenConfig['kind'];
     $activeProduct = $activeProduct ?? ['name' => 'No product selected', 'category' => '—', 'vendor' => '—', 'price' => '—', 'regular' => '', 'rating' => 'New', 'reviews' => '0 reviews', 'sku' => '—', 'availability' => '—', 'imageTone' => 'purple', 'tag' => 'No listing'];
 @endphp
-<main id="marketplace-main-content" class="marketplace-content">
+<div class="marketplace-content">
     <div class="marketplace-breadcrumbs"><a href="{{ route('marketplace.home') }}">Marketplace</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
     @if (session('status'))<div role="status" class="vendor-success-notice">{{ session('status') }}</div>@endif
     @if ($kind === 'home')
@@ -41,4 +41,4 @@
             <section class="marketplace-panel"><div class="marketplace-empty"><strong>No marketplace activity available</strong><span>Live records will appear here when this workspace has activity.</span></div></section>
         @endif
     @endif
-</main>
+</div>
