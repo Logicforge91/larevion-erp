@@ -263,10 +263,90 @@ if (searchInput) {
     searchInput.addEventListener('input', () => {
         const query = searchInput.value.trim().toLowerCase();
         document.querySelectorAll('[data-ex-nav-link]').forEach((link) => {
-            link.hidden = query !== '' && !link.textContent.toLowerCase().includes(query);
+            const matches = query !== '' && link.textContent.toLowerCase().includes(query);
+            link.hidden = query !== '' && !matches;
+
+            // Highlight matching text
+            const span = link.querySelector('span');
+            if (span) {
+                const text = span.textContent;
+                if (query && matches) {
+                    const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+                    span.innerHTML = text.replace(regex, '<mark>$1</mark>');
+                } else {
+                    span.innerHTML = text;
+                }
+            }
         });
     });
 }
+
+/* Section collapse/expand in sidebar */
+document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const section = button.closest('.ex-nav__section');
+        const content = section?.querySelector('.ex-nav__section-content');
+        const isCollapsed = section?.classList.toggle('collapsed');
+        button.setAttribute('aria-expanded', String(!isCollapsed));
+        if (content) {
+            content.hidden = isCollapsed;
+        }
+        // Persist state
+        const index = section?.dataset.sectionIndex;
+        if (index !== undefined) {
+            try {
+                const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
+                states[index] = isCollapsed;
+                localStorage.setItem('edunexa-section-states', JSON.stringify(states));
+            } catch { /* storage unavailable */ }
+        }
+    });
+});
+
+// Restore section collapse states
+try {
+    const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
+    document.querySelectorAll('.ex-nav__section[data-section-index]').forEach((section) => {
+        const index = section.dataset.sectionIndex;
+        if (states[index]) {
+            section.classList.add('collapsed');
+            const btn = section.querySelector('[data-ex-section-toggle]');
+            const content = section.querySelector('.ex-nav__section-content');
+            btn?.setAttribute('aria-expanded', 'false');
+            content?.setAttribute('hidden', '');
+        }
+    });
+} catch { /* storage unavailable */ }
+
+/* Keyboard shortcuts help panel (Shift+? or Ctrl+Shift+?) */
+const shortcutsPanel = document.querySelector('[data-cc-shortcuts-panel]');
+const openShortcuts = () => {
+    if (shortcutsPanel) {
+        shortcutsPanel.removeAttribute('hidden');
+        shortcutsPanel.querySelector('[data-cc-shortcuts-close]')?.focus();
+    }
+};
+const closeShortcuts = (restoreFocus = false) => {
+    if (shortcutsPanel) {
+        shortcutsPanel.setAttribute('hidden', '');
+        if (restoreFocus) document.body.focus();
+    }
+};
+
+document.addEventListener('keydown', (event) => {
+    // Shift+? or Ctrl+Shift+? to open shortcuts
+    if ((event.shiftKey && event.key === '?') || (event.ctrlKey && event.shiftKey && event.key === '?')) {
+        event.preventDefault();
+        openShortcuts();
+    }
+    // Escape to close shortcuts panel
+    if (event.key === 'Escape' && shortcutsPanel && !shortcutsPanel.hasAttribute('hidden')) {
+        closeShortcuts(true);
+    }
+});
+
+shortcutsPanel?.querySelector('[data-cc-shortcuts-close]')?.addEventListener('click', () => closeShortcuts(true));
+shortcutsPanel?.querySelector('[data-cc-shortcuts-backdrop]')?.addEventListener('click', () => closeShortcuts(true));
 
 /* Tenant/school switchers in the shell top bar submit on change. */
 document.querySelectorAll('[data-ex-auto-submit]').forEach((select) => {
