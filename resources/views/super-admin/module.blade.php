@@ -125,24 +125,24 @@
                     <section class="module-card super-admin-listing" data-super-admin-list>
                         <div class="module-card__heading"><div><h2>{{ $page['title'] }} records</h2><p>Live platform records with tenant-safe context and administrative status.</p></div><span class="listing-live-indicator"><span></span> Live data</span></div>
                         @if ($module === 'subscriptions')
-                            <form class="row g-2 align-items-end mb-3" method="GET" action="{{ route('super-admin.module', ['module' => 'subscriptions']) }}">
-                                <div class="col-12 col-md">
-                                    <label class="form-label" for="subscription-search">Search subscriptions</label>
-                                    <input class="form-control" id="subscription-search" type="search" name="search" value="{{ $subscriptionFilters['search'] ?? '' }}" maxlength="100" placeholder="School, workspace or plan">
+                            <form class="mb-3 flex flex-wrap items-end gap-2" method="GET" action="{{ route('super-admin.module', ['module' => 'subscriptions']) }}">
+                                <div class="w-full md:flex-1">
+                                    <label class="ui-field__label" for="subscription-search">Search subscriptions</label>
+                                    <input class="ui-field__input" id="subscription-search" type="search" name="search" value="{{ $subscriptionFilters['search'] ?? '' }}" maxlength="100" placeholder="School, workspace or plan">
                                 </div>
-                                <div class="col-12 col-sm-6 col-md-auto">
-                                    <label class="form-label" for="subscription-status">Status</label>
-                                    <select class="form-select" id="subscription-status" name="status">
+                                <div class="w-full sm:w-1/2 md:w-auto">
+                                    <label class="ui-field__label" for="subscription-status">Status</label>
+                                    <select class="ui-field__input" id="subscription-status" name="status">
                                         <option value="">All statuses</option>
                                         @foreach (['trialing' => 'Trialing', 'active' => 'Active', 'grace_period' => 'Grace period', 'past_due' => 'Past due', 'canceled' => 'Canceled', 'pending_activation' => 'Pending activation'] as $value => $label)
                                             <option value="{{ $value }}" @selected(($subscriptionFilters['status'] ?? null) === $value)>{{ $label }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="col-auto"><button class="btn btn-primary" type="submit">Apply filters</button></div>
-                                <div class="col-auto"><button class="btn btn-outline-secondary" id="module-export" type="button" data-module-export>Export this page</button></div>
+                                <div><button class="btn btn-primary" type="submit">Apply filters</button></div>
+                                <div><button class="btn btn-outline" id="module-export" type="button" data-module-export>Export this page</button></div>
                             </form>
-                            <p class="small text-body-secondary">{{ $moduleRows->total() }} matching subscriptions</p>
+                            <p class="text-sm text-[var(--ui-muted)]">{{ $moduleRows->total() }} matching subscriptions</p>
                         @else
                         <div class="super-admin-listing__toolbar"><label class="listing-search"><svg class="ui-icon"><use href="#icon-search"/></svg><input type="search" placeholder="Search {{ strtolower($page['title']) }}" data-module-search aria-label="Search {{ $page['title'] }}"><kbd>/</kbd></label><select data-module-status aria-label="Filter by status"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="pending">Pending</option><option value="paid">Paid</option><option value="open">Open</option><option value="closed">Closed</option><option value="suspended">Suspended</option></select><button id="module-export" class="ui-button ui-button--outline" type="button" data-module-export><svg class="ui-icon"><use href="#icon-download"/></svg>Export CSV</button></div>
                             <div class="super-admin-listing__meta"><strong data-module-count>{{ $moduleRows->count() }} records</strong><span>Search and status filters apply to the live records below.</span></div>

@@ -1,21 +1,29 @@
-import Toast from 'bootstrap/js/dist/toast';
 import { readApiResponse } from './api-errors';
 
+// Native toast implementation (previously Bootstrap's Toast component).
+// Behavior parity: stacked top-right notifications, dismiss button,
+// auto-hide after 5s for non-error tones, errors stay until dismissed,
+// and a visually-hidden live region announces every toast. Styles live
+// in ../css/workspace-feedback.css (.ui-toast*); this module owns only
+// lifecycle/timing so app.js no longer needs the Bootstrap CSS bundle.
+
 const tones = {
-    success: { title: 'Success', color: 'success' },
-    error: { title: 'Error', color: 'danger' },
-    warning: { title: 'Warning', color: 'warning' },
-    info: { title: 'Information', color: 'info' },
+    success: { title: 'Success', modifier: 'success' },
+    error: { title: 'Error', modifier: 'danger' },
+    warning: { title: 'Warning', modifier: 'warning' },
+    info: { title: 'Information', modifier: 'info' },
 };
 
+const EXIT_MS = 250;
+
 const stack = document.createElement('div');
-stack.className = 'toast-container position-fixed top-0 end-0 p-3 workspace-toast-stack';
+stack.className = 'workspace-toast-stack';
 stack.setAttribute('aria-label', 'Notifications');
 
 const announcers = {};
 for (const priority of ['polite', 'assertive']) {
     const region = document.createElement('div');
-    region.className = 'visually-hidden';
+    region.className = 'sr-only';
     region.setAttribute('aria-live', priority);
     region.setAttribute('aria-relevant', 'additions');
     document.body.append(region);
@@ -27,33 +35,48 @@ export function showToast(message, type = 'info') {
     if (typeof message !== 'string' || !message.trim()) return;
 
     const tone = Object.hasOwn(tones, type) ? type : 'info';
-    const { title, color } = tones[tone];
+    const { title, modifier } = tones[tone];
     const element = document.createElement('div');
-    element.className = `toast border-start border-4 border-${color}`;
+    element.className = `ui-toast ui-toast--${modifier}`;
     element.setAttribute('role', 'group');
     element.setAttribute('aria-label', `${title} notification`);
     element.innerHTML = `
-        <div class="toast-header">
-            <strong class="me-auto"></strong>
-            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Dismiss notification"></button>
+        <div class="ui-toast__header">
+            <strong></strong>
+            <button type="button" class="ui-toast__close" aria-label="Dismiss notification">&times;</button>
         </div>
-        <div class="toast-body text-break"></div>
+        <div class="ui-toast__body"></div>
     `;
     element.querySelector('strong').textContent = title;
-    element.querySelector('.toast-body').textContent = message;
+    element.querySelector('.ui-toast__body').textContent = message;
     stack.append(element);
 
     const announcement = document.createElement('span');
     announcement.textContent = `${title}: ${message}`;
     const announcer = announcers[tone === 'error' ? 'assertive' : 'polite'];
-    const toast = Toast.getOrCreateInstance(element, { autohide: tone !== 'error', delay: 5000 });
-    element.addEventListener('hidden.bs.toast', () => {
-        toast.dispose();
-        element.remove();
-        announcement.remove();
-    }, { once: true });
-    toast.show();
     announcer.append(announcement);
+
+    let dismissed = false;
+    let hideTimer = null;
+    const dismiss = () => {
+        if (dismissed) return;
+        dismissed = true;
+        clearTimeout(hideTimer);
+        element.classList.remove('is-visible');
+        setTimeout(() => {
+            element.remove();
+            announcement.remove();
+        }, EXIT_MS);
+    };
+
+    element.querySelector('.ui-toast__close').addEventListener('click', dismiss, { once: true });
+
+    // Enter transition on the next frame so the base (hidden) state is
+    // painted first; errors stay until manually dismissed.
+    requestAnimationFrame(() => requestAnimationFrame(() => element.classList.add('is-visible')));
+    if (tone !== 'error') {
+        hideTimer = setTimeout(dismiss, 5000);
+    }
 }
 
 export async function toastResponse(response, { success, error = 'The request could not be completed.' } = {}) {
@@ -65,6 +88,5 @@ export async function toastResponse(response, { success, error = 'The request co
     }
 
     if (success) showToast(success, 'success');
-
     return true;
 }

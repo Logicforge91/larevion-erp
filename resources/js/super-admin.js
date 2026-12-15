@@ -1,5 +1,3 @@
-import '../css/super-admin-icons.css';
-
 /*
  * Super-admin pages no longer carry a second confirmation system:
  * form[data-confirm] is handled by the shared EdunexaUI dialog in

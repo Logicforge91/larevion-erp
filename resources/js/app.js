@@ -1,4 +1,3 @@
-import '../css/bootstrap-workspace.css';
 import '../css/workspace-feedback.css';
 import './components/workspace-theme';
 import { showToast, toastResponse } from './workspace-toasts';
