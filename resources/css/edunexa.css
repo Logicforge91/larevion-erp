@@ -996,6 +996,26 @@ body.ex-sidebar-collapsed .ex-main { margin-left: var(--ex-sidebar-w-collapsed);
 
 .ex-section__link:hover svg { transform: translateX(3px); }
 
+/* Platform dashboard scope banner (school-scoped vs platform-wide). */
+.ex-scope-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin: 0 0 18px;
+    padding: 12px 16px;
+    border: 1px solid var(--ui-line);
+    border-left: 4px solid var(--ui-teal);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-surface);
+    color: var(--ui-ink-soft);
+    font-size: 13px;
+}
+
+.ex-scope-banner svg { flex: 0 0 auto; width: 18px; height: 18px; color: var(--ui-teal); }
+.ex-scope-banner p { margin: 0; flex: 1 1 260px; }
+.ex-scope-banner .ex-section__link { min-height: 36px; }
+
 .ex-grid-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
 
 .ex-card {

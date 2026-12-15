@@ -641,7 +641,9 @@ class SuperAdminController extends Controller
             $featureFlags = FeatureFlag::query()->where('is_active', true)->orderBy('sort_order')->orderBy('label')->get(['key', 'label']);
             $moduleRows = SubscriptionPlan::query()->with(['features', 'limits'])->withCount('subscriptions')->latest()->get();
         } elseif ($module === 'branches') {
-            $moduleRows = Branch::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(100)->get();
+            $moduleRows = Branch::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
+                ->when($request->filled('school_id') && $school->exists, fn ($query) => $query->where('school_id', $school->getKey()))
+                ->latest()->limit(100)->get();
             $schoolOptions = School::withoutGlobalScope(TenantScope::class)->orderBy('name')->get(['id', 'name']);
         } elseif ($module === 'subscriptions') {
             $activePlanOptions = SubscriptionPlan::query()->where('is_active', true)->orderBy('monthly_price')->orderBy('id')->get(['id', 'name']);
@@ -690,7 +692,9 @@ class SuperAdminController extends Controller
                 'user' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
             ])->latest()->limit(100)->get();
         } elseif ($module === 'users') {
-            $moduleRows = User::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(100)->get();
+            $moduleRows = User::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
+                ->when($request->filled('school_id') && $school->exists, fn ($query) => $query->where('school_id', $school->getKey()))
+                ->latest()->limit(100)->get();
             $schoolOptions = School::withoutGlobalScope(TenantScope::class)
                 ->where('status', 'active')
                 ->whereNotNull('tenant_id')
@@ -783,6 +787,7 @@ class SuperAdminController extends Controller
             ])),
             'module' => $module,
             'page' => $pages[$module],
+            'schoolScopeName' => $request->filled('school_id') && $school->exists ? $school->name : null,
             'school' => $school,
             'schoolBranches' => $schoolBranches,
             'vendorAssignments' => $vendorAssignments,

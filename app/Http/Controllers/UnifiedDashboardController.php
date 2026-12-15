@@ -62,6 +62,8 @@ class UnifiedDashboardController extends Controller
 
         [$payload, $linkedStudents, $selectedStudent] = $this->payloadFor($user, $school, $selectedKey);
 
+        $platformScoped = $selectedKey === 'platform' && $school->exists && $request->filled('school_id');
+
         ['nav' => $nav, 'quickActions' => $quickActions] = WorkspaceRegistry::navigation($workspaceConfig, $request);
         $primaryItem = collect($nav)->firstWhere('primary', true);
 
@@ -74,6 +76,14 @@ class UnifiedDashboardController extends Controller
             'school' => $school,
             'branchName' => $branchName,
             'academicYearName' => $academicYear?->name ?: 'No academic year configured',
+            // The platform workspace is school-scoped only when a school is
+            // explicitly selected; otherwise its context is all schools,
+            // never whichever school SchoolWorkspace resolved first.
+            'contextLabel' => $selectedKey === 'platform' ? 'Scope' : null,
+            'contextTitle' => $selectedKey === 'platform' ? ($platformScoped ? $school->name : 'All schools') : null,
+            'contextSubtitle' => $selectedKey === 'platform'
+                ? ($platformScoped ? $branchName.' · '.($academicYear?->name ?: 'No academic year configured') : 'Platform-wide · pick a school from the top bar to scope')
+                : null,
         ]));
 
         return view('dashboard.index', [
@@ -95,7 +105,7 @@ class UnifiedDashboardController extends Controller
     private function payloadFor(User $user, School $school, string $key): array
     {
         return match ($user->role) {
-            'super_admin' => [$this->platformPayload(), collect(), null],
+            'super_admin' => [$this->platformPayload($school), collect(), null],
             'teacher', 'principal', 'accountant', 'hr' => [
                 $this->roleDashboards->portalDashboard($user->role, $school, $user, null, [], []),
                 collect(), null,
@@ -286,12 +296,21 @@ class UnifiedDashboardController extends Controller
         }
     }
 
-    /** @return array<string, mixed> */
-    private function platformPayload(): array
+    /**
+     * Platform (super-admin) payload. Role-based workspace resolution happens
+     * in index(); this payload is additionally school-scoped when the signed-in
+     * platform administrator explicitly selected a school (?school_id=, set by
+     * the top-bar school switcher): headline metrics then describe that school
+     * only, while platform-wide queues (approvals, tickets, renewals) stay
+     * platform-wide and are labelled as such in their hints.
+     */
+    private function platformPayload(School $school): array
     {
         $payload = $this->roleDashboards->platformDashboard();
         $schoolCount = $activeSchools = $studentCount = $pendingApprovals = $activeVendors = 0;
         $recentSchools = collect();
+        $scoped = request()->filled('school_id') && $school->exists;
+        $scopedStudents = $scopedStaff = $scopedBranchesActive = $scopedBranchesTotal = 0;
 
         try {
             $counts = School::withoutGlobalScope(TenantScope::class)->toBase()
@@ -304,29 +323,68 @@ class UnifiedDashboardController extends Controller
                 ->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
             $activeVendors = Vendor::query()->where('status', 'active')->count();
             $recentSchools = School::withoutGlobalScope(TenantScope::class)->latest('id')->limit(6)->get();
+
+            if ($scoped) {
+                $scopedStudents = Student::withoutGlobalScope(TenantScope::class)
+                    ->where('school_id', $school->getKey())->count();
+                try {
+                    $scopedStaff = $school->users()->count();
+                } catch (Throwable) {
+                    $scopedStaff = 0;
+                }
+                try {
+                    $scopedBranchesTotal = $school->branches()->withoutGlobalScope(TenantScope::class)->count();
+                    $scopedBranchesActive = $school->branches()->withoutGlobalScope(TenantScope::class)->where('is_active', true)->count();
+                } catch (Throwable) {
+                    $scopedBranchesTotal = $scopedBranchesActive = 0;
+                }
+            }
         } catch (Throwable) {
             // Keep the platform dashboard available while the database is unavailable.
         }
 
         $expiring = (int) ($payload['expiringSoon'] ?? 0);
         $tickets = (int) ($payload['openTickets'] ?? 0);
+        $schoolName = $scoped ? (string) $school->name : null;
 
-        $payload['metrics'] = [
+        $payload['metrics'] = $scoped ? [
+            ['icon' => 'student', 'tone' => 'blue', 'value' => number_format($scopedStudents), 'label' => 'Students', 'hint' => 'In '.$schoolName, 'detailId' => 'metric-students'],
+            ['icon' => 'users', 'tone' => 'purple', 'value' => number_format($scopedStaff), 'label' => 'Staff & users', 'hint' => 'Accounts in this school', 'detailId' => 'metric-staff'],
+            ['icon' => 'branch', 'tone' => 'green', 'value' => number_format($scopedBranchesActive), 'label' => 'Active branches', 'hint' => $scopedBranchesTotal.' branches total in this school', 'detailId' => 'metric-branches'],
+            ['icon' => 'school', 'tone' => 'orange', 'value' => Str::headline((string) ($school->status ?: 'active')), 'label' => 'School status', 'hint' => $pendingApprovals.' platform approvals still pending', 'detailId' => 'metric-status'],
+        ] : [
             ['icon' => 'school', 'tone' => 'blue', 'value' => number_format($schoolCount), 'label' => 'Schools', 'hint' => $activeSchools.' active on the platform', 'detailId' => 'metric-schools'],
             ['icon' => 'student', 'tone' => 'green', 'value' => number_format($studentCount), 'label' => 'Students', 'hint' => 'Across all schools', 'detailId' => 'metric-students'],
             ['icon' => 'check', 'tone' => 'orange', 'value' => number_format($pendingApprovals), 'label' => 'Approvals pending', 'hint' => 'School onboarding reviews', 'detailId' => 'metric-approvals'],
             ['icon' => 'warning', 'tone' => 'red', 'value' => number_format($expiring), 'label' => 'Renewals due', 'hint' => $tickets.' open support tickets', 'detailId' => 'metric-renewals'],
         ];
-        $payload['recentSchools'] = $recentSchools->map(fn (School $school) => [
-            'name' => $school->name,
-            'status' => Str::headline((string) ($school->status ?: 'active')),
-            'tone' => in_array($school->status, ['active', 'approved'], true) ? 'green' : 'orange',
+        if ($scoped) {
+            $payload['schoolsByStatus'] = [[
+                'status' => Str::headline((string) ($school->status ?: 'active')),
+                'count' => 1,
+            ]];
+        }
+        $payload['scope'] = [
+            'scoped' => $scoped,
+            'schoolId' => $scoped ? (int) $school->getKey() : null,
+            'schoolName' => $schoolName,
+        ];
+        $payload['recentSchools'] = $recentSchools->map(fn (School $row): array => [
+            'id' => (int) $row->getKey(),
+            'name' => $row->name,
+            'status' => Str::headline((string) ($row->status ?: 'active')),
+            'tone' => in_array($row->status, ['active', 'approved'], true) ? 'green' : 'orange',
+            'href' => route('dashboard', ['school_id' => $row->getKey()], false),
         ])->values()->all();
         $payload['platformStats'] = [
             'activeSchools' => $activeSchools,
-            'activeVendors' => $activeVendors,
+            'totalSchools' => $schoolCount,
             'openTickets' => $tickets,
             'expiringSoon' => $expiring,
+            'scoped' => $scoped,
+            'scopeSchoolName' => $schoolName,
+            'scopedStudents' => $scopedStudents,
+            'scopedStaff' => $scopedStaff,
         ];
         $payload['activity'] = collect($payload['recentTickets'] ?? [])->map(fn (array $ticket) => [
             'title' => $ticket['subject'] ?? 'Support ticket',
