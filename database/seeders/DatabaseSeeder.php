@@ -12,7 +12,8 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            // WorkspaceMenuSeeder::class,
+            PermissionSeeder::class,
+            WorkspaceMenuSeeder::class,
             DemoCredentialsSeeder::class,
             SuperAdminSeeder::class,
             SpatieRolesSeeder::class,
