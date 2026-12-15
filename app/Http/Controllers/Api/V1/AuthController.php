@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 
 /**
  * Thin API adapter over the unified App\Auth module — the same login,
@@ -56,7 +57,7 @@ class AuthController extends Controller
 
     public function register(Request $request, InvitationService $invitations): JsonResponse
     {
-        $data = $request->validate(['invitation_token' => ['required', 'string'], 'name' => ['required', 'string', 'max:150'], 'password' => ['required', 'string', 'min:12', 'confirmed']]);
+        $data = $request->validate(['invitation_token' => ['required', 'string'], 'name' => ['required', 'string', 'max:150'], 'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()]]);
         $user = $invitations->accept($data['invitation_token'], $data['name'], $data['password']);
 
         return response()->json(['data' => ['user' => $user], 'message' => 'Account created. Verify your email before signing in.'], 201);
@@ -151,7 +152,7 @@ class AuthController extends Controller
 
     public function resetPassword(Request $request, PasswordResetService $passwords): JsonResponse
     {
-        $data = $request->validate(['email' => ['required', 'email'], 'token' => ['required', 'string'], 'password' => ['required', 'string', 'min:12', 'confirmed']]);
+        $data = $request->validate(['email' => ['required', 'email'], 'token' => ['required', 'string'], 'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()]]);
         $status = $passwords->reset($data);
 
         return response()->json(['message' => __($status)], $status === Password::PasswordReset ? 200 : 422);
@@ -213,7 +214,7 @@ class AuthController extends Controller
 
     public function changePassword(Request $request, SessionTokenService $sessions): JsonResponse
     {
-        $data = $request->validate(['current_password' => ['required', 'current_password'], 'password' => ['required', 'string', 'min:12', 'confirmed']]);
+        $data = $request->validate(['current_password' => ['required', 'current_password'], 'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()]]);
         $request->user()->forceFill(['password' => $data['password'], 'remember_token' => Str::random(60)])->save();
         $sessions->revokeAllTokens($request->user());
         app(AuthenticationAuditService::class)->record('auth.password_changed', $request->user(), $request);

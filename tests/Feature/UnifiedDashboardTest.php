@@ -68,6 +68,7 @@ class UnifiedDashboardTest extends TestCase
     public function test_guest_is_redirected_to_the_single_login_page(): void
     {
         $this->get('/dashboard')->assertRedirect(route('login', [], false));
+        $this->get('/dashboard?workspace=platform')->assertRedirect(route('login', [], false));
     }
 
     public function test_every_role_opens_its_workspace_on_the_single_dashboard(): void
@@ -77,11 +78,42 @@ class UnifiedDashboardTest extends TestCase
             $user = $this->userFor($workspace['role']);
 
             $this->actingAs($user)
-                ->get('/dashboard')
+                ->get('/dashboard?workspace='.$key)
                 ->assertOk()
                 ->assertSee('EduNexa', false)
-                ->assertSee($workspace['label'], false);
+                ->assertSee($workspace['label'], false)
+                ->assertSee('/dashboard?workspace='.$key, false);
         }
+    }
+
+    public function test_bare_dashboard_redirects_to_the_canonical_workspace_url(): void
+    {
+        $this->actingAs($this->userFor('teacher'))
+            ->get('/dashboard')
+            ->assertRedirect('/dashboard?workspace=teacher');
+
+        $this->actingAs($this->userFor('super_admin'))
+            ->get('/dashboard?school_id='.$this->school->id)
+            ->assertRedirect('/dashboard?workspace=platform&school_id='.$this->school->id);
+    }
+
+    public function test_legacy_workspace_path_redirects_to_the_query_parameter_form(): void
+    {
+        $admin = $this->userFor('super_admin');
+
+        $this->actingAs($admin)
+            ->get('/dashboard/platform')
+            ->assertStatus(301)
+            ->assertRedirect('/dashboard?workspace=platform');
+
+        $this->actingAs($admin)
+            ->get('/dashboard/platform?school_id='.$this->school->id)
+            ->assertStatus(301)
+            ->assertRedirect('/dashboard?workspace=platform&school_id='.$this->school->id);
+
+        $this->actingAs($admin)
+            ->get('/dashboard/nope')
+            ->assertNotFound();
     }
 
     public function test_users_cannot_open_another_roles_workspace(): void
@@ -89,12 +121,70 @@ class UnifiedDashboardTest extends TestCase
         $teacher = $this->userFor('teacher');
 
         $this->actingAs($teacher)
-            ->get('/dashboard/platform')
+            ->get('/dashboard?workspace=platform')
             ->assertForbidden();
 
         $this->actingAs($teacher)
-            ->get('/dashboard/student')
+            ->get('/dashboard?workspace=student')
             ->assertForbidden();
+
+        // Permission level is not a bypass: even platform access checks
+        // only ever resolve to the caller's own workspace.
+        $this->actingAs($this->userFor('super_admin'))
+            ->get('/dashboard?workspace=teacher')
+            ->assertForbidden();
+    }
+
+    public function test_unknown_workspace_query_parameter_is_not_found(): void
+    {
+        $this->actingAs($this->userFor('super_admin'))
+            ->get('/dashboard?workspace=nope')
+            ->assertNotFound();
+    }
+
+    public function test_vendor_is_redirected_from_the_dashboard_to_its_workspace_url(): void
+    {
+        $vendor = $this->userFor('vendor');
+
+        $this->actingAs($vendor)
+            ->get('/dashboard')
+            ->assertRedirect('/vendor?workspace=vendor');
+
+        $this->actingAs($vendor)
+            ->get('/dashboard?workspace=vendor')
+            ->assertRedirect('/vendor?workspace=vendor');
+
+        $this->actingAs($vendor)
+            ->get('/dashboard?workspace=platform')
+            ->assertForbidden();
+    }
+
+    public function test_dashboard_url_generation_uses_the_workspace_query_parameter(): void
+    {
+        $this->assertSame(
+            '/dashboard?workspace=platform',
+            route('dashboard', ['workspace' => 'platform'], false)
+        );
+        $this->assertSame(
+            '/dashboard?workspace=platform&school_id=7',
+            WorkspaceRegistry::dashboardUrl('platform', ['school_id' => 7])
+        );
+        $this->assertSame(
+            '/vendor?workspace=vendor',
+            WorkspaceRegistry::dashboardUrl('vendor')
+        );
+        $this->assertSame(
+            '/dashboard?workspace=teacher',
+            WorkspaceRegistry::dashboardUrlForUser($this->userFor('teacher'))
+        );
+
+        // The dashboard.workspace name is kept for backwards-compatible
+        // generation of the legacy path form, which redirects (301) to
+        // the canonical query-parameter URL above.
+        $this->assertSame(
+            '/dashboard/platform',
+            route('dashboard.workspace', ['workspace' => 'platform'], false)
+        );
     }
 
     public function test_platform_workspace_is_available_at_the_canonical_dashboard_url(): void
@@ -104,7 +194,7 @@ class UnifiedDashboardTest extends TestCase
         $this->actingAs($admin)->get('/platform')->assertNotFound();
 
         $this->actingAs($admin)
-            ->get('/dashboard/platform')
+            ->get('/dashboard?workspace=platform')
             ->assertOk()
             ->assertSee('Platform', false);
     }

@@ -1,5 +1,5 @@
 <section>
-    <div class="portal-breadcrumb"><a href="{{ route('dashboard') }}">Teacher Portal</a><i>/</i><strong>Payslips</strong></div>
+    <div class="portal-breadcrumb"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">Teacher Portal</a><i>/</i><strong>Payslips</strong></div>
     <section class="portal-screen-heading"><div><span class="portal-eyebrow">Payroll documents</span><h1>Payslips</h1><p>{{ $screenMeta['description'] }}</p></div></section>
     <section class="portal-info-strip"><span class="portal-info-strip__icon"><svg class="icon icon-sm"><use href="#icon-check"/></svg></span><span><strong>{{ count($data['payslips']) ? 'Latest payslip available' : 'No payslips available' }}</strong><small>{{ count($data['payslips']) ? 'Your latest salary document is ready to download.' : 'Published salary documents will appear here.' }}</small></span><span class="portal-count-label">{{ count($data['payslips']) }} documents</span></section>
     @php($payslipYears = collect($data['payslips'])->map(fn ($payslip) => preg_match('/(20\d{2})/', (string) ($payslip['month'] ?? ''), $matches) ? $matches[1] : null)->filter()->unique()->values())

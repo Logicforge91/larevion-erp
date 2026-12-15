@@ -9,7 +9,9 @@ use App\Models\SupportTicketReply;
 use App\Models\User;
 use App\Services\SchoolAdmin\AuditService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class HelpDeskService
 {
@@ -131,25 +133,27 @@ class HelpDeskService
         $this->assertSchool($school, $ticket);
         abort_unless($ticket->status !== SupportTicket::STATUS_CLOSED, 422, 'A closed ticket cannot receive replies; reopen it first.');
 
-        $reply = SupportTicketReply::create([
-            'support_ticket_id' => $ticket->getKey(),
-            'author_id' => $author->getKey(),
-            'body' => trim((string) $data['body']),
-            'is_internal' => (bool) ($data['is_internal'] ?? false),
-        ]);
+        return DB::transaction(function () use ($school, $ticket, $author, $data): SupportTicketReply {
+            $reply = SupportTicketReply::create([
+                'support_ticket_id' => $ticket->getKey(),
+                'author_id' => $author->getKey(),
+                'body' => trim((string) $data['body']),
+                'is_internal' => (bool) ($data['is_internal'] ?? false),
+            ]);
 
-        $updates = ['last_reply_at' => now()];
-        if ($ticket->status === SupportTicket::STATUS_RESOLVED) {
-            $updates['status'] = SupportTicket::STATUS_IN_PROGRESS;
-            $updates['resolved_at'] = null;
-        }
-        $ticket->update($updates);
-        $this->audit->record($school, 'help_desk.ticket.reply_added', SupportTicketReply::class, $reply->getKey(), [
-            'support_ticket_id' => $ticket->getKey(),
-            'is_internal' => $reply->is_internal,
-        ]);
+            $updates = ['last_reply_at' => now()];
+            if ($ticket->status === SupportTicket::STATUS_RESOLVED) {
+                $updates['status'] = SupportTicket::STATUS_IN_PROGRESS;
+                $updates['resolved_at'] = null;
+            }
+            $ticket->update($updates);
+            $this->audit->record($school, 'help_desk.ticket.reply_added', SupportTicketReply::class, $reply->getKey(), [
+                'support_ticket_id' => $ticket->getKey(),
+                'is_internal' => $reply->is_internal,
+            ]);
 
-        return $reply;
+            return $reply;
+        });
     }
 
     public function addAttachment(School $school, SupportTicket $ticket, User $uploader, UploadedFile $file, ?int $replyId = null): SupportTicketAttachment
@@ -166,19 +170,28 @@ class HelpDeskService
         }
 
         $path = $file->store('ticket-attachments/'.$ticket->getKey(), 'public');
-        $attachment = SupportTicketAttachment::create([
-            'support_ticket_id' => $ticket->getKey(),
-            'support_ticket_reply_id' => $replyId,
-            'uploaded_by' => $uploader->getKey(),
-            'file_name' => $file->getClientOriginalName(),
-            'file_path' => $path,
-            'mime_type' => $file->getClientMimeType() ?: $file->getMimeType(),
-            'size' => $file->getSize(),
-        ]);
-        $this->audit->record($school, 'help_desk.ticket.attachment_added', SupportTicketAttachment::class, $attachment->getKey(), [
-            'support_ticket_id' => $ticket->getKey(),
-            'file_name' => $attachment->file_name,
-        ]);
+        try {
+            $attachment = DB::transaction(function () use ($school, $ticket, $uploader, $file, $replyId, $path): SupportTicketAttachment {
+                $attachment = SupportTicketAttachment::create([
+                    'support_ticket_id' => $ticket->getKey(),
+                    'support_ticket_reply_id' => $replyId,
+                    'uploaded_by' => $uploader->getKey(),
+                    'file_name' => $file->getClientOriginalName(),
+                    'file_path' => $path,
+                    'mime_type' => $file->getClientMimeType() ?: $file->getMimeType(),
+                    'size' => $file->getSize(),
+                ]);
+                $this->audit->record($school, 'help_desk.ticket.attachment_added', SupportTicketAttachment::class, $attachment->getKey(), [
+                    'support_ticket_id' => $ticket->getKey(),
+                    'file_name' => $attachment->file_name,
+                ]);
+
+                return $attachment;
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('public')->delete($path);
+            throw $exception;
+        }
 
         return $attachment;
     }

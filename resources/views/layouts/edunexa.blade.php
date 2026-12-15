@@ -17,8 +17,6 @@
     // Page content often loops with a `$school` variable name; only a real
     // School model may be treated as the shell school.
     $school = $schoolValue instanceof \App\Models\School ? $schoolValue : null;
-    $branchName = $shellData['branchName'] ?? $branchName ?? null;
-    $academicYearName = $shellData['academicYearName'] ?? $academicYearName ?? null;
     $tenantOptions = $shellData['tenantOptions'] ?? $tenantOptions ?? [];
     $selectedTenantId = $shellData['selectedTenantId'] ?? $selectedTenantId ?? null;
     // School *switcher* options stay distinct from page-level `$schoolOptions`
@@ -28,10 +26,6 @@
     $brand = $shellData['brand'] ?? $brand ?? [];
     $badges = $shellData['badges'] ?? $badges ?? [];
     $activeKey = $shellData['activeKey'] ?? $activeKey ?? null;
-    $support = $shellData['support'] ?? $support ?? null;
-    $contextLabel = $shellData['contextLabel'] ?? $contextLabel ?? null;
-    $contextTitle = $shellData['contextTitle'] ?? $contextTitle ?? null;
-    $contextSubtitle = $shellData['contextSubtitle'] ?? $contextSubtitle ?? null;
     $collapsed = $shellData['collapsed'] ?? $collapsed ?? false;
     $breadcrumbs = $shellData['breadcrumbs'] ?? $breadcrumbs ?? [['label' => config('app.name', 'EduNexa')], ['label' => $workspace['label'] ?? 'Dashboard']];
 @endphp
@@ -55,7 +49,7 @@
     @endif
     @stack('vite')
 </head>
-<body class="@yield('module-class')" @isset($school) data-school-id="{{ $school?->getKey() }}" @endisset>
+<body class="@yield('module-class'){{ $collapsed ? ' ex-sidebar-collapsed' : '' }}" @isset($school) data-school-id="{{ $school?->getKey() }}" @endisset>
     <a class="ex-skip" href="#ex-main-content">Skip to main content</a>
     @include('school-admin.partials.icons')
 
@@ -74,15 +68,8 @@
             :groups="$groups"
             :active-key="$activeKey"
             :badges="$badges"
-            :context-label="$contextLabel"
-            :context-title="$contextTitle"
-            :context-subtitle="$contextSubtitle"
-            :support="$support"
             :aria-label="$shellData['ariaLabel'] ?? $ariaLabel ?? null"
             :collapsed="$collapsed"
-            :school="$school"
-            :branch-name="$branchName"
-            :academic-year-name="$academicYearName"
             :user="$user"
             :user-name="$shellData['userName'] ?? $userName ?? null"
             :user-role-label="$shellData['userRoleLabel'] ?? $userRoleLabel ?? null"
@@ -125,6 +112,74 @@
     </div>
 
     <x-ui.command-palette />
+
+    {{-- Keyboard Shortcuts Help Panel (Shift+? or Ctrl+Shift+?) --}}
+    <div class="ex-shortcuts-panel" data-cc-shortcuts-panel hidden>
+        <div class="ex-shortcuts-panel__backdrop" data-cc-shortcuts-backdrop></div>
+        <div class="ex-shortcuts-panel__dialog" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+            <header class="ex-shortcuts-panel__head">
+                <h2>Keyboard Shortcuts</h2>
+                <button class="ex-shortcuts-panel__close" type="button" data-cc-shortcuts-close aria-label="Close shortcuts">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-close"/></svg>
+                </button>
+            </header>
+            <section class="ex-shortcuts-panel__category">
+                <h3 class="ex-shortcuts-panel__category-title">Navigation</h3>
+                <div class="ex-shortcuts-panel__list">
+                    <div class="ex-shortcuts-panel__item">
+                        <div class="ex-shortcuts-panel__keys"><kbd class="ex-shortcuts-panel__key">⌘</kbd><kbd class="ex-shortcuts-panel__key">K</kbd></div>
+                        <span class="ex-shortcuts-panel__desc">Open command palette</span>
+                    </div>
+                    <div class="ex-shortcuts-panel__item">
+                        <div class="ex-shortcuts-panel__keys"><kbd class="ex-shortcuts-panel__key">Shift</kbd><kbd class="ex-shortcuts-panel__key">?</kbd></div>
+                        <span class="ex-shortcuts-panel__desc">Show this help panel</span>
+                    </div>
+                    <div class="ex-shortcuts-panel__item">
+                        <div class="ex-shortcuts-panel__keys"><kbd class="ex-shortcuts-panel__key">Esc</kbd></div>
+                        <span class="ex-shortcuts-panel__desc">Close dialogs, panels, search</span>
+                    </div>
+                    <div class="ex-shortcuts-panel__item">
+                        <div class="ex-shortcuts-panel__keys"><kbd class="ex-shortcuts-panel__key">↑</kbd><kbd class="ex-shortcuts-panel__key">↓</kbd></div>
+                        <span class="ex-shortcuts-panel__desc">Navigate menus / palette</span>
+                    </div>
+                    <div class="ex-shortcuts-panel__item">
+                        <div class="ex-shortcuts-panel__keys"><kbd class="ex-shortcuts-panel__key">←</kbd><kbd class="ex-shortcuts-panel__key">→</kbd></div>
+                        <span class="ex-shortcuts-panel__desc">Expand/collapse submenus</span>
+                    </div>
+                </div>
+            </section>
+            <section class="ex-shortcuts-panel__category">
+                <h3 class="ex-shortcuts-panel__category-title">Sidebar</h3>
+                <div class="ex-shortcuts-panel__list">
+                    <div class="ex-shortcuts-panel__item">
+                        <div class="ex-shortcuts-panel__keys"><kbd class="ex-shortcuts-panel__key">Ctrl</kbd><kbd class="ex-shortcuts-panel__key">B</kbd></div>
+                        <span class="ex-shortcuts-panel__desc">Collapse/expand sidebar</span>
+                    </div>
+                    <div class="ex-shortcuts-panel__item">
+                        <div class="ex-shortcuts-panel__keys"><kbd class="ex-shortcuts-panel__key">Alt</kbd><kbd class="ex-shortcuts-panel__key">1-9</kbd></div>
+                        <span class="ex-shortcuts-panel__desc">Jump to section</span>
+                    </div>
+                </div>
+            </section>
+            <section class="ex-shortcuts-panel__category">
+                <h3 class="ex-shortcuts-panel__category-title">Actions</h3>
+                <div class="ex-shortcuts-panel__list">
+                    <div class="ex-shortcuts-panel__item">
+                        <div class="ex-shortcuts-panel__keys"><kbd class="ex-shortcuts-panel__key">N</kbd></div>
+                        <span class="ex-shortcuts-panel__desc">New record (contextual)</span>
+                    </div>
+                    <div class="ex-shortcuts-panel__item">
+                        <div class="ex-shortcuts-panel__keys"><kbd class="ex-shortcuts-panel__key">/</kbd></div>
+                        <span class="ex-shortcuts-panel__desc">Focus search</span>
+                    </div>
+                    <div class="ex-shortcuts-panel__item">
+                        <div class="ex-shortcuts-panel__keys"><kbd class="ex-shortcuts-panel__key">Ctrl</kbd><kbd class="ex-shortcuts-panel__key">S</kbd></div>
+                        <span class="ex-shortcuts-panel__desc">Save form</span>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
 
     @include('partials.workspace-toast-flash')
     @include('partials.role-dashboard-dialog', ['details' => $payload['details'] ?? []])
