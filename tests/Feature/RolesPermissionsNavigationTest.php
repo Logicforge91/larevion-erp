@@ -198,4 +198,30 @@ class RolesPermissionsNavigationTest extends TestCase
             ->get(route('school-admin.operations.screen', ['module' => 'settings', 'screen' => 'roles-permissions']))
             ->assertRedirect(route('school-admin.operations.screen', ['module' => 'settings', 'screen' => 'roles']));
     }
+
+    public function test_settings_users_screen_paginates_staff_accounts(): void
+    {
+        $admin = $this->userFor('school_admin');
+
+        for ($i = 1; $i <= 30; $i++) {
+            $teacher = $this->userFor('teacher', sprintf('paged-%02d@example.test', $i));
+            $teacher->forceFill(['name' => sprintf('Paged User %02d', $i)])->save();
+        }
+
+        $url = route('school-admin.operations.screen', ['module' => 'settings', 'screen' => 'users']);
+
+        $this->actingAs($admin)
+            ->get($url)
+            ->assertOk()
+            ->assertSee('31 users')
+            ->assertSee('Paged User 01')
+            ->assertDontSee('Paged User 30')
+            ->assertSee('page=2', false);
+
+        $this->actingAs($admin)
+            ->get($url.'?page=2')
+            ->assertOk()
+            ->assertSee('Paged User 30')
+            ->assertDontSee('Paged User 01');
+    }
 }

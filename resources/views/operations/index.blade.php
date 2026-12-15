@@ -94,7 +94,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 </section>
 
 <section class="module-card operations-list-card">
-    <div class="module-card__heading"><div><h2>School accounts</h2><p>Only accounts belonging to {{ $school->name }} are shown here.</p></div><span class="operations-report-count">{{ count($rows) }} users</span></div>
+    <div class="module-card__heading"><div><h2>School accounts</h2><p>Only accounts belonging to {{ $school->name }} are shown here.</p></div><span class="operations-report-count">{{ $rowsTotal }} users</span></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Status</th><th>Access</th></tr></thead><tbody>
         @forelse($rows as $row)
             <tr><td>{{ $row['name'] }}</td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['updated'] }}</td><td>{{ $row['status'] }}</td><td>
@@ -123,6 +123,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr><td colspan="6"><div class="operations-empty"><strong>No staff logins yet</strong><span>Create individual accounts above. They can sign in with their own email and password.</span></div></td></tr>
         @endforelse
     </tbody></table></div>
+    @if ($rows instanceof \Illuminate\Contracts\Pagination\Paginator)
+        <div class="operations-pagination">{{ $rows->links() }}</div>
+    @endif
 </section>
 
         @elseif ($screen === 'profile')
@@ -180,9 +183,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <section class="page-heading"><div><h1>Employees</h1><p>View and manage employees in your authorized workspace.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-operations-export>Export</button><a class="btn btn-primary" href="{{ route('school-admin.operations.screen', ['module' => 'hr', 'screen' => 'create-employee']) }}">New record</a></div></section>
     <section class="module-card student-list-card" data-operations-list>
         <div class="student-filter-bar figma-filter-bar"><label class="listing-search"><span class="sr-only">Search staff</span><input type="search" placeholder="Search staff" data-operations-search></label><select class="student-filter-select" data-operations-status aria-label="Filter by status"><option value="">All statuses</option>@foreach($rowStatusOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select><select class="student-filter-select" aria-label="Filter by period"><option>Current period</option></select><button class="btn btn-quiet" type="button" data-operations-reset>Clear filters</button><button class="btn btn-primary" type="button" data-operations-filter>Apply</button></div>
-        <div class="student-list-meta"><strong>Employees overview</strong><span><span data-operations-count>{{ count($rows) }}</span> records shown</span></div>
+        <div class="student-list-meta"><strong>Employees overview</strong><span><span data-operations-count>{{ $rowsTotal }}</span> records shown</span></div>
         <div class="student-table-wrap"><table class="data-table student-table" data-operations-table><thead><tr><th data-operations-column="name">Name / reference</th><th data-operations-column="owner">Class / group</th><th data-operations-column="updated">Updated</th><th data-operations-column="status">Status</th><th>Action</th></tr></thead><tbody>@foreach($rows as $row)<tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(fn ($value) => is_scalar($value) ? (string) $value : '', $row))) }}" data-status="{{ strtolower($row['status']) }}"><td data-operations-column="name"><span class="student-row-link"><span><strong>{{ $row['name'] }}</strong><small>{{ $row['detail'] }}</small></span></span></td><td data-operations-column="owner">{{ $row['owner'] }}</td><td data-operations-column="updated">{{ $row['updated'] }}</td><td data-operations-column="status"><x-ui.badge :status="$row['status'] === 'Active' ? 'success' : 'warning'">{{ $row['status'] }}</x-ui.badge></td><td><button class="student-view-link" type="button" data-operations-view>View</button></td></tr>@endforeach</tbody></table><div class="student-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No staff found</strong><span>Try another status or search term.</span></div></div>
-        <div class="student-list-footer"><span>Showing 1&ndash;<strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><span><button class="btn btn-quiet" type="button" disabled>Previous</button><button class="btn btn-quiet" type="button" disabled>Next</button></span></div>
+        <div class="student-list-footer"><span>Showing 1&ndash;<strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ $rowsTotal }} records</span>@if($rows instanceof \Illuminate\Contracts\Pagination\Paginator)<div class="operations-pagination">{{ $rows->links() }}</div>@else<span><button class="btn btn-quiet" type="button" disabled>Previous</button><button class="btn btn-quiet" type="button" disabled>Next</button></span>@endif</div>
     </section>
     <aside class="figma-scope-notice">Access is scoped to your assigned school, campus and permissions.</aside>
 </div>
@@ -272,7 +275,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 </section>
 
 <section class="module-card operations-list-card">
-    <div class="module-card__heading"><div><h2>Book catalogue</h2><p>{{ $libraryBooks->count() }} titles Â· {{ $libraryCopies->count() }} copies Â· {{ $availableCopies->count() }} available</p></div></div>
+    <div class="module-card__heading"><div><h2>Book catalogue</h2><p>{{ $libraryBooks instanceof \Illuminate\Contracts\Pagination\Paginator ? $libraryBooks->total() : $libraryBooks->count() }} titles Â· {{ $libraryCopies->count() }} copies Â· {{ $availableCopies->count() }} available</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Category</th><th>Copies</th><th>Available</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($libraryBooks as $book)
             <tr>
@@ -298,6 +301,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr><td colspan="8"><div class="operations-empty"><strong>No books yet</strong><span>Add the first title using the form above.</span></div></td></tr>
         @endforelse
     </tbody></table></div>
+    @if ($libraryBooks instanceof \Illuminate\Contracts\Pagination\Paginator)
+        <div class="operations-pagination">{{ $libraryBooks->links() }}</div>
+    @endif
 </section>
 @endif
 
@@ -3402,7 +3408,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 </section>
 
 <section class="module-card operations-list-card">
-    <div class="module-card__heading"><div><h2>School accounts</h2><p>Only accounts belonging to {{ $school->name }} are shown here.</p></div><span class="operations-report-count">{{ count($rows) }} users</span></div>
+    <div class="module-card__heading"><div><h2>School accounts</h2><p>Only accounts belonging to {{ $school->name }} are shown here.</p></div><span class="operations-report-count">{{ $rowsTotal }} users</span></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Status</th><th>Access</th></tr></thead><tbody>
         @forelse($rows as $row)
             <tr><td>{{ $row['name'] }}</td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['updated'] }}</td><td>{{ $row['status'] }}</td><td>
@@ -3431,6 +3437,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr><td colspan="6"><div class="operations-empty"><strong>No staff logins yet</strong><span>Create individual accounts above. They can sign in with their own email and password.</span></div></td></tr>
         @endforelse
     </tbody></table></div>
+    @if ($rows instanceof \Illuminate\Contracts\Pagination\Paginator)
+        <div class="operations-pagination">{{ $rows->links() }}</div>
+    @endif
 </section>
 
         @else
@@ -3453,7 +3462,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-chart"/></svg>Reports management</span><h1>{{ $screen === 'categories' ? 'Report Center' : $screenConfig['title'] }}</h1><p>Run academic, administrative and financial reports using the current school scope.</p></div><div class="operations-heading-actions"><button class="ui-button ui-button--outline" type="button" data-report-preview>Preview</button><button class="ui-button ui-button--outline" type="button" data-report-export="CSV">Export CSV</button><button class="ui-button ui-button--primary" type="button" data-report-export="PDF">Print / PDF</button></div></section>
         <section class="operations-stat-grid" aria-label="Report center summary">@foreach ($stats as $stat)<article class="operations-stat-card"><div class="operations-stat-card__top"><span class="operations-stat-icon operations-stat-icon--{{ $stat['tone'] }}"><svg class="icon"><use href="#icon-{{ $stat['icon'] }}"/></svg></span><span class="operations-stat-live">Live</span></div><strong>{{ $stat['value'] }}</strong><span>{{ $stat['label'] }}</span><small>{{ $stat['hint'] }}</small></article>@endforeach</section>
         <section class="module-card"><div class="module-card__heading"><div><h2>Report scope</h2><p>Choose filters and generate an authorized report from live records.</p></div></div><form class="operations-report-filters" data-report-filters><label class="operations-field"><span>Date from</span><input type="date" required data-report-filter="date_from"></label><label class="operations-field"><span>Date to</span><input type="date" required data-report-filter="date_to"></label><label class="operations-field"><span>School</span><input type="text" value="{{ $school->name }}" readonly></label><div class="operations-report-filter-actions"><button class="ui-button ui-button--primary" type="submit">Apply filters</button><button class="ui-button ui-button--quiet" type="button" data-report-reset>Reset</button></div></form></section>
-        <section class="module-card operations-report-table-card"><div class="module-card__heading"><div><h2>Saved reports</h2><p>{{ count($rows) }} reports match the current scope.</p></div></div><div class="operations-report-table-wrap"><table class="data-table operations-report-table"><thead><tr><th>Report</th><th>Category</th><th>Format</th><th>Last run</th><th>Status</th></tr></thead><tbody>@forelse ($rows as $row)<tr data-report-row><td>{{ $row['name'] }}</td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['updated'] }}</td><td>{{ $row['status'] }}</td></tr>@empty<tr><td colspan="5"><div class="operations-empty"><strong>No saved reports found</strong><span>Reports will appear after a report view is saved.</span></div></td></tr>@endforelse</tbody></table></div></section>
+        <section class="module-card operations-report-table-card"><div class="module-card__heading"><div><h2>Saved reports</h2><p>{{ $rowsTotal }} reports match the current scope.</p></div></div><div class="operations-report-table-wrap"><table class="data-table operations-report-table"><thead><tr><th>Report</th><th>Category</th><th>Format</th><th>Last run</th><th>Status</th></tr></thead><tbody>@forelse ($rows as $row)<tr data-report-row><td>{{ $row['name'] }}</td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['updated'] }}</td><td>{{ $row['status'] }}</td></tr>@empty<tr><td colspan="5"><div class="operations-empty"><strong>No saved reports found</strong><span>Reports will appear after a report view is saved.</span></div></td></tr>@endforelse</tbody></table></div>@if($rows instanceof \Illuminate\Contracts\Pagination\Paginator)<div class="operations-pagination">{{ $rows->links() }}</div>@endif</section>
         <div class="operations-report-modal" data-report-modal hidden role="dialog" aria-modal="true" aria-label="Report preview">
             <div class="operations-report-modal__panel">
                 <div class="module-card__heading"><div><h2>Report preview</h2><p>{{ $school->name }} Â· {{ $screenConfig['title'] }}</p></div><button class="ui-button ui-button--outline" type="button" data-report-close>Close</button></div>
@@ -3504,7 +3513,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 </section>
 
 <section class="module-card operations-list-card">
-    <div class="module-card__heading"><div><h2>Book catalogue</h2><p>{{ $libraryBooks->count() }} titles Â· {{ $libraryCopies->count() }} copies Â· {{ $availableCopies->count() }} available</p></div></div>
+    <div class="module-card__heading"><div><h2>Book catalogue</h2><p>{{ $libraryBooks instanceof \Illuminate\Contracts\Pagination\Paginator ? $libraryBooks->total() : $libraryBooks->count() }} titles Â· {{ $libraryCopies->count() }} copies Â· {{ $availableCopies->count() }} available</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Category</th><th>Copies</th><th>Available</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($libraryBooks as $book)
             <tr>
@@ -3530,6 +3539,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr><td colspan="8"><div class="operations-empty"><strong>No books yet</strong><span>Add the first title using the form above.</span></div></td></tr>
         @endforelse
     </tbody></table></div>
+    @if ($libraryBooks instanceof \Illuminate\Contracts\Pagination\Paginator)
+        <div class="operations-pagination">{{ $libraryBooks->links() }}</div>
+    @endif
 </section>
 @endif
 
@@ -6634,7 +6646,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 </section>
 
 <section class="module-card operations-list-card">
-    <div class="module-card__heading"><div><h2>School accounts</h2><p>Only accounts belonging to {{ $school->name }} are shown here.</p></div><span class="operations-report-count">{{ count($rows) }} users</span></div>
+    <div class="module-card__heading"><div><h2>School accounts</h2><p>Only accounts belonging to {{ $school->name }} are shown here.</p></div><span class="operations-report-count">{{ $rowsTotal }} users</span></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Status</th><th>Access</th></tr></thead><tbody>
         @forelse($rows as $row)
             <tr><td>{{ $row['name'] }}</td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['updated'] }}</td><td>{{ $row['status'] }}</td><td>
@@ -6663,6 +6675,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr><td colspan="6"><div class="operations-empty"><strong>No staff logins yet</strong><span>Create individual accounts above. They can sign in with their own email and password.</span></div></td></tr>
         @endforelse
     </tbody></table></div>
+    @if ($rows instanceof \Illuminate\Contracts\Pagination\Paginator)
+        <div class="operations-pagination">{{ $rows->links() }}</div>
+    @endif
 </section>
 
         @else

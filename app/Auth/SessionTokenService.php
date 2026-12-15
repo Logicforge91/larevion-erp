@@ -5,6 +5,7 @@ namespace App\Auth;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AuthenticationAuditService;
+use App\Services\ConfigurationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,7 @@ class SessionTokenService
     public function __construct(
         private readonly TenantResolutionService $tenants,
         private readonly AuthenticationAuditService $audit,
+        private readonly ConfigurationService $config,
     ) {}
 
     /**
@@ -39,7 +41,7 @@ class SessionTokenService
             'tenant_id' => ($tenant ?? $this->tenants->forUser($user))?->getKey(),
             'name' => $request->userAgent() ?: 'Session',
             'token_hash' => hash('sha256', $plain),
-            'expires_at' => now()->addDays((int) config('auth.unified.token_ttl_days', 30)),
+            'expires_at' => now()->addDays($this->config->tokenTtlDays()),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

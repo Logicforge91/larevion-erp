@@ -1,0 +1,245 @@
+/*
+ * EduNexa auth — home-matched UI/UX layer.
+ * Loaded after app.css (+ its edunexa.css en-* base) and home.css on
+ * auth pages only (body.en-page). Duplicates the home page identity:
+ * same gradient canvas, --home-* tokens, primary->teal button gradient,
+ * card shadow/radius, spectrum ribbon and preview-card motifs, so
+ * sign-in feels like stepping from the marketing site into the product.
+ */
+
+/* ---------- Brand panel: home hero echoes ---------- */
+
+body.en-page .en-brand .edunexa-home-kicker {
+    padding: 7px 13px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #8fe3da;
+    font-size: 10.5px;
+    box-shadow: 0 4px 14px rgba(15, 42, 67, 0.25);
+}
+
+body.en-page .en-brand__hero h1 em {
+    background: linear-gradient(100deg, #8ec5ff 20%, #54d6c9 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-family: "Fraunces", Georgia, serif;
+    font-style: italic;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+}
+
+/* Spectrum ribbon duplicated from the home page, fitted to the brand panel. */
+
+body.en-page .en-brand .home-spectrum {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    margin-top: 26px;
+}
+
+body.en-page .en-brand .home-spectrum-ribbon__segment {
+    background: rgba(255, 255, 255, 0.92);
+}
+
+/* Mini preview card — a compact echo of the home dashboard preview. */
+
+body.en-page .en-preview {
+    position: relative;
+    z-index: 1;
+    max-width: 420px;
+    margin-top: 28px;
+    padding: 18px 20px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: var(--home-radius-lg, 24px);
+    background: rgba(8, 28, 48, 0.42);
+    box-shadow: var(--home-shadow, 0 24px 60px rgba(15, 42, 67, 0.12));
+    backdrop-filter: blur(6px);
+}
+
+body.en-page .en-preview__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: #cfe2f5;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+body.en-page .en-preview__top i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 4px;
+    border-radius: 50%;
+    background: #5eead4;
+}
+
+body.en-page .en-preview__bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 7px;
+    height: 52px;
+    margin-top: 14px;
+}
+
+body.en-page .en-preview__bars i {
+    flex: 1;
+    border-radius: 6px 6px 2px 2px;
+    background: linear-gradient(180deg, #54d6c9, #1d6fb8);
+    opacity: 0.9;
+}
+
+body.en-page .en-preview p {
+    margin: 12px 0 0;
+    color: #9db8d4;
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+
+/* ---------- Form side: home card, buttons and inputs ---------- */
+
+body.en-page .en-form-side {
+    background:
+        radial-gradient(700px 420px at 100% 0%, color-mix(in srgb, var(--home-teal, var(--ui-teal)) 8%, transparent), transparent 60%),
+        var(--ui-canvas);
+}
+
+body.en-page .en-card {
+    width: min(100%, 480px);
+    padding: clamp(26px, 4vw, 38px);
+    border: 1px solid var(--home-line, var(--ui-line));
+    border-radius: var(--home-radius-lg, 24px);
+    background: var(--home-surface, var(--ui-surface));
+    box-shadow: var(--home-shadow, 0 24px 60px rgba(15, 42, 67, 0.12));
+}
+
+body.en-page .en-card h2 {
+    font-size: clamp(1.55rem, 2.6vw, 1.9rem);
+    letter-spacing: -0.035em;
+    line-height: 1.12;
+}
+
+body.en-page .en-home-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 20px;
+    color: var(--home-primary, var(--ui-primary));
+    font-size: 12.5px;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+body.en-page .en-home-link:hover { text-decoration: underline; }
+
+body.en-page .en-home-link svg {
+    width: 14px;
+    height: 14px;
+    transform: rotate(180deg);
+}
+
+body.en-page .en-trust {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 18px;
+    margin-top: 20px;
+    color: var(--ui-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+body.en-page .en-trust span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+body.en-page .en-trust svg {
+    width: 14px;
+    height: 14px;
+    color: var(--ui-teal);
+}
+
+body.en-page .en-input {
+    min-height: 50px;
+    border-radius: 13px;
+    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+body.en-page .en-input:focus {
+    border-color: var(--home-primary, var(--ui-primary));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 14%, transparent);
+}
+
+body.en-page .en-submit {
+    min-height: 52px;
+    border-radius: 13px;
+    background: linear-gradient(135deg, var(--home-primary, var(--ui-primary)), color-mix(in srgb, var(--home-primary, var(--ui-primary)) 62%, var(--home-teal, var(--ui-teal))));
+    box-shadow: 0 12px 26px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 30%, transparent);
+    transition: transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 180ms ease, background 180ms ease;
+}
+
+body.en-page .en-submit:hover {
+    background: linear-gradient(135deg, var(--home-primary-dark, var(--ui-primary-dark)), color-mix(in srgb, var(--home-primary-dark, var(--ui-primary-dark)) 62%, var(--home-teal, var(--ui-teal))));
+    box-shadow: 0 16px 34px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 38%, transparent);
+    transform: translateY(-2px);
+}
+
+body.en-page .en-workspace-grid button {
+    border-radius: 14px;
+    transition: transform 180ms var(--home-ease, cubic-bezier(0.22, 1, 0.36, 1)), border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+body.en-page .en-workspace-grid button:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--home-primary, var(--ui-primary)) 45%, var(--ui-line));
+    box-shadow: 0 12px 24px rgba(15, 42, 67, 0.1);
+}
+
+body.en-page .en-workspace-grid button.is-selected {
+    border-color: var(--home-primary, var(--ui-primary));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--home-primary, var(--ui-primary)) 10%, var(--ui-surface)), color-mix(in srgb, var(--home-teal, var(--ui-teal)) 10%, var(--ui-surface)));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--home-primary, var(--ui-primary)) 14%, transparent);
+}
+
+body.en-page .en-alert {
+    border-radius: 14px;
+}
+
+body.en-page :is(a, button, input, select, summary):focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--home-primary, var(--ui-primary)) 45%, transparent);
+    outline-offset: 2px;
+}
+
+/* Reveal (html.js gate lives in home.css/site.css tokens) */
+
+body.en-page .en-card { animation: en-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes en-rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 1024px) {
+    body.en-page .en-preview { display: none; }
+    body.en-page .en-brand .home-spectrum { margin-top: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.en-page .en-card { animation: none; }
+    body.en-page .en-submit:hover,
+    body.en-page .en-workspace-grid button:hover { transform: none; }
+}
+
+@media (prefers-color-scheme: dark) {
+    body.en-page .en-card {
+        border-color: var(--ui-line);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+}

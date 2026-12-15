@@ -4,6 +4,7 @@ namespace App\Auth;
 
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
+use App\Services\ConfigurationService;
 
 /**
  * The one account-state policy for every channel (web, API, vendor).
@@ -15,7 +16,10 @@ use App\Models\User;
  */
 class AccountStatePolicy
 {
-    public function __construct(private readonly TenantResolutionService $tenants) {}
+    public function __construct(
+        private readonly TenantResolutionService $tenants,
+        private readonly ConfigurationService $config,
+    ) {}
 
     public function isActive(User $user): bool
     {
@@ -31,7 +35,7 @@ class AccountStatePolicy
             throw new AuthenticationException(403, 'This account has been disabled. Contact your administrator.');
         }
 
-        if (config('auth.require_email_verification') && ! $user->hasVerifiedEmail()) {
+        if ($this->config->requireEmailVerification() && ! $user->hasVerifiedEmail()) {
             throw new AuthenticationException(403, 'Verify your email address before signing in.');
         }
 
@@ -43,7 +47,7 @@ class AccountStatePolicy
             }
         }
 
-        $schoolScopedRoles = (array) config('auth.unified.school_scoped_roles', []);
+        $schoolScopedRoles = $this->config->schoolScopedRoles();
         if (in_array($user->role, $schoolScopedRoles, true) && blank($user->school_id)) {
             throw new AuthenticationException(403, 'This account is not assigned to a school workspace. Contact your administrator.');
         }

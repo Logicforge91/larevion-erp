@@ -443,4 +443,27 @@ class HrTest extends TestCase
             ->assertJsonPath('data.onboardings_open', 1)
             ->assertJsonPath('data.leave_pending', 1);
     }
+
+    public function test_employee_list_screen_paginates_employees(): void
+    {
+        for ($i = 1; $i <= 28; $i++) {
+            $employee = $this->userFor('teacher', sprintf('paged-emp-%02d@example.test', $i), sprintf('Paged Emp %02d', $i));
+            $employee->forceFill(['created_at' => now()->addMinutes($i)])->save();
+        }
+
+        $url = route('school-admin.operations.screen', ['module' => 'hr', 'screen' => 'employee-list']);
+
+        $this->actingAs($this->admin)
+            ->get($url)
+            ->assertOk()
+            ->assertSee('Paged Emp 28')
+            ->assertDontSee('Paged Emp 01')
+            ->assertSee('page=2', false);
+
+        $this->actingAs($this->admin)
+            ->get($url.'?page=2')
+            ->assertOk()
+            ->assertSee('Paged Emp 01')
+            ->assertDontSee('Paged Emp 28');
+    }
 }

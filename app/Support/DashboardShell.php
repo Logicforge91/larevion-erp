@@ -7,6 +7,7 @@ use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Services\PermissionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -30,6 +31,8 @@ use Throwable;
  */
 class DashboardShell
 {
+    private const OPTIONS_CACHE_TTL_SECONDS = 300;
+
     public function __construct(
         private readonly SchoolWorkspace $schools,
         private readonly TenantContext $tenantContext,
@@ -288,27 +291,35 @@ class DashboardShell
             return [];
         }
         try {
-            $memberships = $user->tenantMemberships()
-                ->withoutGlobalScope(TenantScope::class)
-                ->where('status', 'active')
-                ->with('tenant:id,name,slug,status')
-                ->orderBy('id')
-                ->get();
+            /** @var list<array{id: int, name: string}> $bases */
+            $bases = Cache::remember(
+                'shell:tenant-options:'.$user->getKey(),
+                self::OPTIONS_CACHE_TTL_SECONDS,
+                fn (): array => $user->tenantMemberships()
+                    ->withoutGlobalScope(TenantScope::class)
+                    ->where('status', 'active')
+                    ->with('tenant:id,name,slug,status')
+                    ->orderBy('id')
+                    ->get()
+                    ->filter(fn ($membership) => $membership->tenant !== null)
+                    ->map(fn ($membership) => [
+                        'id' => (int) $membership->tenant_id,
+                        'name' => $membership->tenant->name,
+                    ])
+                    ->values()
+                    ->all(),
+            );
         } catch (Throwable) {
             return [];
         }
         $selectedId = $this->tenantContext->id()
             ?? ($request->hasSession() ? $request->session()->get('tenant_id') : null);
 
-        return $memberships
-            ->filter(fn ($membership) => $membership->tenant !== null)
-            ->map(fn ($membership) => [
-                'id' => (int) $membership->tenant_id,
-                'name' => $membership->tenant->name,
-                'selected' => $selectedId !== null && (int) $selectedId === (int) $membership->tenant_id,
-            ])
-            ->values()
-            ->all();
+        return array_map(fn (array $base): array => [
+            'id' => $base['id'],
+            'name' => $base['name'],
+            'selected' => $selectedId !== null && (int) $selectedId === (int) $base['id'],
+        ], $bases);
     }
 
     /**
@@ -339,17 +350,27 @@ class DashboardShell
         }
         try {
             if (app(PermissionService::class)->hasPlatformAccess($user)) {
-                return School::withoutGlobalScope(TenantScope::class)
-                    ->orderBy('name')
-                    ->limit(200)
-                    ->get(['id', 'name'])
-                    ->map(fn (School $option) => [
-                        'id' => (int) $option->getKey(),
-                        'name' => $option->name,
-                        'selected' => $school?->exists && (int) $school->getKey() === (int) $option->getKey(),
-                    ])
-                    ->values()
-                    ->all();
+                /** @var list<array{id: int, name: string}> $bases */
+                $bases = Cache::remember(
+                    'shell:school-options:platform',
+                    self::OPTIONS_CACHE_TTL_SECONDS,
+                    fn (): array => School::withoutGlobalScope(TenantScope::class)
+                        ->orderBy('name')
+                        ->limit(200)
+                        ->get(['id', 'name'])
+                        ->map(fn (School $option) => [
+                            'id' => (int) $option->getKey(),
+                            'name' => $option->name,
+                        ])
+                        ->values()
+                        ->all(),
+                );
+
+                return array_map(fn (array $base): array => [
+                    'id' => $base['id'],
+                    'name' => $base['name'],
+                    'selected' => $school?->exists && (int) $school->getKey() === (int) $base['id'],
+                ], $bases);
             }
             if ($user->school_id && $user->school) {
                 return [[
