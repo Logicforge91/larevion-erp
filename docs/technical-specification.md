@@ -204,12 +204,15 @@ current response). All lifecycle events write to the platform audit log.
 
 ### 5.1 One route, role-resolved rendering
 
-`GET /dashboard` (`UnifiedDashboardController`) is the single entry point:
+`GET /dashboard?workspace=<key>` (`UnifiedDashboardController`) is the single entry point:
 
 1. Resolve the user's workspace key from their role
-   (`WorkspaceRegistry::edunexaKeyForRole`); an explicit workspace segment must
-   match the user's role or the request is rejected (403) — users cannot open
-   another role's workspace; locked workspaces in the switcher link to sign-in.
+   (`WorkspaceRegistry::edunexaKeyForRole`); the canonical `workspace` query
+   parameter must match the user's role or the request is rejected (403) —
+   users cannot open another role's workspace; locked workspaces in the
+   switcher link to sign-in. A bare `/dashboard` redirects to the caller's
+   own canonical URL, and the legacy `/dashboard/{workspace}` path form
+   permanently redirects to the query-parameter form.
 2. Resolve school/branch/year context (§7).
 3. Obtain the role payload from `RoleDashboardService`:
    `platformDashboard()` (Super Admin), `portalDashboard()` (teacher, principal,
