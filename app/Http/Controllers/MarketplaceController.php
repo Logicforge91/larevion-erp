@@ -115,7 +115,7 @@ class MarketplaceController extends Controller
                 'groups' => $navigationGroups,
                 'activeKey' => $screen,
                 'badges' => ['cart' => count($cartItems)],
-                'brand' => ['name' => 'Larevion', 'accent' => '', 'descriptor' => 'School marketplace', 'icon' => 'store'],
+                'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'School marketplace', 'icon' => 'store'],
                 'contextLabel' => 'Purchasing for',
                 'contextTitle' => $school->name ?: 'School workspace',
                 'showUser' => false,

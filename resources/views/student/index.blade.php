@@ -9,7 +9,7 @@ erp-2026 school-admin-portal student-module
 @section('content')
 @switch($screen)
 @case('create')
-<main class="content school-admin-content student-content" id="main-content" tabindex="-1">
+<div class="content school-admin-content student-content" id="main-content" tabindex="-1">
     <div class="student-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.students.index') }}">Students</a><span>/</span><strong>Add Student</strong></div>
     <section class="page-heading student-page-heading"><div><div class="eyebrow"><i></i> Student management</div><h1>Add Student</h1><p>Create a learner profile and connect the academic, guardian and account details.</p></div></section>
 
@@ -34,10 +34,10 @@ erp-2026 school-admin-portal student-module
         </div>
         <div class="module-form-actions"><span>Student profile · All data is school-scoped</span><a class="ui-button ui-button--quiet" href="{{ route('school-admin.students.index') }}">Cancel</a><button class="ui-button ui-button--primary" type="submit">Save student</button></div>
     </form>
-</main>
+</div>
 @break
 @case('guardians')
-<main class="content school-admin-content student-content figma-listing-page" id="main-content" tabindex="-1">
+<div class="content school-admin-content student-content figma-listing-page" id="main-content" tabindex="-1">
     <div class="student-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>Guardians</strong></div>
     <section class="page-heading student-page-heading">
         <div><h1>Guardians</h1><p>Manage guardians within your authorized workspace.</p></div>
@@ -62,10 +62,10 @@ erp-2026 school-admin-portal student-module
         <div class="student-list-footer"><span>Showing 1&ndash;<strong data-student-footer-count>{{ count($guardians) }}</strong> of {{ count($guardians) }} records</span><span><button class="btn btn-quiet" type="button" disabled>Previous</button><button class="btn btn-quiet" type="button" disabled>Next</button></span></div>
     </section>
     <aside class="figma-scope-notice">Access is scoped to your assigned school, campus and permissions.</aside>
-</main>
+</div>
 @break
 @case('list')
-<main class="content school-admin-content student-content figma-listing-page figma-desktop-screen" id="main-content" tabindex="-1">
+<div class="content school-admin-content student-content figma-listing-page figma-desktop-screen" id="main-content" tabindex="-1">
     <div class="student-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>Students</strong></div>
     @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
     <section class="page-heading student-page-heading">
@@ -102,15 +102,15 @@ erp-2026 school-admin-portal student-module
         <div class="student-list-footer"><span>Showing 1&ndash;<strong data-student-footer-count>{{ count($students) }}</strong> of {{ count($students) }} records</span><span><button class="btn btn-quiet" type="button" disabled>Previous</button><button class="btn btn-quiet" type="button" disabled>Next</button></span></div>
     </section>
     <aside class="figma-scope-notice">Access is scoped to your assigned school, campus and permissions.</aside>
-</main>
+</div>
 <section class="figma-mobile-screen" aria-label="Student directory">
-    <header><a href="{{ route('dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
+    <header><a href="{{ route('dashboard') }}">EduNexa</a><button type="button" data-mobile-menu>Menu</button></header>
     <div class="figma-mobile-content"><p class="figma-mobile-crumb">{{ $school->name ?: 'School workspace' }} / Mobile</p><h1>Student directory</h1><p class="figma-mobile-subtitle">{{ $school->name ?: 'School workspace' }}</p><label class="figma-mobile-search"><span class="sr-only">Search records</span><input type="search" placeholder="Search records" data-mobile-record-search></label><div class="figma-mobile-records">@foreach(array_slice($students, 0, 3) as $student)<article data-mobile-record data-search="{{ strtolower($student['name'].' '.$student['admission_number'].' '.$student['class']) }}"><strong>{{ $student['name'] }} · {{ $student['class'] }}</strong><span>View authorized details</span><a href="{{ route('school-admin.students.show', ['admissionNumber' => $student['admission_number']]) }}">View</a></article>@endforeach</div><a class="figma-mobile-primary" href="{{ count($students) ? route('school-admin.students.show', ['admissionNumber' => $students[0]['admission_number']]) : route('school-admin.students.index') }}">View student</a><a class="figma-mobile-reference" href="#main-content">Desktop reference</a></div>
     <nav><a class="is-active" href="{{ route('dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
 </section>
 @break
 @case('profile')
-<main class="content school-admin-content student-content figma-desktop-screen" id="main-content" tabindex="-1">
+<div class="content school-admin-content student-content figma-desktop-screen" id="main-content" tabindex="-1">
     <div class="student-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.students.index') }}">Students</a><span>/</span><strong>{{ $student['name'] }}</strong></div>
     <section class="page-heading student-page-heading"><div><div class="eyebrow"><i></i> Student profile</div><h1>{{ $student['name'] }}</h1><p>{{ $student['admission_number'] }} · {{ $student['class'] }} · Academic year {{ $student['academic_year'] }}</p></div><div class="heading-actions"><a class="btn btn-quiet" href="{{ route('school-admin.students.index') }}">Back to students</a><button class="btn btn-primary" type="button" data-edit-student>Edit student</button></div></section>
 
@@ -145,9 +145,9 @@ erp-2026 school-admin-portal student-module
 
         <section class="student-profile-panel" data-student-panel="activity" role="tabpanel"><div class="student-panel-heading"><div><p class="eyebrow">Authorized record history</p><h2>Activity</h2><p>Recent changes and actions on this student record.</p></div><button class="ui-button ui-button--outline" type="button">Export activity</button></div><div class="student-activity-list">@forelse ($student['activity'] as $event)<div><span class="student-activity-dot"></span><span><strong>{{ $event['title'] }}</strong><small>{{ $event['date'] }} · {{ $event['user'] }}</small><p>{{ $event['copy'] }}</p></span></div>@empty<div class="listing-empty"><strong>No activity recorded</strong><span>Authorised changes will appear here.</span></div>@endforelse</div></section>
     </div></section>
-</main>
+</div>
 <section class="figma-mobile-screen" aria-label="Student profile">
-    <header><a href="{{ route('dashboard') }}">SchoolOS</a><button type="button" data-mobile-menu>Menu</button></header>
+    <header><a href="{{ route('dashboard') }}">EduNexa</a><button type="button" data-mobile-menu>Menu</button></header>
     <div class="figma-mobile-content"><p class="figma-mobile-crumb">{{ $school->name ?: 'School workspace' }} / Mobile</p><h1>Student profile</h1><p class="figma-mobile-subtitle">{{ $school->name ?: 'School workspace' }}</p><div class="figma-mobile-details"><strong>Student · {{ $student['admission_number'] }}</strong><strong>Class · {{ $student['class'] }}</strong><strong>Academic year · {{ $student['academic_year'] }}</strong><strong>Guardian link · {{ filled($student['guardians']) ? 'Verified' : 'Pending' }}</strong></div><button class="figma-mobile-primary" type="button" data-mobile-profile>View profile</button><a class="figma-mobile-reference" href="#main-content">Desktop reference</a></div>
     <nav><a class="is-active" href="{{ route('dashboard') }}">Home</a><span>Tasks</span><span>Alerts</span><span>Profile</span></nav>
 </section>
@@ -155,7 +155,7 @@ erp-2026 school-admin-portal student-module
 @endswitch
 <script>
     (() => {
-        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
 
         const search = document.querySelector('[data-student-search]');
         const filters = [...document.querySelectorAll('[data-student-filter]')];

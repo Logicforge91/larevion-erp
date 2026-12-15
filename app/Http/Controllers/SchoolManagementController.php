@@ -94,7 +94,7 @@ class SchoolManagementController extends Controller
                 'workspaceKey' => 'platform',
                 'groups' => $sidebarGroups,
                 'activeKey' => $request->boolean('create') ? 'create-school' : 'schools',
-                'brand' => ['name' => 'Larevion', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
+                'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
                 'contextLabel' => 'Workspace',
                 'contextTitle' => 'Platform workspace',
                 'contextSubtitle' => 'Super Admin portal',

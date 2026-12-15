@@ -20,6 +20,32 @@
             <svg class="ui-icon" aria-hidden="true"><use href="#icon-bell"/></svg>
             <span class="admin-topbar__notification-dot" aria-hidden="true"></span>
         </a>
+        <div class="ex-menu" data-ex-menu>
+            <button class="ex-icon-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Display preferences" title="Display preferences">
+                <svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg>
+            </button>
+            <div class="ex-menu-panel ex-display-panel" data-ex-menu-panel role="menu" hidden>
+                <div class="ex-menu-panel__head">Display <span>Preferences</span></div>
+                <div class="ex-display-panel__row">
+                    <span><strong>Density</strong><small>Spacing of tables and controls</small></span>
+                    <span class="ex-display-toggle" role="group" aria-label="Density">
+                        <button type="button" data-cc-density-btn="comfortable" aria-pressed="true">Comfortable</button>
+                        <button type="button" data-cc-density-btn="compact" aria-pressed="false">Compact</button>
+                    </span>
+                </div>
+                <div class="ex-display-panel__row">
+                    <span><strong>Motion</strong><small>Animation across the workspace</small></span>
+                    <span class="ex-display-toggle" role="group" aria-label="Motion">
+                        <button type="button" data-cc-motion-btn="full" aria-pressed="true">Full</button>
+                        <button type="button" data-cc-motion-btn="reduced" aria-pressed="false">Reduced</button>
+                    </span>
+                </div>
+                <div class="ex-display-panel__row">
+                    <span><strong>Command palette</strong><small>Jump to any module or action</small></span>
+                    <kbd aria-hidden="true">⌘K</kbd>
+                </div>
+            </div>
+        </div>
         <button class="ui-button ui-button--icon admin-theme-button" type="button" data-theme-toggle aria-label="Toggle dark mode" title="Toggle dark mode">
             <span data-theme-icon aria-hidden="true">☾</span>
         </button>
@@ -37,7 +63,7 @@
             <div class="admin-profile-menu__panel">
                 <div class="admin-profile-menu__identity"><span class="admin-profile-menu__avatar">{{ $headerInitials }}</span><span><strong>{{ $headerName }}</strong><small>{{ $headerUser?->email ?: 'Platform administrator' }}</small></span></div>
                 <a href="{{ route('super-admin.module', ['module' => 'settings']) }}"><svg class="ui-icon icon-sm"><use href="#icon-settings"/></svg>System settings</a>
-                <form method="POST" action="{{ route('account.logout') }}">
+                <form method="POST" action="{{ route('account.logout') }}" data-confirm="Sign out of your account?" data-confirm-action="Sign out">
                     @csrf
                     <button type="submit"><svg class="ui-icon icon-sm"><use href="#icon-arrow"/></svg>Sign out</button>
                 </form>

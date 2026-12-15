@@ -32,6 +32,9 @@ Route::get('/account/profile', [AccountController::class, 'profile'])->middlewar
 Route::patch('/account/profile', [AccountController::class, 'updateProfile'])->middleware('auth')->name('account.profile.update');
 Route::get('/account/security', [AccountController::class, 'security'])->middleware('auth')->name('account.security');
 Route::post('/account/security/password', [AccountController::class, 'updatePassword'])->middleware('auth')->name('account.password.update');
+Route::post('/account/security/mfa/enable', [AccountController::class, 'enableMfa'])->middleware('auth')->name('account.mfa.enable');
+Route::post('/account/security/sessions/revoke', [AccountController::class, 'revokeSession'])->middleware('auth')->name('account.sessions.revoke');
+Route::post('/account/security/sessions/revoke-others', [AccountController::class, 'revokeOtherSessions'])->middleware('auth')->name('account.sessions.revoke-others');
 Route::post('/account/email/resend-verification', [AccountController::class, 'resendVerification'])->middleware('auth')->name('account.verification.resend');
 Route::get('/account/workspaces', [AccountController::class, 'workspaces'])->middleware('auth')->name('account.workspaces');
 Route::get('/account/notifications', [AccountController::class, 'notifications'])->middleware('auth')->name('account.notifications');
