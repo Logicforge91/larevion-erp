@@ -11,6 +11,7 @@ use App\Services\SubscriptionService;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -92,6 +93,27 @@ class HomeController extends Controller
     }
 
     /**
+     * Dedicated feature detail pages (/features/{slug}) — one landing page
+     * per homepage feature card, rendered from the site-content config.
+     */
+    public function feature(string $slug): View
+    {
+        $features = (array) config('site-content.features', []);
+        abort_unless(array_key_exists($slug, $features), 404);
+
+        $slugs = array_keys($features);
+        $position = array_search($slug, $slugs, true);
+
+        return view('website.feature', [
+            'feature' => $features[$slug],
+            'slug' => $slug,
+            'allFeatures' => $features,
+            'previousFeature' => $position > 0 ? ['slug' => $slugs[$position - 1], 'label' => $features[$slugs[$position - 1]]['label']] : null,
+            'nextFeature' => $position < count($slugs) - 1 ? ['slug' => $slugs[$position + 1], 'label' => $features[$slugs[$position + 1]]['label']] : null,
+        ]);
+    }
+
+    /**
      * Static marketing pages (features, privacy, …) rendered from dynamic
      * site content instead of literals embedded in the route definitions.
      */
@@ -109,7 +131,11 @@ class HomeController extends Controller
 
     public function demo(SiteContentService $content): View
     {
-        return view('website-enquiry', [...$content->page('demo'), 'demo' => true]);
+        return view('website-enquiry', [
+            ...$content->page('demo'),
+            'demo' => true,
+            'selectedPlan' => is_string(request('plan')) ? mb_substr(trim(request('plan')), 0, 120) : null,
+        ]);
     }
 
     public function submitEnquiry(Request $request): RedirectResponse
@@ -121,6 +147,7 @@ class HomeController extends Controller
             'campuses' => ['nullable', 'integer', 'between:1,10000'],
             'requirements' => ['required', 'string', 'max:4000'],
             'preferred_schedule' => ['nullable', 'string', 'max:160'],
+            'plan' => ['nullable', 'string', 'max:120'],
         ]);
 
         SupportTicket::create([
@@ -128,6 +155,7 @@ class HomeController extends Controller
             'subject' => ($demo ? 'Demo request from ' : 'Enquiry from ').$data['school_name'],
             'description' => $data['requirements']."\n\nReply to: ".$data['email']
                 .(isset($data['campuses']) ? "\nCampuses: ".$data['campuses'] : '')
+                .(isset($data['plan']) && $data['plan'] !== '' ? "\nPlan of interest: ".$data['plan'] : '')
                 .(isset($data['preferred_schedule']) ? "\nPreferred schedule: ".$data['preferred_schedule'] : ''),
         ]);
 
@@ -158,6 +186,36 @@ class HomeController extends Controller
             'workspacesOperational' => $workspacesOperational,
             'checkedAt' => now(),
         ]);
+    }
+
+    public function sitemap(): Response
+    {
+        $paths = [
+            '/',
+            '/features',
+            '/solutions',
+            '/pricing',
+            '/about',
+            '/help',
+            '/contact',
+            '/demo',
+            '/privacy',
+            '/terms',
+            '/accessibility',
+            '/status',
+            '/platform',
+        ];
+
+        foreach (array_keys((array) config('site-content.features', [])) as $slug) {
+            $paths[] = '/features/'.$slug;
+        }
+
+        return response()
+            ->view('website.sitemap', [
+                'urls' => array_map(fn (string $path): string => url($path), $paths),
+                'lastModified' => now()->toDateString(),
+            ])
+            ->header('Content-Type', 'application/xml; charset=UTF-8');
     }
 
     public function platformOwner(SiteContentService $content): View

@@ -334,6 +334,59 @@ if (portalFinder) {
     });
 }
 
+const previewCard = document.querySelector('[data-preview-card]');
+
+if (previewCard) {
+    const previewTabs = [...previewCard.querySelectorAll('[data-preview-role]')];
+    const previewHeadline = previewCard.querySelector('[data-preview-headline]');
+    const previewGreeting = previewCard.querySelector('[data-preview-greeting]');
+    const previewMetrics = [...previewCard.querySelectorAll('[data-preview-metric]')];
+    const previewAgenda = previewCard.querySelector('[data-preview-agenda]');
+    const agendaItems = previewAgenda
+        ? [...previewAgenda.querySelectorAll(':scope > div:not(.edunexa-dashboard-card__section-label)')]
+        : [];
+
+    previewTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+            previewTabs.forEach((candidate) => {
+                const isActive = candidate === tab;
+                candidate.classList.toggle('is-active', isActive);
+                candidate.setAttribute('aria-pressed', String(isActive));
+            });
+
+            if (tab.dataset.previewAccent) {
+                previewCard.style.setProperty('--preview-accent', tab.dataset.previewAccent);
+            }
+            if (previewHeadline && tab.dataset.previewHeadline) {
+                previewHeadline.textContent = tab.dataset.previewHeadline;
+            }
+            if (previewGreeting && tab.dataset.previewRoleLabel) {
+                previewGreeting.textContent = `Good morning · ${tab.dataset.previewRoleLabel} view`;
+            }
+
+            const focusIndex = Number(tab.dataset.previewFocus || 0);
+            previewMetrics.forEach((metric, index) => {
+                metric.classList.toggle('is-focus', index === focusIndex);
+            });
+
+            if (agendaItems.length > 1) {
+                const priorities = (tab.dataset.previewPriority || '')
+                    .split(',')
+                    .map((keyword) => keyword.trim())
+                    .filter(Boolean);
+                const rank = (item) => {
+                    const text = item.textContent.toLowerCase();
+                    const index = priorities.findIndex((keyword) => text.includes(keyword));
+                    return index === -1 ? priorities.length : index;
+                };
+                [...agendaItems]
+                    .sort((a, b) => rank(a) - rank(b))
+                    .forEach((item) => previewAgenda.appendChild(item));
+            }
+        });
+    });
+}
+
 document.querySelectorAll('[data-edunexa-enquiry]').forEach((form) => {
     const submit = form.querySelector('button[type="submit"]');
     const label = submit.textContent;
@@ -346,5 +399,43 @@ document.querySelectorAll('[data-edunexa-enquiry]').forEach((form) => {
         submit.disabled = false;
         submit.textContent = label;
         form.removeAttribute('aria-busy');
+    });
+});
+
+/* Shared public-site mobile navigation (partials/edunexa-header). */
+document.querySelectorAll('[data-site-nav-toggle]').forEach((toggle) => {
+    const header = toggle.closest('.site-header');
+    const nav = header?.querySelector('#site-main-nav');
+
+    if (!header || !nav) {
+        return;
+    }
+
+    const setOpen = (open) => {
+        header.classList.toggle('is-nav-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+    };
+
+    toggle.addEventListener('click', () => {
+        setOpen(!header.classList.contains('is-nav-open'));
+    });
+
+    nav.querySelectorAll('a').forEach((link) => {
+        link.addEventListener('click', () => setOpen(false));
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !header.classList.contains('is-nav-open')) {
+            return;
+        }
+        setOpen(false);
+        toggle.focus();
+    });
+
+    window.matchMedia('(min-width: 901px)').addEventListener('change', (event) => {
+        if (event.matches) {
+            setOpen(false);
+        }
     });
 });

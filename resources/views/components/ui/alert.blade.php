@@ -64,7 +64,7 @@ $message = is_array($slot) ? $stringify($slot) : $slot;
             @if(is_array($slot))
                 {{ $message }}
             @else
-                {!! $slot !!}
+                {{ $slot }}
             @endif
         </div>
     </div>

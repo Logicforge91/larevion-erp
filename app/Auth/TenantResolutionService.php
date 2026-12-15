@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Models\User;
 use App\Services\AuthenticationAuditService;
+use App\Services\ConfigurationService;
 use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
@@ -29,7 +30,10 @@ use Illuminate\Support\Facades\DB;
  */
 class TenantResolutionService
 {
-    public function __construct(private readonly TenantContext $context) {}
+    public function __construct(
+        private readonly TenantContext $context,
+        private readonly ConfigurationService $config
+    ) {}
 
     public function resolveFromHost(Request $request): ?Tenant
     {
@@ -44,7 +48,7 @@ class TenantResolutionService
             return $domain->tenant;
         }
 
-        $baseHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+        $baseHost = $this->config->baseHost();
         $suffix = '.'.$baseHost;
         if (! str_ends_with($host, $suffix)) {
             return null;

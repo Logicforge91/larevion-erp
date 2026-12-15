@@ -60,14 +60,14 @@ class DynamicSiteContentTest extends TestCase
         $this->get('/features')->assertOk()->assertSee('Everything your school needs');
         $this->get('/solutions')->assertOk()->assertSee('Built for every school');
         $this->get('/about')->assertOk()->assertSee('Make school management simpler');
-        $this->get('/help-center')->assertOk()->assertSee('How can we help?');
+        $this->get('/help')->assertOk()->assertSee('How can we help?');
         $this->get('/privacy')->assertOk()->assertSee('Privacy');
         $this->get('/terms')->assertOk()->assertSee('Platform terms');
         $this->get('/accessibility')->assertOk()->assertSee('Accessibility at EduNexa');
-        $this->get('/pricing')->assertOk()->assertSee('Plans that grow with you');
+        $this->get('/pricing')->assertOk()->assertSee('Plans that grow with you')->assertSee('pricing-card', false)->assertSee('data-reveal', false);
         $this->get('/contact')->assertOk()->assertSee('Talk to our team');
-        $this->get('/book-demo')->assertOk()->assertSee('See EduNexa in action');
-        $this->get('/platform-owner')->assertOk()->assertSee('Tenant and school network');
+        $this->get('/demo')->assertOk()->assertSee('See EduNexa in action');
+        $this->get('/platform')->assertOk()->assertSee('Tenant and school network');
     }
 
     public function test_database_site_content_overrides_public_pages(): void
@@ -145,7 +145,7 @@ class DynamicSiteContentTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->get('/platform-owner')
+        $this->get('/platform')
             ->assertOk()
             ->assertSee('Custom Capability')
             ->assertSee('Custom capability copy.')

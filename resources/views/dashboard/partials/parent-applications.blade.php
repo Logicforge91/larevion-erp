@@ -5,7 +5,7 @@
 @endphp
 
 <section>
-    <div class="portal-breadcrumb"><a href="{{ route('dashboard') }}">Parent Portal</a><i>/</i><strong>Applications</strong></div>
+    <div class="portal-breadcrumb"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">Parent Portal</a><i>/</i><strong>Applications</strong></div>
     @if (session('status'))
         <div class="vendor-success-notice" role="status">{{ session('status') }}</div>
     @endif
@@ -19,8 +19,8 @@
     @if ($isCreate)
         <section class="portal-panel parent-application-intro">
             <div class="portal-panel-heading"><div><span class="portal-eyebrow">{{ $data['academicYear'] }}</span><h2>Apply for a school place</h2><p>Complete the school-configured form. The admissions team will review your application and every update will appear below.</p></div><a class="portal-outline-button" href="{{ route('parent.screen', ['screen' => 'applications', 'student_id' => $data['selectedStudentId']]) }}">Back to applications</a></div>
-            @if (($data['selectedStudent']['name'] ?? '—') !== '—')
-                <div class="parent-application-context"><span class="portal-avatar portal-avatar--purple">{{ $data['selectedStudent']['name'] !== '—' ? collect(explode(' ', $data['selectedStudent']['name']))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') : '—' }}</span><span><small>Application context</small><strong>{{ $data['selectedStudent']['name'] }}</strong><em>Current record · {{ $data['selectedStudent']['class'] }}</em></span></div>
+            @if (($data['selectedStudent']['name'] ?? 'â€”') !== 'â€”')
+                <div class="parent-application-context"><span class="portal-avatar portal-avatar--purple">{{ $data['selectedStudent']['name'] !== 'â€”' ? collect(explode(' ', $data['selectedStudent']['name']))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') : 'â€”' }}</span><span><small>Application context</small><strong>{{ $data['selectedStudent']['name'] }}</strong><em>Current record Â· {{ $data['selectedStudent']['class'] }}</em></span></div>
             @endif
         </section>
 
@@ -55,7 +55,7 @@
                                             <textarea name="{{ $fieldName }}" rows="4" placeholder="{{ $field['placeholder'] ?? '' }}" @required($field['required'])>{{ $fieldValue }}</textarea>
                                         @elseif ($field['type'] === 'file')
                                             <input type="file" name="{{ $fieldName }}" accept=".pdf,.jpg,.jpeg,.png" @required($field['required'])>
-                                            <small class="parent-application-help">PDF, JPG or PNG · 10 MB maximum</small>
+                                            <small class="parent-application-help">PDF, JPG or PNG Â· 10 MB maximum</small>
                                         @else
                                             <input type="{{ $field['type'] }}" name="{{ $fieldName }}" value="{{ $fieldValue }}" placeholder="{{ $field['placeholder'] ?? '' }}" @required($field['required'])>
                                         @endif
@@ -74,7 +74,7 @@
             <div class="portal-panel-heading"><div><span class="portal-eyebrow">Review status</span><h2>Your applications</h2><p>Applications submitted for this parent account and linked student records are shown here.</p></div><span class="portal-count-label">{{ count($data['applications']) }} total</span></div>
             @forelse ($data['applications'] as $application)
                 <article class="parent-application-card">
-                    <div class="parent-application-card__heading"><span><small>{{ $application['number'] }}</small><strong>{{ $application['name'] }}</strong><em>{{ $application['class'] }} · Section {{ $application['section'] }} · {{ $application['submittedAt'] }}</em></span><em class="portal-status portal-status--{{ $application['tone'] }}">{{ $application['status'] }}</em></div>
+                    <div class="parent-application-card__heading"><span><small>{{ $application['number'] }}</small><strong>{{ $application['name'] }}</strong><em>{{ $application['class'] }} Â· Section {{ $application['section'] }} Â· {{ $application['submittedAt'] }}</em></span><em class="portal-status portal-status--{{ $application['tone'] }}">{{ $application['status'] }}</em></div>
                     <div class="parent-application-timeline">
                         @forelse ($application['timeline'] as $event)
                             <div><span class="parent-application-timeline__marker"><svg class="icon icon-sm"><use href="#icon-check"/></svg></span><span><strong>{{ $event['title'] }}</strong><small>{{ $event['date'] }}</small><p>{{ $event['copy'] }}</p></span></div>

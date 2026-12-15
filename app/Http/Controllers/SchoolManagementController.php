@@ -86,7 +86,6 @@ class SchoolManagementController extends Controller
         $branchLabel = $branchCount === 1 ? 'branch' : 'branches';
 
         $sidebarGroups = $this->portalNavigation->groups('platform_menu', $request);
-        $supportItem = collect($sidebarGroups)->pluck('items')->collapse()->firstWhere('key', 'support-tickets');
 
         return view('schools.index', [
             'shell' => DashboardShell::flatten($this->shell->build($request, [
@@ -95,13 +94,9 @@ class SchoolManagementController extends Controller
                 'groups' => $sidebarGroups,
                 'activeKey' => $request->boolean('create') ? 'create-school' : 'schools',
                 'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
-                'contextLabel' => 'Workspace',
-                'contextTitle' => 'Platform workspace',
-                'contextSubtitle' => 'Super Admin portal',
                 'userRoleLabel' => 'Platform administrator',
                 'showLogout' => true,
                 'ariaLabel' => 'Super Admin navigation',
-                'support' => $supportItem ? ['title' => 'Need a hand?', 'copy' => 'Open support workspace', 'href' => $supportItem['href'], 'label' => 'Support tickets'] : null,
                 'school' => null,
                 'resolveSchool' => false,
                 'notifications' => [],

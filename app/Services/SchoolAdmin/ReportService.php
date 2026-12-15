@@ -78,7 +78,7 @@ class ReportService
             'date_range' => [$from->toDateString(), $to->toDateString()],
             'filters' => $filters,
             'totals' => ['records' => $total, 'present' => $present, 'absent' => (int) $totals->absent, 'leave' => (int) $totals->leave_count],
-            'attendance_rate' => $total > 0 ? round(($present / $total) * 100, 2) : 0,
+            'attendance_rate' => $total > 0 ? round(($present / $total) * 100, 1) : 0,
         ];
     }
 

@@ -2,20 +2,27 @@
 
 namespace App\Support;
 
+use App\Models\User;
+use App\Services\ConfigurationService;
 use App\Services\MenuService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class WorkspaceRegistry
 {
+    private static function config(): ConfigurationService
+    {
+        return app(ConfigurationService::class);
+    }
+
     /** @return array<string, array<string, mixed>> */
     public static function all(): array
     {
         // The 11 EduNexa ERP workspaces plus the marketplace vendor
         // workspace (same unified sign-in; it is not one of the 11).
-        $vendor = config('edunexa.vendor_workspace');
+        $vendor = self::config()->vendorWorkspace();
 
-        $workspaces = config('edunexa.workspaces', []);
+        $workspaces = self::config()->workspaces();
 
         return is_array($vendor)
             ? [...$workspaces, 'vendor' => $vendor]
@@ -37,7 +44,7 @@ class WorkspaceRegistry
     /** @return array<string, array<string, mixed>> */
     public static function invitationWorkspaces(): array
     {
-        $invitationRoles = config('edunexa.invitation_roles', []);
+        $invitationRoles = self::config()->invitationRoles();
 
         return array_intersect_key(self::edunexaWorkspaces(), array_flip($invitationRoles));
     }
@@ -64,7 +71,7 @@ class WorkspaceRegistry
      */
     public static function edunexaWorkspaces(): array
     {
-        $workspaces = config('edunexa.workspaces', []);
+        $workspaces = self::config()->workspaces();
 
         foreach ($workspaces as $key => $workspace) {
             $workspace['key'] = $key;
@@ -119,7 +126,58 @@ class WorkspaceRegistry
     /** @return list<string> The 11 EduNexa workspace keys, in display order. */
     public static function edunexaKeys(): array
     {
-        return array_keys(config('edunexa.workspaces', []));
+        return array_keys(self::config()->workspaces());
+    }
+
+    /** Canonical workspace key for a user: EduNexa key, `vendor`, or null. */
+    public static function workspaceKeyForUser(?User $user): ?string
+    {
+        if ($user === null) {
+            return null;
+        }
+
+        return self::edunexaKeyForRole($user->role)
+            ?? ($user->role === 'vendor' ? 'vendor' : null);
+    }
+
+    public static function isKnownWorkspaceKey(?string $key): bool
+    {
+        return $key !== null && ($key === 'vendor' || in_array($key, self::edunexaKeys(), true));
+    }
+
+    /**
+     * Canonical dashboard URL for a workspace key:
+     * `/dashboard?workspace=<key>` for the 11 EduNexa workspaces and
+     * `/vendor?workspace=vendor` for the vendor workspace. Extra query
+     * values (e.g. `school_id`) are preserved after the workspace param.
+     *
+     * @param  array<string, mixed>  $query
+     */
+    public static function dashboardUrl(?string $workspaceKey, array $query = []): string
+    {
+        unset($query['workspace']);
+
+        if ($workspaceKey === 'vendor') {
+            return route('vendor.dashboard', ['workspace' => 'vendor', ...$query], false);
+        }
+
+        if ($workspaceKey !== null && in_array($workspaceKey, self::edunexaKeys(), true)) {
+            return route('dashboard', ['workspace' => $workspaceKey, ...$query], false);
+        }
+
+        return route('dashboard', $query, false);
+    }
+
+    /** @param  array<string, mixed>  $query */
+    public static function dashboardUrlForUser(?User $user, array $query = []): string
+    {
+        return self::dashboardUrl(self::workspaceKeyForUser($user), $query);
+    }
+
+    /** @param  array<string, mixed>  $query */
+    public static function dashboardUrlForCurrentUser(array $query = []): string
+    {
+        return self::dashboardUrlForUser(auth()->user(), $query);
     }
 
     public static function composeLayout(View $view): void

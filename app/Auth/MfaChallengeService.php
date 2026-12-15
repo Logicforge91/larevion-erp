@@ -6,6 +6,7 @@ use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Notifications\LoginOtpNotification;
 use App\Services\AuthenticationAuditService;
+use App\Services\ConfigurationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class MfaChallengeService
     public function __construct(
         private readonly AuthenticationAuditService $audit,
         private readonly AccountStatePolicy $accounts,
+        private readonly ConfigurationService $config,
     ) {}
 
     public function requiresChallenge(User $user): bool
@@ -37,7 +39,7 @@ class MfaChallengeService
     public function sendOtp(User $user): void
     {
         $code = (string) random_int(100000, 999999);
-        Cache::put('auth:otp:'.$user->id, hash('sha256', $code), now()->addMinutes((int) config('auth.unified.mfa_challenge_ttl_minutes', 5)));
+        Cache::put('auth:otp:'.$user->id, hash('sha256', $code), now()->addMinutes($this->config->mfaChallengeTtlMinutes()));
         Notification::route('mail', $user->email)->notify(new LoginOtpNotification($code));
     }
 
@@ -109,7 +111,7 @@ class MfaChallengeService
         }
 
         $challengeToken = Str::random(64);
-        Cache::put('auth:api-mfa:'.hash('sha256', $challengeToken), $user->id, now()->addMinutes((int) config('auth.unified.mfa_challenge_ttl_minutes', 5)));
+        Cache::put('auth:api-mfa:'.hash('sha256', $challengeToken), $user->id, now()->addMinutes($this->config->mfaChallengeTtlMinutes()));
 
         return ['mfa_required' => true, 'challenge_token' => $challengeToken];
     }
