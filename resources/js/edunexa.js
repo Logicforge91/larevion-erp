@@ -266,15 +266,31 @@ if (searchInput) {
             const matches = query !== '' && link.textContent.toLowerCase().includes(query);
             link.hidden = query !== '' && !matches;
 
-            // Highlight matching text
+            // Highlight matching text via DOM nodes (never innerHTML)
             const span = link.querySelector('span');
             if (span) {
-                const text = span.textContent;
+                const text = span.textContent ?? '';
+                span.replaceChildren();
                 if (query && matches) {
-                    const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-                    span.innerHTML = text.replace(regex, '<mark>$1</mark>');
-                } else {
-                    span.innerHTML = text;
+                    const lowerText = text.toLowerCase();
+                    const lowerQuery = query.toLowerCase();
+                    let position = 0;
+                    while (position < text.length) {
+                        const matchIndex = lowerText.indexOf(lowerQuery, position);
+                        if (matchIndex === -1) {
+                            span.append(document.createTextNode(text.slice(position)));
+                            break;
+                        }
+                        if (matchIndex > position) {
+                            span.append(document.createTextNode(text.slice(position, matchIndex)));
+                        }
+                        const mark = document.createElement('mark');
+                        mark.textContent = text.slice(matchIndex, matchIndex + lowerQuery.length);
+                        span.append(mark);
+                        position = matchIndex + lowerQuery.length;
+                    }
+                } else if (text !== '') {
+                    span.append(document.createTextNode(text));
                 }
             }
         });
@@ -291,8 +307,7 @@ document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
         if (content) {
             content.hidden = isCollapsed;
         }
-        // Persist state
-        const index = section?.dataset.sectionIndex;
+        const index = section?.dataset.sectionKey || section?.dataset.sectionIndex;
         if (index !== undefined) {
             try {
                 const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
@@ -307,7 +322,7 @@ document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
 try {
     const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
     document.querySelectorAll('.ex-nav__section[data-section-index]').forEach((section) => {
-        const index = section.dataset.sectionIndex;
+        const index = section.dataset.sectionKey || section.dataset.sectionIndex;
         if (states[index]) {
             section.classList.add('collapsed');
             const btn = section.querySelector('[data-ex-section-toggle]');
@@ -347,6 +362,8 @@ document.addEventListener('keydown', (event) => {
 
 shortcutsPanel?.querySelector('[data-cc-shortcuts-close]')?.addEventListener('click', () => closeShortcuts(true));
 shortcutsPanel?.querySelector('[data-cc-shortcuts-backdrop]')?.addEventListener('click', () => closeShortcuts(true));
+
+document.querySelector('[data-cc-shortcuts-trigger]')?.addEventListener('click', () => openShortcuts());
 
 /* Tenant/school switchers in the shell top bar submit on change. */
 document.querySelectorAll('[data-ex-auto-submit]').forEach((select) => {

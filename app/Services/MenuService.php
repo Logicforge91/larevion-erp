@@ -34,6 +34,7 @@ class MenuService
         return (int) Cache::get('menu-items:version', 1);
     }
 
+    /** @return array{nav: array, quickActions: array} */
     public function getWorkspaceNavigation(string $role, Request $request): array
     {
         $user = $request->user() ?? auth()->user();
@@ -84,7 +85,10 @@ class MenuService
             $groups['nav'] = $this->buildMenuTree($groups['nav']);
         }
 
-        return $groups;
+        return [
+            'nav' => $groups['nav'],
+            'quickActions' => $groups['quick_actions'],
+        ];
     }
 
     private function buildMenuTree(array $items): array
@@ -392,11 +396,13 @@ class MenuService
 
     public function syncRoleMenuItems(int $roleId, array $items): void
     {
-        RoleMenuItem::where('role_id', $roleId)->delete();
-        foreach ($items as $position => $item) {
-            $menuItem = MenuItem::create($item['menu_item'] ?? []);
-            $this->assignToRole($menuItem->id, $roleId, $item['placement'], $position, $item['is_primary'] ?? false);
-        }
+        DB::transaction(function () use ($roleId, $items): void {
+            RoleMenuItem::where('role_id', $roleId)->delete();
+            foreach ($items as $position => $item) {
+                $menuItem = MenuItem::create($item['menu_item'] ?? []);
+                $this->assignToRole($menuItem->id, $roleId, $item['placement'], $position, $item['is_primary'] ?? false);
+            }
+        });
         $this->bumpNavigationVersion();
     }
 

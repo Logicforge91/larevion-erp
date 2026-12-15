@@ -45,6 +45,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -85,7 +86,7 @@ class SuperAdminController extends Controller
             'branch_code' => ['nullable', 'string', 'max:30', 'alpha_dash'],
             'admin_name' => ['required', 'string', 'max:150'],
             'admin_email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
-            'admin_password' => ['required', 'string', 'min:12', 'confirmed'],
+            'admin_password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
 
         $school = DB::transaction(function () use ($data, $provisioning, $request): School {
@@ -366,7 +367,7 @@ class SuperAdminController extends Controller
                 Rule::excludeIf($request->input('role') === 'super_admin'),
                 Rule::exists('schools', 'id')->where(fn ($query) => $query->where('status', 'active')->whereNotNull('tenant_id')),
             ],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
 
         $school = null;

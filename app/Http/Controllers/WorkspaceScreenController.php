@@ -29,6 +29,8 @@ use App\Services\AdmissionManagementService;
 use App\Services\GuardianService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Support\AdmissionFormConfiguration;
+use App\Support\CurrencySymbol;
+use App\Support\Percentage;
 use App\Support\SchoolWorkspace;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +39,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -338,14 +341,14 @@ class WorkspaceScreenController extends Controller
         $absent = $attendance->where('status', 'absent')->count();
         $leave = $attendance->where('status', 'leave')->count();
         $totalAttendance = $present + $absent + $leave;
-        $currency = $school->currency ?: '₹';
+        $currency = CurrencySymbol::forSchool($school);
 
         return [
             'student' => $this->studentRecord($student, $school),
             'applications' => auth()->user()?->role === 'parent' ? $this->parentApplicationsData($school, $linkedStudents, $student) : [],
             'attendance' => [
                 'month' => now()->format('F Y'), 'present' => (string) $present, 'absent' => (string) $absent, 'leave' => (string) $leave,
-                'percentage' => $totalAttendance ? round(($present / $totalAttendance) * 100).'%' : '—',
+                'percentage' => Percentage::format($present, $totalAttendance),
                 'statusMap' => $attendance->mapWithKeys(fn ($record) => [$record->attendance_date->day => $record->status])->all(),
                 'history' => $attendance->whereIn('status', ['absent', 'leave'])->map(fn ($record) => [
                     'date' => $record->attendance_date?->format('d M Y') ?? '', 'period' => $record->period,
@@ -1126,7 +1129,9 @@ class WorkspaceScreenController extends Controller
                     'access' => 'Your employee record is managed by HR.',
                 ],
             ] + $empty;
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('workspace.teacher_profile_unavailable', ['exception' => $e::class, 'message' => substr($e->getMessage(), 0, 500)]);
+
             return $empty;
         }
     }

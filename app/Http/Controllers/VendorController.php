@@ -15,6 +15,7 @@ use App\Models\VendorSchoolAssignment;
 use App\Services\MarketplaceOrderService;
 use App\Services\PermissionService;
 use App\Services\PlatformAuditService;
+use App\Support\CurrencySymbol;
 use App\Support\DashboardShell;
 use App\Support\Money;
 use App\Support\VendorNavigation;
@@ -456,14 +457,15 @@ class VendorController extends Controller
                 $order = $item->vendorOrder->order;
                 $total = $item->total_minor / 100;
                 $commission = $item->commission->first();
+                $symbol = CurrencySymbol::forSchool($order->school);
 
                 return [
                     'id' => $item->id,
                     'name' => $order->order_number,
                     'detail' => $item->product->name.' × '.$item->quantity,
-                    'owner' => $module === 'finance' ? '₹'.number_format($total, 2) : $order->school->name,
-                    'updated' => $module === 'finance' ? '₹'.number_format(($commission?->commission_minor ?? 0) / 100, 2) : '₹'.number_format($total, 2),
-                    'status' => $module === 'finance' ? '₹'.number_format(($commission?->vendor_net_minor ?? 0) / 100, 2) : ucfirst($item->status),
+                    'owner' => $module === 'finance' ? $symbol.number_format($total, 2) : $order->school->name,
+                    'updated' => $module === 'finance' ? $symbol.number_format(($commission?->commission_minor ?? 0) / 100, 2) : $symbol.number_format($total, 2),
+                    'status' => $module === 'finance' ? $symbol.number_format(($commission?->vendor_net_minor ?? 0) / 100, 2) : ucfirst($item->status),
                     'availableStatuses' => match ($item->status) {
                         'new' => ['processing', 'cancelled'],
                         'processing' => ['shipped', 'cancelled'],

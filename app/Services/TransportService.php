@@ -200,24 +200,28 @@ class TransportService
             abort_unless($stop, 422, 'The selected stop does not belong to the selected route.');
         }
 
-        $duplicate = StudentTransportAllocation::query()
-            ->where('school_id', $school->getKey())
-            ->where('student_id', $student->getKey())
-            ->where('status', StudentTransportAllocation::STATUS_ACTIVE)
-            ->exists();
-        abort_if($duplicate, 422, 'This student already has an active transport allocation.');
+        return DB::transaction(function () use ($school, $data, $student, $route): StudentTransportAllocation {
+            $lockedRoute = TransportRoute::query()->whereKey($route->getKey())->lockForUpdate()->firstOrFail();
 
-        $this->assertCapacity($school, $route);
+            $duplicate = StudentTransportAllocation::query()
+                ->where('school_id', $school->getKey())
+                ->where('student_id', $student->getKey())
+                ->where('status', StudentTransportAllocation::STATUS_ACTIVE)
+                ->exists();
+            abort_if($duplicate, 422, 'This student already has an active transport allocation.');
 
-        $allocation = StudentTransportAllocation::create($data + [
-            'school_id' => $school->getKey(),
-            'status' => $data['status'] ?? StudentTransportAllocation::STATUS_ACTIVE,
-        ]);
-        $this->audit->record($school, 'transport.allocation.created', StudentTransportAllocation::class, $allocation->getKey(), [
-            'student_id' => $student->getKey(), 'transport_route_id' => $route->getKey(),
-        ]);
+            $this->assertCapacity($school, $lockedRoute);
 
-        return $allocation;
+            $allocation = StudentTransportAllocation::create($data + [
+                'school_id' => $school->getKey(),
+                'status' => $data['status'] ?? StudentTransportAllocation::STATUS_ACTIVE,
+            ]);
+            $this->audit->record($school, 'transport.allocation.created', StudentTransportAllocation::class, $allocation->getKey(), [
+                'student_id' => $student->getKey(), 'transport_route_id' => $lockedRoute->getKey(),
+            ]);
+
+            return $allocation;
+        });
     }
 
     /**
@@ -263,16 +267,18 @@ class TransportService
     {
         $this->assertSchool($school, $vehicle);
 
-        $record = VehicleMaintenance::create($data + [
-            'school_id' => $school->getKey(),
-            'vehicle_id' => $vehicle->getKey(),
-        ]);
-        if (isset($data['odometer_km']) && (int) $data['odometer_km'] > (int) $vehicle->odometer_km) {
-            $vehicle->update(['odometer_km' => (int) $data['odometer_km']]);
-        }
-        $this->audit->record($school, 'transport.maintenance.created', VehicleMaintenance::class, $record->getKey(), ['vehicle_id' => $vehicle->getKey()]);
+        return DB::transaction(function () use ($school, $vehicle, $data): VehicleMaintenance {
+            $record = VehicleMaintenance::create($data + [
+                'school_id' => $school->getKey(),
+                'vehicle_id' => $vehicle->getKey(),
+            ]);
+            if (isset($data['odometer_km']) && (int) $data['odometer_km'] > (int) $vehicle->odometer_km) {
+                $vehicle->update(['odometer_km' => (int) $data['odometer_km']]);
+            }
+            $this->audit->record($school, 'transport.maintenance.created', VehicleMaintenance::class, $record->getKey(), ['vehicle_id' => $vehicle->getKey()]);
 
-        return $record;
+            return $record;
+        });
     }
 
     /**
@@ -281,13 +287,16 @@ class TransportService
     public function updateMaintenance(School $school, VehicleMaintenance $record, array $data): VehicleMaintenance
     {
         $this->assertSchool($school, $record);
-        $record->update($data);
-        if (($data['status'] ?? null) === VehicleMaintenance::STATUS_COMPLETED && $record->vehicle) {
-            $record->vehicle->update(['status' => Vehicle::STATUS_ACTIVE]);
-        }
-        $this->audit->record($school, 'transport.maintenance.updated', VehicleMaintenance::class, $record->getKey());
 
-        return $record->refresh();
+        return DB::transaction(function () use ($school, $record, $data): VehicleMaintenance {
+            $record->update($data);
+            if (($data['status'] ?? null) === VehicleMaintenance::STATUS_COMPLETED && $record->vehicle) {
+                $record->vehicle->update(['status' => Vehicle::STATUS_ACTIVE]);
+            }
+            $this->audit->record($school, 'transport.maintenance.updated', VehicleMaintenance::class, $record->getKey());
+
+            return $record->refresh();
+        });
     }
 
     /**

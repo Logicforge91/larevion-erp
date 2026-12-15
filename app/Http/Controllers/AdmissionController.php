@@ -258,9 +258,12 @@ class AdmissionController extends Controller
     private function pipeline(School $school): array
     {
         $enquiries = $school->exists ? $school->admissionEnquiries()->count() : 0;
-        $applications = $school->exists ? $school->admissionApplications()->count() : 0;
-        $underReview = $school->exists ? $school->admissionApplications()->whereIn('status', ['submitted', 'under_review'])->count() : 0;
-        $confirmed = $school->exists ? $school->admissionApplications()->where('status', 'approved')->count() : 0;
+        $statusCounts = $school->exists
+            ? $school->admissionApplications()->selectRaw('status, COUNT(*) as aggregate_count')->groupBy('status')->pluck('aggregate_count', 'status')
+            : collect();
+        $applications = (int) $statusCounts->sum();
+        $underReview = (int) ($statusCounts['submitted'] ?? 0) + (int) ($statusCounts['under_review'] ?? 0);
+        $confirmed = (int) ($statusCounts['approved'] ?? 0);
         $maximum = max($enquiries, $applications, $underReview, $confirmed, 1);
 
         return [
@@ -280,15 +283,17 @@ class AdmissionController extends Controller
 
     private function metrics(School $school): array
     {
-        $enquiries = $school->exists ? $school->admissionEnquiries() : null;
-        $applications = $school->exists ? $school->admissionApplications() : null;
-        $classes = $school->exists ? $school->academicClasses() : null;
+        $enquiryCount = $school->exists ? $school->admissionEnquiries()->count() : 0;
+        $statusCounts = $school->exists
+            ? $school->admissionApplications()->selectRaw('status, COUNT(*) as aggregate_count')->groupBy('status')->pluck('aggregate_count', 'status')
+            : collect();
+        $classCount = $school->exists ? $school->academicClasses()->count() : 0;
 
         return [
-            ['icon' => 'users', 'tone' => 'blue', 'value' => $enquiries?->count() ?? 0, 'label' => 'Total enquiries', 'change' => 'Live records'],
-            ['icon' => 'report', 'tone' => 'purple', 'value' => $applications?->count() ?? 0, 'label' => 'Applications', 'change' => 'Live records'],
-            ['icon' => 'graduation', 'tone' => 'green', 'value' => $applications?->where('status', 'approved')->count() ?? 0, 'label' => 'Admissions confirmed', 'change' => 'Approved applications'],
-            ['icon' => 'school', 'tone' => 'orange', 'value' => $classes?->count() ?? 0, 'label' => 'Configured classes', 'change' => 'From academic setup'],
+            ['icon' => 'users', 'tone' => 'blue', 'value' => $enquiryCount, 'label' => 'Total enquiries', 'change' => 'Live records'],
+            ['icon' => 'report', 'tone' => 'purple', 'value' => (int) $statusCounts->sum(), 'label' => 'Applications', 'change' => 'Live records'],
+            ['icon' => 'graduation', 'tone' => 'green', 'value' => (int) ($statusCounts['approved'] ?? 0), 'label' => 'Admissions confirmed', 'change' => 'Approved applications'],
+            ['icon' => 'school', 'tone' => 'orange', 'value' => $classCount, 'label' => 'Configured classes', 'change' => 'From academic setup'],
         ];
     }
 
@@ -352,8 +357,15 @@ class AdmissionController extends Controller
             return [];
         }
 
-        return $school->academicClasses()->withCount('sections')->get()->map(function (AcademicClass $class): array {
-            $enrolled = $class->school->students()->where('class_name', $class->name)->count();
+        $classes = $school->academicClasses()->withCount('sections')->get();
+        $enrolledByClass = $classes->isEmpty() ? collect() : $school->students()
+            ->whereIn('class_name', $classes->pluck('name'))
+            ->selectRaw('class_name, COUNT(*) as aggregate_count')
+            ->groupBy('class_name')
+            ->pluck('aggregate_count', 'class_name');
+
+        return $classes->map(function (AcademicClass $class) use ($enrolledByClass): array {
+            $enrolled = (int) ($enrolledByClass[$class->name] ?? 0);
             $available = max((int) $class->capacity - $enrolled, 0);
 
             return [

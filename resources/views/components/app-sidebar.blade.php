@@ -94,7 +94,7 @@
     $userHref ??= $workspace['home_route'] ?? 'dashboard';
 @endphp
 
-<aside class="ex-sidebar {{ $collapsed ? 'ex-sidebar-collapsed' : '' }}" id="{{ $id }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">
+<aside class="ex-sidebar" id="{{ $id }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">
     <a class="ex-brand" href="{{ $brandHref }}" aria-label="{{ $brandName.$brandAccent }} home">
         @if ($brandIcon)
             <span class="ex-brand-mark" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $brandIcon }}"/></svg></span>
@@ -149,7 +149,7 @@
 
     <nav class="ex-nav" aria-label="Workspace modules">
         @foreach ($renderGroups as $groupIndex => $group)
-            <div class="ex-nav__section" data-section-index="{{ $groupIndex }}">
+            <div class="ex-nav__section" data-section-index="{{ $groupIndex }}" data-section-key="{{ $group['label'] ?? 'section-'.$groupIndex }}">
                 @if (! empty($group['label']))
                     <button class="ex-nav__label ex-nav__label--clickable" type="button" data-ex-section-toggle aria-expanded="true" aria-controls="ex-nav-section-{{ $groupIndex }}" title="Collapse/expand section">
                         <span>{{ $group['label'] }}</span>

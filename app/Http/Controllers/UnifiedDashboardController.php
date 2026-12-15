@@ -14,13 +14,16 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Services\GuardianService;
 use App\Services\RoleDashboardService;
+use App\Support\CurrencySymbol;
 use App\Support\DashboardShell;
+use App\Support\Percentage;
 use App\Support\SchoolWorkspace;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
@@ -134,7 +137,8 @@ class UnifiedDashboardController extends Controller
                     'applications' => $school->admissionApplications()->count(),
                 ];
             }
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('dashboard.data_unavailable', ['context' => 'school_counts', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
             // Dashboard stays renderable with honest zeroes when data is unavailable.
         }
 
@@ -165,7 +169,8 @@ class UnifiedDashboardController extends Controller
                     ->with(['school', 'branch', 'academicYear'])
                     ->orderBy('first_name')->orderBy('id')->get();
             }
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('dashboard.data_unavailable', ['context' => 'linked_students', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
             $linked = collect();
         }
 
@@ -188,9 +193,7 @@ class UnifiedDashboardController extends Controller
     private function parentData(?Student $student, School $fallbackSchool): array
     {
         $school = $student?->school ?: $fallbackSchool;
-        $currency = match (strtoupper((string) ($school->currency ?: 'INR'))) {
-            'USD' => '$', 'EUR' => '€', 'GBP' => '£', default => '₹',
-        };
+        $currency = CurrencySymbol::forSchool($school);
 
         $present = $absent = $leave = 0;
         $invoices = collect();
@@ -218,7 +221,8 @@ class UnifiedDashboardController extends Controller
 
                 $invoices = $student->feeInvoices()->with('transactions')->latest('due_date')->get();
                 $assignments = $this->studentAssignments($student);
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                Log::warning('dashboard.data_unavailable', ['context' => 'student_dashboard', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
                 // Honest zeroes/empties below.
             }
         }
@@ -232,7 +236,7 @@ class UnifiedDashboardController extends Controller
                 'present' => (string) $present,
                 'absent' => (string) $absent,
                 'leave' => (string) $leave,
-                'percentage' => $total ? round(($present / $total) * 100).'%' : '—',
+                'percentage' => Percentage::format($present, $total),
             ],
             'fees' => [
                 'summary' => [
@@ -293,7 +297,9 @@ class UnifiedDashboardController extends Controller
                     },
                     'feedback' => null,
                 ])->values();
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('dashboard.data_unavailable', ['context' => 'feedback', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
+
             return collect();
         }
     }
@@ -334,13 +340,15 @@ class UnifiedDashboardController extends Controller
                     ->where('school_id', $school->getKey())->count();
                 try {
                     $scopedStaff = $school->users()->count();
-                } catch (Throwable) {
+                } catch (Throwable $e) {
+                    Log::warning('dashboard.data_unavailable', ['context' => 'scoped_staff', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
                     $scopedStaff = 0;
                 }
                 try {
                     $scopedBranchesTotal = $school->branches()->withoutGlobalScope(TenantScope::class)->count();
                     $scopedBranchesActive = $school->branches()->withoutGlobalScope(TenantScope::class)->where('is_active', true)->count();
-                } catch (Throwable) {
+                } catch (Throwable $e) {
+                    Log::warning('dashboard.data_unavailable', ['context' => 'scoped_branches', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
                     $scopedBranchesTotal = $scopedBranchesActive = 0;
                 }
             } else {
@@ -375,7 +383,8 @@ class UnifiedDashboardController extends Controller
                     'percent' => $distributionMax > 0 ? (int) round(((int) $row->aggregate_count / $distributionMax) * 100) : 0,
                 ])->values()->all();
             }
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('dashboard.data_unavailable', ['context' => 'platform_dashboard', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
             // Keep the platform dashboard available while the database is unavailable.
         }
 
@@ -390,9 +399,7 @@ class UnifiedDashboardController extends Controller
                 $mrrCurrency = (string) $currency;
             }
         }
-        $mrrSymbol = match (strtoupper($mrrCurrency)) {
-            'USD' => '$', 'EUR' => '€', 'GBP' => '£', default => '₹',
-        };
+        $mrrSymbol = CurrencySymbol::forCode($mrrCurrency);
         $mrrFormatted = $mrrSymbol.number_format($mrrCents / 100);
 
         $payload['metrics'] = $scoped ? [

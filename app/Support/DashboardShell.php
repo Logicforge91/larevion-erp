@@ -7,6 +7,8 @@ use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Services\PermissionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -76,7 +78,12 @@ class DashboardShell
         if ($groups === [] && $nav === [] && $workspace !== null) {
             try {
                 ['nav' => $nav, 'quickActions' => $quickActions] = WorkspaceRegistry::navigation($workspace, $request);
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                Log::warning('dashboard.navigation_failed', [
+                    'workspace' => $workspaceKey,
+                    'exception' => $e::class,
+                    'message' => Str::limit($e->getMessage(), 500, ''),
+                ]);
                 // Non-EduNexa workspaces (vendor) supply their own groups.
                 $nav = [];
                 $quickActions = [];

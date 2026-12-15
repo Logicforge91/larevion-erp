@@ -97,7 +97,7 @@ class AccountController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:40'],
-            'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()],
+            'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
             'terms' => ['accepted'],
         ]);
 
@@ -172,7 +172,7 @@ class AccountController extends Controller
         $data = $request->validate([
             'invitation_token' => ['required', 'string'],
             'name' => ['required', 'string', 'max:150'],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
 
         try {
@@ -278,7 +278,7 @@ class AccountController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email', 'max:255'],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
         $status = $passwords->reset($data);
 
@@ -330,11 +330,11 @@ class AccountController extends Controller
         return back()->with('status', 'All other sessions have been signed out.');
     }
 
-    public function updatePassword(Request $request, AuthenticationAuditService $audit): RedirectResponse
+    public function updatePassword(Request $request, AuthenticationAuditService $audit, SessionTokenService $sessions): RedirectResponse
     {
         $data = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', PasswordRule::min(12)],
+            'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->numbers()],
         ]);
 
         $user = $request->user();
@@ -344,7 +344,11 @@ class AccountController extends Controller
         ])->save();
         $audit->record('password.updated', $user, $request);
 
-        return back()->with('status', 'Password updated successfully.');
+        $tokenId = $request->session()->get('api_token_id');
+        $sessions->revokeOthers($user, $request->session()->getId(), $tokenId ? (int) $tokenId : null);
+        $request->session()->regenerate();
+
+        return back()->with('status', 'Password updated successfully. Other sessions have been signed out.');
     }
 
     public function resendVerification(Request $request): RedirectResponse
