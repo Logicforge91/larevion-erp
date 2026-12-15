@@ -65,7 +65,7 @@ class PasswordResetService
             }
 
             $user->forceFill(['password' => $data['password'], 'remember_token' => Str::random(60)])->save();
-            app(SessionTokenService::class)->revokeAllTokens($user);
+            app(SessionTokenService::class)->revokeAll($user);
             DB::table($table)->where('email', $user->getEmailForPasswordReset())->delete();
             event(new PasswordReset($user));
             $this->audit->record('auth.password_reset.completed', $user, null);

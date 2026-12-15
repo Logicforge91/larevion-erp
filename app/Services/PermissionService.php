@@ -11,7 +11,6 @@ use App\Support\RoutePermissions;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class PermissionService
@@ -342,7 +341,6 @@ class PermissionService
 
     public function clear(User $user, int $tenantId): void
     {
-        Cache::forget('rbac:'.$tenantId.':user:'.$user->id);
         $marker = ':u'.$user->id.':';
         foreach (array_keys($this->memo) as $key) {
             if (str_contains($key, $marker)) {

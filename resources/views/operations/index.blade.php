@@ -11,7 +11,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 @case('settings')
 <div id="main-content" class="content operations-content operations-content--settings">
     <div class="operations-page operations-settings-center" data-settings-center data-settings-screen="{{ $screen }}">
-        <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>Settings</strong></div>
+        <div class="operations-breadcrumbs"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">School Admin</a><span>/</span><strong>Settings</strong></div>
         @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
         @if ($errors->any())<div class="vendor-error-notice" role="alert">{{ $errors->first() }}</div>@endif
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-settings"/></svg>School administration</span><h1>{{ $screen === 'profile' ? 'Settings' : $screenConfig['title'] }}</h1><p>Configure preferences, access controls, integrations and data policies for {{ $school->name }}.</p></div>@if($genericCrud)<a class="ui-button ui-button--primary" href="#create-workspace-record">Add record</a>@elseif($screen === 'users')<a class="ui-button ui-button--primary" href="#create-school-user">Add user</a>@else<button class="ui-button ui-button--primary" type="button" data-settings-save>Save changes</button>@endif</section>
@@ -50,7 +50,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <button class="ui-button ui-button--outline" type="button" data-operations-export><svg class="icon icon-sm"><use href="#icon-download"/></svg>Export</button>
         </div>
     </div>
-    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this school’s saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
+    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this schoolâ€™s saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
     <form class="operations-bulk-form" method="POST" action="{{ route('school-admin.workspace.records.bulk', ['module' => $module, 'screen' => $screen]) }}" data-operations-bulk-form hidden>
         @csrf
         <label>Status action<select name="action" data-operations-bulk-action><option value="status">Set status</option><option value="delete">Delete selected</option></select></label>
@@ -63,18 +63,18 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(fn ($value) => (string) $value, $row))) }}" data-status="{{ $row['raw_status'] ?? strtolower(str_replace(' ', '_', $row['status'] ?? '')) }}">
                 <td><input type="checkbox" value="{{ $row['id'] }}" data-operations-select aria-label="Select {{ $row['name'] }}"></td>
                 <td data-operations-column="name"><strong>{{ $row['name'] }}</strong>@if(!empty($row['notes']))<small>{{ $row['notes'] }}</small>@endif</td>
-                <td data-operations-column="detail">{{ $row['detail'] ?? '—' }}</td>
-                <td data-operations-column="owner">{{ $row['owner'] ?? '—' }}</td>
-                <td data-operations-column="effective_date">{{ $row['effective_date'] ?: '—' }}</td>
+                <td data-operations-column="detail">{{ $row['detail'] ?? 'â€”' }}</td>
+                <td data-operations-column="owner">{{ $row['owner'] ?? 'â€”' }}</td>
+                <td data-operations-column="effective_date">{{ $row['effective_date'] ?: 'â€”' }}</td>
                 <td data-operations-column="updated">{{ $row['updated'] }}</td>
                 <td data-operations-column="status"><x-ui.badge :status="$row['raw_status'] ?? 'draft'">{{ $row['status'] }}</x-ui.badge></td>
-                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ $row['detail'] === '—' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ $row['owner'] === '—' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
+                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ $row['detail'] === 'â€”' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ $row['owner'] === 'â€”' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
             </tr>
         @empty
             <tr><td colspan="8"><div class="operations-empty"><strong>No {{ strtolower($screenConfig['title']) }} yet</strong><span>Create a record above or import a CSV to start using this workspace.</span></div></td></tr>
         @endforelse
     </tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records match these filters</strong><span>Try a different search or reset the filters.</span></div></div>
-    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">‹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">›</button></div></div>
+    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">â€¹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">â€º</button></div></div>
 </section>
 
         @elseif ($screen === 'users')
@@ -152,7 +152,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             </section>
         @elseif ($screen === 'branches')
             <section class="module-card operations-settings-form-card"><div class="module-card__heading"><div><span class="operations-eyebrow">Branch management</span><h2>Add a school branch</h2><p>Create a branch before assigning students, staff or calendar events to it.</p></div></div><form class="operations-settings-form" method="POST" action="{{ route('school-admin.branches.store') }}">@csrf<div class="operations-settings-field-grid"><label class="operations-field"><span>Branch name</span><input name="name" required maxlength="150" value="{{ old('name') }}"></label><label class="operations-field"><span>Branch code</span><input name="code" required maxlength="30" pattern="[A-Za-z0-9_-]+" value="{{ old('code') }}"></label><label class="operations-field"><span>Phone</span><input name="phone" maxlength="40" value="{{ old('phone') }}"></label><label class="operations-field operations-field--wide"><span>Address</span><textarea name="address" rows="3" maxlength="2000">{{ old('address') }}</textarea></label></div><div class="operations-form-footer"><span>Codes are unique within {{ $school->name }}.</span><button class="ui-button ui-button--primary" type="submit">Create branch</button></div></form></section>
-            <section class="module-card operations-list-card"><div class="module-card__heading"><div><h2>Branches</h2><p>{{ count($rows) }} branches configured for this school.</p></div></div><div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Branch</th><th>Code</th><th>Address</th><th>Phone</th><th>Status</th><th>Update</th></tr></thead><tbody>@forelse($rows as $row)<tr><td><strong>{{ $row['name'] }}</strong></td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['phone'] ?: '—' }}</td><td>{{ $row['status'] }}</td><td><form method="POST" action="{{ route('school-admin.branches.update', ['branch' => $row['id']]) }}" class="operations-inline-form">@csrf @method('PATCH')<input name="name" value="{{ $row['name'] }}" aria-label="Branch name"><input name="code" value="{{ $row['detail'] }}" aria-label="Branch code"><input type="hidden" name="address" value="{{ $row['owner'] === 'No address recorded' ? '' : $row['owner'] }}"><input type="hidden" name="phone" value="{{ $row['phone'] }}"><input type="hidden" name="is_active" value="{{ $row['status'] === 'Active' ? 0 : 1 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Active' ? 'Disable' : 'Enable' }}</button></form><form method="POST" action="{{ route('school-admin.branches.destroy', ['branch' => $row['id']]) }}" data-confirm-title="Delete this branch?" data-confirm="Move its students first if needed. This action cannot be undone." data-confirm-action="Delete branch" data-confirm-danger="true">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete</button></form></td></tr>@empty<tr><td colspan="6"><div class="operations-empty"><strong>No branches configured</strong><span>Create the first branch to begin school setup.</span></div></td></tr>@endforelse</tbody></table></div></section>
+            <section class="module-card operations-list-card"><div class="module-card__heading"><div><h2>Branches</h2><p>{{ count($rows) }} branches configured for this school.</p></div></div><div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Branch</th><th>Code</th><th>Address</th><th>Phone</th><th>Status</th><th>Update</th></tr></thead><tbody>@forelse($rows as $row)<tr><td><strong>{{ $row['name'] }}</strong></td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['phone'] ?: 'â€”' }}</td><td>{{ $row['status'] }}</td><td><form method="POST" action="{{ route('school-admin.branches.update', ['branch' => $row['id']]) }}" class="operations-inline-form">@csrf @method('PATCH')<input name="name" value="{{ $row['name'] }}" aria-label="Branch name"><input name="code" value="{{ $row['detail'] }}" aria-label="Branch code"><input type="hidden" name="address" value="{{ $row['owner'] === 'No address recorded' ? '' : $row['owner'] }}"><input type="hidden" name="phone" value="{{ $row['phone'] }}"><input type="hidden" name="is_active" value="{{ $row['status'] === 'Active' ? 0 : 1 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Active' ? 'Disable' : 'Enable' }}</button></form><form method="POST" action="{{ route('school-admin.branches.destroy', ['branch' => $row['id']]) }}" data-confirm-title="Delete this branch?" data-confirm="Move its students first if needed. This action cannot be undone." data-confirm-action="Delete branch" data-confirm-danger="true">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete</button></form></td></tr>@empty<tr><td colspan="6"><div class="operations-empty"><strong>No branches configured</strong><span>Create the first branch to begin school setup.</span></div></td></tr>@endforelse</tbody></table></div></section>
         @elseif ($screen === 'academic')
             <section class="module-card operations-settings-form-card"><div class="module-card__heading"><div><span class="operations-eyebrow">Academic settings</span><h2>Institution academic configuration</h2><p>Configure defaults here, then manage the academic year, classes, subjects and calendar in Academics.</p></div><a class="ui-button ui-button--outline" href="{{ route('school-admin.academics.index') }}">Open academics</a></div><form class="operations-settings-form" method="POST" action="{{ route('school-admin.settings.update', ['screen' => 'academic']) }}">@csrf @method('PATCH')<div class="operations-settings-field-grid"><label class="operations-field"><span>Curriculum</span><select name="curriculum">@foreach($curriculumOptions as $curriculumOption)<option value="{{ $curriculumOption }}" @selected(($schoolSettings['academic.curriculum'] ?? '') === $curriculumOption)>{{ $curriculumOption }}</option>@endforeach</select></label><label class="operations-field"><span>Grading model</span><select name="grading">@foreach($gradingOptions as $value => $label)<option value="{{ $value }}" @selected($gradingModel === $value)>{{ $label }}</option>@endforeach</select></label><label class="operations-field"><span>Promotion workflow</span><select name="promotion">@foreach($promotionOptions as $value => $label)<option value="{{ $value }}" @selected($promotionWorkflow === $value)>{{ $label }}</option>@endforeach</select></label><label class="operations-field"><span>School starts</span><input name="school_start_time" type="time" required value="{{ $schoolStartTime }}"></label><label class="operations-field"><span>School ends</span><input name="school_end_time" type="time" required value="{{ $schoolEndTime }}"></label></div><fieldset class="operations-settings-fieldset"><legend>Working days</legend><div class="operations-settings-checkbox-grid">@foreach($workingDayOptions as $dayNumber => $dayLabel)<label class="operations-field"><span><input type="checkbox" name="working_days[]" value="{{ $dayNumber }}" @checked(in_array($dayNumber, $configuredWorkingDays, true))> {{ $dayLabel }}</span></label>@endforeach</div></fieldset><div class="operations-form-footer"><span>These defaults are used by attendance, timetable and examination setup.</span><button class="ui-button ui-button--primary" type="submit">Save academic configuration</button></div></form></section>
         @elseif ($screen === 'general')
@@ -163,7 +163,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <section class="module-card operations-settings-form-card"><div class="module-card__heading"><div><span class="operations-eyebrow">Security</span><h2>Workspace protection</h2><p>Set the baseline protections for privileged school accounts.</p></div></div><form class="operations-settings-form" method="POST" action="{{ route('school-admin.settings.update', ['screen' => 'security']) }}">@csrf @method('PATCH')<div class="operations-settings-field-grid"><label class="operations-field"><span><input type="hidden" name="mfa_required" value="0"><input type="checkbox" name="mfa_required" value="1" @checked($mfaRequired)> Require MFA for privileged accounts</span></label><label class="operations-field"><span>Session timeout (minutes)</span><input name="session_timeout" type="number" min="15" max="1440" required value="{{ $sessionTimeout }}"></label></div><div class="operations-form-footer"><span>Users will be prompted again after the configured timeout.</span><button class="ui-button ui-button--primary" type="submit">Save security settings</button></div></form></section>
         @elseif ($screen === 'roles')
             @if ($canManageRoles)<section class="module-card operations-settings-form-card"><div class="module-card__heading"><div><span class="operations-eyebrow">Role management</span><h2>Create a workspace role</h2><p>Assign only the modules and actions required for each school role.</p></div></div><form class="operations-settings-form" method="POST" action="{{ route('school-admin.roles.store') }}">@csrf<div class="operations-settings-field-grid"><label class="operations-field"><span>Role name</span><input name="name" required maxlength="100" placeholder="e.g. Grade coordinator"></label><label class="operations-field operations-field--wide"><span>Description</span><textarea name="description" rows="2" maxlength="1000" placeholder="What this role can do"></textarea></label></div><div class="operations-form-footer"><span>System roles are protected.</span><button class="ui-button ui-button--primary" type="submit">Create role</button></div></form></section>@endif
-            <section class="module-card"><div class="module-card__heading"><div><span class="operations-eyebrow">Workspace roles</span><h2>Roles</h2><p>Roles group staff by responsibility. Grant module access to a role from the Permissions screen.</p></div></div><div class="operations-settings-grid">@forelse ($roles as $role)<div class="operations-settings-card"><span><strong>{{ $role->name }}</strong><small>{{ $role->is_system ? 'System role' : 'Custom workspace role' }} · {{ $role->permissions->count() }} permissions</small>@if($role->description)<small>{{ $role->description }}</small>@endif @foreach($role->permissions as $granted)<small>{{ $granted->name }}</small>@endforeach</span></div>@empty<div class="operations-empty"><strong>No roles configured</strong></div>@endforelse</div></section>
+            <section class="module-card"><div class="module-card__heading"><div><span class="operations-eyebrow">Workspace roles</span><h2>Roles</h2><p>Roles group staff by responsibility. Grant module access to a role from the Permissions screen.</p></div></div><div class="operations-settings-grid">@forelse ($roles as $role)<div class="operations-settings-card"><span><strong>{{ $role->name }}</strong><small>{{ $role->is_system ? 'System role' : 'Custom workspace role' }} Â· {{ $role->permissions->count() }} permissions</small>@if($role->description)<small>{{ $role->description }}</small>@endif @foreach($role->permissions as $granted)<small>{{ $granted->name }}</small>@endforeach</span></div>@empty<div class="operations-empty"><strong>No roles configured</strong></div>@endforelse</div></section>
         @elseif ($screen === 'permissions')
             <section class="module-card"><div class="module-card__heading"><div><span class="operations-eyebrow">Permission matrix</span><h2>Role permissions</h2><p>Changes apply to users assigned to the selected role.</p></div></div><div class="operations-settings-grid">@forelse ($roles as $role)<form class="operations-settings-card" method="POST" action="{{ route('school-admin.roles.permissions', ['role' => $role->id]) }}">@csrf<input type="hidden" name="_method" value="PUT"><span><strong>{{ $role->name }}</strong><small>{{ $role->is_system ? 'System role' : 'Custom workspace role' }}</small></span><div class="operations-settings-field-grid">@foreach ($permissions as $permission)<label class="operations-field"><span><input type="checkbox" name="permissions[]" value="{{ $permission->name }}" @checked($role->permissions->contains('name', $permission->name)) @disabled(!$canManageRoles || $role->is_system)> {{ $permission->name }}</span></label>@endforeach</div><button class="ui-button ui-button--secondary" type="submit" @disabled(!$canManageRoles || $role->is_system)>Save permissions</button></form>@empty<div class="operations-empty"><strong>No roles configured</strong></div>@endforelse</div></section>
         @else
@@ -176,7 +176,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 @case('hr')
 @if ($screen === 'employee-list')
     <div class="content school-admin-content operations-content figma-listing-page" id="main-content" tabindex="-1">
-    <div class="student-breadcrumbs"><a href="{{ route('dashboard') }}">HR</a><span>/</span><strong>Employees</strong></div>
+    <div class="student-breadcrumbs"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">HR</a><span>/</span><strong>Employees</strong></div>
     <section class="page-heading"><div><h1>Employees</h1><p>View and manage employees in your authorized workspace.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-operations-export>Export</button><a class="btn btn-primary" href="{{ route('school-admin.operations.screen', ['module' => 'hr', 'screen' => 'create-employee']) }}">New record</a></div></section>
     <section class="module-card student-list-card" data-operations-list>
         <div class="student-filter-bar figma-filter-bar"><label class="listing-search"><span class="sr-only">Search staff</span><input type="search" placeholder="Search staff" data-operations-search></label><select class="student-filter-select" data-operations-status aria-label="Filter by status"><option value="">All statuses</option>@foreach($rowStatusOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select><select class="student-filter-select" aria-label="Filter by period"><option>Current period</option></select><button class="btn btn-quiet" type="button" data-operations-reset>Clear filters</button><button class="btn btn-primary" type="button" data-operations-filter>Apply</button></div>
@@ -190,7 +190,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 @elseif ($screen === 'create-employee')
     <div id="main-content" class="content operations-content operations-content--hr">
     <div class="operations-page">
-        <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => 'hr']) }}">HR</a><span>/</span><strong>Create employee</strong></div>
+        <div class="operations-breadcrumbs"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => 'hr']) }}">HR</a><span>/</span><strong>Create employee</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-users"/></svg>HR management</span><h1>Create employee</h1><p>Onboard a staff member with a school-scoped login and department assignment.</p></div><a class="ui-button ui-button--outline" href="{{ route('school-admin.operations.screen', ['module' => 'hr', 'screen' => 'employee-list']) }}">View employees</a></section>
         @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
         @if ($errors->any())<div class="vendor-error-notice" role="alert">{{ $errors->first() }}</div>@endif
@@ -216,7 +216,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 @elseif ($screen === 'departments')
     <div id="main-content" class="content operations-content operations-content--hr">
     <div class="operations-page">
-        <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => 'hr']) }}">HR</a><span>/</span><strong>Departments</strong></div>
+        <div class="operations-breadcrumbs"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => 'hr']) }}">HR</a><span>/</span><strong>Departments</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-users"/></svg>HR management</span><h1>Departments</h1><p>Organise employees into the teams used by onboarding, reporting and approvals.</p></div><a class="ui-button ui-button--primary" href="#create-department">Add department</a></section>
         @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
         @if ($errors->any())<div class="vendor-error-notice" role="alert">{{ $errors->first() }}</div>@endif
@@ -228,14 +228,14 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                 <div class="operations-form-footer"><span>Only active departments appear in employee onboarding.</span><button class="ui-button ui-button--primary" type="submit">Save department</button></div>
             </form>
         </section>
-        <section class="module-card operations-list-card"><div class="module-card__heading"><div><h2>School departments</h2><p>{{ $school->name }} · {{ count($rows) }} departments</p></div></div><div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Code</th><th>Employees</th><th>Status</th><th>Update</th></tr></thead><tbody>@forelse($rows as $row)<tr><td><strong>{{ $row['name'] }}</strong><small>{{ $row['description'] ?: 'No description' }}</small></td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['status'] }}</td><td><form method="POST" action="{{ route('school-admin.departments.update', ['department' => $row['id']]) }}" class="operations-inline-form">@csrf @method('PATCH')<input name="name" value="{{ $row['name'] }}" aria-label="Department name"><input name="code" value="{{ $row['detail'] }}" aria-label="Department code"><input type="hidden" name="description" value="{{ $row['description'] }}"><input type="hidden" name="is_active" value="{{ $row['status'] === 'Active' ? 0 : 1 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Active' ? 'Disable' : 'Enable' }}</button></form><form method="POST" action="{{ route('school-admin.departments.destroy', ['department' => $row['id']]) }}" data-confirm-title="Delete this department?" data-confirm="Move its employees first if needed. This action cannot be undone." data-confirm-action="Delete department" data-confirm-danger="true">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete</button></form></td></tr>@empty<tr><td colspan="5"><div class="operations-empty"><strong>No departments configured</strong><span>Create the first department to organise employee onboarding.</span></div></td></tr>@endforelse</tbody></table></div></section>
+        <section class="module-card operations-list-card"><div class="module-card__heading"><div><h2>School departments</h2><p>{{ $school->name }} Â· {{ count($rows) }} departments</p></div></div><div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Code</th><th>Employees</th><th>Status</th><th>Update</th></tr></thead><tbody>@forelse($rows as $row)<tr><td><strong>{{ $row['name'] }}</strong><small>{{ $row['description'] ?: 'No description' }}</small></td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['status'] }}</td><td><form method="POST" action="{{ route('school-admin.departments.update', ['department' => $row['id']]) }}" class="operations-inline-form">@csrf @method('PATCH')<input name="name" value="{{ $row['name'] }}" aria-label="Department name"><input name="code" value="{{ $row['detail'] }}" aria-label="Department code"><input type="hidden" name="description" value="{{ $row['description'] }}"><input type="hidden" name="is_active" value="{{ $row['status'] === 'Active' ? 0 : 1 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Active' ? 'Disable' : 'Enable' }}</button></form><form method="POST" action="{{ route('school-admin.departments.destroy', ['department' => $row['id']]) }}" data-confirm-title="Delete this department?" data-confirm="Move its employees first if needed. This action cannot be undone." data-confirm-action="Delete department" data-confirm-danger="true">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete</button></form></td></tr>@empty<tr><td colspan="5"><div class="operations-empty"><strong>No departments configured</strong><span>Create the first department to organise employee onboarding.</span></div></td></tr>@endforelse</tbody></table></div></section>
     </div>
 </div>
 
 @else
     <div class="content school-admin-content operations-content operations-content--{{ $module }}" id="main-content" tabindex="-1">
     <div class="operations-page" data-operations-kind="{{ $screenKind }}">
-        <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => $module]) }}">{{ $moduleConfig['label'] }}</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
+        <div class="operations-breadcrumbs"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => $module]) }}">{{ $moduleConfig['label'] }}</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-{{ $moduleConfig['icon'] }}"/></svg>{{ $moduleConfig['label'] }} management</span><h1>{{ $screenConfig['title'] }}</h1><p>{{ $screenConfig['description'] }}</p></div><div class="operations-heading-actions">@if($module === 'library')<a class="ui-button ui-button--primary" href="#library-{{ in_array($screen, ['book-copies', 'stock-verification'], true) ? 'copy' : ($screen === 'reservation' ? 'reservation' : ($screen === 'issue' ? 'issue' : 'book')) }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'transport')<a class="ui-button ui-button--primary" href="#transport-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'payroll')<a class="ui-button ui-button--primary" href="#payroll-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'inventory')<a class="ui-button ui-button--primary" href="#inventory-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'hostel')<a class="ui-button ui-button--primary" href="#hostel-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'hr')<a class="ui-button ui-button--primary" href="#hr-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'front-office')<a class="ui-button ui-button--primary" href="#front-office-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'communication')<a class="ui-button ui-button--primary" href="#communication-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'events')<a class="ui-button ui-button--primary" href="#events-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'health')<a class="ui-button ui-button--primary" href="#health-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'help-desk')<a class="ui-button ui-button--primary" href="#help-desk-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'certificates')<a class="ui-button ui-button--primary" href="#certificates-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'id-cards')<a class="ui-button ui-button--primary" href="#id-cards-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($genericCrud)<a class="ui-button ui-button--primary" href="#create-workspace-record">Add record</a>@elseif($module === 'settings' && $screen === 'users')<a class="ui-button ui-button--primary" href="#create-school-user">Add user</a>@elseif($screenKind === 'form')<button class="ui-button ui-button--primary" type="button" data-operations-scroll-form>{{ $screenConfig['action'] }}</button>@else<button class="ui-button ui-button--primary" type="button" data-operations-action="{{ $screenConfig['action'] }}">{{ $screenConfig['action'] }}</button>@endif</div></section>
         @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
         @if ($errors->any())<div class="vendor-error-notice" role="alert">{{ $errors->first() }}</div>@endif
@@ -272,12 +272,12 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 </section>
 
 <section class="module-card operations-list-card">
-    <div class="module-card__heading"><div><h2>Book catalogue</h2><p>{{ $libraryBooks->count() }} titles · {{ $libraryCopies->count() }} copies · {{ $availableCopies->count() }} available</p></div></div>
+    <div class="module-card__heading"><div><h2>Book catalogue</h2><p>{{ $libraryBooks->count() }} titles Â· {{ $libraryCopies->count() }} copies Â· {{ $availableCopies->count() }} available</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Category</th><th>Copies</th><th>Available</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($libraryBooks as $book)
             <tr>
                 <td><strong>{{ $book->title }}</strong>@if($book->shelf_location)<small>{{ $book->shelf_location }}</small>@endif</td>
-                <td>{{ $book->author ?: '—' }}</td><td>{{ $book->isbn ?: '—' }}</td><td>{{ $book->category ?: '—' }}</td>
+                <td>{{ $book->author ?: 'â€”' }}</td><td>{{ $book->isbn ?: 'â€”' }}</td><td>{{ $book->category ?: 'â€”' }}</td>
                 <td>{{ $book->copies_count }}</td><td>{{ $book->available_copies_count }}</td><td>{{ $book->is_active ? 'Active' : 'Inactive' }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -324,7 +324,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Accession</th><th>Book</th><th>Barcode</th><th>Condition</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         @forelse($libraryCopies as $copy)
             <tr>
-                <td><strong>{{ $copy->accession_number }}</strong></td><td>{{ $copy->book?->title ?: '—' }}</td><td>{{ $copy->barcode ?: '—' }}</td><td>{{ $copy->condition ?: '—' }}</td><td>{{ ucfirst($copy->status) }}</td>
+                <td><strong>{{ $copy->accession_number }}</strong></td><td>{{ $copy->book?->title ?: 'â€”' }}</td><td>{{ $copy->barcode ?: 'â€”' }}</td><td>{{ $copy->condition ?: 'â€”' }}</td><td>{{ ucfirst($copy->status) }}</td>
                 <td>
                     @if($screen === 'stock-verification')
                         <form method="POST" action="{{ route('school-admin.library.copies.verify', ['copy' => $copy->id]) }}" class="operations-row-actions">@csrf<input type="hidden" name="present" value="1"><button class="operations-row-button" type="submit">Verify present</button></form>
@@ -350,7 +350,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <form class="operations-form" method="POST" action="{{ route('school-admin.library.loans.issue') }}">
         @csrf
         <div class="operations-field-grid">
-            <label class="operations-field"><span>Copy</span><select name="book_copy_id" required><option value="">Select an available copy</option>@foreach($availableCopies as $copy)<option value="{{ $copy->id }}" @selected((string) old('book_copy_id') === (string) $copy->id)>{{ $copy->accession_number }} — {{ $copy->book?->title }}</option>@endforeach</select></label>
+            <label class="operations-field"><span>Copy</span><select name="book_copy_id" required><option value="">Select an available copy</option>@foreach($availableCopies as $copy)<option value="{{ $copy->id }}" @selected((string) old('book_copy_id') === (string) $copy->id)>{{ $copy->accession_number }} â€” {{ $copy->book?->title }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Borrower</span><select name="borrower" required><option value="">Select borrower</option>@foreach($libraryBorrowers as $borrower)<option value="{{ $borrower['value'] }}" @selected(old('borrower') === $borrower['value'])>{{ $borrower['label'] }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Due date</span><input name="due_at" type="date" value="{{ old('due_at') }}"></label>
             <label class="operations-field"><span>Notes</span><input name="notes" value="{{ old('notes') }}" maxlength="255"></label>
@@ -367,7 +367,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($libraryActiveLoans->when($screen === 'overdue', fn ($loans) => $loans->filter(fn ($loan) => $loan->isOverdue())) as $loan)
             <tr>
                 <td><strong>{{ $loan->borrower_name }}</strong><small>{{ ucfirst($loan->borrower_type) }}</small></td>
-                <td>{{ $loan->copy?->book?->title ?: '—' }}</td><td>{{ $loan->copy?->accession_number ?: '—' }}</td>
+                <td>{{ $loan->copy?->book?->title ?: 'â€”' }}</td><td>{{ $loan->copy?->accession_number ?: 'â€”' }}</td>
                 <td>{{ $loan->issued_at?->format('d M Y') }}</td><td>{{ $loan->due_at?->format('d M Y') }}</td>
                 <td>{{ $loan->isOverdue() ? 'Overdue' : ucfirst($loan->status) }}</td>
                 <td>{{ number_format(app(\App\Services\LibraryService::class)->calculateFine($loan->school, $loan), 2) }}</td>
@@ -394,7 +394,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Borrower</th><th>Book</th><th>Returned</th><th>Status</th><th>Fine</th><th>Paid</th><th>Outstanding</th><th>Actions</th></tr></thead><tbody>
         @forelse($closedLoans as $loan)
             <tr>
-                <td>{{ $loan->borrower_name }}</td><td>{{ $loan->copy?->book?->title ?: '—' }}</td><td>{{ $loan->returned_at?->format('d M Y') ?: '—' }}</td><td>{{ ucfirst($loan->status) }}{{ $loan->fine_waived ? ' (waived)' : '' }}</td>
+                <td>{{ $loan->borrower_name }}</td><td>{{ $loan->copy?->book?->title ?: 'â€”' }}</td><td>{{ $loan->returned_at?->format('d M Y') ?: 'â€”' }}</td><td>{{ ucfirst($loan->status) }}{{ $loan->fine_waived ? ' (waived)' : '' }}</td>
                 <td>{{ number_format((float) $loan->fine_amount, 2) }}</td><td>{{ number_format((float) $loan->fine_paid_amount, 2) }}</td><td>{{ number_format((float) $loan->fine_outstanding, 2) }}</td>
                 <td>
                     @if((float) $loan->fine_outstanding > 0)
@@ -434,7 +434,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($libraryReservations as $reservation)
             <tr>
                 <td><strong>{{ $reservation->borrower_name }}</strong><small>{{ ucfirst($reservation->borrower_type) }}</small></td>
-                <td>{{ $reservation->book?->title ?: '—' }}</td><td>{{ $reservation->reserved_at?->format('d M Y') }}</td><td>{{ $reservation->expires_at?->format('d M Y') ?: '—' }}</td>
+                <td>{{ $reservation->book?->title ?: 'â€”' }}</td><td>{{ $reservation->reserved_at?->format('d M Y') }}</td><td>{{ $reservation->expires_at?->format('d M Y') ?: 'â€”' }}</td>
                 <td>{{ ucfirst($reservation->status) }}</td>
                 <td>
                     @if($reservation->status === \App\Models\BookReservation::STATUS_WAITING)
@@ -444,7 +444,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                         </form>
                         <form method="POST" action="{{ route('school-admin.library.reservations.cancel', ['reservation' => $reservation->id]) }}" class="operations-row-actions">@csrf<button class="operations-row-button" type="submit">Cancel</button></form>
                     @else
-                        <span>—</span>
+                        <span>â€”</span>
                     @endif
                 </td>
             </tr>
@@ -494,9 +494,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($transportVehicles as $vehicle)
             <tr>
                 <td><strong>{{ $vehicle->registration_number }}</strong>@if($vehicle->make)<small>{{ $vehicle->make }} {{ $vehicle->model }}</small>@endif</td>
-                <td>{{ ucfirst($vehicle->type) }}</td><td>{{ $vehicle->capacity ?: '—' }}</td>
-                <td>{{ $vehicle->insurance_expiry?->format('d M Y') ?: '—' }}{{ $vehicle->insuranceExpiringSoon() ? ' (expiring)' : '' }}</td>
-                <td>{{ $vehicle->fitness_expiry?->format('d M Y') ?: '—' }}{{ $vehicle->fitnessExpiringSoon() ? ' (expiring)' : '' }}</td>
+                <td>{{ ucfirst($vehicle->type) }}</td><td>{{ $vehicle->capacity ?: 'â€”' }}</td>
+                <td>{{ $vehicle->insurance_expiry?->format('d M Y') ?: 'â€”' }}{{ $vehicle->insuranceExpiringSoon() ? ' (expiring)' : '' }}</td>
+                <td>{{ $vehicle->fitness_expiry?->format('d M Y') ?: 'â€”' }}{{ $vehicle->fitnessExpiringSoon() ? ' (expiring)' : '' }}</td>
                 <td>{{ $vehicle->is_active ? ucfirst($vehicle->status) : 'Inactive' }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -543,8 +543,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Phone</th><th>Licence</th><th>Expiry</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($transportDrivers as $driver)
             <tr>
-                <td><strong>{{ $driver->name }}</strong></td><td>{{ $driver->phone ?: '—' }}</td><td>{{ $driver->license_number ?: '—' }}</td>
-                <td>{{ $driver->license_expiry?->format('d M Y') ?: '—' }}{{ $driver->licenseExpired() ? ' (expired)' : ($driver->licenseExpiringSoon() ? ' (expiring)' : '') }}</td>
+                <td><strong>{{ $driver->name }}</strong></td><td>{{ $driver->phone ?: 'â€”' }}</td><td>{{ $driver->license_number ?: 'â€”' }}</td>
+                <td>{{ $driver->license_expiry?->format('d M Y') ?: 'â€”' }}{{ $driver->licenseExpired() ? ' (expired)' : ($driver->licenseExpiringSoon() ? ' (expiring)' : '') }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $driver->status)) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -591,7 +591,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Route</th><th>Vehicle</th><th>Driver</th><th>Stops</th><th>Students</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($transportRoutes as $route)
             <tr>
-                <td><strong>{{ $route->name }}</strong><small>{{ $route->code }} · {{ $route->start_point }} → {{ $route->end_point }}</small></td>
+                <td><strong>{{ $route->name }}</strong><small>{{ $route->code }} Â· {{ $route->start_point }} â†’ {{ $route->end_point }}</small></td>
                 <td>{{ $route->vehicle?->registration_number ?: 'Unassigned' }}</td><td>{{ $route->driver?->name ?: 'Unassigned' }}</td>
                 <td>{{ $route->stops_count }}</td><td>{{ $route->active_allocations_count }}</td><td>{{ ucfirst($route->status) }}</td>
                 <td>
@@ -638,8 +638,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>#</th><th>Stop</th><th>Route</th><th>Pickup</th><th>Drop</th><th>Manage</th></tr></thead><tbody>
         @forelse($transportStops as $stop)
             <tr>
-                <td>{{ $stop->sequence }}</td><td><strong>{{ $stop->name }}</strong></td><td>{{ $stop->transportRoute?->name ?: '—' }}</td>
-                <td>{{ $stop->pickup_time ?: '—' }}</td><td>{{ $stop->drop_time ?: '—' }}</td>
+                <td>{{ $stop->sequence }}</td><td><strong>{{ $stop->name }}</strong></td><td>{{ $stop->transportRoute?->name ?: 'â€”' }}</td>
+                <td>{{ $stop->pickup_time ?: 'â€”' }}</td><td>{{ $stop->drop_time ?: 'â€”' }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
                         <form method="POST" action="{{ route('school-admin.transport.stops.update', ['stop' => $stop->id]) }}" class="operations-record-edit">@csrf @method('PATCH')
@@ -668,7 +668,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <div class="operations-field-grid">
             <label class="operations-field"><span>Student</span><select name="student_id" required><option value="">Select student</option>@foreach($transportStudents as $student)<option value="{{ $student->id }}" @selected((string) old('student_id') === (string) $student->id)>{{ $student->full_name }} ({{ $student->class_name }})</option>@endforeach</select></label>
             <label class="operations-field"><span>Route</span><select name="transport_route_id" required><option value="">Select route</option>@foreach($transportRoutes->where('status', \App\Models\TransportRoute::STATUS_ACTIVE) as $route)<option value="{{ $route->id }}" @selected((string) old('transport_route_id') === (string) $route->id)>{{ $route->name }} ({{ $route->code }})</option>@endforeach</select></label>
-            <label class="operations-field"><span>Stop (optional)</span><select name="route_stop_id"><option value="">No specific stop</option>@foreach($transportStops as $stop)<option value="{{ $stop->id }}" @selected((string) old('route_stop_id') === (string) $stop->id)>{{ $stop->transportRoute?->name }} — {{ $stop->name }}</option>@endforeach</select></label>
+            <label class="operations-field"><span>Stop (optional)</span><select name="route_stop_id"><option value="">No specific stop</option>@foreach($transportStops as $stop)<option value="{{ $stop->id }}" @selected((string) old('route_stop_id') === (string) $stop->id)>{{ $stop->transportRoute?->name }} â€” {{ $stop->name }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Starts on</span><input name="starts_on" type="date" value="{{ old('starts_on') }}"></label>
             <label class="operations-field"><span>Pickup address</span><input name="pickup_address" value="{{ old('pickup_address') }}" maxlength="255"></label>
             <label class="operations-field"><span>Drop address</span><input name="drop_address" value="{{ old('drop_address') }}" maxlength="255"></label>
@@ -682,14 +682,14 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Student</th><th>Route</th><th>Stop</th><th>Status</th><th>From</th><th>Manage</th></tr></thead><tbody>
         @forelse($transportAllocations as $allocation)
             <tr>
-                <td><strong>{{ $allocation->student?->full_name ?: '—' }}</strong><small>{{ $allocation->student?->class_name }}</small></td>
-                <td>{{ $allocation->transportRoute?->name ?: '—' }}</td><td>{{ $allocation->routeStop?->name ?: '—' }}</td>
-                <td>{{ ucfirst($allocation->status) }}</td><td>{{ $allocation->starts_on?->format('d M Y') ?: '—' }}</td>
+                <td><strong>{{ $allocation->student?->full_name ?: 'â€”' }}</strong><small>{{ $allocation->student?->class_name }}</small></td>
+                <td>{{ $allocation->transportRoute?->name ?: 'â€”' }}</td><td>{{ $allocation->routeStop?->name ?: 'â€”' }}</td>
+                <td>{{ ucfirst($allocation->status) }}</td><td>{{ $allocation->starts_on?->format('d M Y') ?: 'â€”' }}</td>
                 <td>
                     @if($allocation->status === \App\Models\StudentTransportAllocation::STATUS_ACTIVE)
                         <form method="POST" action="{{ route('school-admin.transport.allocations.cancel', ['allocation' => $allocation->id]) }}" class="operations-row-actions">@csrf<button class="operations-row-button" type="submit">Cancel</button></form>
                     @else
-                        <span>—</span>
+                        <span>â€”</span>
                     @endif
                 </td>
             </tr>
@@ -745,8 +745,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($transportMaintenance as $record)
             <tr>
                 <td><strong>{{ $record->title }}</strong>@if($record->vendor)<small>{{ $record->vendor }}</small>@endif</td>
-                <td>{{ $record->vehicle?->registration_number ?: '—' }}</td><td>{{ ucfirst($record->type) }}</td>
-                <td>{{ $record->serviced_on?->format('d M Y') ?: '—' }}</td><td>{{ $record->next_due_on?->format('d M Y') ?: '—' }}</td>
+                <td>{{ $record->vehicle?->registration_number ?: 'â€”' }}</td><td>{{ ucfirst($record->type) }}</td>
+                <td>{{ $record->serviced_on?->format('d M Y') ?: 'â€”' }}</td><td>{{ $record->next_due_on?->format('d M Y') ?: 'â€”' }}</td>
                 <td>{{ number_format((float) $record->cost, 2) }}</td><td>{{ ucfirst($record->status) }}</td>
                 <td>
                     <form method="POST" action="{{ route('school-admin.transport.maintenance.update', ['maintenance' => $record->id]) }}" class="operations-row-actions">@csrf @method('PATCH')
@@ -789,7 +789,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                 <label class="operations-field"><span>Deduction {{ $i + 1 }} amount</span><input name="deduction_amount[]" type="number" min="0" step="0.01" value="{{ old('deduction_amount.'.$i) }}"></label>
             @endfor
         </div>
-        <div class="operations-form-footer"><span>Gross = basic + allowances. Net = gross − deductions.</span><button class="ui-button ui-button--primary" type="submit">Assign structure</button></div>
+        <div class="operations-form-footer"><span>Gross = basic + allowances. Net = gross âˆ’ deductions.</span><button class="ui-button ui-button--primary" type="submit">Assign structure</button></div>
     </form>
 </section>
 
@@ -798,11 +798,11 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Effective</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($payrollStructures as $structure)
             <tr>
-                <td><strong>{{ $structure->user?->name ?: '—' }}</strong><small>{{ ucfirst(str_replace('_', ' ', (string) $structure->user?->role)) }}</small></td>
+                <td><strong>{{ $structure->user?->name ?: 'â€”' }}</strong><small>{{ ucfirst(str_replace('_', ' ', (string) $structure->user?->role)) }}</small></td>
                 <td>{{ number_format((float) $structure->basic_salary, 2) }}</td>
                 <td>{{ number_format($structure->allowancesTotal(), 2) }}<small>{{ collect($structure->allowanceLines())->pluck('name')->implode(', ') }}</small></td>
                 <td>{{ number_format($structure->deductionsTotal(), 2) }}<small>{{ collect($structure->deductionLines())->pluck('name')->implode(', ') }}</small></td>
-                <td>{{ $structure->effective_from?->format('d M Y') }}{{ $structure->effective_to ? ' → '.$structure->effective_to->format('d M Y') : '' }}</td>
+                <td>{{ $structure->effective_from?->format('d M Y') }}{{ $structure->effective_to ? ' â†’ '.$structure->effective_to->format('d M Y') : '' }}</td>
                 <td>{{ ucfirst($structure->status) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -876,7 +876,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Period</th><th>Component</th><th>Amount</th><th>Payslip status</th></tr></thead><tbody>
         @php $deductionRows = $payrollPayslips->flatMap(fn ($payslip) => collect($payslip->lines ?? [])->where('type', 'deduction')->map(fn ($line) => ['employee' => $payslip->employee_name, 'period' => $payslip->payrollRun?->period_label, 'name' => $line['name'], 'amount' => $line['amount'], 'status' => $payslip->status])); @endphp
         @forelse($deductionRows as $row)
-            <tr><td>{{ $row['employee'] }}</td><td>{{ $row['period'] ?: '—' }}</td><td>{{ $row['name'] }}</td><td>{{ number_format((float) $row['amount'], 2) }}</td><td>{{ ucfirst($row['status']) }}</td></tr>
+            <tr><td>{{ $row['employee'] }}</td><td>{{ $row['period'] ?: 'â€”' }}</td><td>{{ $row['name'] }}</td><td>{{ number_format((float) $row['amount'], 2) }}</td><td>{{ ucfirst($row['status']) }}</td></tr>
         @empty
             <tr><td colspan="5"><div class="operations-empty"><strong>No deductions yet</strong><span>Generate a payroll run to see deduction lines.</span></div></td></tr>
         @endforelse
@@ -891,7 +891,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($payrollRuns->where('status', \App\Models\PayrollRun::STATUS_GENERATED) as $run)
             <tr>
                 <td><strong>{{ $run->period_label }}</strong></td><td>{{ $run->employee_count }}</td><td>{{ number_format((float) $run->net_total, 2) }}</td>
-                <td>{{ $run->generated_at?->format('d M Y') ?: '—' }}</td>
+                <td>{{ $run->generated_at?->format('d M Y') ?: 'â€”' }}</td>
                 <td>
                     <form method="POST" action="{{ route('school-admin.payroll.runs.approve', ['run' => $run->id]) }}" class="operations-row-actions">@csrf<button class="operations-row-button" type="submit">Approve run</button></form>
                     <a class="operations-row-button" href="{{ route('school-admin.operations.screen', ['module' => 'payroll', 'screen' => 'payroll-run']) }}">Open run</a>
@@ -909,7 +909,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="module-card__heading"><div><h2>View payslip</h2><p>Select a payslip to see its itemised lines.</p></div></div>
     <form class="operations-form" method="GET" action="{{ route('school-admin.operations.screen', ['module' => 'payroll', 'screen' => 'payslip']) }}">
         <div class="operations-field-grid">
-            <label class="operations-field"><span>Payslip</span><select name="payslip_id" onchange="this.form.submit()"><option value="">Select payslip</option>@foreach($payrollPayslips as $payslip)<option value="{{ $payslip->id }}" @selected($payrollSelectedPayslip && (int) $payrollSelectedPayslip->id === (int) $payslip->id)>{{ $payslip->employee_name }} — {{ $payslip->payrollRun?->period_label }} ({{ number_format((float) $payslip->net_salary, 2) }})</option>@endforeach</select></label>
+            <label class="operations-field"><span>Payslip</span><select name="payslip_id" onchange="this.form.submit()"><option value="">Select payslip</option>@foreach($payrollPayslips as $payslip)<option value="{{ $payslip->id }}" @selected($payrollSelectedPayslip && (int) $payrollSelectedPayslip->id === (int) $payslip->id)>{{ $payslip->employee_name }} â€” {{ $payslip->payrollRun?->period_label }} ({{ number_format((float) $payslip->net_salary, 2) }})</option>@endforeach</select></label>
         </div>
     </form>
     @if($payrollSelectedPayslip)
@@ -920,7 +920,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr><td><strong>Gross salary</strong></td><td></td><td><strong>{{ number_format((float) $payrollSelectedPayslip->gross_salary, 2) }}</strong></td></tr>
             <tr><td><strong>Net salary</strong></td><td></td><td><strong>{{ number_format((float) $payrollSelectedPayslip->net_salary, 2) }}</strong></td></tr>
         </tbody></table></div>
-        <p>Employee: {{ $payrollSelectedPayslip->employee_name }} · Period: {{ $payrollSelectedPayslip->payrollRun?->period_label }} · Status: {{ ucfirst($payrollSelectedPayslip->status) }}{{ $payrollSelectedPayslip->payment_reference ? ' · Ref '.$payrollSelectedPayslip->payment_reference : '' }}</p>
+        <p>Employee: {{ $payrollSelectedPayslip->employee_name }} Â· Period: {{ $payrollSelectedPayslip->payrollRun?->period_label }} Â· Status: {{ ucfirst($payrollSelectedPayslip->status) }}{{ $payrollSelectedPayslip->payment_reference ? ' Â· Ref '.$payrollSelectedPayslip->payment_reference : '' }}</p>
     @else
         <div class="operations-empty"><strong>No payslip selected</strong><span>Choose a payslip above. Generate a payroll run first if none are listed.</span></div>
     @endif
@@ -933,8 +933,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Period</th><th>Payment date</th><th>Reference</th><th>Net paid</th></tr></thead><tbody>
         @forelse($payrollPayslips->where('status', \App\Models\Payslip::STATUS_PAID) as $payslip)
             <tr>
-                <td><strong>{{ $payslip->employee_name }}</strong></td><td>{{ $payslip->payrollRun?->period_label ?: '—' }}</td>
-                <td>{{ $payslip->payment_date?->format('d M Y') ?: '—' }}</td><td>{{ $payslip->payment_reference ?: '—' }}</td>
+                <td><strong>{{ $payslip->employee_name }}</strong></td><td>{{ $payslip->payrollRun?->period_label ?: 'â€”' }}</td>
+                <td>{{ $payslip->payment_date?->format('d M Y') ?: 'â€”' }}</td><td>{{ $payslip->payment_reference ?: 'â€”' }}</td>
                 <td>{{ number_format((float) $payslip->net_salary, 2) }}</td>
             </tr>
         @empty
@@ -982,7 +982,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <form class="operations-form" method="POST" action="{{ route('school-admin.inventory.movements.store', ['item' => '__ITEM__']) }}" id="inventory-movement-form" data-action-template="{{ route('school-admin.inventory.movements.store', ['item' => '__ITEM__']) }}">
         @csrf
         <div class="operations-field-grid">
-            <label class="operations-field"><span>Item</span><select name="item_id" required onchange="this.form.action = this.form.dataset.actionTemplate.replace('__ITEM__', this.value)"><option value="">Select item</option>@foreach($inventoryItems as $item)<option value="{{ $item->id }}">{{ $item->name }} ({{ $item->sku }}) — {{ $item->on_hand ?? 0 }} on hand</option>@endforeach</select></label>
+            <label class="operations-field"><span>Item</span><select name="item_id" required onchange="this.form.action = this.form.dataset.actionTemplate.replace('__ITEM__', this.value)"><option value="">Select item</option>@foreach($inventoryItems as $item)<option value="{{ $item->id }}">{{ $item->name }} ({{ $item->sku }}) â€” {{ $item->on_hand ?? 0 }} on hand</option>@endforeach</select></label>
             <label class="operations-field"><span>Type</span><select name="type" required><option value="in">Stock in</option><option value="out">Stock out</option><option value="adjustment">Adjustment</option></select></label>
             <label class="operations-field"><span>Quantity</span><input name="quantity" type="number" step="1" required></label>
             <label class="operations-field"><span>Warehouse</span><select name="warehouse_id"><option value="">Item's warehouse</option>@foreach($inventoryWarehouses as $warehouse)<option value="{{ $warehouse->id }}">{{ $warehouse->name }}</option>@endforeach</select></label>
@@ -998,8 +998,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Item</th><th>Category / Warehouse</th><th>On hand</th><th>Unit cost</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($inventoryItems as $item)
             <tr>
-                <td><strong>{{ $item->name }}</strong><small>{{ $item->sku }}{{ $item->supplier?->name ? ' · '.$item->supplier->name : '' }}</small></td>
-                <td>{{ $item->category?->name ?: '—' }}<small>{{ $item->warehouse?->name ?: 'No warehouse' }}</small></td>
+                <td><strong>{{ $item->name }}</strong><small>{{ $item->sku }}{{ $item->supplier?->name ? ' Â· '.$item->supplier->name : '' }}</small></td>
+                <td>{{ $item->category?->name ?: 'â€”' }}<small>{{ $item->warehouse?->name ?: 'No warehouse' }}</small></td>
                 <td>{{ $item->on_hand ?? $item->onHand() }} {{ $item->unit }}<small>Reorder at {{ $item->reorder_level }}</small></td>
                 <td>{{ number_format((float) $item->unit_cost, 2) }}</td>
                 <td>{{ ! $item->is_active ? 'Inactive' : ($item->isLowStock() ? 'Low stock' : 'Active') }}</td>
@@ -1045,7 +1045,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Description</th><th>Items</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($inventoryCategories as $category)
             <tr>
-                <td><strong>{{ $category->name }}</strong></td><td>{{ $category->description ?: '—' }}</td><td>{{ $category->items_count ?? $category->items->count() }}</td>
+                <td><strong>{{ $category->name }}</strong></td><td>{{ $category->description ?: 'â€”' }}</td><td>{{ $category->items_count ?? $category->items->count() }}</td>
                 <td>{{ $category->is_active ? 'Active' : 'Inactive' }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -1083,7 +1083,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Location</th><th>Items</th><th>Movements</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($inventoryWarehouses as $warehouse)
             <tr>
-                <td><strong>{{ $warehouse->name }}</strong></td><td>{{ $warehouse->location ?: '—' }}</td>
+                <td><strong>{{ $warehouse->name }}</strong></td><td>{{ $warehouse->location ?: 'â€”' }}</td>
                 <td>{{ $warehouse->items_count ?? $warehouse->items->count() }}</td><td>{{ $warehouse->movements_count ?? $warehouse->movements->count() }}</td>
                 <td>{{ $warehouse->is_active ? 'Active' : 'Inactive' }}</td>
                 <td>
@@ -1110,7 +1110,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <form class="operations-form" method="POST" action="{{ route('school-admin.inventory.movements.store', ['item' => '__ITEM__']) }}" id="inventory-movement-form" data-action-template="{{ route('school-admin.inventory.movements.store', ['item' => '__ITEM__']) }}">
         @csrf
         <div class="operations-field-grid">
-            <label class="operations-field"><span>Item</span><select name="item_id" required onchange="this.form.action = this.form.dataset.actionTemplate.replace('__ITEM__', this.value)"><option value="">Select item</option>@foreach($inventoryItems as $item)<option value="{{ $item->id }}">{{ $item->name }} ({{ $item->sku }}) — {{ $item->on_hand ?? 0 }} on hand</option>@endforeach</select></label>
+            <label class="operations-field"><span>Item</span><select name="item_id" required onchange="this.form.action = this.form.dataset.actionTemplate.replace('__ITEM__', this.value)"><option value="">Select item</option>@foreach($inventoryItems as $item)<option value="{{ $item->id }}">{{ $item->name }} ({{ $item->sku }}) â€” {{ $item->on_hand ?? 0 }} on hand</option>@endforeach</select></label>
             <label class="operations-field"><span>Type</span><select name="type" required><option value="in">Stock in</option><option value="out">Stock out</option><option value="adjustment">Adjustment</option></select></label>
             <label class="operations-field"><span>Quantity</span><input name="quantity" type="number" step="1" required></label>
             <label class="operations-field"><span>Warehouse</span><select name="warehouse_id"><option value="">Item's warehouse</option>@foreach($inventoryWarehouses as $warehouse)<option value="{{ $warehouse->id }}">{{ $warehouse->name }}</option>@endforeach</select></label>
@@ -1126,13 +1126,13 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Item</th><th>Type</th><th>Quantity</th><th>Warehouse</th><th>Date</th><th>Recorded by</th><th>Notes</th></tr></thead><tbody>
         @forelse($inventoryMovements as $movement)
             <tr>
-                <td><strong>{{ $movement->item?->name ?: '—' }}</strong><small>{{ $movement->item?->sku }}</small></td>
+                <td><strong>{{ $movement->item?->name ?: 'â€”' }}</strong><small>{{ $movement->item?->sku }}</small></td>
                 <td>{{ ucfirst($movement->type) }}</td>
                 <td>{{ $movement->quantity > 0 ? '+' : '' }}{{ $movement->quantity }} {{ $movement->item?->unit }}</td>
                 <td>{{ $movement->warehouse?->name ?: 'Main stock' }}</td>
-                <td>{{ $movement->moved_at?->format('d M Y') ?: '—' }}</td>
-                <td>{{ $movement->performer?->name ?: '—' }}</td>
-                <td>{{ $movement->notes ?: '—' }}</td>
+                <td>{{ $movement->moved_at?->format('d M Y') ?: 'â€”' }}</td>
+                <td>{{ $movement->performer?->name ?: 'â€”' }}</td>
+                <td>{{ $movement->notes ?: 'â€”' }}</td>
             </tr>
         @empty
             <tr><td colspan="7"><div class="operations-empty"><strong>No stock movements yet</strong><span>Record a movement using the form above.</span></div></td></tr>
@@ -1176,7 +1176,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     </form>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Supplier</th><th>Contact</th><th>Status</th></tr></thead><tbody>
         @forelse($inventorySuppliers as $supplier)
-            <tr><td><strong>{{ $supplier->name }}</strong></td><td>{{ trim(($supplier->contact_person ?: '').($supplier->phone ? ' · '.$supplier->phone : '')) ?: '—' }}</td><td>{{ ucfirst($supplier->status) }}</td></tr>
+            <tr><td><strong>{{ $supplier->name }}</strong></td><td>{{ trim(($supplier->contact_person ?: '').($supplier->phone ? ' Â· '.$supplier->phone : '')) ?: 'â€”' }}</td><td>{{ ucfirst($supplier->status) }}</td></tr>
         @empty
             <tr><td colspan="3"><div class="operations-empty"><strong>No suppliers yet</strong><span>Add the first supplier using the form above.</span></div></td></tr>
         @endforelse
@@ -1189,8 +1189,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($inventoryPurchaseOrders as $order)
             <tr>
                 <td><strong>{{ $order->po_number }}</strong><small>{{ $order->order_date?->format('d M Y') }}</small></td>
-                <td>{{ $order->supplier?->name ?: '—' }}</td>
-                <td>{{ $order->items->count() }} lines<small>{{ $order->items->map(fn ($line) => ($line->item?->name ?: 'Item').' × '.$line->quantity.' ('.$line->quantity_received.' received)')->implode(', ') }}</small></td>
+                <td>{{ $order->supplier?->name ?: 'â€”' }}</td>
+                <td>{{ $order->items->count() }} lines<small>{{ $order->items->map(fn ($line) => ($line->item?->name ?: 'Item').' Ã— '.$line->quantity.' ('.$line->quantity_received.' received)')->implode(', ') }}</small></td>
                 <td>{{ number_format((float) $order->total_amount, 2) }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $order->status)) }}</td>
                 <td>
@@ -1233,11 +1233,11 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($inventoryReceipts as $receipt)
             <tr>
                 <td><strong>#{{ $receipt->id }}</strong></td>
-                <td>{{ $receipt->purchaseOrder?->po_number ?: '—' }}<small>{{ ucfirst(str_replace('_', ' ', (string) $receipt->purchaseOrder?->status)) }}</small></td>
-                <td>{{ $receipt->received_at?->format('d M Y') ?: '—' }}</td>
-                <td>{{ $receipt->invoice_reference ?: '—' }}<small>{{ $receipt->invoice_amount !== null ? number_format((float) $receipt->invoice_amount, 2) : '' }}</small></td>
-                <td>@foreach($receipt->lines ?? [] as $line)<small>{{ $inventoryItems->firstWhere('id', $line['inventory_item_id'])?->name ?: 'Item #'.$line['inventory_item_id'] }} × {{ $line['quantity'] }}</small>@endforeach</td>
-                <td>{{ $receipt->receiver?->name ?: '—' }}</td>
+                <td>{{ $receipt->purchaseOrder?->po_number ?: 'â€”' }}<small>{{ ucfirst(str_replace('_', ' ', (string) $receipt->purchaseOrder?->status)) }}</small></td>
+                <td>{{ $receipt->received_at?->format('d M Y') ?: 'â€”' }}</td>
+                <td>{{ $receipt->invoice_reference ?: 'â€”' }}<small>{{ $receipt->invoice_amount !== null ? number_format((float) $receipt->invoice_amount, 2) : '' }}</small></td>
+                <td>@foreach($receipt->lines ?? [] as $line)<small>{{ $inventoryItems->firstWhere('id', $line['inventory_item_id'])?->name ?: 'Item #'.$line['inventory_item_id'] }} Ã— {{ $line['quantity'] }}</small>@endforeach</td>
+                <td>{{ $receipt->receiver?->name ?: 'â€”' }}</td>
             </tr>
         @empty
             <tr><td colspan="6"><div class="operations-empty"><strong>No goods receipts yet</strong><span>Receive goods against an approved purchase order to create a receipt.</span></div></td></tr>
@@ -1272,14 +1272,14 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($inventoryAssets as $asset)
             <tr>
                 <td><strong>{{ $asset->name }}</strong><small>{{ $asset->item?->name }}</small></td>
-                <td>{{ $asset->asset_tag }}<small>{{ $asset->serial_number ?: '—' }}</small></td>
+                <td>{{ $asset->asset_tag }}<small>{{ $asset->serial_number ?: 'â€”' }}</small></td>
                 <td>{{ ucfirst($asset->status) }}</td>
-                <td>{{ $asset->assignedTo?->name ?: '—' }}<small>{{ $asset->assigned_at?->format('d M Y') }}</small></td>
-                <td>{{ $asset->location ?: '—' }}</td>
+                <td>{{ $asset->assignedTo?->name ?: 'â€”' }}<small>{{ $asset->assigned_at?->format('d M Y') }}</small></td>
+                <td>{{ $asset->location ?: 'â€”' }}</td>
                 <td>
                     @if($asset->status === \App\Models\SchoolAsset::STATUS_AVAILABLE)
                         <form method="POST" action="{{ route('school-admin.inventory.assets.assign', ['asset' => $asset->id]) }}" class="operations-row-actions">@csrf
-                            <select name="user_id" required><option value="">Assign to…</option>@foreach($inventoryUsers as $user)<option value="{{ $user->id }}">{{ $user->name }}</option>@endforeach</select>
+                            <select name="user_id" required><option value="">Assign toâ€¦</option>@foreach($inventoryUsers as $user)<option value="{{ $user->id }}">{{ $user->name }}</option>@endforeach</select>
                             <button class="operations-row-button" type="submit">Assign</button>
                         </form>
                     @elseif($asset->status === \App\Models\SchoolAsset::STATUS_ASSIGNED)
@@ -1345,8 +1345,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Hostel</th><th>Warden</th><th>Rooms</th><th>Residents</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($hostelHostels as $hostel)
             <tr>
-                <td><strong>{{ $hostel->name }}</strong><small>{{ ucfirst($hostel->type) }}{{ $hostel->location ? ' · '.$hostel->location : '' }}</small></td>
-                <td>{{ $hostel->warden?->name ?: '—' }}</td>
+                <td><strong>{{ $hostel->name }}</strong><small>{{ ucfirst($hostel->type) }}{{ $hostel->location ? ' Â· '.$hostel->location : '' }}</small></td>
+                <td>{{ $hostel->warden?->name ?: 'â€”' }}</td>
                 <td>{{ $hostel->rooms_count ?? $hostel->rooms->count() }}</td>
                 <td>{{ $hostel->active_allocations_count ?? $hostel->activeAllocations->count() }}</td>
                 <td>{{ ucfirst($hostel->status) }}</td>
@@ -1381,7 +1381,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <label class="operations-field"><span>Room number</span><input name="room_number" value="{{ old('room_number') }}" maxlength="40" required></label>
             <label class="operations-field"><span>Capacity (beds)</span><input name="capacity" type="number" min="1" step="1" value="{{ old('capacity', 1) }}" required></label>
             <label class="operations-field"><span>Floor</span><input name="floor" value="{{ old('floor') }}" maxlength="40"></label>
-            <label class="operations-field"><span>Room type</span><input name="room_type" value="{{ old('room_type') }}" maxlength="40" placeholder="Single, double, dormitory…"></label>
+            <label class="operations-field"><span>Room type</span><input name="room_type" value="{{ old('room_type') }}" maxlength="40" placeholder="Single, double, dormitoryâ€¦"></label>
             <label class="operations-field"><span>Notes</span><input name="notes" value="{{ old('notes') }}" maxlength="255"></label>
         </div>
         <div class="operations-form-footer"><span>Room numbers must be unique within a hostel.</span><button class="ui-button ui-button--primary" type="submit">Add room</button></div>
@@ -1393,9 +1393,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Room</th><th>Capacity</th><th>Occupants</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($hostelRooms as $room)
             <tr>
-                <td><strong>{{ $room->hostel?->name }} · {{ $room->room_number }}</strong><small>{{ trim(($room->floor ? 'Floor '.$room->floor : '').($room->room_type ? ' · '.ucfirst($room->room_type) : '')) }}</small></td>
-                <td>{{ $room->capacity }} beds<small>{{ $room->active_allocations_count ?? 0 }} occupied · {{ max(0, $room->capacity - ($room->active_allocations_count ?? 0)) }} available</small></td>
-                <td>{{ $activeAllocations->where('hostel_room_id', $room->id)->map(fn ($a) => trim(($a->student?->full_name ?: 'Student').($a->bed_label ? ' (Bed '.$a->bed_label.')' : '')))->implode(', ') ?: '—' }}</td>
+                <td><strong>{{ $room->hostel?->name }} Â· {{ $room->room_number }}</strong><small>{{ trim(($room->floor ? 'Floor '.$room->floor : '').($room->room_type ? ' Â· '.ucfirst($room->room_type) : '')) }}</small></td>
+                <td>{{ $room->capacity }} beds<small>{{ $room->active_allocations_count ?? 0 }} occupied Â· {{ max(0, $room->capacity - ($room->active_allocations_count ?? 0)) }} available</small></td>
+                <td>{{ $activeAllocations->where('hostel_room_id', $room->id)->map(fn ($a) => trim(($a->student?->full_name ?: 'Student').($a->bed_label ? ' (Bed '.$a->bed_label.')' : '')))->implode(', ') ?: 'â€”' }}</td>
                 <td>{{ ucfirst($room->status) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -1421,12 +1421,12 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 
 @if ($screen === 'bed-availability')
 <section class="module-card operations-list-card" id="hostel-bed-availability-form">
-    <div class="module-card__heading"><div><h2>Bed availability</h2><p>Live occupancy per room for {{ $school->name }}. Capacity {{ $hostelRooms->sum('capacity') }} beds · {{ $activeAllocations->count() }} occupied · {{ max(0, $hostelRooms->sum('capacity') - $activeAllocations->count()) }} available.</p></div></div>
+    <div class="module-card__heading"><div><h2>Bed availability</h2><p>Live occupancy per room for {{ $school->name }}. Capacity {{ $hostelRooms->sum('capacity') }} beds Â· {{ $activeAllocations->count() }} occupied Â· {{ max(0, $hostelRooms->sum('capacity') - $activeAllocations->count()) }} available.</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Room</th><th>Capacity</th><th>Occupied</th><th>Available</th><th>Occupancy</th><th>Status</th></tr></thead><tbody>
         @forelse($hostelRooms as $room)
             @php $occupied = $room->active_allocations_count ?? $activeAllocations->where('hostel_room_id', $room->id)->count(); @endphp
             <tr>
-                <td><strong>{{ $room->hostel?->name }} · {{ $room->room_number }}</strong></td>
+                <td><strong>{{ $room->hostel?->name }} Â· {{ $room->room_number }}</strong></td>
                 <td>{{ $room->capacity }}</td><td>{{ $occupied }}</td><td>{{ max(0, $room->capacity - $occupied) }}</td>
                 <td>{{ $room->capacity > 0 ? round($occupied / $room->capacity * 100) : 0 }}%</td>
                 <td>{{ ucfirst($room->status) }}</td>
@@ -1446,7 +1446,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @csrf
         <div class="operations-field-grid">
             <label class="operations-field"><span>Student</span><select name="student_id" required><option value="">Select student</option>@foreach($hostelStudents as $student)<option value="{{ $student->id }}" @selected((string) old('student_id') === (string) $student->id)>{{ $student->full_name }} ({{ $student->admission_number }})</option>@endforeach</select></label>
-            <label class="operations-field"><span>Room</span><select name="hostel_room_id" required><option value="">Select room</option>@foreach($hostelRooms->where('status', 'active') as $room)<option value="{{ $room->id }}" @selected((string) old('hostel_room_id') === (string) $room->id)>{{ $room->hostel?->name }} · Room {{ $room->room_number }} ({{ max(0, $room->capacity - ($room->active_allocations_count ?? 0)) }} beds free)</option>@endforeach</select></label>
+            <label class="operations-field"><span>Room</span><select name="hostel_room_id" required><option value="">Select room</option>@foreach($hostelRooms->where('status', 'active') as $room)<option value="{{ $room->id }}" @selected((string) old('hostel_room_id') === (string) $room->id)>{{ $room->hostel?->name }} Â· Room {{ $room->room_number }} ({{ max(0, $room->capacity - ($room->active_allocations_count ?? 0)) }} beds free)</option>@endforeach</select></label>
             <label class="operations-field"><span>Bed label</span><input name="bed_label" value="{{ old('bed_label') }}" maxlength="40" placeholder="e.g. B2"></label>
             <label class="operations-field"><span>Allocated on</span><input name="allocated_on" type="date" value="{{ old('allocated_on', now()->toDateString()) }}"></label>
             <label class="operations-field"><span>Notes</span><input name="notes" value="{{ old('notes') }}" maxlength="255"></label>
@@ -1460,14 +1460,14 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Student</th><th>Hostel / Room</th><th>Since</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         @forelse($hostelAllocations as $allocation)
             <tr>
-                <td><strong>{{ $allocation->student?->full_name ?: '—' }}</strong><small>{{ $allocation->student?->admission_number }}</small></td>
-                <td>{{ $allocation->hostel?->name }} · Room {{ $allocation->room?->room_number }}{{ $allocation->bed_label ? ' · Bed '.$allocation->bed_label : '' }}</td>
-                <td>{{ $allocation->allocated_on?->format('d M Y') }}{{ $allocation->checked_out_on ? ' → '.$allocation->checked_out_on->format('d M Y') : '' }}</td>
+                <td><strong>{{ $allocation->student?->full_name ?: 'â€”' }}</strong><small>{{ $allocation->student?->admission_number }}</small></td>
+                <td>{{ $allocation->hostel?->name }} Â· Room {{ $allocation->room?->room_number }}{{ $allocation->bed_label ? ' Â· Bed '.$allocation->bed_label : '' }}</td>
+                <td>{{ $allocation->allocated_on?->format('d M Y') }}{{ $allocation->checked_out_on ? ' â†’ '.$allocation->checked_out_on->format('d M Y') : '' }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $allocation->status)) }}</td>
                 <td>
                     @if($allocation->status === \App\Models\HostelAllocation::STATUS_ACTIVE)
                         <form method="POST" action="{{ route('school-admin.hostel.allocations.transfer', ['allocation' => $allocation->id]) }}" class="operations-row-actions">@csrf
-                            <select name="hostel_room_id" required><option value="">Transfer to…</option>@foreach($hostelRooms->where('status', 'active') as $room)<option value="{{ $room->id }}">{{ $room->hostel?->name }} · Room {{ $room->room_number }}</option>@endforeach</select>
+                            <select name="hostel_room_id" required><option value="">Transfer toâ€¦</option>@foreach($hostelRooms->where('status', 'active') as $room)<option value="{{ $room->id }}">{{ $room->hostel?->name }} Â· Room {{ $room->room_number }}</option>@endforeach</select>
                             <button class="operations-row-button" type="submit">Transfer</button>
                         </form>
                         <form method="POST" action="{{ route('school-admin.hostel.allocations.checkout', ['allocation' => $allocation->id]) }}" class="operations-row-actions">@csrf<button class="operations-row-button" type="submit">Check out</button></form>
@@ -1500,10 +1500,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Student</th><th>Type / Dates</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         @forelse($hostelLeaveRequests as $leaveRequest)
             <tr>
-                <td><strong>{{ $leaveRequest->student?->full_name ?: '—' }}</strong></td>
-                <td>{{ ucfirst($leaveRequest->request_type) }}<small>{{ $leaveRequest->starts_on?->format('d M Y') }} → {{ $leaveRequest->ends_on?->format('d M Y') }}</small></td>
-                <td>{{ $leaveRequest->reason }}<small>{{ trim(($leaveRequest->guardian_name ?: '').($leaveRequest->guardian_contact ? ' · '.$leaveRequest->guardian_contact : '')) }}</small></td>
-                <td>{{ ucfirst($leaveRequest->status) }}{{ $leaveRequest->review_notes ? ' · '.$leaveRequest->review_notes : '' }}</td>
+                <td><strong>{{ $leaveRequest->student?->full_name ?: 'â€”' }}</strong></td>
+                <td>{{ ucfirst($leaveRequest->request_type) }}<small>{{ $leaveRequest->starts_on?->format('d M Y') }} â†’ {{ $leaveRequest->ends_on?->format('d M Y') }}</small></td>
+                <td>{{ $leaveRequest->reason }}<small>{{ trim(($leaveRequest->guardian_name ?: '').($leaveRequest->guardian_contact ? ' Â· '.$leaveRequest->guardian_contact : '')) }}</small></td>
+                <td>{{ ucfirst($leaveRequest->status) }}{{ $leaveRequest->review_notes ? ' Â· '.$leaveRequest->review_notes : '' }}</td>
                 <td>
                     @if($leaveRequest->status === \App\Models\HostelLeaveRequest::STATUS_PENDING)
                         <form method="POST" action="{{ route('school-admin.hostel.leave-requests.approve', ['leaveRequest' => $leaveRequest->id]) }}" class="operations-row-actions">@csrf<button class="operations-row-button" type="submit">Approve</button></form>
@@ -1526,7 +1526,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <form class="operations-form" method="POST" action="{{ route('school-admin.hostel.attendance.store') }}">
         @csrf
         <div class="operations-field-grid">
-            <label class="operations-field"><span>Resident</span><select name="hostel_allocation_id" required><option value="">Select resident</option>@foreach($activeAllocations as $allocation)<option value="{{ $allocation->id }}">{{ $allocation->student?->full_name }} — {{ $allocation->hostel?->name }} Room {{ $allocation->room?->room_number }}</option>@endforeach</select></label>
+            <label class="operations-field"><span>Resident</span><select name="hostel_allocation_id" required><option value="">Select resident</option>@foreach($activeAllocations as $allocation)<option value="{{ $allocation->id }}">{{ $allocation->student?->full_name }} â€” {{ $allocation->hostel?->name }} Room {{ $allocation->room?->room_number }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Date</span><input name="attendance_date" type="date" value="{{ now()->toDateString() }}" required></label>
             <label class="operations-field"><span>Status</span><select name="status"><option value="present">Present</option><option value="absent">Absent</option><option value="on_leave">On leave</option></select></label>
             <label class="operations-field"><span>In time</span><input name="in_time" type="time"></label>
@@ -1542,12 +1542,12 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Student</th><th>Hostel</th><th>Date</th><th>Status</th><th>In / Out</th><th>Marked by</th></tr></thead><tbody>
         @forelse($hostelAttendance as $record)
             <tr>
-                <td><strong>{{ $record->student?->full_name ?: '—' }}</strong></td>
-                <td>{{ $record->hostel?->name ?: '—' }}</td>
+                <td><strong>{{ $record->student?->full_name ?: 'â€”' }}</strong></td>
+                <td>{{ $record->hostel?->name ?: 'â€”' }}</td>
                 <td>{{ $record->attendance_date?->format('d M Y') }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $record->status)) }}</td>
-                <td>{{ trim(($record->in_time ?: '—').' / '.($record->out_time ?: '—')) }}</td>
-                <td>{{ $record->marker?->name ?: '—' }}</td>
+                <td>{{ trim(($record->in_time ?: 'â€”').' / '.($record->out_time ?: 'â€”')) }}</td>
+                <td>{{ $record->marker?->name ?: 'â€”' }}</td>
             </tr>
         @empty
             <tr><td colspan="6"><div class="operations-empty"><strong>No attendance yet</strong><span>Mark attendance using the form above.</span></div></td></tr>
@@ -1578,7 +1578,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Date / Meal</th><th>Hostel</th><th>Menu</th><th>Manage</th></tr></thead><tbody>
         @forelse($hostelMessMenus as $menu)
             <tr>
-                <td><strong>{{ $menu->menu_date?->format('d M Y') }}</strong><small>{{ ucfirst($menu->meal_type) }}{{ $menu->title ? ' · '.$menu->title : '' }}</small></td>
+                <td><strong>{{ $menu->menu_date?->format('d M Y') }}</strong><small>{{ ucfirst($menu->meal_type) }}{{ $menu->title ? ' Â· '.$menu->title : '' }}</small></td>
                 <td>{{ $menu->hostel?->name ?: 'All hostels' }}</td>
                 <td>{{ \Illuminate\Support\Str::limit($menu->items, 120) }}</td>
                 <td>
@@ -1621,12 +1621,12 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Complaint</th><th>Status</th><th>Resolution</th><th>Actions</th></tr></thead><tbody>
         @forelse($hostelComplaints as $complaint)
             <tr>
-                <td><strong>{{ $complaint->title }}</strong><small>{{ ucfirst($complaint->category) }} · {{ $complaint->hostel?->name ?: 'Hostel' }}{{ $complaint->student?->full_name ? ' · '.$complaint->student->full_name : '' }} · {{ \Illuminate\Support\Str::limit($complaint->description, 80) }}</small></td>
+                <td><strong>{{ $complaint->title }}</strong><small>{{ ucfirst($complaint->category) }} Â· {{ $complaint->hostel?->name ?: 'Hostel' }}{{ $complaint->student?->full_name ? ' Â· '.$complaint->student->full_name : '' }} Â· {{ \Illuminate\Support\Str::limit($complaint->description, 80) }}</small></td>
                 <td>{{ ucfirst(str_replace('_', ' ', $complaint->status)) }}</td>
-                <td>{{ $complaint->resolution ?: '—' }}<small>{{ $complaint->resolved_at?->format('d M Y') }} {{ $complaint->resolver?->name }}</small></td>
+                <td>{{ $complaint->resolution ?: 'â€”' }}<small>{{ $complaint->resolved_at?->format('d M Y') }} {{ $complaint->resolver?->name }}</small></td>
                 <td>
                     @if(in_array($complaint->status, ['open', 'in_progress'], true))
-                        <form method="POST" action="{{ route('school-admin.hostel.complaints.resolve', ['complaint' => $complaint->id]) }}" class="operations-row-actions">@csrf<textarea name="resolution" rows="1" maxlength="5000" placeholder="Resolution…" required></textarea><button class="operations-row-button" type="submit">Resolve</button></form>
+                        <form method="POST" action="{{ route('school-admin.hostel.complaints.resolve', ['complaint' => $complaint->id]) }}" class="operations-row-actions">@csrf<textarea name="resolution" rows="1" maxlength="5000" placeholder="Resolutionâ€¦" required></textarea><button class="operations-row-button" type="submit">Resolve</button></form>
                         <form method="POST" action="{{ route('school-admin.hostel.complaints.update', ['complaint' => $complaint->id]) }}" class="operations-row-actions">@csrf @method('PATCH')<input type="hidden" name="status" value="{{ $complaint->status === 'open' ? 'in_progress' : 'closed' }}"><button class="operations-row-button" type="submit">{{ $complaint->status === 'open' ? 'Start work' : 'Close' }}</button></form>
                     @else
                         <span>{{ ucfirst($complaint->status) }}</span>
@@ -1669,7 +1669,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 <section class="module-card operations-list-card">
     <div class="module-card__heading"><div><h2>{{ $hrSelectedEmployee->name }}</h2><p>{{ $hrSelectedEmployee->email }}</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Role</th><th>Department</th><th>Designation</th><th>Status</th><th>Certifications</th><th>Leave requests</th></tr></thead><tbody>
-        <tr><td>{{ ucfirst(str_replace('_', ' ', $hrSelectedEmployee->role)) }}</td><td>{{ $hrSelectedEmployee->department?->name ?: '—' }}</td><td>{{ $hrSelectedEmployee->designation?->name ?: $hrSelectedEmployee->teacherProfile?->designation ?: '—' }}</td><td>{{ $hrSelectedEmployee->is_active ? 'Active' : 'Disabled' }}</td><td>{{ $hrSelectedEmployee->certifications->count() }}</td><td>{{ $hrSelectedEmployee->leaveApplications->count() }}</td></tr>
+        <tr><td>{{ ucfirst(str_replace('_', ' ', $hrSelectedEmployee->role)) }}</td><td>{{ $hrSelectedEmployee->department?->name ?: 'â€”' }}</td><td>{{ $hrSelectedEmployee->designation?->name ?: $hrSelectedEmployee->teacherProfile?->designation ?: 'â€”' }}</td><td>{{ $hrSelectedEmployee->is_active ? 'Active' : 'Disabled' }}</td><td>{{ $hrSelectedEmployee->certifications->count() }}</td><td>{{ $hrSelectedEmployee->leaveApplications->count() }}</td></tr>
     </tbody></table></div>
 </section>
 
@@ -1711,10 +1711,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($hrSelectedEmployee->certifications as $certification)
             <tr>
                 <td><strong>{{ $certification->title }}</strong><small>{{ $certification->isExpired() ? 'Expired' : 'Current' }}</small></td>
-                <td>{{ $certification->issuer ?: '—' }}</td>
-                <td>{{ $certification->issued_on?->format('d M Y') ?: '—' }}</td>
+                <td>{{ $certification->issuer ?: 'â€”' }}</td>
+                <td>{{ $certification->issued_on?->format('d M Y') ?: 'â€”' }}</td>
                 <td>{{ $certification->expires_on?->format('d M Y') ?: 'No expiry' }}</td>
-                <td>{{ $certification->credential_id ?: '—' }}</td>
+                <td>{{ $certification->credential_id ?: 'â€”' }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
                         <form method="POST" action="{{ route('school-admin.hr.certifications.update', ['certification' => $certification->id]) }}" class="operations-record-edit">@csrf @method('PATCH')
@@ -1795,7 +1795,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <div class="operations-field-grid">
             <label class="operations-field"><span>Employee</span><select name="user_id" required><option value="">Select employee</option>@foreach($hrEmployees as $employee)<option value="{{ $employee->id }}" @selected((string) old('user_id') === (string) $employee->id)>{{ $employee->name }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Mentor</span><select name="mentor_user_id"><option value="">No mentor</option>@foreach($hrEmployees as $employee)<option value="{{ $employee->id }}" @selected((string) old('mentor_user_id') === (string) $employee->id)>{{ $employee->name }}</option>@endforeach</select></label>
-            <label class="operations-field"><span>Job application</span><select name="job_application_id"><option value="">None</option>@foreach($hrJobApplications as $application)<option value="{{ $application->id }}" @selected((string) old('job_application_id') === (string) $application->id)>{{ $application->candidate_name }} — {{ $application->jobOpening?->title }}</option>@endforeach</select></label>
+            <label class="operations-field"><span>Job application</span><select name="job_application_id"><option value="">None</option>@foreach($hrJobApplications as $application)<option value="{{ $application->id }}" @selected((string) old('job_application_id') === (string) $application->id)>{{ $application->candidate_name }} â€” {{ $application->jobOpening?->title }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Start date</span><input type="date" name="start_date" value="{{ old('start_date', now()->toDateString()) }}"></label>
             <label class="operations-field operations-field--wide"><span>Notes</span><input name="notes" value="{{ old('notes') }}" maxlength="255"></label>
         </div>
@@ -1808,9 +1808,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Mentor</th><th>Progress</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($hrOnboardings as $onboarding)
             <tr>
-                <td><strong>{{ $onboarding->user?->name ?: 'Employee' }}</strong><small>Starts {{ $onboarding->start_date?->format('d M Y') ?: '—' }}</small></td>
-                <td>{{ $onboarding->mentor?->name ?: '—' }}</td>
-                <td>{{ $onboarding->completedRequiredTasks() }}/{{ $onboarding->requiredTasksTotal() }} required done · {{ $onboarding->tasks->count() }} tasks</td>
+                <td><strong>{{ $onboarding->user?->name ?: 'Employee' }}</strong><small>Starts {{ $onboarding->start_date?->format('d M Y') ?: 'â€”' }}</small></td>
+                <td>{{ $onboarding->mentor?->name ?: 'â€”' }}</td>
+                <td>{{ $onboarding->completedRequiredTasks() }}/{{ $onboarding->requiredTasksTotal() }} required done Â· {{ $onboarding->tasks->count() }} tasks</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $onboarding->status)) }}</td>
                 <td>
                     @foreach($onboarding->tasks as $task)
@@ -1875,7 +1875,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Vacancy</th><th>Applications</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($hrJobOpenings as $opening)
             <tr>
-                <td><strong>{{ $opening->title }}</strong><small>{{ ucfirst(str_replace('_', ' ', $opening->employment_type)) }}{{ $opening->department ? ' · '.$opening->department->name : '' }}</small></td>
+                <td><strong>{{ $opening->title }}</strong><small>{{ ucfirst(str_replace('_', ' ', $opening->employment_type)) }}{{ $opening->department ? ' Â· '.$opening->department->name : '' }}</small></td>
                 <td>{{ $opening->applications_count }}</td>
                 <td>{{ ucfirst($opening->status) }}</td>
                 <td>
@@ -1897,7 +1897,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($hrJobApplications as $application)
             <tr>
                 <td><strong>{{ $application->candidate_name }}</strong><small>{{ $application->email ?: $application->phone ?: 'No contact' }}</small></td>
-                <td>{{ $application->jobOpening?->title ?: '—' }}</td>
+                <td>{{ $application->jobOpening?->title ?: 'â€”' }}</td>
                 <td>{{ ucfirst($application->status) }}</td>
                 <td>
                     <form method="POST" action="{{ route('school-admin.hr.job-applications.advance', ['application' => $application->id]) }}" class="operations-inline-form">@csrf
@@ -1934,9 +1934,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Type</th><th>Period</th><th>Status</th><th>Review</th></tr></thead><tbody>
         @forelse($hrLeaves as $leave)
             <tr>
-                <td><strong>{{ $leave->employee?->name ?: 'Employee' }}</strong><small>{{ $leave->employee?->department?->name ?: '—' }}</small></td>
+                <td><strong>{{ $leave->employee?->name ?: 'Employee' }}</strong><small>{{ $leave->employee?->department?->name ?: 'â€”' }}</small></td>
                 <td>{{ ucfirst(str_replace('_', ' ', $leave->leave_type)) }}<small>{{ $leave->reason }}</small></td>
-                <td>{{ $leave->starts_on?->format('d M Y') }} – {{ $leave->ends_on?->format('d M Y') }}</td>
+                <td>{{ $leave->starts_on?->format('d M Y') }} â€“ {{ $leave->ends_on?->format('d M Y') }}</td>
                 <td>{{ ucfirst($leave->status) }}</td>
                 <td>
                     @if ($leave->status === 'pending')
@@ -2048,8 +2048,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($foEnquiries as $enquiry)
             <tr>
                 <td><strong>{{ $enquiry->name }}</strong><small>{{ $enquiry->contact ?: 'No contact recorded' }}</small></td>
-                <td>{{ $enquiry->guardian_name ?: '—' }}</td>
-                <td>{{ $enquiry->class_name ?: '—' }}</td>
+                <td>{{ $enquiry->guardian_name ?: 'â€”' }}</td>
+                <td>{{ $enquiry->class_name ?: 'â€”' }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $enquiry->status)) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -2099,8 +2099,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Visitor</th><th>Host / student</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($foVisitorPasses as $pass)
             <tr>
-                <td><strong>{{ $pass->visitor_name }}</strong><small>{{ $pass->pass_number }}{{ $pass->purpose ? ' · '.$pass->purpose : '' }}</small></td>
-                <td>{{ $pass->host?->name ?: ($pass->student?->full_name ?? '—') }}</td>
+                <td><strong>{{ $pass->visitor_name }}</strong><small>{{ $pass->pass_number }}{{ $pass->purpose ? ' Â· '.$pass->purpose : '' }}</small></td>
+                <td>{{ $pass->host?->name ?: ($pass->student?->full_name ?? 'â€”') }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $pass->status)) }}</td>
                 <td>
                     @if ($pass->status === \App\Models\VisitorPass::STATUS_EXPECTED)
@@ -2152,8 +2152,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Appointment</th><th>Host</th><th>Scheduled</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($foAppointments as $appointment)
             <tr>
-                <td><strong>{{ $appointment->title }}</strong><small>{{ $appointment->requester_name }}{{ $appointment->student ? ' · '.$appointment->student->full_name : '' }}</small></td>
-                <td>{{ $appointment->host?->name ?: '—' }}</td>
+                <td><strong>{{ $appointment->title }}</strong><small>{{ $appointment->requester_name }}{{ $appointment->student ? ' Â· '.$appointment->student->full_name : '' }}</small></td>
+                <td>{{ $appointment->host?->name ?: 'â€”' }}</td>
                 <td>{{ $appointment->scheduled_at?->format('d M Y H:i') }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $appointment->status)) }}</td>
                 <td>
@@ -2193,7 +2193,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Complaint</th><th>Assignee</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($foComplaints as $complaint)
             <tr>
-                <td><strong>{{ $complaint->subject }}</strong><small>{{ $complaint->complaint_number }} · {{ $complaint->complainant_name }}</small></td>
+                <td><strong>{{ $complaint->subject }}</strong><small>{{ $complaint->complaint_number }} Â· {{ $complaint->complainant_name }}</small></td>
                 <td>{{ $complaint->assignee?->name ?: 'Unassigned' }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $complaint->status)) }}</td>
                 <td>
@@ -2249,9 +2249,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Reference</th><th>Correspondent</th><th>Date</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($foCorrespondence as $record)
             <tr>
-                <td><strong>{{ $record->subject }}</strong><small>{{ $record->reference_number }} · {{ ucfirst($record->direction) }} · {{ ucfirst($record->channel) }}</small></td>
+                <td><strong>{{ $record->subject }}</strong><small>{{ $record->reference_number }} Â· {{ ucfirst($record->direction) }} Â· {{ ucfirst($record->channel) }}</small></td>
                 <td>{{ $record->correspondent_name }}</td>
-                <td>{{ $record->correspondent_date?->format('d M Y') ?: '—' }}</td>
+                <td>{{ $record->correspondent_date?->format('d M Y') ?: 'â€”' }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $record->status)) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -2295,7 +2295,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($foPickupRequests as $request)
             <tr>
                 <td><strong>{{ $request->student?->full_name ?: 'Student' }}</strong><small>Requested by {{ $request->requested_by_name }}</small></td>
-                <td>{{ $request->authorized_person_name }}{{ $request->relationship ? ' · '.$request->relationship : '' }}</td>
+                <td>{{ $request->authorized_person_name }}{{ $request->relationship ? ' Â· '.$request->relationship : '' }}</td>
                 <td>{{ ucfirst($request->status) }}</td>
                 <td>
                     @if ($request->status === \App\Models\PickupChangeRequest::STATUS_PENDING)
@@ -2380,7 +2380,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Message</th><th>Channel</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($commInbox as $delivery)
             <tr>
-                <td><strong>{{ $delivery->message?->subject ?? 'Message' }}</strong><small>{{ $delivery->sent_at?->format('d M Y H:i') ?: '—' }}</small></td>
+                <td><strong>{{ $delivery->message?->subject ?? 'Message' }}</strong><small>{{ $delivery->sent_at?->format('d M Y H:i') ?: 'â€”' }}</small></td>
                 <td>{{ ucfirst(str_replace('_', ' ', $delivery->channel)) }}</td>
                 <td>{{ ucfirst($delivery->status) }}</td>
                 <td>
@@ -2425,7 +2425,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Message</th><th>Recipients</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($commMessages as $message)
             <tr>
-                <td><strong>{{ $message->subject }}</strong><small>{{ ucfirst(str_replace('_', ' ', $message->channel)) }} · {{ ucfirst($message->audience) }}{{ $message->template ? ' · '.$message->template->name : '' }}</small></td>
+                <td><strong>{{ $message->subject }}</strong><small>{{ ucfirst(str_replace('_', ' ', $message->channel)) }} Â· {{ ucfirst($message->audience) }}{{ $message->template ? ' Â· '.$message->template->name : '' }}</small></td>
                 <td>{{ $message->recipient_count }}</td>
                 <td>{{ ucfirst($message->status) }}</td>
                 <td>
@@ -2495,7 +2495,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Message</th><th>Scheduled</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($commMessages->where('status', \App\Models\CommunicationMessage::STATUS_SCHEDULED) as $message)
             <tr>
-                <td><strong>{{ $message->subject }}</strong><small>{{ ucfirst(str_replace('_', ' ', $message->channel)) }} · {{ ucfirst($message->audience) }}</small></td>
+                <td><strong>{{ $message->subject }}</strong><small>{{ ucfirst(str_replace('_', ' ', $message->channel)) }} Â· {{ ucfirst($message->audience) }}</small></td>
                 <td>{{ $message->scheduled_at?->format('d M Y H:i') }}</td>
                 <td>{{ ucfirst($message->status) }}</td>
                 <td>
@@ -2517,7 +2517,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($commDeliveries as $delivery)
             <tr>
                 <td><strong>{{ $delivery->recipient_label }}</strong><small>{{ ucfirst($delivery->recipient_type) }}</small></td>
-                <td>{{ $delivery->message?->subject ?? 'Message' }}{{ $delivery->failure_reason ? ' · '.$delivery->failure_reason : '' }}</td>
+                <td>{{ $delivery->message?->subject ?? 'Message' }}{{ $delivery->failure_reason ? ' Â· '.$delivery->failure_reason : '' }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $delivery->channel)) }}</td>
                 <td>{{ ucfirst($delivery->status) }}</td>
             </tr>
@@ -2565,7 +2565,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($upcomingHolidays as $holiday)
             <tr>
                 <td><strong>{{ $holiday->name }}</strong><small>{{ $holiday->branch?->name ?: 'Whole school' }}</small></td>
-                <td>{{ $holiday->starts_on?->format('d M Y') }} – {{ $holiday->ends_on?->format('d M Y') }}</td>
+                <td>{{ $holiday->starts_on?->format('d M Y') }} â€“ {{ $holiday->ends_on?->format('d M Y') }}</td>
                 <td>{{ ucfirst($holiday->type) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -2592,7 +2592,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr>
                 <td><strong>{{ $event->title }}</strong><small>{{ ucfirst($event->category) }}</small></td>
                 <td>{{ $event->event_date?->format('d M Y') }}</td>
-                <td>{{ $event->location ?: '—' }}</td>
+                <td>{{ $event->location ?: 'â€”' }}</td>
                 <td>{{ $event->participants_count }}</td>
             </tr>
         @empty
@@ -2627,7 +2627,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Event</th><th>Date</th><th>Participants</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($evEvents as $event)
             <tr>
-                <td><strong>{{ $event->title }}</strong><small>{{ ucfirst($event->category) }}{{ $event->location ? ' · '.$event->location : '' }}</small></td>
+                <td><strong>{{ $event->title }}</strong><small>{{ ucfirst($event->category) }}{{ $event->location ? ' Â· '.$event->location : '' }}</small></td>
                 <td>{{ $event->event_date?->format('d M Y') }}</td>
                 <td>{{ $event->participants_count }}</td>
                 <td>{{ ucfirst($event->status) }}</td>
@@ -2672,7 +2672,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($evParticipants as $participant)
             <tr>
                 <td><strong>{{ $participant->label() }}</strong><small>{{ ucfirst($participant->participant_type) }}</small></td>
-                <td>{{ $participant->event?->title ?: '—' }}</td>
+                <td>{{ $participant->event?->title ?: 'â€”' }}</td>
                 <td>{{ ucfirst($participant->role) }}</td>
                 <td>{{ ucfirst($participant->status) }}</td>
                 <td>
@@ -2696,7 +2696,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($evParticipants as $participant)
             <tr>
                 <td><strong>{{ $participant->label() }}</strong><small>{{ ucfirst($participant->participant_type) }}</small></td>
-                <td>{{ $participant->event?->title ?: '—' }}</td>
+                <td>{{ $participant->event?->title ?: 'â€”' }}</td>
                 <td>{{ ucfirst($participant->status) }}</td>
                 <td>
                     @if ($participant->status === \App\Models\EventParticipant::STATUS_INVITED)
@@ -2746,10 +2746,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Student</th><th>Recorded</th><th>Conditions / allergies</th><th>Medications</th></tr></thead><tbody>
         @forelse($healthMedicalRecords as $record)
             <tr>
-                <td><strong>{{ $record->student?->full_name }}</strong><small>{{ $record->student?->class_name }} · {{ $record->student?->section }}</small></td>
-                <td>{{ $record->created_at?->format('d M Y') }}<small>{{ $record->recorder?->name ?: '—' }}</small></td>
-                <td>{{ $record->conditions ?: '—' }}<small>Allergies: {{ $record->allergies ?: '—' }}</small></td>
-                <td>{{ $record->medications ?: '—' }}<small>{{ $record->emergency_notes ? 'Emergency note on file' : '' }}</small></td>
+                <td><strong>{{ $record->student?->full_name }}</strong><small>{{ $record->student?->class_name }} Â· {{ $record->student?->section }}</small></td>
+                <td>{{ $record->created_at?->format('d M Y') }}<small>{{ $record->recorder?->name ?: 'â€”' }}</small></td>
+                <td>{{ $record->conditions ?: 'â€”' }}<small>Allergies: {{ $record->allergies ?: 'â€”' }}</small></td>
+                <td>{{ $record->medications ?: 'â€”' }}<small>{{ $record->emergency_notes ? 'Emergency note on file' : '' }}</small></td>
             </tr>
         @empty
             <tr><td colspan="4"><div class="operations-empty"><strong>No medical records</strong><span>Record the first restricted profile using the form above.</span></div></td></tr>
@@ -2780,8 +2780,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($healthVisits as $visit)
             <tr>
                 <td><strong>{{ $visit->student?->full_name }}</strong><small>{{ $visit->reason }}</small></td>
-                <td>{{ $visit->visited_at?->format('d M Y H:i') }}<small>{{ $visit->attendingUser?->name ?: ($visit->recorder?->name ?: '—') }}</small></td>
-                <td>{{ $visit->diagnosis ?: '—' }}<small>{{ $visit->treatment ?: '' }}</small></td>
+                <td>{{ $visit->visited_at?->format('d M Y H:i') }}<small>{{ $visit->attendingUser?->name ?: ($visit->recorder?->name ?: 'â€”') }}</small></td>
+                <td>{{ $visit->diagnosis ?: 'â€”' }}<small>{{ $visit->treatment ?: '' }}</small></td>
                 <td>{{ ucfirst($visit->status) }}@if($visit->status === 'referred')<small>To {{ $visit->refer_to }}</small>@endif</td>
                 <td>
                     @if($visit->status === 'open')
@@ -2821,7 +2821,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <div class="operations-field-grid">
             <label class="operations-field"><span>Student</span><select name="student_id" required><option value="">Select student</option>@foreach($healthStudents as $student)<option value="{{ $student->id }}" @selected((string) old('student_id') === (string) $student->id)>{{ $student->full_name }} ({{ $student->class_name }})</option>@endforeach</select></label>
             <label class="operations-field"><span>Name</span><input name="name" value="{{ old('name') }}" maxlength="120" required></label>
-            <label class="operations-field"><span>Relationship</span><input name="relationship" value="{{ old('relationship') }}" maxlength="60" placeholder="Parent, guardian…"></label>
+            <label class="operations-field"><span>Relationship</span><input name="relationship" value="{{ old('relationship') }}" maxlength="60" placeholder="Parent, guardianâ€¦"></label>
             <label class="operations-field"><span>Phone</span><input name="phone" value="{{ old('phone') }}" maxlength="30" required></label>
             <label class="operations-field"><span>Alternate phone</span><input name="alternate_phone" value="{{ old('alternate_phone') }}" maxlength="30"></label>
             <label class="operations-field"><span>Email</span><input type="email" name="email" value="{{ old('email') }}" maxlength="150"></label>
@@ -2838,7 +2838,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($healthContacts as $contact)
             <tr>
                 <td><strong>{{ $contact->student?->full_name }}</strong><small>{{ $contact->student?->class_name }}</small></td>
-                <td><strong>{{ $contact->name }}</strong><small>{{ $contact->relationship ?: '—' }}{{ $contact->is_primary ? ' · Primary' : '' }}</small></td>
+                <td><strong>{{ $contact->name }}</strong><small>{{ $contact->relationship ?: 'â€”' }}{{ $contact->is_primary ? ' Â· Primary' : '' }}</small></td>
                 <td>{{ $contact->phone }}<small>{{ $contact->alternate_phone ?: ($contact->email ?: '') }}</small></td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -2886,8 +2886,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Subject</th><th>Incident</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($healthIncidents as $incident)
             <tr>
-                <td><strong>{{ $incident->student?->full_name ?? $incident->user?->name }}</strong><small>{{ $incident->subject_type === 'user' ? 'Staff' : 'Student' }} · {{ ucfirst($incident->severity) }}</small></td>
-                <td>{{ $incident->incident_at?->format('d M Y H:i') }}<small>{{ $incident->location ?: '—' }} · {{ \Illuminate\Support\Str::limit($incident->description, 80) }}</small></td>
+                <td><strong>{{ $incident->student?->full_name ?? $incident->user?->name }}</strong><small>{{ $incident->subject_type === 'user' ? 'Staff' : 'Student' }} Â· {{ ucfirst($incident->severity) }}</small></td>
+                <td>{{ $incident->incident_at?->format('d M Y H:i') }}<small>{{ $incident->location ?: 'â€”' }} Â· {{ \Illuminate\Support\Str::limit($incident->description, 80) }}</small></td>
                 <td>{{ ucfirst($incident->status) }}@if($incident->resolved_at)<small>Resolved {{ $incident->resolved_at->format('d M Y') }}</small>@endif</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -2951,8 +2951,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Ticket</th><th>People</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($hdTickets as $ticket)
             <tr>
-                <td><strong>{{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }}</strong><small>{{ $ticket->subject }} · {{ ucfirst($ticket->category) }}/{{ ucfirst($ticket->priority) }}</small></td>
-                <td>Requester: {{ $ticket->requester?->name ?: '—' }}<small>Assignee: {{ $ticket->assignee?->name ?: 'Unassigned' }} · {{ $ticket->replies_count }} replies · {{ $ticket->attachments_count }} files</small></td>
+                <td><strong>{{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }}</strong><small>{{ $ticket->subject }} Â· {{ ucfirst($ticket->category) }}/{{ ucfirst($ticket->priority) }}</small></td>
+                <td>Requester: {{ $ticket->requester?->name ?: 'â€”' }}<small>Assignee: {{ $ticket->assignee?->name ?: 'Unassigned' }} Â· {{ $ticket->replies_count }} replies Â· {{ $ticket->attachments_count }} files</small></td>
                 <td>{{ ucfirst(str_replace('_', ' ', $ticket->status) ) }}<small>{{ $ticket->last_reply_at?->format('d M Y H:i') ?: '' }}</small></td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -2993,10 +2993,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="module-card__heading"><div><h2>Conversations</h2><p>Reply on any open ticket; replying to a resolved ticket reopens it for follow-up.</p></div></div>
     @forelse($hdTickets->take(20) as $ticket)
         <article class="operations-record-block">
-            <h3>{{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }} · {{ $ticket->subject }}</h3>
+            <h3>{{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }} Â· {{ $ticket->subject }}</h3>
             <p>{{ $ticket->description }}</p>
             @foreach($ticket->replies->sortBy('created_at') as $reply)
-                <div class="operations-reply"><strong>{{ $reply->author?->name }}</strong> <span>{{ $reply->created_at?->format('d M Y H:i') }}{{ $reply->is_internal ? ' · Internal note' : '' }}</span><p>{{ $reply->body }}</p></div>
+                <div class="operations-reply"><strong>{{ $reply->author?->name }}</strong> <span>{{ $reply->created_at?->format('d M Y H:i') }}{{ $reply->is_internal ? ' Â· Internal note' : '' }}</span><p>{{ $reply->body }}</p></div>
             @endforeach
             @if($ticket->status !== 'closed')
                 <form method="POST" action="{{ route('school-admin.help-desk.replies.store', ['ticket' => $ticket->id]) }}" class="operations-form">
@@ -3023,9 +3023,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>File</th><th>Ticket</th><th>Uploaded</th><th>Attach to</th></tr></thead><tbody>
         @forelse($hdAttachments as $attachment)
             <tr>
-                <td><strong>{{ $attachment->file_name }}</strong><small>{{ $attachment->mime_type ?: '—' }} · {{ $attachment->size ? number_format($attachment->size).' bytes' : '' }}</small></td>
+                <td><strong>{{ $attachment->file_name }}</strong><small>{{ $attachment->mime_type ?: 'â€”' }} Â· {{ $attachment->size ? number_format($attachment->size).' bytes' : '' }}</small></td>
                 <td>{{ $attachment->ticket?->ticket_number ?: 'Ticket' }}<small>{{ $attachment->ticket?->subject }}</small></td>
-                <td>{{ $attachment->created_at?->format('d M Y H:i') }}<small>{{ $attachment->uploader?->name ?: '—' }}</small></td>
+                <td>{{ $attachment->created_at?->format('d M Y H:i') }}<small>{{ $attachment->uploader?->name ?: 'â€”' }}</small></td>
                 <td>
                     <form method="POST" enctype="multipart/form-data" action="{{ route('school-admin.help-desk.attachments.store', ['ticket' => $attachment->support_ticket_id]) }}" class="operations-inline-form">@csrf<input type="file" name="file" required><button class="operations-row-button" type="submit">Add file</button></form>
                 </td>
@@ -3038,7 +3038,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <form method="POST" enctype="multipart/form-data" action="{{ route('school-admin.help-desk.attachments.store', ['ticket' => $ticket->id]) }}" class="operations-form">
             @csrf
             <div class="operations-field-grid">
-                <label class="operations-field operations-field--wide"><span>File for {{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }} · {{ $ticket->subject }}</span><input type="file" name="file" required></label>
+                <label class="operations-field operations-field--wide"><span>File for {{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }} Â· {{ $ticket->subject }}</span><input type="file" name="file" required></label>
             </div>
             <div class="operations-form-footer"><span>Maximum 10 MB per file.</span><button class="ui-button ui-button--primary" type="submit">Attach file</button></div>
         </form>
@@ -3053,7 +3053,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($hdTickets as $ticket)
             <tr>
                 <td><strong>{{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }}</strong><small>{{ $ticket->subject }}</small></td>
-                <td>{{ $ticket->resolution_notes ?: '—' }}<small>{{ $ticket->resolved_at?->format('d M Y H:i') ? 'Resolved '.$ticket->resolved_at->format('d M Y H:i') : ($ticket->closed_at?->format('d M Y H:i') ? 'Closed '.$ticket->closed_at->format('d M Y H:i') : '') }}</small></td>
+                <td>{{ $ticket->resolution_notes ?: 'â€”' }}<small>{{ $ticket->resolved_at?->format('d M Y H:i') ? 'Resolved '.$ticket->resolved_at->format('d M Y H:i') : ($ticket->closed_at?->format('d M Y H:i') ? 'Closed '.$ticket->closed_at->format('d M Y H:i') : '') }}</small></td>
                 <td>{{ ucfirst(str_replace('_', ' ', $ticket->status)) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Move</summary>
@@ -3103,7 +3103,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Template</th><th>Type</th><th>Status</th></tr></thead><tbody>
         @forelse($certTemplates as $template)
             <tr>
-                <td><strong>{{ $template->name }}</strong><small>{{ $template->code }} · v{{ $template->version }}</small></td>
+                <td><strong>{{ $template->name }}</strong><small>{{ $template->code }} Â· v{{ $template->version }}</small></td>
                 <td>{{ ucfirst(str_replace('-', ' ', $template->type)) }}<small>{{ $template->content['title'] ?? '' }}</small></td>
                 <td>{{ ucfirst($template->status) }}</td>
             </tr>
@@ -3147,8 +3147,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Certificate</th><th>Student</th><th>Status</th><th>Download</th></tr></thead><tbody>
         @forelse($certificates as $certificate)
             <tr>
-                <td><strong>{{ $certificate->certificate_number }}</strong><small>{{ ucfirst(str_replace('_', ' ', $certificate->certificate_type)) }} · Issued {{ $certificate->issued_on?->format('d M Y') }}</small></td>
-                <td>{{ $certificate->student?->full_name ?: '—' }}<small>{{ $certificate->template?->name ?: 'Standard layout' }}</small></td>
+                <td><strong>{{ $certificate->certificate_number }}</strong><small>{{ ucfirst(str_replace('_', ' ', $certificate->certificate_type)) }} Â· Issued {{ $certificate->issued_on?->format('d M Y') }}</small></td>
+                <td>{{ $certificate->student?->full_name ?: 'â€”' }}<small>{{ $certificate->template?->name ?: 'Standard layout' }}</small></td>
                 <td>{{ ucfirst($certificate->status) }}<small>{{ $certificate->generated_at?->format('d M Y H:i') ?: '' }}</small></td>
                 <td><a class="operations-row-button" href="{{ route('school-admin.certificates.download', ['id' => $certificate->id]) }}">Download PDF</a></td>
             </tr>
@@ -3179,8 +3179,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Certificate</th><th>Generated by</th><th>Status</th></tr></thead><tbody>
         @forelse($certificates as $certificate)
             <tr>
-                <td><strong>{{ $certificate->certificate_number }}</strong><small>{{ $certificate->student?->full_name ?: '—' }}</small></td>
-                <td>{{ $certificate->generator?->name ?: '—' }}<small>{{ $certificate->created_at?->format('d M Y H:i') }}</small></td>
+                <td><strong>{{ $certificate->certificate_number }}</strong><small>{{ $certificate->student?->full_name ?: 'â€”' }}</small></td>
+                <td>{{ $certificate->generator?->name ?: 'â€”' }}<small>{{ $certificate->created_at?->format('d M Y H:i') }}</small></td>
                 <td>{{ ucfirst($certificate->status) }}</td>
             </tr>
         @empty
@@ -3199,7 +3199,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 
 @if ($screen === 'templates')
 <section class="module-card operations-form-card" id="id-cards-templates-form">
-    <div class="module-card__heading"><div><h2>ID card template builder</h2><p>ID card templates share the document template store with type “id-card”.</p></div></div>
+    <div class="module-card__heading"><div><h2>ID card template builder</h2><p>ID card templates share the document template store with type â€œid-cardâ€.</p></div></div>
     <form class="operations-form" method="POST" action="{{ route('school-admin.document-templates.store') }}">
         @csrf
         <input type="hidden" name="type" value="id-card">
@@ -3219,7 +3219,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Template</th><th>Status</th></tr></thead><tbody>
         @forelse($idCardTemplates as $template)
             <tr>
-                <td><strong>{{ $template->name }}</strong><small>{{ $template->code }} · v{{ $template->version }}</small></td>
+                <td><strong>{{ $template->name }}</strong><small>{{ $template->code }} Â· v{{ $template->version }}</small></td>
                 <td>{{ ucfirst($template->status) }}</td>
             </tr>
         @empty
@@ -3236,7 +3236,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @csrf
         <div class="operations-field-grid">
             @foreach($certStudents as $student)
-                <label class="operations-field"><span><input type="checkbox" name="student_ids[]" value="{{ $student->id }}"> {{ $student->full_name }}</span><small>{{ $student->admission_number }} · {{ $student->class_name }} {{ $student->section }}</small></label>
+                <label class="operations-field"><span><input type="checkbox" name="student_ids[]" value="{{ $student->id }}"> {{ $student->full_name }}</span><small>{{ $student->admission_number }} Â· {{ $student->class_name }} {{ $student->section }}</small></label>
             @endforeach
         </div>
         <div class="operations-form-footer"><span>{{ $certStudents->count() }} students available.</span><button class="ui-button ui-button--primary" type="submit">Generate ID cards</button></div>
@@ -3251,7 +3251,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @csrf
         <div class="operations-field-grid">
             @foreach($certStudents as $student)
-                <label class="operations-field"><span><input type="checkbox" name="student_ids[]" value="{{ $student->id }}"> {{ $student->full_name }}</span><small>{{ $student->admission_number }} · {{ $student->class_name }} {{ $student->section }}</small></label>
+                <label class="operations-field"><span><input type="checkbox" name="student_ids[]" value="{{ $student->id }}"> {{ $student->full_name }}</span><small>{{ $student->admission_number }} Â· {{ $student->class_name }} {{ $student->section }}</small></label>
             @endforeach
         </div>
         <div class="operations-form-footer"><span>Previews are access-logged and expire with the generated file.</span><button class="ui-button ui-button--primary" type="submit">Open print preview</button></div>
@@ -3293,7 +3293,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <button class="ui-button ui-button--outline" type="button" data-operations-export><svg class="icon icon-sm"><use href="#icon-download"/></svg>Export</button>
         </div>
     </div>
-    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this school’s saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
+    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this schoolâ€™s saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
     <form class="operations-bulk-form" method="POST" action="{{ route('school-admin.workspace.records.bulk', ['module' => $module, 'screen' => $screen]) }}" data-operations-bulk-form hidden>
         @csrf
         <label>Status action<select name="action" data-operations-bulk-action><option value="status">Set status</option><option value="delete">Delete selected</option></select></label>
@@ -3306,18 +3306,18 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(fn ($value) => (string) $value, $row))) }}" data-status="{{ $row['raw_status'] ?? strtolower(str_replace(' ', '_', $row['status'] ?? '')) }}">
                 <td><input type="checkbox" value="{{ $row['id'] }}" data-operations-select aria-label="Select {{ $row['name'] }}"></td>
                 <td data-operations-column="name"><strong>{{ $row['name'] }}</strong>@if(!empty($row['notes']))<small>{{ $row['notes'] }}</small>@endif</td>
-                <td data-operations-column="detail">{{ $row['detail'] ?? '—' }}</td>
-                <td data-operations-column="owner">{{ $row['owner'] ?? '—' }}</td>
-                <td data-operations-column="effective_date">{{ $row['effective_date'] ?: '—' }}</td>
+                <td data-operations-column="detail">{{ $row['detail'] ?? 'â€”' }}</td>
+                <td data-operations-column="owner">{{ $row['owner'] ?? 'â€”' }}</td>
+                <td data-operations-column="effective_date">{{ $row['effective_date'] ?: 'â€”' }}</td>
                 <td data-operations-column="updated">{{ $row['updated'] }}</td>
                 <td data-operations-column="status"><x-ui.badge :status="$row['raw_status'] ?? 'draft'">{{ $row['status'] }}</x-ui.badge></td>
-                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ $row['detail'] === '—' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ $row['owner'] === '—' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
+                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ $row['detail'] === 'â€”' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ $row['owner'] === 'â€”' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
             </tr>
         @empty
             <tr><td colspan="8"><div class="operations-empty"><strong>No {{ strtolower($screenConfig['title']) }} yet</strong><span>Create a record above or import a CSV to start using this workspace.</span></div></td></tr>
         @endforelse
     </tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records match these filters</strong><span>Try a different search or reset the filters.</span></div></div>
-    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">‹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">›</button></div></div>
+    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">â€¹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">â€º</button></div></div>
 </section>
 
         @elseif ($screenKind === 'form')
@@ -3354,7 +3354,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <button class="ui-button ui-button--outline" type="button" data-operations-export><svg class="icon icon-sm"><use href="#icon-download"/></svg>Export</button>
         </div>
     </div>
-    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this school’s saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
+    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this schoolâ€™s saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
     <form class="operations-bulk-form" method="POST" action="{{ route('school-admin.workspace.records.bulk', ['module' => $module, 'screen' => $screen]) }}" data-operations-bulk-form hidden>
         @csrf
         <label>Status action<select name="action" data-operations-bulk-action><option value="status">Set status</option><option value="delete">Delete selected</option></select></label>
@@ -3367,18 +3367,18 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(fn ($value) => (string) $value, $row))) }}" data-status="{{ $row['raw_status'] ?? strtolower(str_replace(' ', '_', $row['status'] ?? '')) }}">
                 <td><input type="checkbox" value="{{ $row['id'] }}" data-operations-select aria-label="Select {{ $row['name'] }}"></td>
                 <td data-operations-column="name"><strong>{{ $row['name'] }}</strong>@if(!empty($row['notes']))<small>{{ $row['notes'] }}</small>@endif</td>
-                <td data-operations-column="detail">{{ $row['detail'] ?? '—' }}</td>
-                <td data-operations-column="owner">{{ $row['owner'] ?? '—' }}</td>
-                <td data-operations-column="effective_date">{{ $row['effective_date'] ?: '—' }}</td>
+                <td data-operations-column="detail">{{ $row['detail'] ?? 'â€”' }}</td>
+                <td data-operations-column="owner">{{ $row['owner'] ?? 'â€”' }}</td>
+                <td data-operations-column="effective_date">{{ $row['effective_date'] ?: 'â€”' }}</td>
                 <td data-operations-column="updated">{{ $row['updated'] }}</td>
                 <td data-operations-column="status"><x-ui.badge :status="$row['raw_status'] ?? 'draft'">{{ $row['status'] }}</x-ui.badge></td>
-                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ $row['detail'] === '—' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ $row['owner'] === '—' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
+                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ $row['detail'] === 'â€”' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ $row['owner'] === 'â€”' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
             </tr>
         @empty
             <tr><td colspan="8"><div class="operations-empty"><strong>No {{ strtolower($screenConfig['title']) }} yet</strong><span>Create a record above or import a CSV to start using this workspace.</span></div></td></tr>
         @endforelse
     </tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records match these filters</strong><span>Try a different search or reset the filters.</span></div></div>
-    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">‹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">›</button></div></div>
+    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">â€¹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">â€º</button></div></div>
 </section>
 
         @elseif ($screenKind === 'detail')
@@ -3436,9 +3436,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @else
             <section class="module-card operations-list-card" data-operations-list>
                 <div class="operations-toolbar"><label class="operations-search"><svg class="icon icon-sm"><use href="#icon-search"/></svg><input type="search" placeholder="Search {{ strtolower($screenConfig['title']) }}" data-operations-search aria-label="Search {{ $screenConfig['title'] }}"><kbd>/</kbd></label><div class="operations-toolbar-actions"><select data-operations-status aria-label="Filter by status"><option value="">All statuses</option>@foreach($rowStatusOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select><button class="ui-button ui-button--outline" type="button" data-operations-filter aria-expanded="false">Filters</button><button class="ui-button ui-button--quiet" type="button" data-operations-reset hidden>Clear</button><button class="ui-button ui-button--outline" type="button" data-operations-export><svg class="icon icon-sm"><use href="#icon-download"/></svg>Export</button><button class="ui-button ui-button--outline" type="button" data-operations-columns aria-expanded="false"><svg class="icon icon-sm"><use href="#icon-settings"/></svg>Columns</button></div></div>
-                <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Live school data · filters and exports respect this view</span><span data-operations-selection>0 selected</span></div>
-                <div class="operations-table-wrap"><table class="data-table operations-table" data-operations-table><thead><tr><th><input type="checkbox" data-operations-select-all aria-label="Select all records"></th>@foreach ($columns as $column)<th data-operations-column="{{ $column['key'] }}">{{ $column['label'] }}</th>@endforeach<th>Actions</th></tr></thead><tbody>@forelse ($rows as $row)<tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(fn ($value) => (string) $value, $row))) }}" data-status="{{ strtolower($row['status'] ?? '') }}"><td><input type="checkbox" data-operations-select aria-label="Select record"></td>@foreach ($columns as $column)<td data-operations-column="{{ $column['key'] }}">{{ $row[$column['key']] ?? '—' }}</td>@endforeach<td>@if($module === 'hr' && $screen === 'employee-list' && !empty($row['id']))@if($row['can_disable'] ?? false)<form method="POST" action="{{ route('school-admin.users.status', ['user' => $row['id']]) }}" class="operations-row-actions">@csrf @method('PATCH')<input type="hidden" name="is_active" value="{{ $row['status'] === 'Disabled' ? 1 : 0 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Disabled' ? 'Enable login' : 'Disable login' }}</button></form>@else<span class="operations-row-button">Current account</span>@endif @else<div class="operations-row-actions"><button class="operations-row-button" type="button" data-operations-view>View</button></div>@endif</td></tr> @empty <tr><td colspan="{{ count($columns) + 2 }}">No records found.</td></tr> @endforelse</tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records found</strong><span>Live records will appear here after data is added.</span></div></div>
-                <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">‹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">›</button></div></div>
+                <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Live school data Â· filters and exports respect this view</span><span data-operations-selection>0 selected</span></div>
+                <div class="operations-table-wrap"><table class="data-table operations-table" data-operations-table><thead><tr><th><input type="checkbox" data-operations-select-all aria-label="Select all records"></th>@foreach ($columns as $column)<th data-operations-column="{{ $column['key'] }}">{{ $column['label'] }}</th>@endforeach<th>Actions</th></tr></thead><tbody>@forelse ($rows as $row)<tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(fn ($value) => (string) $value, $row))) }}" data-status="{{ strtolower($row['status'] ?? '') }}"><td><input type="checkbox" data-operations-select aria-label="Select record"></td>@foreach ($columns as $column)<td data-operations-column="{{ $column['key'] }}">{{ $row[$column['key']] ?? 'â€”' }}</td>@endforeach<td>@if($module === 'hr' && $screen === 'employee-list' && !empty($row['id']))@if($row['can_disable'] ?? false)<form method="POST" action="{{ route('school-admin.users.status', ['user' => $row['id']]) }}" class="operations-row-actions">@csrf @method('PATCH')<input type="hidden" name="is_active" value="{{ $row['status'] === 'Disabled' ? 1 : 0 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Disabled' ? 'Enable login' : 'Disable login' }}</button></form>@else<span class="operations-row-button">Current account</span>@endif @else<div class="operations-row-actions"><button class="operations-row-button" type="button" data-operations-view>View</button></div>@endif</td></tr> @empty <tr><td colspan="{{ count($columns) + 2 }}">No records found.</td></tr> @endforelse</tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records found</strong><span>Live records will appear here after data is added.</span></div></div>
+                <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">â€¹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">â€º</button></div></div>
             </section>
         @endif
     </div>
@@ -3449,14 +3449,14 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 @case('reports')
 <div id="main-content" class="content operations-content operations-content--reports">
     <div class="operations-page operations-report-center" data-report-center>
-        <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>Report Center</strong></div>
+        <div class="operations-breadcrumbs"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">School Admin</a><span>/</span><strong>Report Center</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-chart"/></svg>Reports management</span><h1>{{ $screen === 'categories' ? 'Report Center' : $screenConfig['title'] }}</h1><p>Run academic, administrative and financial reports using the current school scope.</p></div><div class="operations-heading-actions"><button class="ui-button ui-button--outline" type="button" data-report-preview>Preview</button><button class="ui-button ui-button--outline" type="button" data-report-export="CSV">Export CSV</button><button class="ui-button ui-button--primary" type="button" data-report-export="PDF">Print / PDF</button></div></section>
         <section class="operations-stat-grid" aria-label="Report center summary">@foreach ($stats as $stat)<article class="operations-stat-card"><div class="operations-stat-card__top"><span class="operations-stat-icon operations-stat-icon--{{ $stat['tone'] }}"><svg class="icon"><use href="#icon-{{ $stat['icon'] }}"/></svg></span><span class="operations-stat-live">Live</span></div><strong>{{ $stat['value'] }}</strong><span>{{ $stat['label'] }}</span><small>{{ $stat['hint'] }}</small></article>@endforeach</section>
         <section class="module-card"><div class="module-card__heading"><div><h2>Report scope</h2><p>Choose filters and generate an authorized report from live records.</p></div></div><form class="operations-report-filters" data-report-filters><label class="operations-field"><span>Date from</span><input type="date" required data-report-filter="date_from"></label><label class="operations-field"><span>Date to</span><input type="date" required data-report-filter="date_to"></label><label class="operations-field"><span>School</span><input type="text" value="{{ $school->name }}" readonly></label><div class="operations-report-filter-actions"><button class="ui-button ui-button--primary" type="submit">Apply filters</button><button class="ui-button ui-button--quiet" type="button" data-report-reset>Reset</button></div></form></section>
         <section class="module-card operations-report-table-card"><div class="module-card__heading"><div><h2>Saved reports</h2><p>{{ count($rows) }} reports match the current scope.</p></div></div><div class="operations-report-table-wrap"><table class="data-table operations-report-table"><thead><tr><th>Report</th><th>Category</th><th>Format</th><th>Last run</th><th>Status</th></tr></thead><tbody>@forelse ($rows as $row)<tr data-report-row><td>{{ $row['name'] }}</td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['updated'] }}</td><td>{{ $row['status'] }}</td></tr>@empty<tr><td colspan="5"><div class="operations-empty"><strong>No saved reports found</strong><span>Reports will appear after a report view is saved.</span></div></td></tr>@endforelse</tbody></table></div></section>
         <div class="operations-report-modal" data-report-modal hidden role="dialog" aria-modal="true" aria-label="Report preview">
             <div class="operations-report-modal__panel">
-                <div class="module-card__heading"><div><h2>Report preview</h2><p>{{ $school->name }} · {{ $screenConfig['title'] }}</p></div><button class="ui-button ui-button--outline" type="button" data-report-close>Close</button></div>
+                <div class="module-card__heading"><div><h2>Report preview</h2><p>{{ $school->name }} Â· {{ $screenConfig['title'] }}</p></div><button class="ui-button ui-button--outline" type="button" data-report-close>Close</button></div>
                 <div class="operations-report-table-wrap"><table class="data-table operations-report-table"><thead><tr><th>Report</th><th>Category</th><th>Format</th><th>Last run</th><th>Status</th></tr></thead><tbody>@forelse ($rows as $row)<tr><td>{{ $row['name'] }}</td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['updated'] }}</td><td>{{ $row['status'] }}</td></tr>@empty<tr><td colspan="5">No saved reports in scope.</td></tr>@endforelse</tbody></table></div>
                 <div class="operations-form-footer"><span>Preview reflects the current school scope.</span><button class="ui-button ui-button--primary" type="button" data-report-print>Print report</button></div>
             </div>
@@ -3467,7 +3467,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 @default
 <div class="content school-admin-content operations-content operations-content--{{ $module }}" id="main-content" tabindex="-1">
     <div class="operations-page" data-operations-kind="{{ $screenKind }}">
-        <div class="operations-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => $module]) }}">{{ $moduleConfig['label'] }}</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
+        <div class="operations-breadcrumbs"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">School Admin</a><span>/</span><a href="{{ route('school-admin.operations.index', ['module' => $module]) }}">{{ $moduleConfig['label'] }}</a><span>/</span><strong>{{ $screenConfig['title'] }}</strong></div>
         <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-{{ $moduleConfig['icon'] }}"/></svg>{{ $moduleConfig['label'] }} management</span><h1>{{ $screenConfig['title'] }}</h1><p>{{ $screenConfig['description'] }}</p></div><div class="operations-heading-actions">@if($module === 'library')<a class="ui-button ui-button--primary" href="#library-{{ in_array($screen, ['book-copies', 'stock-verification'], true) ? 'copy' : ($screen === 'reservation' ? 'reservation' : ($screen === 'issue' ? 'issue' : 'book')) }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'transport')<a class="ui-button ui-button--primary" href="#transport-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'payroll')<a class="ui-button ui-button--primary" href="#payroll-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'inventory')<a class="ui-button ui-button--primary" href="#inventory-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'hostel')<a class="ui-button ui-button--primary" href="#hostel-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'hr')<a class="ui-button ui-button--primary" href="#hr-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'front-office')<a class="ui-button ui-button--primary" href="#front-office-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'communication')<a class="ui-button ui-button--primary" href="#communication-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'events')<a class="ui-button ui-button--primary" href="#events-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'health')<a class="ui-button ui-button--primary" href="#health-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'help-desk')<a class="ui-button ui-button--primary" href="#help-desk-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'certificates')<a class="ui-button ui-button--primary" href="#certificates-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($module === 'id-cards')<a class="ui-button ui-button--primary" href="#id-cards-{{ $screen }}-form">{{ $screenConfig['action'] }}</a>@elseif($genericCrud)<a class="ui-button ui-button--primary" href="#create-workspace-record">Add record</a>@elseif($module === 'settings' && $screen === 'users')<a class="ui-button ui-button--primary" href="#create-school-user">Add user</a>@elseif($screenKind === 'form')<button class="ui-button ui-button--primary" type="button" data-operations-scroll-form>{{ $screenConfig['action'] }}</button>@else<button class="ui-button ui-button--primary" type="button" data-operations-action="{{ $screenConfig['action'] }}">{{ $screenConfig['action'] }}</button>@endif</div></section>
         @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
         @if ($errors->any())<div class="vendor-error-notice" role="alert">{{ $errors->first() }}</div>@endif
@@ -3504,12 +3504,12 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 </section>
 
 <section class="module-card operations-list-card">
-    <div class="module-card__heading"><div><h2>Book catalogue</h2><p>{{ $libraryBooks->count() }} titles · {{ $libraryCopies->count() }} copies · {{ $availableCopies->count() }} available</p></div></div>
+    <div class="module-card__heading"><div><h2>Book catalogue</h2><p>{{ $libraryBooks->count() }} titles Â· {{ $libraryCopies->count() }} copies Â· {{ $availableCopies->count() }} available</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Category</th><th>Copies</th><th>Available</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($libraryBooks as $book)
             <tr>
                 <td><strong>{{ $book->title }}</strong>@if($book->shelf_location)<small>{{ $book->shelf_location }}</small>@endif</td>
-                <td>{{ $book->author ?: '—' }}</td><td>{{ $book->isbn ?: '—' }}</td><td>{{ $book->category ?: '—' }}</td>
+                <td>{{ $book->author ?: 'â€”' }}</td><td>{{ $book->isbn ?: 'â€”' }}</td><td>{{ $book->category ?: 'â€”' }}</td>
                 <td>{{ $book->copies_count }}</td><td>{{ $book->available_copies_count }}</td><td>{{ $book->is_active ? 'Active' : 'Inactive' }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -3556,7 +3556,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Accession</th><th>Book</th><th>Barcode</th><th>Condition</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         @forelse($libraryCopies as $copy)
             <tr>
-                <td><strong>{{ $copy->accession_number }}</strong></td><td>{{ $copy->book?->title ?: '—' }}</td><td>{{ $copy->barcode ?: '—' }}</td><td>{{ $copy->condition ?: '—' }}</td><td>{{ ucfirst($copy->status) }}</td>
+                <td><strong>{{ $copy->accession_number }}</strong></td><td>{{ $copy->book?->title ?: 'â€”' }}</td><td>{{ $copy->barcode ?: 'â€”' }}</td><td>{{ $copy->condition ?: 'â€”' }}</td><td>{{ ucfirst($copy->status) }}</td>
                 <td>
                     @if($screen === 'stock-verification')
                         <form method="POST" action="{{ route('school-admin.library.copies.verify', ['copy' => $copy->id]) }}" class="operations-row-actions">@csrf<input type="hidden" name="present" value="1"><button class="operations-row-button" type="submit">Verify present</button></form>
@@ -3582,7 +3582,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <form class="operations-form" method="POST" action="{{ route('school-admin.library.loans.issue') }}">
         @csrf
         <div class="operations-field-grid">
-            <label class="operations-field"><span>Copy</span><select name="book_copy_id" required><option value="">Select an available copy</option>@foreach($availableCopies as $copy)<option value="{{ $copy->id }}" @selected((string) old('book_copy_id') === (string) $copy->id)>{{ $copy->accession_number }} — {{ $copy->book?->title }}</option>@endforeach</select></label>
+            <label class="operations-field"><span>Copy</span><select name="book_copy_id" required><option value="">Select an available copy</option>@foreach($availableCopies as $copy)<option value="{{ $copy->id }}" @selected((string) old('book_copy_id') === (string) $copy->id)>{{ $copy->accession_number }} â€” {{ $copy->book?->title }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Borrower</span><select name="borrower" required><option value="">Select borrower</option>@foreach($libraryBorrowers as $borrower)<option value="{{ $borrower['value'] }}" @selected(old('borrower') === $borrower['value'])>{{ $borrower['label'] }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Due date</span><input name="due_at" type="date" value="{{ old('due_at') }}"></label>
             <label class="operations-field"><span>Notes</span><input name="notes" value="{{ old('notes') }}" maxlength="255"></label>
@@ -3599,7 +3599,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($libraryActiveLoans->when($screen === 'overdue', fn ($loans) => $loans->filter(fn ($loan) => $loan->isOverdue())) as $loan)
             <tr>
                 <td><strong>{{ $loan->borrower_name }}</strong><small>{{ ucfirst($loan->borrower_type) }}</small></td>
-                <td>{{ $loan->copy?->book?->title ?: '—' }}</td><td>{{ $loan->copy?->accession_number ?: '—' }}</td>
+                <td>{{ $loan->copy?->book?->title ?: 'â€”' }}</td><td>{{ $loan->copy?->accession_number ?: 'â€”' }}</td>
                 <td>{{ $loan->issued_at?->format('d M Y') }}</td><td>{{ $loan->due_at?->format('d M Y') }}</td>
                 <td>{{ $loan->isOverdue() ? 'Overdue' : ucfirst($loan->status) }}</td>
                 <td>{{ number_format(app(\App\Services\LibraryService::class)->calculateFine($loan->school, $loan), 2) }}</td>
@@ -3626,7 +3626,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Borrower</th><th>Book</th><th>Returned</th><th>Status</th><th>Fine</th><th>Paid</th><th>Outstanding</th><th>Actions</th></tr></thead><tbody>
         @forelse($closedLoans as $loan)
             <tr>
-                <td>{{ $loan->borrower_name }}</td><td>{{ $loan->copy?->book?->title ?: '—' }}</td><td>{{ $loan->returned_at?->format('d M Y') ?: '—' }}</td><td>{{ ucfirst($loan->status) }}{{ $loan->fine_waived ? ' (waived)' : '' }}</td>
+                <td>{{ $loan->borrower_name }}</td><td>{{ $loan->copy?->book?->title ?: 'â€”' }}</td><td>{{ $loan->returned_at?->format('d M Y') ?: 'â€”' }}</td><td>{{ ucfirst($loan->status) }}{{ $loan->fine_waived ? ' (waived)' : '' }}</td>
                 <td>{{ number_format((float) $loan->fine_amount, 2) }}</td><td>{{ number_format((float) $loan->fine_paid_amount, 2) }}</td><td>{{ number_format((float) $loan->fine_outstanding, 2) }}</td>
                 <td>
                     @if((float) $loan->fine_outstanding > 0)
@@ -3666,7 +3666,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($libraryReservations as $reservation)
             <tr>
                 <td><strong>{{ $reservation->borrower_name }}</strong><small>{{ ucfirst($reservation->borrower_type) }}</small></td>
-                <td>{{ $reservation->book?->title ?: '—' }}</td><td>{{ $reservation->reserved_at?->format('d M Y') }}</td><td>{{ $reservation->expires_at?->format('d M Y') ?: '—' }}</td>
+                <td>{{ $reservation->book?->title ?: 'â€”' }}</td><td>{{ $reservation->reserved_at?->format('d M Y') }}</td><td>{{ $reservation->expires_at?->format('d M Y') ?: 'â€”' }}</td>
                 <td>{{ ucfirst($reservation->status) }}</td>
                 <td>
                     @if($reservation->status === \App\Models\BookReservation::STATUS_WAITING)
@@ -3676,7 +3676,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                         </form>
                         <form method="POST" action="{{ route('school-admin.library.reservations.cancel', ['reservation' => $reservation->id]) }}" class="operations-row-actions">@csrf<button class="operations-row-button" type="submit">Cancel</button></form>
                     @else
-                        <span>—</span>
+                        <span>â€”</span>
                     @endif
                 </td>
             </tr>
@@ -3726,9 +3726,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($transportVehicles as $vehicle)
             <tr>
                 <td><strong>{{ $vehicle->registration_number }}</strong>@if($vehicle->make)<small>{{ $vehicle->make }} {{ $vehicle->model }}</small>@endif</td>
-                <td>{{ ucfirst($vehicle->type) }}</td><td>{{ $vehicle->capacity ?: '—' }}</td>
-                <td>{{ $vehicle->insurance_expiry?->format('d M Y') ?: '—' }}{{ $vehicle->insuranceExpiringSoon() ? ' (expiring)' : '' }}</td>
-                <td>{{ $vehicle->fitness_expiry?->format('d M Y') ?: '—' }}{{ $vehicle->fitnessExpiringSoon() ? ' (expiring)' : '' }}</td>
+                <td>{{ ucfirst($vehicle->type) }}</td><td>{{ $vehicle->capacity ?: 'â€”' }}</td>
+                <td>{{ $vehicle->insurance_expiry?->format('d M Y') ?: 'â€”' }}{{ $vehicle->insuranceExpiringSoon() ? ' (expiring)' : '' }}</td>
+                <td>{{ $vehicle->fitness_expiry?->format('d M Y') ?: 'â€”' }}{{ $vehicle->fitnessExpiringSoon() ? ' (expiring)' : '' }}</td>
                 <td>{{ $vehicle->is_active ? ucfirst($vehicle->status) : 'Inactive' }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -3775,8 +3775,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Phone</th><th>Licence</th><th>Expiry</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($transportDrivers as $driver)
             <tr>
-                <td><strong>{{ $driver->name }}</strong></td><td>{{ $driver->phone ?: '—' }}</td><td>{{ $driver->license_number ?: '—' }}</td>
-                <td>{{ $driver->license_expiry?->format('d M Y') ?: '—' }}{{ $driver->licenseExpired() ? ' (expired)' : ($driver->licenseExpiringSoon() ? ' (expiring)' : '') }}</td>
+                <td><strong>{{ $driver->name }}</strong></td><td>{{ $driver->phone ?: 'â€”' }}</td><td>{{ $driver->license_number ?: 'â€”' }}</td>
+                <td>{{ $driver->license_expiry?->format('d M Y') ?: 'â€”' }}{{ $driver->licenseExpired() ? ' (expired)' : ($driver->licenseExpiringSoon() ? ' (expiring)' : '') }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $driver->status)) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -3823,7 +3823,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Route</th><th>Vehicle</th><th>Driver</th><th>Stops</th><th>Students</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($transportRoutes as $route)
             <tr>
-                <td><strong>{{ $route->name }}</strong><small>{{ $route->code }} · {{ $route->start_point }} → {{ $route->end_point }}</small></td>
+                <td><strong>{{ $route->name }}</strong><small>{{ $route->code }} Â· {{ $route->start_point }} â†’ {{ $route->end_point }}</small></td>
                 <td>{{ $route->vehicle?->registration_number ?: 'Unassigned' }}</td><td>{{ $route->driver?->name ?: 'Unassigned' }}</td>
                 <td>{{ $route->stops_count }}</td><td>{{ $route->active_allocations_count }}</td><td>{{ ucfirst($route->status) }}</td>
                 <td>
@@ -3870,8 +3870,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>#</th><th>Stop</th><th>Route</th><th>Pickup</th><th>Drop</th><th>Manage</th></tr></thead><tbody>
         @forelse($transportStops as $stop)
             <tr>
-                <td>{{ $stop->sequence }}</td><td><strong>{{ $stop->name }}</strong></td><td>{{ $stop->transportRoute?->name ?: '—' }}</td>
-                <td>{{ $stop->pickup_time ?: '—' }}</td><td>{{ $stop->drop_time ?: '—' }}</td>
+                <td>{{ $stop->sequence }}</td><td><strong>{{ $stop->name }}</strong></td><td>{{ $stop->transportRoute?->name ?: 'â€”' }}</td>
+                <td>{{ $stop->pickup_time ?: 'â€”' }}</td><td>{{ $stop->drop_time ?: 'â€”' }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
                         <form method="POST" action="{{ route('school-admin.transport.stops.update', ['stop' => $stop->id]) }}" class="operations-record-edit">@csrf @method('PATCH')
@@ -3900,7 +3900,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <div class="operations-field-grid">
             <label class="operations-field"><span>Student</span><select name="student_id" required><option value="">Select student</option>@foreach($transportStudents as $student)<option value="{{ $student->id }}" @selected((string) old('student_id') === (string) $student->id)>{{ $student->full_name }} ({{ $student->class_name }})</option>@endforeach</select></label>
             <label class="operations-field"><span>Route</span><select name="transport_route_id" required><option value="">Select route</option>@foreach($transportRoutes->where('status', \App\Models\TransportRoute::STATUS_ACTIVE) as $route)<option value="{{ $route->id }}" @selected((string) old('transport_route_id') === (string) $route->id)>{{ $route->name }} ({{ $route->code }})</option>@endforeach</select></label>
-            <label class="operations-field"><span>Stop (optional)</span><select name="route_stop_id"><option value="">No specific stop</option>@foreach($transportStops as $stop)<option value="{{ $stop->id }}" @selected((string) old('route_stop_id') === (string) $stop->id)>{{ $stop->transportRoute?->name }} — {{ $stop->name }}</option>@endforeach</select></label>
+            <label class="operations-field"><span>Stop (optional)</span><select name="route_stop_id"><option value="">No specific stop</option>@foreach($transportStops as $stop)<option value="{{ $stop->id }}" @selected((string) old('route_stop_id') === (string) $stop->id)>{{ $stop->transportRoute?->name }} â€” {{ $stop->name }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Starts on</span><input name="starts_on" type="date" value="{{ old('starts_on') }}"></label>
             <label class="operations-field"><span>Pickup address</span><input name="pickup_address" value="{{ old('pickup_address') }}" maxlength="255"></label>
             <label class="operations-field"><span>Drop address</span><input name="drop_address" value="{{ old('drop_address') }}" maxlength="255"></label>
@@ -3914,14 +3914,14 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Student</th><th>Route</th><th>Stop</th><th>Status</th><th>From</th><th>Manage</th></tr></thead><tbody>
         @forelse($transportAllocations as $allocation)
             <tr>
-                <td><strong>{{ $allocation->student?->full_name ?: '—' }}</strong><small>{{ $allocation->student?->class_name }}</small></td>
-                <td>{{ $allocation->transportRoute?->name ?: '—' }}</td><td>{{ $allocation->routeStop?->name ?: '—' }}</td>
-                <td>{{ ucfirst($allocation->status) }}</td><td>{{ $allocation->starts_on?->format('d M Y') ?: '—' }}</td>
+                <td><strong>{{ $allocation->student?->full_name ?: 'â€”' }}</strong><small>{{ $allocation->student?->class_name }}</small></td>
+                <td>{{ $allocation->transportRoute?->name ?: 'â€”' }}</td><td>{{ $allocation->routeStop?->name ?: 'â€”' }}</td>
+                <td>{{ ucfirst($allocation->status) }}</td><td>{{ $allocation->starts_on?->format('d M Y') ?: 'â€”' }}</td>
                 <td>
                     @if($allocation->status === \App\Models\StudentTransportAllocation::STATUS_ACTIVE)
                         <form method="POST" action="{{ route('school-admin.transport.allocations.cancel', ['allocation' => $allocation->id]) }}" class="operations-row-actions">@csrf<button class="operations-row-button" type="submit">Cancel</button></form>
                     @else
-                        <span>—</span>
+                        <span>â€”</span>
                     @endif
                 </td>
             </tr>
@@ -3977,8 +3977,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($transportMaintenance as $record)
             <tr>
                 <td><strong>{{ $record->title }}</strong>@if($record->vendor)<small>{{ $record->vendor }}</small>@endif</td>
-                <td>{{ $record->vehicle?->registration_number ?: '—' }}</td><td>{{ ucfirst($record->type) }}</td>
-                <td>{{ $record->serviced_on?->format('d M Y') ?: '—' }}</td><td>{{ $record->next_due_on?->format('d M Y') ?: '—' }}</td>
+                <td>{{ $record->vehicle?->registration_number ?: 'â€”' }}</td><td>{{ ucfirst($record->type) }}</td>
+                <td>{{ $record->serviced_on?->format('d M Y') ?: 'â€”' }}</td><td>{{ $record->next_due_on?->format('d M Y') ?: 'â€”' }}</td>
                 <td>{{ number_format((float) $record->cost, 2) }}</td><td>{{ ucfirst($record->status) }}</td>
                 <td>
                     <form method="POST" action="{{ route('school-admin.transport.maintenance.update', ['maintenance' => $record->id]) }}" class="operations-row-actions">@csrf @method('PATCH')
@@ -4021,7 +4021,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                 <label class="operations-field"><span>Deduction {{ $i + 1 }} amount</span><input name="deduction_amount[]" type="number" min="0" step="0.01" value="{{ old('deduction_amount.'.$i) }}"></label>
             @endfor
         </div>
-        <div class="operations-form-footer"><span>Gross = basic + allowances. Net = gross − deductions.</span><button class="ui-button ui-button--primary" type="submit">Assign structure</button></div>
+        <div class="operations-form-footer"><span>Gross = basic + allowances. Net = gross âˆ’ deductions.</span><button class="ui-button ui-button--primary" type="submit">Assign structure</button></div>
     </form>
 </section>
 
@@ -4030,11 +4030,11 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Effective</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($payrollStructures as $structure)
             <tr>
-                <td><strong>{{ $structure->user?->name ?: '—' }}</strong><small>{{ ucfirst(str_replace('_', ' ', (string) $structure->user?->role)) }}</small></td>
+                <td><strong>{{ $structure->user?->name ?: 'â€”' }}</strong><small>{{ ucfirst(str_replace('_', ' ', (string) $structure->user?->role)) }}</small></td>
                 <td>{{ number_format((float) $structure->basic_salary, 2) }}</td>
                 <td>{{ number_format($structure->allowancesTotal(), 2) }}<small>{{ collect($structure->allowanceLines())->pluck('name')->implode(', ') }}</small></td>
                 <td>{{ number_format($structure->deductionsTotal(), 2) }}<small>{{ collect($structure->deductionLines())->pluck('name')->implode(', ') }}</small></td>
-                <td>{{ $structure->effective_from?->format('d M Y') }}{{ $structure->effective_to ? ' → '.$structure->effective_to->format('d M Y') : '' }}</td>
+                <td>{{ $structure->effective_from?->format('d M Y') }}{{ $structure->effective_to ? ' â†’ '.$structure->effective_to->format('d M Y') : '' }}</td>
                 <td>{{ ucfirst($structure->status) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -4108,7 +4108,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Period</th><th>Component</th><th>Amount</th><th>Payslip status</th></tr></thead><tbody>
         @php $deductionRows = $payrollPayslips->flatMap(fn ($payslip) => collect($payslip->lines ?? [])->where('type', 'deduction')->map(fn ($line) => ['employee' => $payslip->employee_name, 'period' => $payslip->payrollRun?->period_label, 'name' => $line['name'], 'amount' => $line['amount'], 'status' => $payslip->status])); @endphp
         @forelse($deductionRows as $row)
-            <tr><td>{{ $row['employee'] }}</td><td>{{ $row['period'] ?: '—' }}</td><td>{{ $row['name'] }}</td><td>{{ number_format((float) $row['amount'], 2) }}</td><td>{{ ucfirst($row['status']) }}</td></tr>
+            <tr><td>{{ $row['employee'] }}</td><td>{{ $row['period'] ?: 'â€”' }}</td><td>{{ $row['name'] }}</td><td>{{ number_format((float) $row['amount'], 2) }}</td><td>{{ ucfirst($row['status']) }}</td></tr>
         @empty
             <tr><td colspan="5"><div class="operations-empty"><strong>No deductions yet</strong><span>Generate a payroll run to see deduction lines.</span></div></td></tr>
         @endforelse
@@ -4123,7 +4123,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($payrollRuns->where('status', \App\Models\PayrollRun::STATUS_GENERATED) as $run)
             <tr>
                 <td><strong>{{ $run->period_label }}</strong></td><td>{{ $run->employee_count }}</td><td>{{ number_format((float) $run->net_total, 2) }}</td>
-                <td>{{ $run->generated_at?->format('d M Y') ?: '—' }}</td>
+                <td>{{ $run->generated_at?->format('d M Y') ?: 'â€”' }}</td>
                 <td>
                     <form method="POST" action="{{ route('school-admin.payroll.runs.approve', ['run' => $run->id]) }}" class="operations-row-actions">@csrf<button class="operations-row-button" type="submit">Approve run</button></form>
                     <a class="operations-row-button" href="{{ route('school-admin.operations.screen', ['module' => 'payroll', 'screen' => 'payroll-run']) }}">Open run</a>
@@ -4141,7 +4141,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="module-card__heading"><div><h2>View payslip</h2><p>Select a payslip to see its itemised lines.</p></div></div>
     <form class="operations-form" method="GET" action="{{ route('school-admin.operations.screen', ['module' => 'payroll', 'screen' => 'payslip']) }}">
         <div class="operations-field-grid">
-            <label class="operations-field"><span>Payslip</span><select name="payslip_id" onchange="this.form.submit()"><option value="">Select payslip</option>@foreach($payrollPayslips as $payslip)<option value="{{ $payslip->id }}" @selected($payrollSelectedPayslip && (int) $payrollSelectedPayslip->id === (int) $payslip->id)>{{ $payslip->employee_name }} — {{ $payslip->payrollRun?->period_label }} ({{ number_format((float) $payslip->net_salary, 2) }})</option>@endforeach</select></label>
+            <label class="operations-field"><span>Payslip</span><select name="payslip_id" onchange="this.form.submit()"><option value="">Select payslip</option>@foreach($payrollPayslips as $payslip)<option value="{{ $payslip->id }}" @selected($payrollSelectedPayslip && (int) $payrollSelectedPayslip->id === (int) $payslip->id)>{{ $payslip->employee_name }} â€” {{ $payslip->payrollRun?->period_label }} ({{ number_format((float) $payslip->net_salary, 2) }})</option>@endforeach</select></label>
         </div>
     </form>
     @if($payrollSelectedPayslip)
@@ -4152,7 +4152,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr><td><strong>Gross salary</strong></td><td></td><td><strong>{{ number_format((float) $payrollSelectedPayslip->gross_salary, 2) }}</strong></td></tr>
             <tr><td><strong>Net salary</strong></td><td></td><td><strong>{{ number_format((float) $payrollSelectedPayslip->net_salary, 2) }}</strong></td></tr>
         </tbody></table></div>
-        <p>Employee: {{ $payrollSelectedPayslip->employee_name }} · Period: {{ $payrollSelectedPayslip->payrollRun?->period_label }} · Status: {{ ucfirst($payrollSelectedPayslip->status) }}{{ $payrollSelectedPayslip->payment_reference ? ' · Ref '.$payrollSelectedPayslip->payment_reference : '' }}</p>
+        <p>Employee: {{ $payrollSelectedPayslip->employee_name }} Â· Period: {{ $payrollSelectedPayslip->payrollRun?->period_label }} Â· Status: {{ ucfirst($payrollSelectedPayslip->status) }}{{ $payrollSelectedPayslip->payment_reference ? ' Â· Ref '.$payrollSelectedPayslip->payment_reference : '' }}</p>
     @else
         <div class="operations-empty"><strong>No payslip selected</strong><span>Choose a payslip above. Generate a payroll run first if none are listed.</span></div>
     @endif
@@ -4165,8 +4165,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Period</th><th>Payment date</th><th>Reference</th><th>Net paid</th></tr></thead><tbody>
         @forelse($payrollPayslips->where('status', \App\Models\Payslip::STATUS_PAID) as $payslip)
             <tr>
-                <td><strong>{{ $payslip->employee_name }}</strong></td><td>{{ $payslip->payrollRun?->period_label ?: '—' }}</td>
-                <td>{{ $payslip->payment_date?->format('d M Y') ?: '—' }}</td><td>{{ $payslip->payment_reference ?: '—' }}</td>
+                <td><strong>{{ $payslip->employee_name }}</strong></td><td>{{ $payslip->payrollRun?->period_label ?: 'â€”' }}</td>
+                <td>{{ $payslip->payment_date?->format('d M Y') ?: 'â€”' }}</td><td>{{ $payslip->payment_reference ?: 'â€”' }}</td>
                 <td>{{ number_format((float) $payslip->net_salary, 2) }}</td>
             </tr>
         @empty
@@ -4214,7 +4214,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <form class="operations-form" method="POST" action="{{ route('school-admin.inventory.movements.store', ['item' => '__ITEM__']) }}" id="inventory-movement-form" data-action-template="{{ route('school-admin.inventory.movements.store', ['item' => '__ITEM__']) }}">
         @csrf
         <div class="operations-field-grid">
-            <label class="operations-field"><span>Item</span><select name="item_id" required onchange="this.form.action = this.form.dataset.actionTemplate.replace('__ITEM__', this.value)"><option value="">Select item</option>@foreach($inventoryItems as $item)<option value="{{ $item->id }}">{{ $item->name }} ({{ $item->sku }}) — {{ $item->on_hand ?? 0 }} on hand</option>@endforeach</select></label>
+            <label class="operations-field"><span>Item</span><select name="item_id" required onchange="this.form.action = this.form.dataset.actionTemplate.replace('__ITEM__', this.value)"><option value="">Select item</option>@foreach($inventoryItems as $item)<option value="{{ $item->id }}">{{ $item->name }} ({{ $item->sku }}) â€” {{ $item->on_hand ?? 0 }} on hand</option>@endforeach</select></label>
             <label class="operations-field"><span>Type</span><select name="type" required><option value="in">Stock in</option><option value="out">Stock out</option><option value="adjustment">Adjustment</option></select></label>
             <label class="operations-field"><span>Quantity</span><input name="quantity" type="number" step="1" required></label>
             <label class="operations-field"><span>Warehouse</span><select name="warehouse_id"><option value="">Item's warehouse</option>@foreach($inventoryWarehouses as $warehouse)<option value="{{ $warehouse->id }}">{{ $warehouse->name }}</option>@endforeach</select></label>
@@ -4230,8 +4230,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Item</th><th>Category / Warehouse</th><th>On hand</th><th>Unit cost</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($inventoryItems as $item)
             <tr>
-                <td><strong>{{ $item->name }}</strong><small>{{ $item->sku }}{{ $item->supplier?->name ? ' · '.$item->supplier->name : '' }}</small></td>
-                <td>{{ $item->category?->name ?: '—' }}<small>{{ $item->warehouse?->name ?: 'No warehouse' }}</small></td>
+                <td><strong>{{ $item->name }}</strong><small>{{ $item->sku }}{{ $item->supplier?->name ? ' Â· '.$item->supplier->name : '' }}</small></td>
+                <td>{{ $item->category?->name ?: 'â€”' }}<small>{{ $item->warehouse?->name ?: 'No warehouse' }}</small></td>
                 <td>{{ $item->on_hand ?? $item->onHand() }} {{ $item->unit }}<small>Reorder at {{ $item->reorder_level }}</small></td>
                 <td>{{ number_format((float) $item->unit_cost, 2) }}</td>
                 <td>{{ ! $item->is_active ? 'Inactive' : ($item->isLowStock() ? 'Low stock' : 'Active') }}</td>
@@ -4277,7 +4277,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Description</th><th>Items</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($inventoryCategories as $category)
             <tr>
-                <td><strong>{{ $category->name }}</strong></td><td>{{ $category->description ?: '—' }}</td><td>{{ $category->items_count ?? $category->items->count() }}</td>
+                <td><strong>{{ $category->name }}</strong></td><td>{{ $category->description ?: 'â€”' }}</td><td>{{ $category->items_count ?? $category->items->count() }}</td>
                 <td>{{ $category->is_active ? 'Active' : 'Inactive' }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -4315,7 +4315,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Location</th><th>Items</th><th>Movements</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($inventoryWarehouses as $warehouse)
             <tr>
-                <td><strong>{{ $warehouse->name }}</strong></td><td>{{ $warehouse->location ?: '—' }}</td>
+                <td><strong>{{ $warehouse->name }}</strong></td><td>{{ $warehouse->location ?: 'â€”' }}</td>
                 <td>{{ $warehouse->items_count ?? $warehouse->items->count() }}</td><td>{{ $warehouse->movements_count ?? $warehouse->movements->count() }}</td>
                 <td>{{ $warehouse->is_active ? 'Active' : 'Inactive' }}</td>
                 <td>
@@ -4342,7 +4342,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <form class="operations-form" method="POST" action="{{ route('school-admin.inventory.movements.store', ['item' => '__ITEM__']) }}" id="inventory-movement-form" data-action-template="{{ route('school-admin.inventory.movements.store', ['item' => '__ITEM__']) }}">
         @csrf
         <div class="operations-field-grid">
-            <label class="operations-field"><span>Item</span><select name="item_id" required onchange="this.form.action = this.form.dataset.actionTemplate.replace('__ITEM__', this.value)"><option value="">Select item</option>@foreach($inventoryItems as $item)<option value="{{ $item->id }}">{{ $item->name }} ({{ $item->sku }}) — {{ $item->on_hand ?? 0 }} on hand</option>@endforeach</select></label>
+            <label class="operations-field"><span>Item</span><select name="item_id" required onchange="this.form.action = this.form.dataset.actionTemplate.replace('__ITEM__', this.value)"><option value="">Select item</option>@foreach($inventoryItems as $item)<option value="{{ $item->id }}">{{ $item->name }} ({{ $item->sku }}) â€” {{ $item->on_hand ?? 0 }} on hand</option>@endforeach</select></label>
             <label class="operations-field"><span>Type</span><select name="type" required><option value="in">Stock in</option><option value="out">Stock out</option><option value="adjustment">Adjustment</option></select></label>
             <label class="operations-field"><span>Quantity</span><input name="quantity" type="number" step="1" required></label>
             <label class="operations-field"><span>Warehouse</span><select name="warehouse_id"><option value="">Item's warehouse</option>@foreach($inventoryWarehouses as $warehouse)<option value="{{ $warehouse->id }}">{{ $warehouse->name }}</option>@endforeach</select></label>
@@ -4358,13 +4358,13 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Item</th><th>Type</th><th>Quantity</th><th>Warehouse</th><th>Date</th><th>Recorded by</th><th>Notes</th></tr></thead><tbody>
         @forelse($inventoryMovements as $movement)
             <tr>
-                <td><strong>{{ $movement->item?->name ?: '—' }}</strong><small>{{ $movement->item?->sku }}</small></td>
+                <td><strong>{{ $movement->item?->name ?: 'â€”' }}</strong><small>{{ $movement->item?->sku }}</small></td>
                 <td>{{ ucfirst($movement->type) }}</td>
                 <td>{{ $movement->quantity > 0 ? '+' : '' }}{{ $movement->quantity }} {{ $movement->item?->unit }}</td>
                 <td>{{ $movement->warehouse?->name ?: 'Main stock' }}</td>
-                <td>{{ $movement->moved_at?->format('d M Y') ?: '—' }}</td>
-                <td>{{ $movement->performer?->name ?: '—' }}</td>
-                <td>{{ $movement->notes ?: '—' }}</td>
+                <td>{{ $movement->moved_at?->format('d M Y') ?: 'â€”' }}</td>
+                <td>{{ $movement->performer?->name ?: 'â€”' }}</td>
+                <td>{{ $movement->notes ?: 'â€”' }}</td>
             </tr>
         @empty
             <tr><td colspan="7"><div class="operations-empty"><strong>No stock movements yet</strong><span>Record a movement using the form above.</span></div></td></tr>
@@ -4408,7 +4408,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     </form>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Supplier</th><th>Contact</th><th>Status</th></tr></thead><tbody>
         @forelse($inventorySuppliers as $supplier)
-            <tr><td><strong>{{ $supplier->name }}</strong></td><td>{{ trim(($supplier->contact_person ?: '').($supplier->phone ? ' · '.$supplier->phone : '')) ?: '—' }}</td><td>{{ ucfirst($supplier->status) }}</td></tr>
+            <tr><td><strong>{{ $supplier->name }}</strong></td><td>{{ trim(($supplier->contact_person ?: '').($supplier->phone ? ' Â· '.$supplier->phone : '')) ?: 'â€”' }}</td><td>{{ ucfirst($supplier->status) }}</td></tr>
         @empty
             <tr><td colspan="3"><div class="operations-empty"><strong>No suppliers yet</strong><span>Add the first supplier using the form above.</span></div></td></tr>
         @endforelse
@@ -4421,8 +4421,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($inventoryPurchaseOrders as $order)
             <tr>
                 <td><strong>{{ $order->po_number }}</strong><small>{{ $order->order_date?->format('d M Y') }}</small></td>
-                <td>{{ $order->supplier?->name ?: '—' }}</td>
-                <td>{{ $order->items->count() }} lines<small>{{ $order->items->map(fn ($line) => ($line->item?->name ?: 'Item').' × '.$line->quantity.' ('.$line->quantity_received.' received)')->implode(', ') }}</small></td>
+                <td>{{ $order->supplier?->name ?: 'â€”' }}</td>
+                <td>{{ $order->items->count() }} lines<small>{{ $order->items->map(fn ($line) => ($line->item?->name ?: 'Item').' Ã— '.$line->quantity.' ('.$line->quantity_received.' received)')->implode(', ') }}</small></td>
                 <td>{{ number_format((float) $order->total_amount, 2) }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $order->status)) }}</td>
                 <td>
@@ -4465,11 +4465,11 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($inventoryReceipts as $receipt)
             <tr>
                 <td><strong>#{{ $receipt->id }}</strong></td>
-                <td>{{ $receipt->purchaseOrder?->po_number ?: '—' }}<small>{{ ucfirst(str_replace('_', ' ', (string) $receipt->purchaseOrder?->status)) }}</small></td>
-                <td>{{ $receipt->received_at?->format('d M Y') ?: '—' }}</td>
-                <td>{{ $receipt->invoice_reference ?: '—' }}<small>{{ $receipt->invoice_amount !== null ? number_format((float) $receipt->invoice_amount, 2) : '' }}</small></td>
-                <td>@foreach($receipt->lines ?? [] as $line)<small>{{ $inventoryItems->firstWhere('id', $line['inventory_item_id'])?->name ?: 'Item #'.$line['inventory_item_id'] }} × {{ $line['quantity'] }}</small>@endforeach</td>
-                <td>{{ $receipt->receiver?->name ?: '—' }}</td>
+                <td>{{ $receipt->purchaseOrder?->po_number ?: 'â€”' }}<small>{{ ucfirst(str_replace('_', ' ', (string) $receipt->purchaseOrder?->status)) }}</small></td>
+                <td>{{ $receipt->received_at?->format('d M Y') ?: 'â€”' }}</td>
+                <td>{{ $receipt->invoice_reference ?: 'â€”' }}<small>{{ $receipt->invoice_amount !== null ? number_format((float) $receipt->invoice_amount, 2) : '' }}</small></td>
+                <td>@foreach($receipt->lines ?? [] as $line)<small>{{ $inventoryItems->firstWhere('id', $line['inventory_item_id'])?->name ?: 'Item #'.$line['inventory_item_id'] }} Ã— {{ $line['quantity'] }}</small>@endforeach</td>
+                <td>{{ $receipt->receiver?->name ?: 'â€”' }}</td>
             </tr>
         @empty
             <tr><td colspan="6"><div class="operations-empty"><strong>No goods receipts yet</strong><span>Receive goods against an approved purchase order to create a receipt.</span></div></td></tr>
@@ -4504,14 +4504,14 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($inventoryAssets as $asset)
             <tr>
                 <td><strong>{{ $asset->name }}</strong><small>{{ $asset->item?->name }}</small></td>
-                <td>{{ $asset->asset_tag }}<small>{{ $asset->serial_number ?: '—' }}</small></td>
+                <td>{{ $asset->asset_tag }}<small>{{ $asset->serial_number ?: 'â€”' }}</small></td>
                 <td>{{ ucfirst($asset->status) }}</td>
-                <td>{{ $asset->assignedTo?->name ?: '—' }}<small>{{ $asset->assigned_at?->format('d M Y') }}</small></td>
-                <td>{{ $asset->location ?: '—' }}</td>
+                <td>{{ $asset->assignedTo?->name ?: 'â€”' }}<small>{{ $asset->assigned_at?->format('d M Y') }}</small></td>
+                <td>{{ $asset->location ?: 'â€”' }}</td>
                 <td>
                     @if($asset->status === \App\Models\SchoolAsset::STATUS_AVAILABLE)
                         <form method="POST" action="{{ route('school-admin.inventory.assets.assign', ['asset' => $asset->id]) }}" class="operations-row-actions">@csrf
-                            <select name="user_id" required><option value="">Assign to…</option>@foreach($inventoryUsers as $user)<option value="{{ $user->id }}">{{ $user->name }}</option>@endforeach</select>
+                            <select name="user_id" required><option value="">Assign toâ€¦</option>@foreach($inventoryUsers as $user)<option value="{{ $user->id }}">{{ $user->name }}</option>@endforeach</select>
                             <button class="operations-row-button" type="submit">Assign</button>
                         </form>
                     @elseif($asset->status === \App\Models\SchoolAsset::STATUS_ASSIGNED)
@@ -4577,8 +4577,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Hostel</th><th>Warden</th><th>Rooms</th><th>Residents</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($hostelHostels as $hostel)
             <tr>
-                <td><strong>{{ $hostel->name }}</strong><small>{{ ucfirst($hostel->type) }}{{ $hostel->location ? ' · '.$hostel->location : '' }}</small></td>
-                <td>{{ $hostel->warden?->name ?: '—' }}</td>
+                <td><strong>{{ $hostel->name }}</strong><small>{{ ucfirst($hostel->type) }}{{ $hostel->location ? ' Â· '.$hostel->location : '' }}</small></td>
+                <td>{{ $hostel->warden?->name ?: 'â€”' }}</td>
                 <td>{{ $hostel->rooms_count ?? $hostel->rooms->count() }}</td>
                 <td>{{ $hostel->active_allocations_count ?? $hostel->activeAllocations->count() }}</td>
                 <td>{{ ucfirst($hostel->status) }}</td>
@@ -4613,7 +4613,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <label class="operations-field"><span>Room number</span><input name="room_number" value="{{ old('room_number') }}" maxlength="40" required></label>
             <label class="operations-field"><span>Capacity (beds)</span><input name="capacity" type="number" min="1" step="1" value="{{ old('capacity', 1) }}" required></label>
             <label class="operations-field"><span>Floor</span><input name="floor" value="{{ old('floor') }}" maxlength="40"></label>
-            <label class="operations-field"><span>Room type</span><input name="room_type" value="{{ old('room_type') }}" maxlength="40" placeholder="Single, double, dormitory…"></label>
+            <label class="operations-field"><span>Room type</span><input name="room_type" value="{{ old('room_type') }}" maxlength="40" placeholder="Single, double, dormitoryâ€¦"></label>
             <label class="operations-field"><span>Notes</span><input name="notes" value="{{ old('notes') }}" maxlength="255"></label>
         </div>
         <div class="operations-form-footer"><span>Room numbers must be unique within a hostel.</span><button class="ui-button ui-button--primary" type="submit">Add room</button></div>
@@ -4625,9 +4625,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Room</th><th>Capacity</th><th>Occupants</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($hostelRooms as $room)
             <tr>
-                <td><strong>{{ $room->hostel?->name }} · {{ $room->room_number }}</strong><small>{{ trim(($room->floor ? 'Floor '.$room->floor : '').($room->room_type ? ' · '.ucfirst($room->room_type) : '')) }}</small></td>
-                <td>{{ $room->capacity }} beds<small>{{ $room->active_allocations_count ?? 0 }} occupied · {{ max(0, $room->capacity - ($room->active_allocations_count ?? 0)) }} available</small></td>
-                <td>{{ $activeAllocations->where('hostel_room_id', $room->id)->map(fn ($a) => trim(($a->student?->full_name ?: 'Student').($a->bed_label ? ' (Bed '.$a->bed_label.')' : '')))->implode(', ') ?: '—' }}</td>
+                <td><strong>{{ $room->hostel?->name }} Â· {{ $room->room_number }}</strong><small>{{ trim(($room->floor ? 'Floor '.$room->floor : '').($room->room_type ? ' Â· '.ucfirst($room->room_type) : '')) }}</small></td>
+                <td>{{ $room->capacity }} beds<small>{{ $room->active_allocations_count ?? 0 }} occupied Â· {{ max(0, $room->capacity - ($room->active_allocations_count ?? 0)) }} available</small></td>
+                <td>{{ $activeAllocations->where('hostel_room_id', $room->id)->map(fn ($a) => trim(($a->student?->full_name ?: 'Student').($a->bed_label ? ' (Bed '.$a->bed_label.')' : '')))->implode(', ') ?: 'â€”' }}</td>
                 <td>{{ ucfirst($room->status) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -4653,12 +4653,12 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 
 @if ($screen === 'bed-availability')
 <section class="module-card operations-list-card" id="hostel-bed-availability-form">
-    <div class="module-card__heading"><div><h2>Bed availability</h2><p>Live occupancy per room for {{ $school->name }}. Capacity {{ $hostelRooms->sum('capacity') }} beds · {{ $activeAllocations->count() }} occupied · {{ max(0, $hostelRooms->sum('capacity') - $activeAllocations->count()) }} available.</p></div></div>
+    <div class="module-card__heading"><div><h2>Bed availability</h2><p>Live occupancy per room for {{ $school->name }}. Capacity {{ $hostelRooms->sum('capacity') }} beds Â· {{ $activeAllocations->count() }} occupied Â· {{ max(0, $hostelRooms->sum('capacity') - $activeAllocations->count()) }} available.</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Room</th><th>Capacity</th><th>Occupied</th><th>Available</th><th>Occupancy</th><th>Status</th></tr></thead><tbody>
         @forelse($hostelRooms as $room)
             @php $occupied = $room->active_allocations_count ?? $activeAllocations->where('hostel_room_id', $room->id)->count(); @endphp
             <tr>
-                <td><strong>{{ $room->hostel?->name }} · {{ $room->room_number }}</strong></td>
+                <td><strong>{{ $room->hostel?->name }} Â· {{ $room->room_number }}</strong></td>
                 <td>{{ $room->capacity }}</td><td>{{ $occupied }}</td><td>{{ max(0, $room->capacity - $occupied) }}</td>
                 <td>{{ $room->capacity > 0 ? round($occupied / $room->capacity * 100) : 0 }}%</td>
                 <td>{{ ucfirst($room->status) }}</td>
@@ -4678,7 +4678,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @csrf
         <div class="operations-field-grid">
             <label class="operations-field"><span>Student</span><select name="student_id" required><option value="">Select student</option>@foreach($hostelStudents as $student)<option value="{{ $student->id }}" @selected((string) old('student_id') === (string) $student->id)>{{ $student->full_name }} ({{ $student->admission_number }})</option>@endforeach</select></label>
-            <label class="operations-field"><span>Room</span><select name="hostel_room_id" required><option value="">Select room</option>@foreach($hostelRooms->where('status', 'active') as $room)<option value="{{ $room->id }}" @selected((string) old('hostel_room_id') === (string) $room->id)>{{ $room->hostel?->name }} · Room {{ $room->room_number }} ({{ max(0, $room->capacity - ($room->active_allocations_count ?? 0)) }} beds free)</option>@endforeach</select></label>
+            <label class="operations-field"><span>Room</span><select name="hostel_room_id" required><option value="">Select room</option>@foreach($hostelRooms->where('status', 'active') as $room)<option value="{{ $room->id }}" @selected((string) old('hostel_room_id') === (string) $room->id)>{{ $room->hostel?->name }} Â· Room {{ $room->room_number }} ({{ max(0, $room->capacity - ($room->active_allocations_count ?? 0)) }} beds free)</option>@endforeach</select></label>
             <label class="operations-field"><span>Bed label</span><input name="bed_label" value="{{ old('bed_label') }}" maxlength="40" placeholder="e.g. B2"></label>
             <label class="operations-field"><span>Allocated on</span><input name="allocated_on" type="date" value="{{ old('allocated_on', now()->toDateString()) }}"></label>
             <label class="operations-field"><span>Notes</span><input name="notes" value="{{ old('notes') }}" maxlength="255"></label>
@@ -4692,14 +4692,14 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Student</th><th>Hostel / Room</th><th>Since</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         @forelse($hostelAllocations as $allocation)
             <tr>
-                <td><strong>{{ $allocation->student?->full_name ?: '—' }}</strong><small>{{ $allocation->student?->admission_number }}</small></td>
-                <td>{{ $allocation->hostel?->name }} · Room {{ $allocation->room?->room_number }}{{ $allocation->bed_label ? ' · Bed '.$allocation->bed_label : '' }}</td>
-                <td>{{ $allocation->allocated_on?->format('d M Y') }}{{ $allocation->checked_out_on ? ' → '.$allocation->checked_out_on->format('d M Y') : '' }}</td>
+                <td><strong>{{ $allocation->student?->full_name ?: 'â€”' }}</strong><small>{{ $allocation->student?->admission_number }}</small></td>
+                <td>{{ $allocation->hostel?->name }} Â· Room {{ $allocation->room?->room_number }}{{ $allocation->bed_label ? ' Â· Bed '.$allocation->bed_label : '' }}</td>
+                <td>{{ $allocation->allocated_on?->format('d M Y') }}{{ $allocation->checked_out_on ? ' â†’ '.$allocation->checked_out_on->format('d M Y') : '' }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $allocation->status)) }}</td>
                 <td>
                     @if($allocation->status === \App\Models\HostelAllocation::STATUS_ACTIVE)
                         <form method="POST" action="{{ route('school-admin.hostel.allocations.transfer', ['allocation' => $allocation->id]) }}" class="operations-row-actions">@csrf
-                            <select name="hostel_room_id" required><option value="">Transfer to…</option>@foreach($hostelRooms->where('status', 'active') as $room)<option value="{{ $room->id }}">{{ $room->hostel?->name }} · Room {{ $room->room_number }}</option>@endforeach</select>
+                            <select name="hostel_room_id" required><option value="">Transfer toâ€¦</option>@foreach($hostelRooms->where('status', 'active') as $room)<option value="{{ $room->id }}">{{ $room->hostel?->name }} Â· Room {{ $room->room_number }}</option>@endforeach</select>
                             <button class="operations-row-button" type="submit">Transfer</button>
                         </form>
                         <form method="POST" action="{{ route('school-admin.hostel.allocations.checkout', ['allocation' => $allocation->id]) }}" class="operations-row-actions">@csrf<button class="operations-row-button" type="submit">Check out</button></form>
@@ -4732,10 +4732,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Student</th><th>Type / Dates</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         @forelse($hostelLeaveRequests as $leaveRequest)
             <tr>
-                <td><strong>{{ $leaveRequest->student?->full_name ?: '—' }}</strong></td>
-                <td>{{ ucfirst($leaveRequest->request_type) }}<small>{{ $leaveRequest->starts_on?->format('d M Y') }} → {{ $leaveRequest->ends_on?->format('d M Y') }}</small></td>
-                <td>{{ $leaveRequest->reason }}<small>{{ trim(($leaveRequest->guardian_name ?: '').($leaveRequest->guardian_contact ? ' · '.$leaveRequest->guardian_contact : '')) }}</small></td>
-                <td>{{ ucfirst($leaveRequest->status) }}{{ $leaveRequest->review_notes ? ' · '.$leaveRequest->review_notes : '' }}</td>
+                <td><strong>{{ $leaveRequest->student?->full_name ?: 'â€”' }}</strong></td>
+                <td>{{ ucfirst($leaveRequest->request_type) }}<small>{{ $leaveRequest->starts_on?->format('d M Y') }} â†’ {{ $leaveRequest->ends_on?->format('d M Y') }}</small></td>
+                <td>{{ $leaveRequest->reason }}<small>{{ trim(($leaveRequest->guardian_name ?: '').($leaveRequest->guardian_contact ? ' Â· '.$leaveRequest->guardian_contact : '')) }}</small></td>
+                <td>{{ ucfirst($leaveRequest->status) }}{{ $leaveRequest->review_notes ? ' Â· '.$leaveRequest->review_notes : '' }}</td>
                 <td>
                     @if($leaveRequest->status === \App\Models\HostelLeaveRequest::STATUS_PENDING)
                         <form method="POST" action="{{ route('school-admin.hostel.leave-requests.approve', ['leaveRequest' => $leaveRequest->id]) }}" class="operations-row-actions">@csrf<button class="operations-row-button" type="submit">Approve</button></form>
@@ -4758,7 +4758,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <form class="operations-form" method="POST" action="{{ route('school-admin.hostel.attendance.store') }}">
         @csrf
         <div class="operations-field-grid">
-            <label class="operations-field"><span>Resident</span><select name="hostel_allocation_id" required><option value="">Select resident</option>@foreach($activeAllocations as $allocation)<option value="{{ $allocation->id }}">{{ $allocation->student?->full_name }} — {{ $allocation->hostel?->name }} Room {{ $allocation->room?->room_number }}</option>@endforeach</select></label>
+            <label class="operations-field"><span>Resident</span><select name="hostel_allocation_id" required><option value="">Select resident</option>@foreach($activeAllocations as $allocation)<option value="{{ $allocation->id }}">{{ $allocation->student?->full_name }} â€” {{ $allocation->hostel?->name }} Room {{ $allocation->room?->room_number }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Date</span><input name="attendance_date" type="date" value="{{ now()->toDateString() }}" required></label>
             <label class="operations-field"><span>Status</span><select name="status"><option value="present">Present</option><option value="absent">Absent</option><option value="on_leave">On leave</option></select></label>
             <label class="operations-field"><span>In time</span><input name="in_time" type="time"></label>
@@ -4774,12 +4774,12 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Student</th><th>Hostel</th><th>Date</th><th>Status</th><th>In / Out</th><th>Marked by</th></tr></thead><tbody>
         @forelse($hostelAttendance as $record)
             <tr>
-                <td><strong>{{ $record->student?->full_name ?: '—' }}</strong></td>
-                <td>{{ $record->hostel?->name ?: '—' }}</td>
+                <td><strong>{{ $record->student?->full_name ?: 'â€”' }}</strong></td>
+                <td>{{ $record->hostel?->name ?: 'â€”' }}</td>
                 <td>{{ $record->attendance_date?->format('d M Y') }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $record->status)) }}</td>
-                <td>{{ trim(($record->in_time ?: '—').' / '.($record->out_time ?: '—')) }}</td>
-                <td>{{ $record->marker?->name ?: '—' }}</td>
+                <td>{{ trim(($record->in_time ?: 'â€”').' / '.($record->out_time ?: 'â€”')) }}</td>
+                <td>{{ $record->marker?->name ?: 'â€”' }}</td>
             </tr>
         @empty
             <tr><td colspan="6"><div class="operations-empty"><strong>No attendance yet</strong><span>Mark attendance using the form above.</span></div></td></tr>
@@ -4810,7 +4810,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Date / Meal</th><th>Hostel</th><th>Menu</th><th>Manage</th></tr></thead><tbody>
         @forelse($hostelMessMenus as $menu)
             <tr>
-                <td><strong>{{ $menu->menu_date?->format('d M Y') }}</strong><small>{{ ucfirst($menu->meal_type) }}{{ $menu->title ? ' · '.$menu->title : '' }}</small></td>
+                <td><strong>{{ $menu->menu_date?->format('d M Y') }}</strong><small>{{ ucfirst($menu->meal_type) }}{{ $menu->title ? ' Â· '.$menu->title : '' }}</small></td>
                 <td>{{ $menu->hostel?->name ?: 'All hostels' }}</td>
                 <td>{{ \Illuminate\Support\Str::limit($menu->items, 120) }}</td>
                 <td>
@@ -4853,12 +4853,12 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Complaint</th><th>Status</th><th>Resolution</th><th>Actions</th></tr></thead><tbody>
         @forelse($hostelComplaints as $complaint)
             <tr>
-                <td><strong>{{ $complaint->title }}</strong><small>{{ ucfirst($complaint->category) }} · {{ $complaint->hostel?->name ?: 'Hostel' }}{{ $complaint->student?->full_name ? ' · '.$complaint->student->full_name : '' }} · {{ \Illuminate\Support\Str::limit($complaint->description, 80) }}</small></td>
+                <td><strong>{{ $complaint->title }}</strong><small>{{ ucfirst($complaint->category) }} Â· {{ $complaint->hostel?->name ?: 'Hostel' }}{{ $complaint->student?->full_name ? ' Â· '.$complaint->student->full_name : '' }} Â· {{ \Illuminate\Support\Str::limit($complaint->description, 80) }}</small></td>
                 <td>{{ ucfirst(str_replace('_', ' ', $complaint->status)) }}</td>
-                <td>{{ $complaint->resolution ?: '—' }}<small>{{ $complaint->resolved_at?->format('d M Y') }} {{ $complaint->resolver?->name }}</small></td>
+                <td>{{ $complaint->resolution ?: 'â€”' }}<small>{{ $complaint->resolved_at?->format('d M Y') }} {{ $complaint->resolver?->name }}</small></td>
                 <td>
                     @if(in_array($complaint->status, ['open', 'in_progress'], true))
-                        <form method="POST" action="{{ route('school-admin.hostel.complaints.resolve', ['complaint' => $complaint->id]) }}" class="operations-row-actions">@csrf<textarea name="resolution" rows="1" maxlength="5000" placeholder="Resolution…" required></textarea><button class="operations-row-button" type="submit">Resolve</button></form>
+                        <form method="POST" action="{{ route('school-admin.hostel.complaints.resolve', ['complaint' => $complaint->id]) }}" class="operations-row-actions">@csrf<textarea name="resolution" rows="1" maxlength="5000" placeholder="Resolutionâ€¦" required></textarea><button class="operations-row-button" type="submit">Resolve</button></form>
                         <form method="POST" action="{{ route('school-admin.hostel.complaints.update', ['complaint' => $complaint->id]) }}" class="operations-row-actions">@csrf @method('PATCH')<input type="hidden" name="status" value="{{ $complaint->status === 'open' ? 'in_progress' : 'closed' }}"><button class="operations-row-button" type="submit">{{ $complaint->status === 'open' ? 'Start work' : 'Close' }}</button></form>
                     @else
                         <span>{{ ucfirst($complaint->status) }}</span>
@@ -4901,7 +4901,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 <section class="module-card operations-list-card">
     <div class="module-card__heading"><div><h2>{{ $hrSelectedEmployee->name }}</h2><p>{{ $hrSelectedEmployee->email }}</p></div></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Role</th><th>Department</th><th>Designation</th><th>Status</th><th>Certifications</th><th>Leave requests</th></tr></thead><tbody>
-        <tr><td>{{ ucfirst(str_replace('_', ' ', $hrSelectedEmployee->role)) }}</td><td>{{ $hrSelectedEmployee->department?->name ?: '—' }}</td><td>{{ $hrSelectedEmployee->designation?->name ?: $hrSelectedEmployee->teacherProfile?->designation ?: '—' }}</td><td>{{ $hrSelectedEmployee->is_active ? 'Active' : 'Disabled' }}</td><td>{{ $hrSelectedEmployee->certifications->count() }}</td><td>{{ $hrSelectedEmployee->leaveApplications->count() }}</td></tr>
+        <tr><td>{{ ucfirst(str_replace('_', ' ', $hrSelectedEmployee->role)) }}</td><td>{{ $hrSelectedEmployee->department?->name ?: 'â€”' }}</td><td>{{ $hrSelectedEmployee->designation?->name ?: $hrSelectedEmployee->teacherProfile?->designation ?: 'â€”' }}</td><td>{{ $hrSelectedEmployee->is_active ? 'Active' : 'Disabled' }}</td><td>{{ $hrSelectedEmployee->certifications->count() }}</td><td>{{ $hrSelectedEmployee->leaveApplications->count() }}</td></tr>
     </tbody></table></div>
 </section>
 
@@ -4943,10 +4943,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($hrSelectedEmployee->certifications as $certification)
             <tr>
                 <td><strong>{{ $certification->title }}</strong><small>{{ $certification->isExpired() ? 'Expired' : 'Current' }}</small></td>
-                <td>{{ $certification->issuer ?: '—' }}</td>
-                <td>{{ $certification->issued_on?->format('d M Y') ?: '—' }}</td>
+                <td>{{ $certification->issuer ?: 'â€”' }}</td>
+                <td>{{ $certification->issued_on?->format('d M Y') ?: 'â€”' }}</td>
                 <td>{{ $certification->expires_on?->format('d M Y') ?: 'No expiry' }}</td>
-                <td>{{ $certification->credential_id ?: '—' }}</td>
+                <td>{{ $certification->credential_id ?: 'â€”' }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
                         <form method="POST" action="{{ route('school-admin.hr.certifications.update', ['certification' => $certification->id]) }}" class="operations-record-edit">@csrf @method('PATCH')
@@ -5027,7 +5027,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <div class="operations-field-grid">
             <label class="operations-field"><span>Employee</span><select name="user_id" required><option value="">Select employee</option>@foreach($hrEmployees as $employee)<option value="{{ $employee->id }}" @selected((string) old('user_id') === (string) $employee->id)>{{ $employee->name }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Mentor</span><select name="mentor_user_id"><option value="">No mentor</option>@foreach($hrEmployees as $employee)<option value="{{ $employee->id }}" @selected((string) old('mentor_user_id') === (string) $employee->id)>{{ $employee->name }}</option>@endforeach</select></label>
-            <label class="operations-field"><span>Job application</span><select name="job_application_id"><option value="">None</option>@foreach($hrJobApplications as $application)<option value="{{ $application->id }}" @selected((string) old('job_application_id') === (string) $application->id)>{{ $application->candidate_name }} — {{ $application->jobOpening?->title }}</option>@endforeach</select></label>
+            <label class="operations-field"><span>Job application</span><select name="job_application_id"><option value="">None</option>@foreach($hrJobApplications as $application)<option value="{{ $application->id }}" @selected((string) old('job_application_id') === (string) $application->id)>{{ $application->candidate_name }} â€” {{ $application->jobOpening?->title }}</option>@endforeach</select></label>
             <label class="operations-field"><span>Start date</span><input type="date" name="start_date" value="{{ old('start_date', now()->toDateString()) }}"></label>
             <label class="operations-field operations-field--wide"><span>Notes</span><input name="notes" value="{{ old('notes') }}" maxlength="255"></label>
         </div>
@@ -5040,9 +5040,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Mentor</th><th>Progress</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($hrOnboardings as $onboarding)
             <tr>
-                <td><strong>{{ $onboarding->user?->name ?: 'Employee' }}</strong><small>Starts {{ $onboarding->start_date?->format('d M Y') ?: '—' }}</small></td>
-                <td>{{ $onboarding->mentor?->name ?: '—' }}</td>
-                <td>{{ $onboarding->completedRequiredTasks() }}/{{ $onboarding->requiredTasksTotal() }} required done · {{ $onboarding->tasks->count() }} tasks</td>
+                <td><strong>{{ $onboarding->user?->name ?: 'Employee' }}</strong><small>Starts {{ $onboarding->start_date?->format('d M Y') ?: 'â€”' }}</small></td>
+                <td>{{ $onboarding->mentor?->name ?: 'â€”' }}</td>
+                <td>{{ $onboarding->completedRequiredTasks() }}/{{ $onboarding->requiredTasksTotal() }} required done Â· {{ $onboarding->tasks->count() }} tasks</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $onboarding->status)) }}</td>
                 <td>
                     @foreach($onboarding->tasks as $task)
@@ -5107,7 +5107,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Vacancy</th><th>Applications</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($hrJobOpenings as $opening)
             <tr>
-                <td><strong>{{ $opening->title }}</strong><small>{{ ucfirst(str_replace('_', ' ', $opening->employment_type)) }}{{ $opening->department ? ' · '.$opening->department->name : '' }}</small></td>
+                <td><strong>{{ $opening->title }}</strong><small>{{ ucfirst(str_replace('_', ' ', $opening->employment_type)) }}{{ $opening->department ? ' Â· '.$opening->department->name : '' }}</small></td>
                 <td>{{ $opening->applications_count }}</td>
                 <td>{{ ucfirst($opening->status) }}</td>
                 <td>
@@ -5129,7 +5129,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($hrJobApplications as $application)
             <tr>
                 <td><strong>{{ $application->candidate_name }}</strong><small>{{ $application->email ?: $application->phone ?: 'No contact' }}</small></td>
-                <td>{{ $application->jobOpening?->title ?: '—' }}</td>
+                <td>{{ $application->jobOpening?->title ?: 'â€”' }}</td>
                 <td>{{ ucfirst($application->status) }}</td>
                 <td>
                     <form method="POST" action="{{ route('school-admin.hr.job-applications.advance', ['application' => $application->id]) }}" class="operations-inline-form">@csrf
@@ -5166,9 +5166,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Employee</th><th>Type</th><th>Period</th><th>Status</th><th>Review</th></tr></thead><tbody>
         @forelse($hrLeaves as $leave)
             <tr>
-                <td><strong>{{ $leave->employee?->name ?: 'Employee' }}</strong><small>{{ $leave->employee?->department?->name ?: '—' }}</small></td>
+                <td><strong>{{ $leave->employee?->name ?: 'Employee' }}</strong><small>{{ $leave->employee?->department?->name ?: 'â€”' }}</small></td>
                 <td>{{ ucfirst(str_replace('_', ' ', $leave->leave_type)) }}<small>{{ $leave->reason }}</small></td>
-                <td>{{ $leave->starts_on?->format('d M Y') }} – {{ $leave->ends_on?->format('d M Y') }}</td>
+                <td>{{ $leave->starts_on?->format('d M Y') }} â€“ {{ $leave->ends_on?->format('d M Y') }}</td>
                 <td>{{ ucfirst($leave->status) }}</td>
                 <td>
                     @if ($leave->status === 'pending')
@@ -5280,8 +5280,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($foEnquiries as $enquiry)
             <tr>
                 <td><strong>{{ $enquiry->name }}</strong><small>{{ $enquiry->contact ?: 'No contact recorded' }}</small></td>
-                <td>{{ $enquiry->guardian_name ?: '—' }}</td>
-                <td>{{ $enquiry->class_name ?: '—' }}</td>
+                <td>{{ $enquiry->guardian_name ?: 'â€”' }}</td>
+                <td>{{ $enquiry->class_name ?: 'â€”' }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $enquiry->status)) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -5331,8 +5331,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Visitor</th><th>Host / student</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($foVisitorPasses as $pass)
             <tr>
-                <td><strong>{{ $pass->visitor_name }}</strong><small>{{ $pass->pass_number }}{{ $pass->purpose ? ' · '.$pass->purpose : '' }}</small></td>
-                <td>{{ $pass->host?->name ?: ($pass->student?->full_name ?? '—') }}</td>
+                <td><strong>{{ $pass->visitor_name }}</strong><small>{{ $pass->pass_number }}{{ $pass->purpose ? ' Â· '.$pass->purpose : '' }}</small></td>
+                <td>{{ $pass->host?->name ?: ($pass->student?->full_name ?? 'â€”') }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $pass->status)) }}</td>
                 <td>
                     @if ($pass->status === \App\Models\VisitorPass::STATUS_EXPECTED)
@@ -5384,8 +5384,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Appointment</th><th>Host</th><th>Scheduled</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($foAppointments as $appointment)
             <tr>
-                <td><strong>{{ $appointment->title }}</strong><small>{{ $appointment->requester_name }}{{ $appointment->student ? ' · '.$appointment->student->full_name : '' }}</small></td>
-                <td>{{ $appointment->host?->name ?: '—' }}</td>
+                <td><strong>{{ $appointment->title }}</strong><small>{{ $appointment->requester_name }}{{ $appointment->student ? ' Â· '.$appointment->student->full_name : '' }}</small></td>
+                <td>{{ $appointment->host?->name ?: 'â€”' }}</td>
                 <td>{{ $appointment->scheduled_at?->format('d M Y H:i') }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $appointment->status)) }}</td>
                 <td>
@@ -5425,7 +5425,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Complaint</th><th>Assignee</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($foComplaints as $complaint)
             <tr>
-                <td><strong>{{ $complaint->subject }}</strong><small>{{ $complaint->complaint_number }} · {{ $complaint->complainant_name }}</small></td>
+                <td><strong>{{ $complaint->subject }}</strong><small>{{ $complaint->complaint_number }} Â· {{ $complaint->complainant_name }}</small></td>
                 <td>{{ $complaint->assignee?->name ?: 'Unassigned' }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $complaint->status)) }}</td>
                 <td>
@@ -5481,9 +5481,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Reference</th><th>Correspondent</th><th>Date</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($foCorrespondence as $record)
             <tr>
-                <td><strong>{{ $record->subject }}</strong><small>{{ $record->reference_number }} · {{ ucfirst($record->direction) }} · {{ ucfirst($record->channel) }}</small></td>
+                <td><strong>{{ $record->subject }}</strong><small>{{ $record->reference_number }} Â· {{ ucfirst($record->direction) }} Â· {{ ucfirst($record->channel) }}</small></td>
                 <td>{{ $record->correspondent_name }}</td>
-                <td>{{ $record->correspondent_date?->format('d M Y') ?: '—' }}</td>
+                <td>{{ $record->correspondent_date?->format('d M Y') ?: 'â€”' }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $record->status)) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -5527,7 +5527,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($foPickupRequests as $request)
             <tr>
                 <td><strong>{{ $request->student?->full_name ?: 'Student' }}</strong><small>Requested by {{ $request->requested_by_name }}</small></td>
-                <td>{{ $request->authorized_person_name }}{{ $request->relationship ? ' · '.$request->relationship : '' }}</td>
+                <td>{{ $request->authorized_person_name }}{{ $request->relationship ? ' Â· '.$request->relationship : '' }}</td>
                 <td>{{ ucfirst($request->status) }}</td>
                 <td>
                     @if ($request->status === \App\Models\PickupChangeRequest::STATUS_PENDING)
@@ -5612,7 +5612,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Message</th><th>Channel</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($commInbox as $delivery)
             <tr>
-                <td><strong>{{ $delivery->message?->subject ?? 'Message' }}</strong><small>{{ $delivery->sent_at?->format('d M Y H:i') ?: '—' }}</small></td>
+                <td><strong>{{ $delivery->message?->subject ?? 'Message' }}</strong><small>{{ $delivery->sent_at?->format('d M Y H:i') ?: 'â€”' }}</small></td>
                 <td>{{ ucfirst(str_replace('_', ' ', $delivery->channel)) }}</td>
                 <td>{{ ucfirst($delivery->status) }}</td>
                 <td>
@@ -5657,7 +5657,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Message</th><th>Recipients</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($commMessages as $message)
             <tr>
-                <td><strong>{{ $message->subject }}</strong><small>{{ ucfirst(str_replace('_', ' ', $message->channel)) }} · {{ ucfirst($message->audience) }}{{ $message->template ? ' · '.$message->template->name : '' }}</small></td>
+                <td><strong>{{ $message->subject }}</strong><small>{{ ucfirst(str_replace('_', ' ', $message->channel)) }} Â· {{ ucfirst($message->audience) }}{{ $message->template ? ' Â· '.$message->template->name : '' }}</small></td>
                 <td>{{ $message->recipient_count }}</td>
                 <td>{{ ucfirst($message->status) }}</td>
                 <td>
@@ -5727,7 +5727,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Message</th><th>Scheduled</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($commMessages->where('status', \App\Models\CommunicationMessage::STATUS_SCHEDULED) as $message)
             <tr>
-                <td><strong>{{ $message->subject }}</strong><small>{{ ucfirst(str_replace('_', ' ', $message->channel)) }} · {{ ucfirst($message->audience) }}</small></td>
+                <td><strong>{{ $message->subject }}</strong><small>{{ ucfirst(str_replace('_', ' ', $message->channel)) }} Â· {{ ucfirst($message->audience) }}</small></td>
                 <td>{{ $message->scheduled_at?->format('d M Y H:i') }}</td>
                 <td>{{ ucfirst($message->status) }}</td>
                 <td>
@@ -5749,7 +5749,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($commDeliveries as $delivery)
             <tr>
                 <td><strong>{{ $delivery->recipient_label }}</strong><small>{{ ucfirst($delivery->recipient_type) }}</small></td>
-                <td>{{ $delivery->message?->subject ?? 'Message' }}{{ $delivery->failure_reason ? ' · '.$delivery->failure_reason : '' }}</td>
+                <td>{{ $delivery->message?->subject ?? 'Message' }}{{ $delivery->failure_reason ? ' Â· '.$delivery->failure_reason : '' }}</td>
                 <td>{{ ucfirst(str_replace('_', ' ', $delivery->channel)) }}</td>
                 <td>{{ ucfirst($delivery->status) }}</td>
             </tr>
@@ -5797,7 +5797,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($upcomingHolidays as $holiday)
             <tr>
                 <td><strong>{{ $holiday->name }}</strong><small>{{ $holiday->branch?->name ?: 'Whole school' }}</small></td>
-                <td>{{ $holiday->starts_on?->format('d M Y') }} – {{ $holiday->ends_on?->format('d M Y') }}</td>
+                <td>{{ $holiday->starts_on?->format('d M Y') }} â€“ {{ $holiday->ends_on?->format('d M Y') }}</td>
                 <td>{{ ucfirst($holiday->type) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -5824,7 +5824,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr>
                 <td><strong>{{ $event->title }}</strong><small>{{ ucfirst($event->category) }}</small></td>
                 <td>{{ $event->event_date?->format('d M Y') }}</td>
-                <td>{{ $event->location ?: '—' }}</td>
+                <td>{{ $event->location ?: 'â€”' }}</td>
                 <td>{{ $event->participants_count }}</td>
             </tr>
         @empty
@@ -5859,7 +5859,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Event</th><th>Date</th><th>Participants</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($evEvents as $event)
             <tr>
-                <td><strong>{{ $event->title }}</strong><small>{{ ucfirst($event->category) }}{{ $event->location ? ' · '.$event->location : '' }}</small></td>
+                <td><strong>{{ $event->title }}</strong><small>{{ ucfirst($event->category) }}{{ $event->location ? ' Â· '.$event->location : '' }}</small></td>
                 <td>{{ $event->event_date?->format('d M Y') }}</td>
                 <td>{{ $event->participants_count }}</td>
                 <td>{{ ucfirst($event->status) }}</td>
@@ -5904,7 +5904,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($evParticipants as $participant)
             <tr>
                 <td><strong>{{ $participant->label() }}</strong><small>{{ ucfirst($participant->participant_type) }}</small></td>
-                <td>{{ $participant->event?->title ?: '—' }}</td>
+                <td>{{ $participant->event?->title ?: 'â€”' }}</td>
                 <td>{{ ucfirst($participant->role) }}</td>
                 <td>{{ ucfirst($participant->status) }}</td>
                 <td>
@@ -5928,7 +5928,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($evParticipants as $participant)
             <tr>
                 <td><strong>{{ $participant->label() }}</strong><small>{{ ucfirst($participant->participant_type) }}</small></td>
-                <td>{{ $participant->event?->title ?: '—' }}</td>
+                <td>{{ $participant->event?->title ?: 'â€”' }}</td>
                 <td>{{ ucfirst($participant->status) }}</td>
                 <td>
                     @if ($participant->status === \App\Models\EventParticipant::STATUS_INVITED)
@@ -5978,10 +5978,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Student</th><th>Recorded</th><th>Conditions / allergies</th><th>Medications</th></tr></thead><tbody>
         @forelse($healthMedicalRecords as $record)
             <tr>
-                <td><strong>{{ $record->student?->full_name }}</strong><small>{{ $record->student?->class_name }} · {{ $record->student?->section }}</small></td>
-                <td>{{ $record->created_at?->format('d M Y') }}<small>{{ $record->recorder?->name ?: '—' }}</small></td>
-                <td>{{ $record->conditions ?: '—' }}<small>Allergies: {{ $record->allergies ?: '—' }}</small></td>
-                <td>{{ $record->medications ?: '—' }}<small>{{ $record->emergency_notes ? 'Emergency note on file' : '' }}</small></td>
+                <td><strong>{{ $record->student?->full_name }}</strong><small>{{ $record->student?->class_name }} Â· {{ $record->student?->section }}</small></td>
+                <td>{{ $record->created_at?->format('d M Y') }}<small>{{ $record->recorder?->name ?: 'â€”' }}</small></td>
+                <td>{{ $record->conditions ?: 'â€”' }}<small>Allergies: {{ $record->allergies ?: 'â€”' }}</small></td>
+                <td>{{ $record->medications ?: 'â€”' }}<small>{{ $record->emergency_notes ? 'Emergency note on file' : '' }}</small></td>
             </tr>
         @empty
             <tr><td colspan="4"><div class="operations-empty"><strong>No medical records</strong><span>Record the first restricted profile using the form above.</span></div></td></tr>
@@ -6012,8 +6012,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($healthVisits as $visit)
             <tr>
                 <td><strong>{{ $visit->student?->full_name }}</strong><small>{{ $visit->reason }}</small></td>
-                <td>{{ $visit->visited_at?->format('d M Y H:i') }}<small>{{ $visit->attendingUser?->name ?: ($visit->recorder?->name ?: '—') }}</small></td>
-                <td>{{ $visit->diagnosis ?: '—' }}<small>{{ $visit->treatment ?: '' }}</small></td>
+                <td>{{ $visit->visited_at?->format('d M Y H:i') }}<small>{{ $visit->attendingUser?->name ?: ($visit->recorder?->name ?: 'â€”') }}</small></td>
+                <td>{{ $visit->diagnosis ?: 'â€”' }}<small>{{ $visit->treatment ?: '' }}</small></td>
                 <td>{{ ucfirst($visit->status) }}@if($visit->status === 'referred')<small>To {{ $visit->refer_to }}</small>@endif</td>
                 <td>
                     @if($visit->status === 'open')
@@ -6053,7 +6053,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <div class="operations-field-grid">
             <label class="operations-field"><span>Student</span><select name="student_id" required><option value="">Select student</option>@foreach($healthStudents as $student)<option value="{{ $student->id }}" @selected((string) old('student_id') === (string) $student->id)>{{ $student->full_name }} ({{ $student->class_name }})</option>@endforeach</select></label>
             <label class="operations-field"><span>Name</span><input name="name" value="{{ old('name') }}" maxlength="120" required></label>
-            <label class="operations-field"><span>Relationship</span><input name="relationship" value="{{ old('relationship') }}" maxlength="60" placeholder="Parent, guardian…"></label>
+            <label class="operations-field"><span>Relationship</span><input name="relationship" value="{{ old('relationship') }}" maxlength="60" placeholder="Parent, guardianâ€¦"></label>
             <label class="operations-field"><span>Phone</span><input name="phone" value="{{ old('phone') }}" maxlength="30" required></label>
             <label class="operations-field"><span>Alternate phone</span><input name="alternate_phone" value="{{ old('alternate_phone') }}" maxlength="30"></label>
             <label class="operations-field"><span>Email</span><input type="email" name="email" value="{{ old('email') }}" maxlength="150"></label>
@@ -6070,7 +6070,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($healthContacts as $contact)
             <tr>
                 <td><strong>{{ $contact->student?->full_name }}</strong><small>{{ $contact->student?->class_name }}</small></td>
-                <td><strong>{{ $contact->name }}</strong><small>{{ $contact->relationship ?: '—' }}{{ $contact->is_primary ? ' · Primary' : '' }}</small></td>
+                <td><strong>{{ $contact->name }}</strong><small>{{ $contact->relationship ?: 'â€”' }}{{ $contact->is_primary ? ' Â· Primary' : '' }}</small></td>
                 <td>{{ $contact->phone }}<small>{{ $contact->alternate_phone ?: ($contact->email ?: '') }}</small></td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -6118,8 +6118,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Subject</th><th>Incident</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($healthIncidents as $incident)
             <tr>
-                <td><strong>{{ $incident->student?->full_name ?? $incident->user?->name }}</strong><small>{{ $incident->subject_type === 'user' ? 'Staff' : 'Student' }} · {{ ucfirst($incident->severity) }}</small></td>
-                <td>{{ $incident->incident_at?->format('d M Y H:i') }}<small>{{ $incident->location ?: '—' }} · {{ \Illuminate\Support\Str::limit($incident->description, 80) }}</small></td>
+                <td><strong>{{ $incident->student?->full_name ?? $incident->user?->name }}</strong><small>{{ $incident->subject_type === 'user' ? 'Staff' : 'Student' }} Â· {{ ucfirst($incident->severity) }}</small></td>
+                <td>{{ $incident->incident_at?->format('d M Y H:i') }}<small>{{ $incident->location ?: 'â€”' }} Â· {{ \Illuminate\Support\Str::limit($incident->description, 80) }}</small></td>
                 <td>{{ ucfirst($incident->status) }}@if($incident->resolved_at)<small>Resolved {{ $incident->resolved_at->format('d M Y') }}</small>@endif</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -6183,8 +6183,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Ticket</th><th>People</th><th>Status</th><th>Manage</th></tr></thead><tbody>
         @forelse($hdTickets as $ticket)
             <tr>
-                <td><strong>{{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }}</strong><small>{{ $ticket->subject }} · {{ ucfirst($ticket->category) }}/{{ ucfirst($ticket->priority) }}</small></td>
-                <td>Requester: {{ $ticket->requester?->name ?: '—' }}<small>Assignee: {{ $ticket->assignee?->name ?: 'Unassigned' }} · {{ $ticket->replies_count }} replies · {{ $ticket->attachments_count }} files</small></td>
+                <td><strong>{{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }}</strong><small>{{ $ticket->subject }} Â· {{ ucfirst($ticket->category) }}/{{ ucfirst($ticket->priority) }}</small></td>
+                <td>Requester: {{ $ticket->requester?->name ?: 'â€”' }}<small>Assignee: {{ $ticket->assignee?->name ?: 'Unassigned' }} Â· {{ $ticket->replies_count }} replies Â· {{ $ticket->attachments_count }} files</small></td>
                 <td>{{ ucfirst(str_replace('_', ' ', $ticket->status) ) }}<small>{{ $ticket->last_reply_at?->format('d M Y H:i') ?: '' }}</small></td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Edit</summary>
@@ -6225,10 +6225,10 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="module-card__heading"><div><h2>Conversations</h2><p>Reply on any open ticket; replying to a resolved ticket reopens it for follow-up.</p></div></div>
     @forelse($hdTickets->take(20) as $ticket)
         <article class="operations-record-block">
-            <h3>{{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }} · {{ $ticket->subject }}</h3>
+            <h3>{{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }} Â· {{ $ticket->subject }}</h3>
             <p>{{ $ticket->description }}</p>
             @foreach($ticket->replies->sortBy('created_at') as $reply)
-                <div class="operations-reply"><strong>{{ $reply->author?->name }}</strong> <span>{{ $reply->created_at?->format('d M Y H:i') }}{{ $reply->is_internal ? ' · Internal note' : '' }}</span><p>{{ $reply->body }}</p></div>
+                <div class="operations-reply"><strong>{{ $reply->author?->name }}</strong> <span>{{ $reply->created_at?->format('d M Y H:i') }}{{ $reply->is_internal ? ' Â· Internal note' : '' }}</span><p>{{ $reply->body }}</p></div>
             @endforeach
             @if($ticket->status !== 'closed')
                 <form method="POST" action="{{ route('school-admin.help-desk.replies.store', ['ticket' => $ticket->id]) }}" class="operations-form">
@@ -6255,9 +6255,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>File</th><th>Ticket</th><th>Uploaded</th><th>Attach to</th></tr></thead><tbody>
         @forelse($hdAttachments as $attachment)
             <tr>
-                <td><strong>{{ $attachment->file_name }}</strong><small>{{ $attachment->mime_type ?: '—' }} · {{ $attachment->size ? number_format($attachment->size).' bytes' : '' }}</small></td>
+                <td><strong>{{ $attachment->file_name }}</strong><small>{{ $attachment->mime_type ?: 'â€”' }} Â· {{ $attachment->size ? number_format($attachment->size).' bytes' : '' }}</small></td>
                 <td>{{ $attachment->ticket?->ticket_number ?: 'Ticket' }}<small>{{ $attachment->ticket?->subject }}</small></td>
-                <td>{{ $attachment->created_at?->format('d M Y H:i') }}<small>{{ $attachment->uploader?->name ?: '—' }}</small></td>
+                <td>{{ $attachment->created_at?->format('d M Y H:i') }}<small>{{ $attachment->uploader?->name ?: 'â€”' }}</small></td>
                 <td>
                     <form method="POST" enctype="multipart/form-data" action="{{ route('school-admin.help-desk.attachments.store', ['ticket' => $attachment->support_ticket_id]) }}" class="operations-inline-form">@csrf<input type="file" name="file" required><button class="operations-row-button" type="submit">Add file</button></form>
                 </td>
@@ -6270,7 +6270,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <form method="POST" enctype="multipart/form-data" action="{{ route('school-admin.help-desk.attachments.store', ['ticket' => $ticket->id]) }}" class="operations-form">
             @csrf
             <div class="operations-field-grid">
-                <label class="operations-field operations-field--wide"><span>File for {{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }} · {{ $ticket->subject }}</span><input type="file" name="file" required></label>
+                <label class="operations-field operations-field--wide"><span>File for {{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }} Â· {{ $ticket->subject }}</span><input type="file" name="file" required></label>
             </div>
             <div class="operations-form-footer"><span>Maximum 10 MB per file.</span><button class="ui-button ui-button--primary" type="submit">Attach file</button></div>
         </form>
@@ -6285,7 +6285,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @forelse($hdTickets as $ticket)
             <tr>
                 <td><strong>{{ $ticket->ticket_number ?: 'Ticket #'.$ticket->id }}</strong><small>{{ $ticket->subject }}</small></td>
-                <td>{{ $ticket->resolution_notes ?: '—' }}<small>{{ $ticket->resolved_at?->format('d M Y H:i') ? 'Resolved '.$ticket->resolved_at->format('d M Y H:i') : ($ticket->closed_at?->format('d M Y H:i') ? 'Closed '.$ticket->closed_at->format('d M Y H:i') : '') }}</small></td>
+                <td>{{ $ticket->resolution_notes ?: 'â€”' }}<small>{{ $ticket->resolved_at?->format('d M Y H:i') ? 'Resolved '.$ticket->resolved_at->format('d M Y H:i') : ($ticket->closed_at?->format('d M Y H:i') ? 'Closed '.$ticket->closed_at->format('d M Y H:i') : '') }}</small></td>
                 <td>{{ ucfirst(str_replace('_', ' ', $ticket->status)) }}</td>
                 <td>
                     <details class="operations-record-menu"><summary class="operations-row-button">Move</summary>
@@ -6335,7 +6335,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Template</th><th>Type</th><th>Status</th></tr></thead><tbody>
         @forelse($certTemplates as $template)
             <tr>
-                <td><strong>{{ $template->name }}</strong><small>{{ $template->code }} · v{{ $template->version }}</small></td>
+                <td><strong>{{ $template->name }}</strong><small>{{ $template->code }} Â· v{{ $template->version }}</small></td>
                 <td>{{ ucfirst(str_replace('-', ' ', $template->type)) }}<small>{{ $template->content['title'] ?? '' }}</small></td>
                 <td>{{ ucfirst($template->status) }}</td>
             </tr>
@@ -6379,8 +6379,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Certificate</th><th>Student</th><th>Status</th><th>Download</th></tr></thead><tbody>
         @forelse($certificates as $certificate)
             <tr>
-                <td><strong>{{ $certificate->certificate_number }}</strong><small>{{ ucfirst(str_replace('_', ' ', $certificate->certificate_type)) }} · Issued {{ $certificate->issued_on?->format('d M Y') }}</small></td>
-                <td>{{ $certificate->student?->full_name ?: '—' }}<small>{{ $certificate->template?->name ?: 'Standard layout' }}</small></td>
+                <td><strong>{{ $certificate->certificate_number }}</strong><small>{{ ucfirst(str_replace('_', ' ', $certificate->certificate_type)) }} Â· Issued {{ $certificate->issued_on?->format('d M Y') }}</small></td>
+                <td>{{ $certificate->student?->full_name ?: 'â€”' }}<small>{{ $certificate->template?->name ?: 'Standard layout' }}</small></td>
                 <td>{{ ucfirst($certificate->status) }}<small>{{ $certificate->generated_at?->format('d M Y H:i') ?: '' }}</small></td>
                 <td><a class="operations-row-button" href="{{ route('school-admin.certificates.download', ['id' => $certificate->id]) }}">Download PDF</a></td>
             </tr>
@@ -6411,8 +6411,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Certificate</th><th>Generated by</th><th>Status</th></tr></thead><tbody>
         @forelse($certificates as $certificate)
             <tr>
-                <td><strong>{{ $certificate->certificate_number }}</strong><small>{{ $certificate->student?->full_name ?: '—' }}</small></td>
-                <td>{{ $certificate->generator?->name ?: '—' }}<small>{{ $certificate->created_at?->format('d M Y H:i') }}</small></td>
+                <td><strong>{{ $certificate->certificate_number }}</strong><small>{{ $certificate->student?->full_name ?: 'â€”' }}</small></td>
+                <td>{{ $certificate->generator?->name ?: 'â€”' }}<small>{{ $certificate->created_at?->format('d M Y H:i') }}</small></td>
                 <td>{{ ucfirst($certificate->status) }}</td>
             </tr>
         @empty
@@ -6431,7 +6431,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 
 @if ($screen === 'templates')
 <section class="module-card operations-form-card" id="id-cards-templates-form">
-    <div class="module-card__heading"><div><h2>ID card template builder</h2><p>ID card templates share the document template store with type “id-card”.</p></div></div>
+    <div class="module-card__heading"><div><h2>ID card template builder</h2><p>ID card templates share the document template store with type â€œid-cardâ€.</p></div></div>
     <form class="operations-form" method="POST" action="{{ route('school-admin.document-templates.store') }}">
         @csrf
         <input type="hidden" name="type" value="id-card">
@@ -6451,7 +6451,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Template</th><th>Status</th></tr></thead><tbody>
         @forelse($idCardTemplates as $template)
             <tr>
-                <td><strong>{{ $template->name }}</strong><small>{{ $template->code }} · v{{ $template->version }}</small></td>
+                <td><strong>{{ $template->name }}</strong><small>{{ $template->code }} Â· v{{ $template->version }}</small></td>
                 <td>{{ ucfirst($template->status) }}</td>
             </tr>
         @empty
@@ -6468,7 +6468,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @csrf
         <div class="operations-field-grid">
             @foreach($certStudents as $student)
-                <label class="operations-field"><span><input type="checkbox" name="student_ids[]" value="{{ $student->id }}"> {{ $student->full_name }}</span><small>{{ $student->admission_number }} · {{ $student->class_name }} {{ $student->section }}</small></label>
+                <label class="operations-field"><span><input type="checkbox" name="student_ids[]" value="{{ $student->id }}"> {{ $student->full_name }}</span><small>{{ $student->admission_number }} Â· {{ $student->class_name }} {{ $student->section }}</small></label>
             @endforeach
         </div>
         <div class="operations-form-footer"><span>{{ $certStudents->count() }} students available.</span><button class="ui-button ui-button--primary" type="submit">Generate ID cards</button></div>
@@ -6483,7 +6483,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @csrf
         <div class="operations-field-grid">
             @foreach($certStudents as $student)
-                <label class="operations-field"><span><input type="checkbox" name="student_ids[]" value="{{ $student->id }}"> {{ $student->full_name }}</span><small>{{ $student->admission_number }} · {{ $student->class_name }} {{ $student->section }}</small></label>
+                <label class="operations-field"><span><input type="checkbox" name="student_ids[]" value="{{ $student->id }}"> {{ $student->full_name }}</span><small>{{ $student->admission_number }} Â· {{ $student->class_name }} {{ $student->section }}</small></label>
             @endforeach
         </div>
         <div class="operations-form-footer"><span>Previews are access-logged and expire with the generated file.</span><button class="ui-button ui-button--primary" type="submit">Open print preview</button></div>
@@ -6525,7 +6525,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <button class="ui-button ui-button--outline" type="button" data-operations-export><svg class="icon icon-sm"><use href="#icon-download"/></svg>Export</button>
         </div>
     </div>
-    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this school’s saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
+    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this schoolâ€™s saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
     <form class="operations-bulk-form" method="POST" action="{{ route('school-admin.workspace.records.bulk', ['module' => $module, 'screen' => $screen]) }}" data-operations-bulk-form hidden>
         @csrf
         <label>Status action<select name="action" data-operations-bulk-action><option value="status">Set status</option><option value="delete">Delete selected</option></select></label>
@@ -6538,18 +6538,18 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(fn ($value) => (string) $value, $row))) }}" data-status="{{ $row['raw_status'] ?? strtolower(str_replace(' ', '_', $row['status'] ?? '')) }}">
                 <td><input type="checkbox" value="{{ $row['id'] }}" data-operations-select aria-label="Select {{ $row['name'] }}"></td>
                 <td data-operations-column="name"><strong>{{ $row['name'] }}</strong>@if(!empty($row['notes']))<small>{{ $row['notes'] }}</small>@endif</td>
-                <td data-operations-column="detail">{{ $row['detail'] ?? '—' }}</td>
-                <td data-operations-column="owner">{{ $row['owner'] ?? '—' }}</td>
-                <td data-operations-column="effective_date">{{ $row['effective_date'] ?: '—' }}</td>
+                <td data-operations-column="detail">{{ $row['detail'] ?? 'â€”' }}</td>
+                <td data-operations-column="owner">{{ $row['owner'] ?? 'â€”' }}</td>
+                <td data-operations-column="effective_date">{{ $row['effective_date'] ?: 'â€”' }}</td>
                 <td data-operations-column="updated">{{ $row['updated'] }}</td>
                 <td data-operations-column="status"><x-ui.badge :status="$row['raw_status'] ?? 'draft'">{{ $row['status'] }}</x-ui.badge></td>
-                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ $row['detail'] === '—' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ $row['owner'] === '—' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
+                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ $row['detail'] === 'â€”' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ $row['owner'] === 'â€”' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
             </tr>
         @empty
             <tr><td colspan="8"><div class="operations-empty"><strong>No {{ strtolower($screenConfig['title']) }} yet</strong><span>Create a record above or import a CSV to start using this workspace.</span></div></td></tr>
         @endforelse
     </tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records match these filters</strong><span>Try a different search or reset the filters.</span></div></div>
-    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">‹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">›</button></div></div>
+    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">â€¹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">â€º</button></div></div>
 </section>
 
         @elseif ($screenKind === 'form')
@@ -6586,7 +6586,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <button class="ui-button ui-button--outline" type="button" data-operations-export><svg class="icon icon-sm"><use href="#icon-download"/></svg>Export</button>
         </div>
     </div>
-    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this school’s saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
+    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this schoolâ€™s saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
     <form class="operations-bulk-form" method="POST" action="{{ route('school-admin.workspace.records.bulk', ['module' => $module, 'screen' => $screen]) }}" data-operations-bulk-form hidden>
         @csrf
         <label>Status action<select name="action" data-operations-bulk-action><option value="status">Set status</option><option value="delete">Delete selected</option></select></label>
@@ -6599,18 +6599,18 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             <tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(fn ($value) => (string) $value, $row))) }}" data-status="{{ $row['raw_status'] ?? strtolower(str_replace(' ', '_', $row['status'] ?? '')) }}">
                 <td><input type="checkbox" value="{{ $row['id'] }}" data-operations-select aria-label="Select {{ $row['name'] }}"></td>
                 <td data-operations-column="name"><strong>{{ $row['name'] }}</strong>@if(!empty($row['notes']))<small>{{ $row['notes'] }}</small>@endif</td>
-                <td data-operations-column="detail">{{ $row['detail'] ?? '—' }}</td>
-                <td data-operations-column="owner">{{ $row['owner'] ?? '—' }}</td>
-                <td data-operations-column="effective_date">{{ $row['effective_date'] ?: '—' }}</td>
+                <td data-operations-column="detail">{{ $row['detail'] ?? 'â€”' }}</td>
+                <td data-operations-column="owner">{{ $row['owner'] ?? 'â€”' }}</td>
+                <td data-operations-column="effective_date">{{ $row['effective_date'] ?: 'â€”' }}</td>
                 <td data-operations-column="updated">{{ $row['updated'] }}</td>
                 <td data-operations-column="status"><x-ui.badge :status="$row['raw_status'] ?? 'draft'">{{ $row['status'] }}</x-ui.badge></td>
-                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ $row['detail'] === '—' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ $row['owner'] === '—' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
+                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ $row['detail'] === 'â€”' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ $row['owner'] === 'â€”' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
             </tr>
         @empty
             <tr><td colspan="8"><div class="operations-empty"><strong>No {{ strtolower($screenConfig['title']) }} yet</strong><span>Create a record above or import a CSV to start using this workspace.</span></div></td></tr>
         @endforelse
     </tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records match these filters</strong><span>Try a different search or reset the filters.</span></div></div>
-    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">‹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">›</button></div></div>
+    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">â€¹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">â€º</button></div></div>
 </section>
 
         @elseif ($screenKind === 'detail')
@@ -6668,9 +6668,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @else
             <section class="module-card operations-list-card" data-operations-list>
                 <div class="operations-toolbar"><label class="operations-search"><svg class="icon icon-sm"><use href="#icon-search"/></svg><input type="search" placeholder="Search {{ strtolower($screenConfig['title']) }}" data-operations-search aria-label="Search {{ $screenConfig['title'] }}"><kbd>/</kbd></label><div class="operations-toolbar-actions"><select data-operations-status aria-label="Filter by status"><option value="">All statuses</option>@foreach($rowStatusOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select><button class="ui-button ui-button--outline" type="button" data-operations-filter aria-expanded="false">Filters</button><button class="ui-button ui-button--quiet" type="button" data-operations-reset hidden>Clear</button><button class="ui-button ui-button--outline" type="button" data-operations-export><svg class="icon icon-sm"><use href="#icon-download"/></svg>Export</button><button class="ui-button ui-button--outline" type="button" data-operations-columns aria-expanded="false"><svg class="icon icon-sm"><use href="#icon-settings"/></svg>Columns</button></div></div>
-                <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Live school data · filters and exports respect this view</span><span data-operations-selection>0 selected</span></div>
-                <div class="operations-table-wrap"><table class="data-table operations-table" data-operations-table><thead><tr><th><input type="checkbox" data-operations-select-all aria-label="Select all records"></th>@foreach ($columns as $column)<th data-operations-column="{{ $column['key'] }}">{{ $column['label'] }}</th>@endforeach<th>Actions</th></tr></thead><tbody>@forelse ($rows as $row)<tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(fn ($value) => (string) $value, $row))) }}" data-status="{{ strtolower($row['status'] ?? '') }}"><td><input type="checkbox" data-operations-select aria-label="Select record"></td>@foreach ($columns as $column)<td data-operations-column="{{ $column['key'] }}">{{ $row[$column['key']] ?? '—' }}</td>@endforeach<td>@if($module === 'hr' && $screen === 'employee-list' && !empty($row['id']))@if($row['can_disable'] ?? false)<form method="POST" action="{{ route('school-admin.users.status', ['user' => $row['id']]) }}" class="operations-row-actions">@csrf @method('PATCH')<input type="hidden" name="is_active" value="{{ $row['status'] === 'Disabled' ? 1 : 0 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Disabled' ? 'Enable login' : 'Disable login' }}</button></form>@else<span class="operations-row-button">Current account</span>@endif @else<div class="operations-row-actions"><button class="operations-row-button" type="button" data-operations-view>View</button></div>@endif</td></tr> @empty <tr><td colspan="{{ count($columns) + 2 }}">No records found.</td></tr> @endforelse</tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records found</strong><span>Live records will appear here after data is added.</span></div></div>
-                <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">‹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">›</button></div></div>
+                <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Live school data Â· filters and exports respect this view</span><span data-operations-selection>0 selected</span></div>
+                <div class="operations-table-wrap"><table class="data-table operations-table" data-operations-table><thead><tr><th><input type="checkbox" data-operations-select-all aria-label="Select all records"></th>@foreach ($columns as $column)<th data-operations-column="{{ $column['key'] }}">{{ $column['label'] }}</th>@endforeach<th>Actions</th></tr></thead><tbody>@forelse ($rows as $row)<tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(fn ($value) => (string) $value, $row))) }}" data-status="{{ strtolower($row['status'] ?? '') }}"><td><input type="checkbox" data-operations-select aria-label="Select record"></td>@foreach ($columns as $column)<td data-operations-column="{{ $column['key'] }}">{{ $row[$column['key']] ?? 'â€”' }}</td>@endforeach<td>@if($module === 'hr' && $screen === 'employee-list' && !empty($row['id']))@if($row['can_disable'] ?? false)<form method="POST" action="{{ route('school-admin.users.status', ['user' => $row['id']]) }}" class="operations-row-actions">@csrf @method('PATCH')<input type="hidden" name="is_active" value="{{ $row['status'] === 'Disabled' ? 1 : 0 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Disabled' ? 'Enable login' : 'Disable login' }}</button></form>@else<span class="operations-row-button">Current account</span>@endif @else<div class="operations-row-actions"><button class="operations-row-button" type="button" data-operations-view>View</button></div>@endif</td></tr> @empty <tr><td colspan="{{ count($columns) + 2 }}">No records found.</td></tr> @endforelse</tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records found</strong><span>Live records will appear here after data is added.</span></div></div>
+                <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">â€¹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">â€º</button></div></div>
             </section>
         @endif
     </div>
@@ -6887,9 +6887,9 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                 .filter((column) => column.key in record);
             const extraKeys = Object.keys(record).filter((key) => !headers.some((column) => column.key === key) && !['id', 'raw_status', 'can_disable', 'role_ids', 'role_slug'].includes(key));
             const rows = [
-                ...headers.map((column) => ({ label: column.label, value: String(record[column.key] ?? '—') })),
-                ...extraKeys.map((key) => ({ label: key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()), value: String(record[key] ?? '—') })),
-            ].filter((entry) => entry.value && entry.value !== '—' || entry.label === 'Status');
+                ...headers.map((column) => ({ label: column.label, value: String(record[column.key] ?? 'â€”') })),
+                ...extraKeys.map((key) => ({ label: key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()), value: String(record[key] ?? 'â€”') })),
+            ].filter((entry) => entry.value && entry.value !== 'â€”' || entry.label === 'Status');
             if (recordDialog) {
                 recordDialog.querySelector('[data-record-title]').textContent = record.name || 'Record details';
                 recordDialog.querySelector('[data-record-eyebrow]').textContent = record.status || 'Record';
@@ -6905,7 +6905,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                 if (typeof recordDialog.showModal === 'function' && !recordDialog.open) recordDialog.showModal();
                 recordDialog.querySelector('[data-record-close]')?.focus();
             } else {
-                toast(rows.map((entry) => `${entry.label}: ${entry.value}`).join(' · ') || 'No record details available.');
+                toast(rows.map((entry) => `${entry.label}: ${entry.value}`).join(' Â· ') || 'No record details available.');
             }
         };
         document.querySelectorAll('[data-operations-view]').forEach((button) => button.addEventListener('click', () => openRecord(button.closest('[data-operations-row]'))));
@@ -7004,7 +7004,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                 });
                 const matchNote = filterForm.closest('section')?.parentElement?.querySelector('.operations-report-table-card .module-card__heading p');
                 if (matchNote) matchNote.textContent = `${visible} reports match the current scope.`;
-                toast(`Report filtered — ${visible} row${visible === 1 ? '' : 's'} shown`);
+                toast(`Report filtered â€” ${visible} row${visible === 1 ? '' : 's'} shown`);
             });
             reportRoot.querySelectorAll('[data-report-reset]').forEach((button) => button.addEventListener('click', () => {
                 filterForm?.reset();

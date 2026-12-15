@@ -80,6 +80,7 @@ class HttpErrorResponse
 
         Log::error('Application request failed.', [
             'exception_type' => $exception::class,
+            'message' => Str::limit($exception->getMessage(), 500, ''),
             'status' => $status,
             'reference' => $request instanceof Request ? self::reference($request) : null,
             'route' => $request instanceof Request ? $request->route()?->getName() : null,
