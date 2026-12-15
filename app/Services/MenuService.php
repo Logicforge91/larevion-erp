@@ -6,6 +6,7 @@ use App\Models\MenuItem;
 use App\Models\Role;
 use App\Models\RoleMenuItem;
 use App\Models\User;
+use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -279,11 +280,26 @@ class MenuService
 
             unset($item['requiredPermissions']);
             $params = $item['params'] ?? [];
-            $item['href'] = route($item['route'], $params, false);
+            // Canonical workspace pattern: every authenticated app link
+            // carries ?workspace=<the signed-in user's workspace key>.
+            // Seeded dashboard items already declare it; other items get
+            // it appended here so nav URLs are consistent app-wide.
+            $hrefParams = $params;
+            $workspaceKey = WorkspaceRegistry::workspaceKeyForUser($request->user());
+            if ($workspaceKey !== null && ! array_key_exists('workspace', $hrefParams)) {
+                $hrefParams['workspace'] = $workspaceKey;
+            }
+            $item['href'] = route($item['route'], $hrefParams, false);
             $item['isActive'] = $request->routeIs($item['route']);
             if ($item['isActive']) {
                 foreach ($params as $key => $value) {
-                    if ($request->route($key) !== $value) {
+                    $actual = $request->route($key);
+                    if ($actual === null && $key === 'workspace') {
+                        // Workspace is a query parameter, not a route
+                        // segment (legacy /dashboard/{workspace} aside).
+                        $actual = $request->query('workspace');
+                    }
+                    if ($actual !== $value) {
                         $item['isActive'] = false;
                         break;
                     }

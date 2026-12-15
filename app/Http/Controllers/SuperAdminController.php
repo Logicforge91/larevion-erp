@@ -767,7 +767,6 @@ class SuperAdminController extends Controller
         }
 
         $sidebarGroups = $this->portalNavigation->groups('platform_menu', $request);
-        $supportItem = collect($sidebarGroups)->pluck('items')->collapse()->firstWhere('key', 'support-tickets');
 
         return view('super-admin.module', [
             'shell' => DashboardShell::flatten($this->shell->build($request, [
@@ -776,13 +775,9 @@ class SuperAdminController extends Controller
                 'groups' => $sidebarGroups,
                 'activeKey' => $module,
                 'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
-                'contextLabel' => 'Workspace',
-                'contextTitle' => 'Platform workspace',
-                'contextSubtitle' => 'Super Admin portal',
                 'userRoleLabel' => 'Platform administrator',
                 'showLogout' => true,
                 'ariaLabel' => 'Super Admin navigation',
-                'support' => $supportItem ? ['title' => 'Need a hand?', 'copy' => 'Open support workspace', 'href' => $supportItem['href'], 'label' => 'Support tickets'] : null,
                 'school' => null,
                 'resolveSchool' => false,
                 'notifications' => [],

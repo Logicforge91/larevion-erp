@@ -453,40 +453,6 @@
     text-transform: uppercase;
 }
 
-.ex-context-card {
-    margin-top: 14px;
-    padding: 13px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.045);
-}
-
-.ex-context-card small {
-    display: block;
-    color: #8ba6c4;
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
-}
-
-.ex-context-card strong {
-    display: block;
-    margin-top: 3px;
-    overflow: hidden;
-    color: #fff;
-    font-size: 12.5px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ex-context-card span {
-    display: block;
-    margin-top: 2px;
-    color: #8fa6bf;
-    font-size: 11px;
-}
-
 .ex-side-user {
     display: flex;
     align-items: center;
@@ -584,42 +550,6 @@ body.ex-sidebar-collapsed .marketplace-shell:has(> .ex-sidebar) .marketplace-mai
     .ex-sidebar-close { display: grid; }
 }
 
-.ex-help-card {
-    display: grid;
-    gap: 8px;
-    margin-top: 14px;
-    padding: 13px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.045);
-}
-
-.ex-help-card__icon {
-    display: grid;
-    width: 28px;
-    height: 28px;
-    place-items: center;
-    border-radius: 9px;
-    background: rgba(14, 130, 123, 0.25);
-    color: #54d6c9;
-}
-
-.ex-help-card__copy strong { display: block; color: #fff; font-size: 12.5px; }
-
-.ex-help-card__copy small { display: block; margin-top: 2px; color: #8fa6bf; font-size: 11px; }
-
-.ex-help-card__link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: #54d6c9;
-    font-size: 12px;
-    font-weight: 700;
-    text-decoration: none;
-}
-
-.ex-help-card__link:hover { color: #fff; }
-
 .ex-side-user__link {
     display: flex;
     flex: 1;
@@ -643,8 +573,7 @@ body.ex-sidebar-collapsed .marketplace-shell:has(> .ex-sidebar) .marketplace-mai
 
 .ex-side-user__logout:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
-body.ex-sidebar-collapsed .ex-nav-link__badge,
-body.ex-sidebar-collapsed .ex-help-card { display: none; }
+body.ex-sidebar-collapsed .ex-nav-link__badge { display: none; }
 
 /* Collapsed (desktop) */
 body.ex-sidebar-collapsed .ex-sidebar { width: var(--ex-sidebar-w-collapsed); padding-right: 10px; padding-left: 10px; }
@@ -657,7 +586,6 @@ body.ex-sidebar-collapsed .ex-ws-button > svg,
 body.ex-sidebar-collapsed .ex-nav__label,
 body.ex-sidebar-collapsed .ex-nav-link span,
 body.ex-sidebar-collapsed .ex-nav-link__star,
-body.ex-sidebar-collapsed .ex-context-card,
 body.ex-sidebar-collapsed .ex-side-user__copy { display: none; }
 
 body.ex-sidebar-collapsed .ex-collapse { right: 0; }

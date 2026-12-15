@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\User;
 use App\Services\MenuService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -120,6 +121,57 @@ class WorkspaceRegistry
     public static function edunexaKeys(): array
     {
         return array_keys(config('edunexa.workspaces', []));
+    }
+
+    /** Canonical workspace key for a user: EduNexa key, `vendor`, or null. */
+    public static function workspaceKeyForUser(?User $user): ?string
+    {
+        if ($user === null) {
+            return null;
+        }
+
+        return self::edunexaKeyForRole($user->role)
+            ?? ($user->role === 'vendor' ? 'vendor' : null);
+    }
+
+    public static function isKnownWorkspaceKey(?string $key): bool
+    {
+        return $key !== null && ($key === 'vendor' || in_array($key, self::edunexaKeys(), true));
+    }
+
+    /**
+     * Canonical dashboard URL for a workspace key:
+     * `/dashboard?workspace=<key>` for the 11 EduNexa workspaces and
+     * `/vendor?workspace=vendor` for the vendor workspace. Extra query
+     * values (e.g. `school_id`) are preserved after the workspace param.
+     *
+     * @param  array<string, mixed>  $query
+     */
+    public static function dashboardUrl(?string $workspaceKey, array $query = []): string
+    {
+        unset($query['workspace']);
+
+        if ($workspaceKey === 'vendor') {
+            return route('vendor.dashboard', ['workspace' => 'vendor', ...$query], false);
+        }
+
+        if ($workspaceKey !== null && in_array($workspaceKey, self::edunexaKeys(), true)) {
+            return route('dashboard', ['workspace' => $workspaceKey, ...$query], false);
+        }
+
+        return route('dashboard', $query, false);
+    }
+
+    /** @param  array<string, mixed>  $query */
+    public static function dashboardUrlForUser(?User $user, array $query = []): string
+    {
+        return self::dashboardUrl(self::workspaceKeyForUser($user), $query);
+    }
+
+    /** @param  array<string, mixed>  $query */
+    public static function dashboardUrlForCurrentUser(array $query = []): string
+    {
+        return self::dashboardUrlForUser(auth()->user(), $query);
     }
 
     public static function composeLayout(View $view): void

@@ -17,8 +17,6 @@
     // Page content often loops with a `$school` variable name; only a real
     // School model may be treated as the shell school.
     $school = $schoolValue instanceof \App\Models\School ? $schoolValue : null;
-    $branchName = $shellData['branchName'] ?? $branchName ?? null;
-    $academicYearName = $shellData['academicYearName'] ?? $academicYearName ?? null;
     $tenantOptions = $shellData['tenantOptions'] ?? $tenantOptions ?? [];
     $selectedTenantId = $shellData['selectedTenantId'] ?? $selectedTenantId ?? null;
     // School *switcher* options stay distinct from page-level `$schoolOptions`
@@ -28,10 +26,6 @@
     $brand = $shellData['brand'] ?? $brand ?? [];
     $badges = $shellData['badges'] ?? $badges ?? [];
     $activeKey = $shellData['activeKey'] ?? $activeKey ?? null;
-    $support = $shellData['support'] ?? $support ?? null;
-    $contextLabel = $shellData['contextLabel'] ?? $contextLabel ?? null;
-    $contextTitle = $shellData['contextTitle'] ?? $contextTitle ?? null;
-    $contextSubtitle = $shellData['contextSubtitle'] ?? $contextSubtitle ?? null;
     $collapsed = $shellData['collapsed'] ?? $collapsed ?? false;
     $breadcrumbs = $shellData['breadcrumbs'] ?? $breadcrumbs ?? [['label' => config('app.name', 'EduNexa')], ['label' => $workspace['label'] ?? 'Dashboard']];
 @endphp
@@ -74,15 +68,8 @@
             :groups="$groups"
             :active-key="$activeKey"
             :badges="$badges"
-            :context-label="$contextLabel"
-            :context-title="$contextTitle"
-            :context-subtitle="$contextSubtitle"
-            :support="$support"
             :aria-label="$shellData['ariaLabel'] ?? $ariaLabel ?? null"
             :collapsed="$collapsed"
-            :school="$school"
-            :branch-name="$branchName"
-            :academic-year-name="$academicYearName"
             :user="$user"
             :user-name="$shellData['userName'] ?? $userName ?? null"
             :user-role-label="$shellData['userRoleLabel'] ?? $userRoleLabel ?? null"

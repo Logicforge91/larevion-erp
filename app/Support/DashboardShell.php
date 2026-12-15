@@ -18,8 +18,8 @@ use Throwable;
  * migrated vendor/marketplace/platform pages) receives the same shell
  * shape from here: workspace configuration, permission-filtered workspace
  * navigation, contextual quick actions, a notifications + tasks feed,
- * tenant/school switcher options with the current selection, brand and
- * context card data, breadcrumbs and the signed-in user. Role dashboards
+ * tenant/school switcher options with the current selection, brand data,
+ * breadcrumbs and the signed-in user. Role dashboards
  * are variations of this view-model (workspace config + payload), never
  * separate shell implementations.
  *
@@ -44,11 +44,7 @@ class DashboardShell
      *     quickActions?: array<int, array<string, mixed>>|null,
      *     activeKey?: string|null,
      *     badges?: array<string, mixed>,
-     *     support?: array<string, mixed>|null,
      *     brand?: array<string, mixed>,
-     *     contextLabel?: string|null,
-     *     contextTitle?: string|null,
-     *     contextSubtitle?: string|null,
      *     payload?: array<string, mixed>|null,
      *     notifications?: array<int, array<string, mixed>>|null,
      *     tasks?: array<int, array<string, mixed>>|null,
@@ -121,9 +117,6 @@ class DashboardShell
             'school' => $school,
             'branchName' => $branchName,
             'academicYearName' => $academicYearName,
-            'contextLabel' => $options['contextLabel'] ?? null,
-            'contextTitle' => $options['contextTitle'] ?? null,
-            'contextSubtitle' => $options['contextSubtitle'] ?? null,
             'brand' => array_merge([
                 'name' => 'Edu',
                 'accent' => 'Nexa',
@@ -131,7 +124,6 @@ class DashboardShell
                 'icon' => null,
                 'href' => null,
             ], $options['brand'] ?? []),
-            'support' => $options['support'] ?? null,
             'breadcrumbs' => $options['breadcrumbs'] ?? [
                 ['label' => 'EduNexa'],
                 ['label' => $workspace['label'] ?? 'Dashboard'],
@@ -272,7 +264,7 @@ class DashboardShell
                     'kind' => 'notification',
                     'title' => 'School scope: '.$stats['scopeSchoolName'],
                     'copy' => number_format((int) ($stats['scopedStudents'] ?? 0)).' students · '.number_format((int) ($stats['scopedStaff'] ?? 0)).' staff accounts in this school. Clear the scope from the top bar to return to platform-wide metrics.',
-                    'icon' => 'school', 'tone' => 'teal', 'href' => route('dashboard', [], false),
+                    'icon' => 'school', 'tone' => 'teal', 'href' => WorkspaceRegistry::dashboardUrl('platform'),
                 ];
             } else {
                 $notifications[] = [

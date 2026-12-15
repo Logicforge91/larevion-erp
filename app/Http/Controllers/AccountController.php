@@ -104,7 +104,7 @@ class AccountController extends Controller
         $user = $registration->registerVendor($vendor);
         $sessions->establishWebSession($request, $user);
 
-        return redirect()->route('vendor.dashboard')->with('status', 'Your vendor workspace is ready.');
+        return redirect()->to(WorkspaceRegistry::dashboardUrl('vendor'))->with('status', 'Your vendor workspace is ready.');
     }
 
     public function registerSchoolForm(): View
@@ -560,7 +560,7 @@ class AccountController extends Controller
         $data = $request->validate(['tenant_id' => ['required', 'integer', 'exists:tenants,id']]);
         $tenants->switchTenant($request, Tenant::query()->findOrFail($data['tenant_id']));
 
-        return redirect()->back(fallback: '/dashboard')->with('status', 'Workspace switched.');
+        return redirect()->back(fallback: WorkspaceRegistry::dashboardUrlForUser($request->user()))->with('status', 'Workspace switched.');
     }
 
     public function logout(Request $request, SessionTokenService $sessions, WorkspaceResolver $workspaces): RedirectResponse
@@ -585,8 +585,29 @@ class AccountController extends Controller
             && $workspaces->userCanAccessPath($user, $intendedPath)
         ) {
             $query = parse_url($intended, PHP_URL_QUERY);
+            parse_str(is_string($query) ? $query : '', $queryValues);
 
-            return redirect($intendedPath.($query ? '?'.$query : ''));
+            // Canonicalise dashboard landings to the query-parameter
+            // form: bare /dashboard gains the user's own workspace and
+            // the legacy /dashboard/{workspace} segment becomes
+            // ?workspace=..., preserving every other query value.
+            $workspaceValue = null;
+            if ($intendedPath === '/dashboard' && (! isset($queryValues['workspace']) || $queryValues['workspace'] === '')) {
+                $workspaceValue = WorkspaceRegistry::workspaceKeyForUser($user);
+            } elseif (preg_match('#^/dashboard/([a-z_]+)$#', $intendedPath, $matches) === 1
+                && in_array($matches[1], WorkspaceRegistry::edunexaKeys(), true)) {
+                $intendedPath = '/dashboard';
+                $workspaceValue = $matches[1];
+            }
+            if ($workspaceValue !== null) {
+                unset($queryValues['workspace']);
+                $queryValues = ['workspace' => $workspaceValue, ...$queryValues];
+            }
+
+            $queryValues = array_filter($queryValues, fn ($value): bool => $value !== null);
+            $canonicalQuery = http_build_query($queryValues);
+
+            return redirect($intendedPath.($canonicalQuery !== '' ? '?'.$canonicalQuery : ''));
         }
 
         return redirect($workspaces->destinationFor($user));

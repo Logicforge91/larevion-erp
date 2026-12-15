@@ -13,12 +13,6 @@
     'groups' => [],
     'activeKey' => null,
     'badges' => [],
-    'contextLabel' => null,
-    'contextTitle' => null,
-    'contextSubtitle' => null,
-    'school' => null,
-    'branchName' => null,
-    'academicYearName' => null,
     'user' => null,
     'userName' => null,
     'userRoleLabel' => null,
@@ -27,7 +21,6 @@
     'userHref' => null,
     'showUser' => true,
     'showLogout' => false,
-    'support' => null,
     'ariaLabel' => null,
     'collapsed' => false,
 ])
@@ -43,7 +36,7 @@
 --}}
 
 @php
-    $brandHref ??= route('dashboard', [], false);
+    $brandHref ??= \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser();
     $brandMark ??= $brandIcon ? null : strtoupper(substr($brandName ?: 'E', 0, 1));
 
     $renderGroups = collect($groups)
@@ -79,12 +72,6 @@
         return $item['badge'] ?? null;
     };
 
-    if ($contextTitle === null && $school !== null) {
-        $contextLabel ??= 'Context';
-        $contextTitle = $school->exists ? $school->name : 'Platform-wide';
-        $contextSubtitle ??= ($branchName ?? 'All branches').' · '.($academicYearName ?? 'No academic year configured');
-    }
-
     $user ??= auth()->user();
     $userName ??= $user?->name;
     $userRoleLabel ??= $workspace['short'] ?? $workspace['label'] ?? ($user?->role ? ucfirst(str_replace('_', ' ', $user->role)) : null);
@@ -92,6 +79,11 @@
         ? collect(explode(' ', $userName))->filter()->map(fn ($part) => strtoupper($part[0] ?? ''))->take(2)->implode('')
         : null);
     $userHref ??= $workspace['home_route'] ?? 'dashboard';
+    $userHomeParams = match ($userHref) {
+        'dashboard' => filled($workspaceKey) ? ['workspace' => $workspaceKey] : [],
+        'vendor.dashboard' => ['workspace' => 'vendor'],
+        default => [],
+    };
 @endphp
 
 <aside class="ex-sidebar" id="{{ $id }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">
@@ -130,7 +122,7 @@
                 <div class="ex-ws-menu__head">EduNexa workspaces · {{ count($workspaces) }} roles</div>
                 @foreach ($workspaces as $wsKey => $ws)
                     @if ($wsKey === $workspaceKey)
-                        <a class="ex-ws-option is-current" href="{{ route('dashboard.workspace', ['workspace' => $wsKey], false) }}" role="menuitem" aria-current="page">
+                        <a class="ex-ws-option is-current" href="{{ route('dashboard', ['workspace' => $wsKey], false) }}" role="menuitem" aria-current="page">
                             <span class="ex-ws-icon" style="--ex-accent: {{ $ws['accent'] }}"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $ws['icon'] }}"/></svg></span>
                             <span class="ex-ws-option__copy"><strong>{{ $ws['label'] }}</strong><small>{{ $ws['tagline'] }}</small></span>
                             <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-check"/></svg>
@@ -191,28 +183,9 @@
         @endforeach
     </nav>
 
-    @if ($contextTitle !== null)
-        <div class="ex-context-card">
-            @if ($contextLabel)<small>{{ $contextLabel }}</small>@endif
-            <strong>{{ $contextTitle }}</strong>
-            @if ($contextSubtitle)<span>{{ $contextSubtitle }}</span>@endif
-        </div>
-    @endif
-
-    @if ($support)
-        <div class="ex-help-card">
-            <span class="ex-help-card__icon" aria-hidden="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-question"/></svg></span>
-            <span class="ex-help-card__copy">
-                <strong>{{ $support['title'] ?? 'Need a hand?' }}</strong>
-                @if (! empty($support['copy']))<small>{{ $support['copy'] }}</small>@endif
-            </span>
-            <a class="ex-help-card__link" href="{{ $support['href'] ?? '#' }}">{{ $support['label'] ?? 'Open support' }} <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
-        </div>
-    @endif
-
     @if ($showUser && $userName)
         <div class="ex-side-user">
-            <a class="ex-side-user__link" href="{{ route($userHref, [], false) }}" style="text-decoration:none">
+            <a class="ex-side-user__link" href="{{ route($userHref, $userHomeParams, false) }}" style="text-decoration:none">
                 <span class="ex-avatar" aria-hidden="true">{{ $resolvedInitials ?: '—' }}</span>
                 <span class="ex-side-user__copy">
                     <strong>{{ $userName }}</strong>

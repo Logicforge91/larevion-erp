@@ -110,19 +110,14 @@ class MarketplaceController extends Controller
             ? Order::query()->where('school_id', $school->id)->where('buyer_user_id', $request->user()->id)->latest()->get()->map(fn (Order $order): array => ['number' => $order->order_number, 'status' => ucfirst($order->status), 'amount' => CurrencySymbol::forSchool($school).number_format($order->total_minor / 100, 2)])->all()
             : [];
 
-        $supportItem = collect($navigationGroups)->pluck('items')->collapse()->firstWhere('screen', 'support');
-
         return view('marketplace.index', [
             'shell' => DashboardShell::flatten($this->shell->build($request, [
                 'groups' => $navigationGroups,
                 'activeKey' => $screen,
                 'badges' => ['cart' => count($cartItems)],
                 'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'School marketplace', 'icon' => 'store'],
-                'contextLabel' => 'Purchasing for',
-                'contextTitle' => $school->name ?: 'School workspace',
                 'showUser' => false,
                 'ariaLabel' => 'Marketplace navigation',
-                'support' => $supportItem ? ['title' => 'Need help?', 'copy' => 'Marketplace support is online', 'href' => $supportItem['href'], 'label' => 'Contact support'] : null,
                 'school' => $school,
                 'breadcrumbs' => [['label' => 'EduNexa'], ['label' => 'Marketplace'], ['label' => $screens[$screen]['title'] ?? $screen]],
             ])),
