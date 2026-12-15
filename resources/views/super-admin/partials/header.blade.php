@@ -14,6 +14,7 @@
             <svg class="ui-icon" aria-hidden="true"><use href="#icon-search"/></svg>
             <label class="sr-only" for="admin-global-search">Search schools</label>
             <input id="admin-global-search" type="search" name="search" value="{{ request('search') }}" placeholder="Search schools..." autocomplete="off" data-admin-global-search>
+            <input type="hidden" name="workspace" value="platform">
             <kbd>/</kbd>
         </form>
         <a class="admin-topbar__icon-button" href="{{ route('super-admin.module', ['module' => 'notifications']) }}" aria-label="Open notifications" title="Notifications">

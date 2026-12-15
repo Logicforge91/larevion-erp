@@ -11283,4 +11283,32 @@ body.edunexa-site .edunexa-intro small { color: var(--accent, var(--ui-primary))
     }
 }
 
+/* --- Responsive & Core Web Vitals refinements (append-only) --- */
+
+/* Fluid media: uploaded logos/photos never overflow their container
+   and keep their aspect ratio (prevents layout shift). */
+img,
+video {
+    max-width: 100%;
+    height: auto;
+}
+
+/* Long data tables scroll horizontally on small screens instead of
+   blowing out the page width. */
+@media (max-width: 767px) {
+    .ex-card:has(> table),
+    .card:has(> table),
+    .module-card:has(> table),
+    .operations-table-wrap {
+        overflow-x: auto;
+    }
+
+    /* Comfortable touch targets for primary controls on touch devices. */
+    .ex-btn,
+    .btn,
+    button.ex-btn {
+        min-height: 40px;
+    }
+}
+
 

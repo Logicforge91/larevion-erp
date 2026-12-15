@@ -22,6 +22,7 @@ use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Models\VendorSettlement;

@@ -527,7 +527,7 @@ class SuperAdminController extends Controller
     public function show(Request $request, string $module): View|RedirectResponse
     {
         if ($module === 'create-school') {
-            return redirect()->route('website.schools', ['workspace' => 'platform', 'create' => 1]);
+            return redirect()->route('website.schools', ['workspace' => 'platform'])->with('open_school_create', true);
         }
 
         if ($module === 'roles-permissions') {

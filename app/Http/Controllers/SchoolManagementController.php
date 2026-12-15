@@ -9,6 +9,7 @@ use App\Models\Subscription;
 use App\Support\DashboardShell;
 use App\Support\PortalNavigation;
 use App\Support\WorkspaceRegistry;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Throwable;
@@ -20,8 +21,21 @@ class SchoolManagementController extends Controller
         private readonly PortalNavigation $portalNavigation,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
+        // Unique listing form: /schools?workspace=platform only. The legacy
+        // trigger ?create=1 (menu "Add school" params, old bookmarks)
+        // redirects to the clean listing URL and carries the open-modal
+        // intent in flash data instead of the URL.
+        if ($request->exists('create')) {
+            $query = $request->query();
+            unset($query['create'], $query['workspace']);
+
+            return redirect()
+                ->route('website.schools', ['workspace' => 'platform', ...$query])
+                ->with('open_school_create', true);
+        }
+
         $schools = [];
         $branchOptions = [];
 
@@ -92,7 +106,7 @@ class SchoolManagementController extends Controller
                 'workspace' => WorkspaceRegistry::edunexaWorkspace('platform'),
                 'workspaceKey' => 'platform',
                 'groups' => $sidebarGroups,
-                'activeKey' => $request->boolean('create') ? 'create-school' : 'schools',
+                'activeKey' => 'schools',
                 'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
                 'userRoleLabel' => 'Platform administrator',
                 'showLogout' => true,

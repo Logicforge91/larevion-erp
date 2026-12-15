@@ -20,6 +20,19 @@ export function invalidateApiCache(prefix = '') {
     }
 }
 
+/**
+ * Debounce search/filter handlers so typing does not re-render (or
+ * re-fetch) on every keystroke. The returned wrapper preserves args.
+ */
+export function debounce(fn, delay = 180) {
+    let timer = null;
+
+    return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+    };
+}
+
 async function fetchJson(url, options = {}) {
     const response = await fetch(url, {
         credentials: 'same-origin',

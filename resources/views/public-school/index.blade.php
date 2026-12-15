@@ -119,7 +119,7 @@
         <header class="public-school-header public-school-header--2026">
             <a class="public-school-brand public-school-brand--2026" href="{{ $homeUrl }}" aria-label="{{ $schoolName }} home">
                 @if ($logoPath)
-                    <img src="{{ asset($logoPath) }}" alt="{{ $schoolName }} logo">
+                    <img src="{{ asset($logoPath) }}" alt="{{ $schoolName }} logo" decoding="async" fetchpriority="high">
                 @else
                     <span>{{ $initials }}</span>
                 @endif
@@ -169,7 +169,7 @@
                     <div class="public-school-hero__ring public-school-hero__ring--two"></div>
                     <div class="public-school-hero-card public-school-hero-card--2026">
                         <div class="public-school-hero-card__top"><span>THE SCHOOL DAY</span><i><b></b>Connected</i></div>
-                        <div class="public-school-hero-card__mark">@if ($logoPath)<img src="{{ asset($logoPath) }}" alt="">@else<span>{{ $initials }}</span>@endif</div>
+                        <div class="public-school-hero-card__mark">@if ($logoPath)<img src="{{ asset($logoPath) }}" alt="" decoding="async">@else<span>{{ $initials }}</span>@endif</div>
                         <strong>{{ $schoolName }}</strong>
                         <span>Learning, belonging and possibility — all in one place.</span>
                         <div class="public-school-hero-card__footer"><span>Current year</span><b>{{ $academicYear?->name ?: 'Now enrolling' }}</b></div>

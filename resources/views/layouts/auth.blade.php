@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560;1,9..144,650&display=swap" rel="stylesheet">
     @if ($hasViteAssets)
-        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/edunexa.js', 'resources/css/home.css', 'resources/css/auth.css'])
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/auth.js', 'resources/css/home.css', 'resources/css/auth.css'])
     @endif
 </head>
 <body class="en-page">

@@ -22,7 +22,7 @@
         <header class="public-school-header public-school-header--2026 public-school-enquiry-header">
             <a class="public-school-brand public-school-brand--2026" href="{{ $homeUrl }}" aria-label="{{ $schoolName }} home">
                 @if ($logoPath)
-                    <img src="{{ asset($logoPath) }}" alt="{{ $schoolName }} logo">
+                    <img src="{{ asset($logoPath) }}" alt="{{ $schoolName }} logo" decoding="async" fetchpriority="high">
                 @else
                     <span>{{ $initials }}</span>
                 @endif

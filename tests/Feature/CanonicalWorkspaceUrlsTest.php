@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\WorkspaceScreenController;
 use App\Models\School;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -129,7 +131,40 @@ class CanonicalWorkspaceUrlsTest extends TestCase
     {
         $this->get('/platform/schools?create=1')
             ->assertStatus(301)
-            ->assertRedirect('/schools?workspace=platform&create=1');
+            ->assertRedirect('/schools?workspace=platform')
+            ->assertSessionHas('open_school_create', true);
+    }
+
+    public function test_schools_listing_url_never_carries_the_create_trigger(): void
+    {
+        $this->actingAs($this->userFor('super_admin'))
+            ->get('/schools?workspace=platform&create=1')
+            ->assertRedirect('/schools?workspace=platform')
+            ->assertSessionHas('open_school_create', true);
+
+        $this->actingAs($this->userFor('super_admin'))
+            ->followingRedirects()
+            ->get('/schools?workspace=platform&create=1')
+            ->assertOk()
+            ->assertSee('ui-modal is-open', false);
+
+        $this->actingAs($this->userFor('super_admin'))
+            ->get(route('super-admin.module', ['module' => 'create-school']))
+            ->assertRedirect('/schools?workspace=platform')
+            ->assertSessionHas('open_school_create', true);
+    }
+
+    public function test_parent_applications_create_trigger_redirects_to_the_clean_listing_url(): void
+    {
+        $request = Request::create('/parent/applications?create=1&student_id=5', 'GET');
+
+        $response = app(WorkspaceScreenController::class)
+            ->parentScreen($request, 'applications');
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertStringContainsString('/parent/applications?student_id=5', $response->headers->get('Location') ?? '');
+        $this->assertStringNotContainsString('create=', $response->headers->get('Location') ?? '');
+        $this->assertTrue((bool) session('open_parent_application_create'));
     }
 
     public function test_legacy_workspace_modules_url_redirects_to_the_clean_url(): void

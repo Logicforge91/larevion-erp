@@ -108,7 +108,10 @@ Route::middleware(['auth', 'platform.access'])->group(function (): void {
 // Legacy bookmark compatibility: /platform/schools -> /schools?workspace=platform
 Route::get('/platform/schools', function (Request $request): RedirectResponse {
     $query = $request->query();
-    unset($query['workspace']);
+    $openCreate = array_key_exists('create', $query);
+    unset($query['workspace'], $query['create']);
 
-    return redirect()->to('/schools?'.http_build_query(['workspace' => 'platform', ...$query]), 301);
+    $redirect = redirect()->to('/schools?'.http_build_query(['workspace' => 'platform', ...$query]), 301);
+
+    return $openCreate ? $redirect->with('open_school_create', true) : $redirect;
 })->name('super-admin.schools.legacy');
