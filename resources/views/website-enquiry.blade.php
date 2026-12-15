@@ -1,11 +1,4 @@
-@extends('website-page', [
-    'label' => $demo ? 'Book a demo' : 'Contact',
-    'title' => $demo ? 'See EduNexa in action' : 'Talk to our team',
-    'summary' => $demo ? 'Request a guided walkthrough for your school.' : 'Tell us about your school and implementation needs.',
-    'primaryUrl' => '#explore',
-    'primaryLabel' => $demo ? 'Request a demo' : 'Send enquiry',
-    'cards' => [],
-])
+@extends('website-page')
 
 @section('explore')
     <h2>{{ $demo ? 'Book a demo' : 'Send an enquiry' }}</h2>

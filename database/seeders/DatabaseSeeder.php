@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             DemoCredentialsSeeder::class,
             SuperAdminSeeder::class,
             SpatieRolesSeeder::class,
+            SiteContentSeeder::class,
         ]);
     }
 }

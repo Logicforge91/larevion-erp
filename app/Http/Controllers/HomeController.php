@@ -2,18 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FeeInvoice;
+use App\Models\Scopes\TenantScope;
+use App\Models\Student;
 use App\Models\SupportTicket;
+use App\Services\SiteContentService;
 use App\Services\SubscriptionService;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
+use Throwable;
 
 class HomeController extends Controller
 {
-    public function index(): View
+    public function index(SiteContentService $content): View
     {
         $modules = collect(WorkspaceRegistry::all());
         $tones = [
@@ -42,7 +48,21 @@ class HomeController extends Controller
             ];
         };
 
+        $homeContent = $content->section('home');
+        $homeContent['title_lines'] = collect($homeContent['title_lines'] ?? [])
+            ->map(fn ($line): string => str_replace('{brand}', (string) config('app.name', 'EduNexa'), (string) $line))
+            ->all();
+        $workspaceCount = count(WorkspaceRegistry::edunexaWorkspaces());
+        $homeContent['stats'] = collect($homeContent['stats'] ?? [])
+            ->map(fn ($stat): array => [
+                str_replace('{workspaces}', (string) $workspaceCount, (string) ($stat[0] ?? '')),
+                (string) ($stat[1] ?? ''),
+            ])
+            ->all();
+
         return view('home', [
+            'content' => $homeContent,
+            ...$this->homePreview(),
             'learnerPortals' => [
                 $portal('student'),
                 $portal('parent'),
@@ -63,9 +83,33 @@ class HomeController extends Controller
         ]);
     }
 
-    public function pricing(SubscriptionService $subscriptions): View
+    public function pricing(SubscriptionService $subscriptions, SiteContentService $content): View
     {
-        return view('pricing', ['plans' => $subscriptions->plans()]);
+        return view('pricing', [
+            ...$content->page('pricing'),
+            'plans' => $subscriptions->plans(),
+        ]);
+    }
+
+    /**
+     * Static marketing pages (features, privacy, …) rendered from dynamic
+     * site content instead of literals embedded in the route definitions.
+     */
+    public function page(string $key, SiteContentService $content): View
+    {
+        abort_unless(array_key_exists($key, (array) config('site-content.pages', [])), 404);
+
+        return view('website-page', $content->page($key));
+    }
+
+    public function contact(SiteContentService $content): View
+    {
+        return view('website-enquiry', [...$content->page('contact'), 'demo' => false]);
+    }
+
+    public function demo(SiteContentService $content): View
+    {
+        return view('website-enquiry', [...$content->page('demo'), 'demo' => true]);
     }
 
     public function submitEnquiry(Request $request): RedirectResponse
@@ -96,7 +140,7 @@ class HomeController extends Controller
         try {
             DB::connection()->getPdo();
             $databaseOperational = true;
-        } catch (\Throwable) {
+        } catch (Throwable) {
             $databaseOperational = false;
         }
 
@@ -105,7 +149,7 @@ class HomeController extends Controller
                 && Schema::hasTable('workspace_menu_items')
                 && Schema::hasTable('permissions')
                 && DB::table('workspace_menu_items')->exists();
-        } catch (\Throwable) {
+        } catch (Throwable) {
             $workspacesOperational = false;
         }
 
@@ -116,8 +160,111 @@ class HomeController extends Controller
         ]);
     }
 
-    public function platformOwner(): View
+    public function platformOwner(SiteContentService $content): View
     {
-        return view('platform-owner', ['currentYear' => now()->year]);
+        return view('platform-owner', [
+            'currentYear' => now()->year,
+            'content' => $content->section('platform_owner'),
+        ]);
+    }
+
+    /**
+     * Live platform-wide figures for the homepage preview. Aggregate
+     * counts/sums only (no tenant-identifying detail); every query is
+     * guarded so the public page still renders when a table is missing
+     * or the database is offline.
+     *
+     * @return array{previewStats: list<array{label: string, value: string}>, previewBars: list<array{label: string, width: int}>, previewTasks: list<string>}
+     */
+    private function homePreview(): array
+    {
+        $students = null;
+        $attendanceRate = null;
+        $feesCollected = null;
+        $bars = [];
+        $tasks = [];
+
+        try {
+            if (Schema::hasTable('students')) {
+                $students = Student::withoutGlobalScope(TenantScope::class)->count();
+            }
+
+            if (Schema::hasTable('student_attendance') && Schema::hasTable('attendance_sessions')) {
+                $since = now()->subDays(30)->toDateString();
+                $rows = DB::table('student_attendance as attendance')
+                    ->join('attendance_sessions as sessions', 'sessions.id', '=', 'attendance.attendance_session_id')
+                    ->where('sessions.session_date', '>=', $since)
+                    ->selectRaw('sessions.session_date as session_date, COUNT(*) as total, SUM(CASE WHEN UPPER(attendance.status) IN (?, ?) THEN 1 ELSE 0 END) as present', ['present', 'late'])
+                    ->groupBy('sessions.session_date')
+                    ->orderByDesc('sessions.session_date')
+                    ->limit(4)
+                    ->get()
+                    ->reverse()
+                    ->values();
+
+                $total = (int) $rows->sum('total');
+                $present = (int) $rows->sum('present');
+                if ($total > 0) {
+                    $attendanceRate = (int) round($present / $total * 100);
+                }
+
+                $bars = $rows->map(fn ($row): array => [
+                    'label' => Carbon::parse($row->session_date)->format('D'),
+                    'width' => (int) $row->total > 0 ? (int) round((int) $row->present / (int) $row->total * 100) : 0,
+                ])->all();
+            }
+
+            if (Schema::hasTable('fee_invoices')) {
+                $feesCollected = (float) FeeInvoice::withoutGlobalScope(TenantScope::class)->sum('amount_paid');
+            }
+
+            if (Schema::hasTable('admission_applications')) {
+                $pendingAdmissions = DB::table('admission_applications')
+                    ->whereIn('status', ['submitted', 'under_review', 'pending'])
+                    ->count();
+                if ($pendingAdmissions > 0) {
+                    $tasks[] = $pendingAdmissions.' admissions to review';
+                }
+            }
+
+            if (Schema::hasTable('attendance_sessions')) {
+                $sessionsToday = DB::table('attendance_sessions')->whereDate('session_date', now()->toDateString())->count();
+                $tasks[] = $sessionsToday > 0 ? $sessionsToday.' attendance registers today' : 'Attendance register';
+            }
+
+            if (Schema::hasTable('fee_invoices')) {
+                $openInvoices = FeeInvoice::withoutGlobalScope(TenantScope::class)
+                    ->whereNotIn('status', ['paid', 'cancelled', 'canceled'])
+                    ->count();
+                if ($openInvoices > 0) {
+                    $tasks[] = number_format($openInvoices).' open fee invoices';
+                }
+            }
+        } catch (Throwable) {
+            // Public preview stays renderable with placeholder dashes.
+        }
+
+        return [
+            'previewStats' => [
+                ['label' => 'Students', 'value' => $students !== null ? number_format($students) : '—'],
+                ['label' => 'Attendance', 'value' => $attendanceRate !== null ? $attendanceRate.'%' : '—'],
+                ['label' => 'Fees collected', 'value' => $feesCollected !== null ? $this->formatCompactMoney($feesCollected) : '—'],
+            ],
+            'previewBars' => $bars,
+            'previewTasks' => $tasks !== [] ? $tasks : ['Live school activity will appear here'],
+        ];
+    }
+
+    private function formatCompactMoney(float $amount): string
+    {
+        if ($amount >= 10000000) {
+            return '₹'.number_format($amount / 10000000, 1).' Cr';
+        }
+
+        if ($amount >= 100000) {
+            return '₹'.number_format($amount / 100000, 1).'L';
+        }
+
+        return '₹'.number_format($amount, 0);
     }
 }

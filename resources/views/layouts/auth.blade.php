@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#174B80">
     <meta name="theme-color" content="#174B80">
-    <title>@yield('title', 'Sign in') · EduNexa</title>
+    <title>@yield('title', 'Sign in') · {{ config('app.name', 'EduNexa') }}</title>
     @include('partials.workspace-theme')
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,7 +18,7 @@
 <body class="en-page">
     @include('school-admin.partials.icons')
     <div class="en-shell">
-        <aside class="en-brand" aria-label="About EduNexa">
+        <aside class="en-brand" aria-label="About {{ config('app.name', 'EduNexa') }}">
             <a class="en-brand__logo" href="{{ route('home', [], false) }}">
                 <span class="en-brand__mark" aria-hidden="true">E</span>
                 <span><strong>Edu<em>Nexa</em></strong><span>School ERP</span></span>

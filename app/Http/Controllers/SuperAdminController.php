@@ -34,6 +34,7 @@ use App\Services\PlatformAuditService;
 use App\Services\RoleService;
 use App\Services\SchoolApprovalService;
 use App\Services\SchoolOnboardingService;
+use App\Services\SiteContentService;
 use App\Services\TenantProvisioningService;
 use App\Support\DashboardShell;
 use App\Support\PortalNavigation;
@@ -592,7 +593,7 @@ class SuperAdminController extends Controller
             'support-tickets' => ['eyebrow' => 'Administration', 'title' => 'Support tickets', 'description' => 'Review school and vendor requests with status and priority context.', 'action' => null],
             'audit-logs' => ['eyebrow' => 'Administration', 'title' => 'Audit logs', 'description' => 'Trace platform changes by user, tenant, action and timestamp.', 'action' => 'Export audit log'],
             'notifications' => ['eyebrow' => 'Administration', 'title' => 'Notifications', 'description' => 'Review platform delivery logs and notification status.', 'action' => null],
-            'settings' => ['eyebrow' => 'Administration', 'title' => 'Global settings', 'description' => 'Platform-wide configuration is managed through deployment configuration and tenant settings.', 'action' => null],
+            'settings' => ['eyebrow' => 'Administration', 'title' => 'Global settings', 'description' => 'Platform-wide configuration is managed through deployment configuration and tenant settings. Website content below is editable and applies to the public pages immediately.', 'action' => null],
         ];
 
         abort_unless(isset($pages[$module]), 404);
@@ -616,6 +617,7 @@ class SuperAdminController extends Controller
         $featureFlags = collect();
         $settingsMetrics = [];
         $settingsOverview = [];
+        $siteContentFields = [];
         if ($module === 'tenants') {
             $tenantFilters = $request->validate([
                 'status' => ['nullable', Rule::in(['active', 'pending_activation', 'suspended', 'terminated'])],
@@ -757,6 +759,7 @@ class SuperAdminController extends Controller
                 ['label' => 'Cache', 'value' => strtoupper((string) config('cache.default', 'file')), 'detail' => 'Application cache store'],
                 ['label' => 'Session', 'value' => strtoupper((string) config('session.driver', 'file')), 'detail' => 'Authenticated session store'],
             ];
+            $siteContentFields = app(SiteContentService::class)->editableFields();
         }
         if ($module === 'commissions') {
             $vendorOptions = Vendor::query()->orderBy('business_name')->get(['id', 'business_name']);
@@ -805,6 +808,7 @@ class SuperAdminController extends Controller
             'featureFlags' => $featureFlags,
             'settingsMetrics' => $settingsMetrics,
             'settingsOverview' => $settingsOverview,
+            'siteContentFields' => $siteContentFields,
             'listingColumns' => $this->listingColumns($module),
         ]);
     }

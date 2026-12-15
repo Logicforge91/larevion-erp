@@ -1,9 +1,4 @@
-@extends('website-page', [
-    'label' => 'Pricing',
-    'title' => 'Plans that grow with you',
-    'summary' => 'Compare subscription prices and included modules for your school.',
-    'cards' => [],
-])
+@extends('website-page')
 
 @section('explore')
     <h2>Compare plans</h2>
