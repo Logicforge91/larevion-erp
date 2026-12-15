@@ -22,18 +22,18 @@ class PlatformAccessControlTest extends TestCase
     public function test_admin_manages_permission_catalogue_and_role_grants(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'super_admin']));
-        $this->post('/super-admin/permissions', ['name' => 'archive.review'])->assertRedirect();
+        $this->post('/permissions', ['name' => 'archive.review'])->assertRedirect();
         $permission = Permission::where('name', 'archive.review')->firstOrFail();
-        $this->patch("/super-admin/permissions/{$permission->id}", ['description' => 'Review archives'])->assertRedirect();
-        $this->post('/super-admin/roles', ['name' => 'Archivist', 'slug' => 'archivist', 'permissions' => [$permission->id]])->assertRedirect();
+        $this->patch("/permissions/{$permission->id}", ['description' => 'Review archives'])->assertRedirect();
+        $this->post('/roles', ['name' => 'Archivist', 'slug' => 'archivist', 'permissions' => [$permission->id]])->assertRedirect();
         $role = Role::where('slug', 'archivist')->firstOrFail();
-        $this->get("/super-admin/roles?edit_role={$role->id}")->assertOk()->assertSee('archive.review')->assertSee('Save role');
+        $this->get("/roles?edit_role={$role->id}")->assertOk()->assertSee('archive.review')->assertSee('Save role');
         $this->assertDatabaseHas('role_permissions', ['role_id' => $role->id, 'permission_id' => $permission->id]);
-        $this->delete("/super-admin/permissions/{$permission->id}")->assertUnprocessable();
-        $this->patch("/super-admin/roles/{$role->id}", ['name' => 'Archive reviewer'])->assertRedirect();
+        $this->delete("/permissions/{$permission->id}")->assertUnprocessable();
+        $this->patch("/roles/{$role->id}", ['name' => 'Archive reviewer'])->assertRedirect();
         $this->assertDatabaseMissing('role_permissions', ['role_id' => $role->id, 'permission_id' => $permission->id]);
-        $this->delete("/super-admin/permissions/{$permission->id}")->assertRedirect();
-        $this->delete("/super-admin/roles/{$role->id}")->assertRedirect();
+        $this->delete("/permissions/{$permission->id}")->assertRedirect();
+        $this->delete("/roles/{$role->id}")->assertRedirect();
         $this->assertDatabaseMissing('roles', ['id' => $role->id]);
         $this->assertDatabaseMissing('permissions', ['id' => $permission->id]);
     }
@@ -51,7 +51,7 @@ class PlatformAccessControlTest extends TestCase
         $requirements->insert(['endpoint' => 'GET test-access', 'permission_id' => Permission::where('name', 'marketplace.view')->firstOrFail()->id]);
         $this->get('/test-access')->assertForbidden();
         $admin = User::factory()->create(['role' => 'super_admin']);
-        $this->actingAs($admin)->patch('/super-admin/access/endpoint', ['endpoint' => 'GET test-access', 'permissions' => [$permission->id]])->assertRedirect();
+        $this->actingAs($admin)->patch('/access/endpoint', ['endpoint' => 'GET test-access', 'permissions' => [$permission->id]])->assertRedirect();
         $this->actingAs($user)->get('/test-access')->assertOk();
     }
 
@@ -63,8 +63,8 @@ class PlatformAccessControlTest extends TestCase
         $beforeQuickActions = $menus->getMenuTree('teacher', 'quick_actions');
         $beforeStudentNav = $menus->getMenuTree('student', 'nav');
         $grants = $role->permissions()->orderBy('permissions.id')->pluck('permissions.id')->all();
-        $this->get("/super-admin/roles?edit_role={$role->id}")->assertOk()->assertSee('Sidebar menu for');
-        $this->patch("/super-admin/roles/{$role->id}/menus", ['placement' => 'nav'])->assertRedirect();
+        $this->get("/roles?edit_role={$role->id}")->assertOk()->assertSee('Sidebar menu for');
+        $this->patch("/roles/{$role->id}/menus", ['placement' => 'nav'])->assertRedirect();
         $this->assertSame([], $menus->getMenuTree('teacher', 'nav'));
         $this->assertSame($beforeQuickActions, $menus->getMenuTree('teacher', 'quick_actions'));
         $this->assertSame($beforeStudentNav, $menus->getMenuTree('student', 'nav'));
@@ -83,7 +83,7 @@ class PlatformAccessControlTest extends TestCase
         $item = DB::table('workspace_menu_items')->where('portal', 'marketplace')->where('item_key', 'catalogue')->first();
         $permission = Permission::create(['name' => 'catalogue.approved', 'module' => 'catalogue', 'action' => 'approved']);
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))
-            ->patch('/super-admin/access/menu-permission', ['item_id' => $item->id, 'permission_id' => $permission->id])->assertRedirect();
+            ->patch('/access/menu-permission', ['item_id' => $item->id, 'permission_id' => $permission->id])->assertRedirect();
         $this->actingAs($buyer);
         $this->getJson('/test-marketplace-menu')->assertOk()->assertJsonMissing(['screen' => 'catalogue']);
         $this->withoutMiddleware([ResolveTenantMiddleware::class, EnsureTenantMembershipMiddleware::class]);
@@ -113,7 +113,7 @@ class PlatformAccessControlTest extends TestCase
 
         $key = 'ACTION '.StoreDocumentRequest::class.'::authorize / documents upload';
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))
-            ->patch('/super-admin/access/endpoint', ['endpoint' => $key, 'permissions' => [$permission->id]])->assertRedirect();
+            ->patch('/access/endpoint', ['endpoint' => $key, 'permissions' => [$permission->id]])->assertRedirect();
         $this->assertTrue($request->authorize());
         DB::table('route_permission_requirements')->where('endpoint', $key)->delete();
         $this->assertFalse($request->authorize());
@@ -122,8 +122,8 @@ class PlatformAccessControlTest extends TestCase
     public function test_school_admin_cannot_manage_platform_access(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'school_admin']));
-        $this->get('/super-admin/roles-permissions')->assertForbidden();
-        $this->post('/super-admin/roles', ['name' => 'Example', 'slug' => 'example'])->assertForbidden();
-        $this->post('/super-admin/permissions', ['name' => 'example.view'])->assertForbidden();
+        $this->get('/roles-permissions')->assertForbidden();
+        $this->post('/roles', ['name' => 'Example', 'slug' => 'example'])->assertForbidden();
+        $this->post('/permissions', ['name' => 'example.view'])->assertForbidden();
     }
 }

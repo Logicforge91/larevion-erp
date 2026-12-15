@@ -13,11 +13,10 @@
 @endpush
 
 @section('content')
-<a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="main-panel">
-            <main class="management-content" id="main-content" tabindex="-1">
+            <div class="management-content" id="main-content" tabindex="-1">
                 <x-ui.breadcrumb :items="['Super Admin' => route('dashboard'), $page['eyebrow'] => null, $page['title'] => null]" />
-                <section class="management-heading"><div><p class="eyebrow">{{ $page['eyebrow'] }}</p><h1>{{ $page['title'] }}</h1><p>{{ $page['description'] }}</p></div>@if($page['action'])@if($module === 'tenants')<button class="ui-button ui-button--primary" type="button" data-modal-open="tenant-create-modal">{{ $page['action'] }}</button>@elseif($module === 'plans')<button class="ui-button ui-button--primary" type="button" data-modal-open="plan-create-modal">{{ $page['action'] }}</button>@elseif($module === 'branches')<button class="ui-button ui-button--primary" type="button" data-modal-open="branch-create" data-branch-create-open>{{ $page['action'] }}</button>@elseif($module === 'school-details')<button class="ui-button ui-button--primary" type="button" data-modal-open="school-edit-modal">{{ $page['action'] }}</button>@elseif($module === 'coupons')<button class="ui-button ui-button--primary" type="button" data-modal-open="coupon-create-modal">{{ $page['action'] }}</button>@elseif($module === 'categories')<button class="ui-button ui-button--primary" type="button" data-modal-open="category-create-modal">{{ $page['action'] }}</button>@elseif($module === 'commissions')<button class="ui-button ui-button--primary" type="button" data-modal-open="commission-create-modal">{{ $page['action'] }}</button>@elseif($module === 'users')<button class="ui-button ui-button--primary" type="button" data-modal-open="user-create-modal">{{ $page['action'] }}</button>@elseif($module === 'vendors')<a class="ui-button ui-button--primary" href="{{ route('register', ['module' => 'vendor'], false) }}">{{ $page['action'] }}</a>@elseif(str_starts_with($page['action'], 'Export'))<a class="ui-button ui-button--primary" href="#module-export">{{ $page['action'] }}</a>@endif @endif</section>
+                <section class="management-heading"><div><p class="eyebrow">{{ $page['eyebrow'] }}</p><h1>{{ $page['title'] }}</h1><p>{{ $page['description'] }}</p>@if (! empty($schoolScopeName))<p><span class="ex-status ex-status--blue">School scope: {{ $schoolScopeName }}</span> <a class="ex-section__link" href="{{ route('super-admin.module', ['module' => $module]) }}">Clear scope</a></p>@endif</div>@if($page['action'])@if($module === 'tenants')<button class="ui-button ui-button--primary" type="button" data-modal-open="tenant-create-modal">{{ $page['action'] }}</button>@elseif($module === 'plans')<button class="ui-button ui-button--primary" type="button" data-modal-open="plan-create-modal">{{ $page['action'] }}</button>@elseif($module === 'branches')<button class="ui-button ui-button--primary" type="button" data-modal-open="branch-create" data-branch-create-open>{{ $page['action'] }}</button>@elseif($module === 'school-details')<button class="ui-button ui-button--primary" type="button" data-modal-open="school-edit-modal">{{ $page['action'] }}</button>@elseif($module === 'coupons')<button class="ui-button ui-button--primary" type="button" data-modal-open="coupon-create-modal">{{ $page['action'] }}</button>@elseif($module === 'categories')<button class="ui-button ui-button--primary" type="button" data-modal-open="category-create-modal">{{ $page['action'] }}</button>@elseif($module === 'commissions')<button class="ui-button ui-button--primary" type="button" data-modal-open="commission-create-modal">{{ $page['action'] }}</button>@elseif($module === 'users')<button class="ui-button ui-button--primary" type="button" data-modal-open="user-create-modal">{{ $page['action'] }}</button>@elseif($module === 'vendors')<a class="ui-button ui-button--primary" href="{{ route('register', ['module' => 'vendor'], false) }}">{{ $page['action'] }}</a>@elseif(str_starts_with($page['action'], 'Export'))<a class="ui-button ui-button--primary" href="#module-export">{{ $page['action'] }}</a>@endif @endif</section>
                 @include('super-admin.partials.feedback')
 
                 @if (in_array($module, ['roles', 'permissions', 'roles-permissions'], true))
@@ -98,6 +97,21 @@
                                 </tbody>
                             </table>
                         </div>
+                    </section>
+                    <section class="module-card">
+                        <div class="module-card__heading"><div><h2>Website content</h2><p>Public homepage, marketing pages and platform-owner copy. List and card fields are JSON — keep the brackets and quotes valid.</p></div><x-ui.badge status="active">Live</x-ui.badge></div>
+                        @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
+                        @if ($errors->any())<div class="vendor-error-notice" role="alert">{{ $errors->first() }}</div>@endif
+                        <form method="POST" action="{{ route('super-admin.site-content.update') }}" class="listing-create-form">
+                            @csrf
+                            @method('PATCH')
+                            <div class="module-form-grid">
+                                @foreach ($siteContentFields as $field)
+                                    <label class="module-form-field">{{ $field['label'] }}<small>{{ $field['key'] }}@if ($field['is_json']) · JSON @endif</small><textarea name="values[{{ $field['key'] }}]" rows="{{ $field['is_json'] ? 5 : 2 }}" maxlength="20000">{{ old('values.'.$field['key'], $field['value']) }}</textarea></label>
+                                @endforeach
+                            </div>
+                            <div class="module-form-actions"><button class="ui-button ui-button--primary" type="submit">Save website content</button></div>
+                        </form>
                     </section>
                     <section class="module-card">
                         <div class="module-card__heading"><div><h2>Administration shortcuts</h2><p>Jump directly to the platform areas that change operational state.</p></div></div>
@@ -274,7 +288,7 @@
                         <div class="listing-empty"><strong>No records available</strong><span>Connect this module to a platform data source before enabling create, import, filters, or bulk actions.</span></div>
                     </section>
                 @endif
-            </main>
+            </div>
 </div>
 
         @if ($module === 'school-details')

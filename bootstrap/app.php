@@ -7,9 +7,9 @@ use App\Http\Middleware\EnsureModulePermission;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsurePlatformAccess;
 use App\Http\Middleware\EnsureRole;
-use App\Http\Middleware\EnsureSchoolAccess;
 use App\Http\Middleware\EnsureSubscriptionFeature;
 use App\Http\Middleware\EnsureSubscriptionModule;
+use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\EnsureTenantMembershipMiddleware;
 use App\Http\Middleware\EnsureVendorAccess;
 use App\Http\Middleware\ResolveTenantMiddleware;
@@ -44,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.member' => EnsureTenantMembershipMiddleware::class,
             'auth.token' => AuthenticateAccessToken::class,
             'platform.access' => EnsurePlatformAccess::class,
+            'super.admin' => EnsureSuperAdmin::class,
             'permission' => EnsurePermission::class,
             'module.permission' => EnsureModulePermission::class,
             'subscription.feature' => EnsureSubscriptionFeature::class,

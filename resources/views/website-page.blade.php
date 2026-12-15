@@ -4,21 +4,21 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="{{ $summary }}">
-    <title>{{ $label }} · SchoolOS</title>
+    <title>{{ $label }} · {{ config('app.name', 'EduNexa') }}</title>
     @if ($hasViteAssets)
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
 </head>
-<body class="schoolos-site">
+<body class="edunexa-site">
     <a class="visually-hidden-focusable" href="#content">Skip to content</a>
-    @include('partials.schoolos-header')
+    @include('partials.edunexa-header')
     <main id="content">
-        <section class="schoolos-intro" aria-labelledby="page-title">
+        <section class="edunexa-intro" aria-labelledby="page-title">
             <div>
                 <small>School management / Cloud ERP</small>
                 <h1 id="page-title">{{ $title }}</h1>
                 <p>{{ $summary }}</p>
-                <div class="schoolos-intro-actions">
+                <div class="edunexa-intro-actions">
                     <a href="{{ $primaryUrl ?? route('home').'#portals' }}">{{ $primaryLabel ?? 'Get started' }}</a>
                     <a href="{{ request()->routeIs('website.features') ? '#explore' : route('website.features') }}">Explore features</a>
                 </div>
@@ -26,20 +26,20 @@
             <aside>
                 <h2>School overview</h2>
                 <p>Choose your workspace to view your school activity.</p>
-                <div class="schoolos-workspaces">
+                <div class="edunexa-workspaces">
                     <a href="{{ route('login', ['module' => 'student'], false) }}">Student portal</a>
                     <a href="{{ route('login', ['module' => 'parent'], false) }}">Parent portal</a>
                 </div>
             </aside>
         </section>
-        <section class="schoolos-explore" id="explore">
+        <section class="edunexa-explore" id="explore">
             @section('explore')
             <h2>Explore {{ strtolower($label) }}</h2>
             <div class="row g-3">
                 @foreach ($cards as [$heading, $description, $destination])
                     <div class="col-md-4">
                         <article class="card h-100 p-4">
-                            <small class="schoolos-card-number">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</small>
+                            <small class="edunexa-card-number">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</small>
                             <h3 class="h5">
                                 @if ($destination)
                                     <a href="{{ str_contains($destination, '?') ? url($destination) : route($destination) }}">{{ $heading }}</a>
@@ -56,10 +56,10 @@
         </section>
         @yield('workspaces')
     </main>
-    <footer class="schoolos-footer">
+    <footer class="edunexa-footer">
         <div>
-            <strong>SchoolOS</strong>
-            <small>© {{ now()->year }} SchoolOS</small>
+            <strong>{{ config('app.name', 'EduNexa') }}</strong>
+            <small>© {{ now()->year }} {{ config('app.name', 'EduNexa') }}</small>
         </div>
         <nav aria-label="Footer navigation">
             @foreach (['website.features' => 'Product', 'website.help-center' => 'Resources', 'website.privacy' => 'Privacy', 'website.terms' => 'Terms', 'website.contact' => 'Support'] as $destination => $linkLabel)

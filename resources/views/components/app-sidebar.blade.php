@@ -116,7 +116,7 @@
 
     @if (! empty($workspaces))
         <div class="ex-workspace-switcher ex-menu" data-ex-menu>
-            <button class="ex-ws-button" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" title="{{ $workspace['label'] ?? 'Workspace' }} workspace">
+            <button class="ex-ws-button" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Switch workspace (current: {{ $workspace['label'] ?? 'Workspace' }})" title="{{ $workspace['label'] ?? 'Workspace' }} workspace">
                 <span class="ex-ws-icon" style="--ex-accent: {{ $workspace['accent'] ?? '#174B80' }}">
                     <svg class="icon" aria-hidden="true"><use href="#icon-{{ $workspace['icon'] ?? 'grid' }}"/></svg>
                 </span>
@@ -157,7 +157,7 @@
                     @php($isActive = $itemIsActive($item))
                     @if (! empty($item['children']))
                         <div class="ex-nav__item ex-nav__item--has-children {{ collect($item['children'])->contains(fn ($child) => $itemIsActive($child)) ? 'is-active-parent' : '' }}" data-ex-menu>
-                            <button class="ex-nav-link ex-nav-link--parent" type="button" data-ex-menu-toggle aria-expanded="{{ $isActive ? 'true' : 'false' }}" aria-haspopup="menu" title="{{ $item['label'] }}">
+                            <button class="ex-nav-link ex-nav-link--parent" type="button" data-ex-menu-toggle aria-expanded="{{ $isActive ? 'true' : 'false' }}" aria-haspopup="menu" aria-label="{{ $item['label'] }}" title="{{ $item['label'] }}">
                                 <svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg>
                                 <span>{{ $item['label'] }}</span>
                                 <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-chevron"/></svg>
@@ -165,7 +165,7 @@
                             <div class="ex-nav__children" data-ex-menu-panel role="menu" @if (! $isActive) hidden @endif>
                                 @foreach ($item['children'] as $child)
                                     @php($childActive = $itemIsActive($child))
-                                    <a class="ex-nav-link ex-nav-link--child {{ $childActive ? 'is-active' : '' }}" href="{{ $child['href'] ?? '#' }}" {{ $childActive ? 'aria-current="page"' : '' }} title="{{ $child['label'] }}" data-ex-nav-link role="menuitem">
+                                    <a class="ex-nav-link ex-nav-link--child {{ $childActive ? 'is-active' : '' }}" href="{{ $child['href'] ?? '#' }}" {{ $childActive ? 'aria-current="page"' : '' }} aria-label="{{ $child['label'] }}" title="{{ $child['label'] }}" data-ex-nav-link role="menuitem">
                                         <svg class="icon" aria-hidden="true"><use href="#icon-{{ $child['icon'] ?? 'grid' }}"/></svg>
                                         <span>{{ $child['label'] }}</span>
                                         @if ($badge = $itemBadge($child))<b class="ex-nav-link__badge">{{ $badge }}</b>@endif
@@ -174,7 +174,7 @@
                             </div>
                         </div>
                     @else
-                        <a class="ex-nav-link {{ $isActive ? 'is-active' : '' }}" href="{{ $item['href'] ?? '#' }}" {{ $isActive ? 'aria-current="page"' : '' }} title="{{ $item['label'] }}" data-ex-nav-link>
+                        <a class="ex-nav-link {{ $isActive ? 'is-active' : '' }}" href="{{ $item['href'] ?? '#' }}" {{ $isActive ? 'aria-current="page"' : '' }} aria-label="{{ $item['label'] }}" title="{{ $item['label'] }}" data-ex-nav-link>
                             <svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg>
                             <span>{{ $item['label'] }}</span>
                             @if ($badge = $itemBadge($item))<b class="ex-nav-link__badge">{{ $badge }}</b>@endif
@@ -215,7 +215,7 @@
                 </span>
             </a>
             @if ($showLogout)
-                <form method="POST" action="{{ route('account.logout') }}">
+                <form method="POST" action="{{ route('account.logout') }}" data-confirm="Sign out of your account?" data-confirm-action="Sign out">
                     @csrf
                     <button class="ex-side-user__logout" type="submit" aria-label="Sign out" title="Sign out"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
                 </form>

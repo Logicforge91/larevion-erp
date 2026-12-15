@@ -11,10 +11,10 @@ class HomeControllerTest extends TestCase
         $response = $this->get('/');
 
         $response->assertStatus(200);
-        $response->assertSee('larevion-home-role-card--teal');
-        $response->assertSee('larevion-home-role-card--blue');
-        $response->assertSee('larevion-home-team-card--teal');
-        $response->assertSee('larevion-home-team-card--blue');
-        $response->assertSee('larevion-home-team-card--orange');
+        $response->assertSee('edunexa-home-role-card--teal');
+        $response->assertSee('edunexa-home-role-card--blue');
+        $response->assertSee('edunexa-home-team-card--teal');
+        $response->assertSee('edunexa-home-team-card--blue');
+        $response->assertSee('edunexa-home-team-card--orange');
     }
 }

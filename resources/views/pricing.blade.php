@@ -1,9 +1,4 @@
-@extends('website-page', [
-    'label' => 'Pricing',
-    'title' => 'Plans that grow with you',
-    'summary' => 'Compare subscription prices and included modules for your school.',
-    'cards' => [],
-])
+@extends('website-page')
 
 @section('explore')
     <h2>Compare plans</h2>
@@ -29,6 +24,7 @@
                             @endforeach
                         </ul>
                     @endif
+                    <p class="mt-auto pt-2"><a class="btn btn-primary" href="{{ route('website.demo') }}" aria-label="Book a demo for the {{ $plan->name }} plan">Book a demo</a></p>
                 </article>
             </div>
         @empty

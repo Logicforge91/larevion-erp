@@ -41,79 +41,44 @@ $attributes = $attributes->except(['class'])->merge(
 @push('scripts')
     <script>
         (() => {
-            const wrapper = document.currentScript?.closest('[data-dropdown]');
-            if (!wrapper) return;
-            
-            const trigger = wrapper.querySelector('[data-dropdown-trigger]');
-            const panel = wrapper.querySelector('[role="menu"]');
-            
-            if (!trigger || !panel) return;
-            
-            let isOpen = false;
-            
-            const open = () => {
-                isOpen = true;
-                panel.hidden = false;
-                trigger.setAttribute('aria-expanded', 'true');
-                positionPanel();
-            };
-            
-            const close = () => {
-                isOpen = false;
+            // Bind by panel id: pushed scripts render outside the wrapper, so
+            // document.currentScript.closest('[data-dropdown]') never matches.
+            // Positioning is CSS-driven (.ex-dropdown absolute in the wrapper);
+            // the previous viewport-coordinate math fought those rules.
+            const panel = document.getElementById('{{ $dropdownId }}');
+            if (!panel) return;
+
+            const wrapper = panel.closest('[data-dropdown]');
+            const triggerZone = wrapper?.querySelector('[data-dropdown-trigger]');
+            const toggleButton = triggerZone?.querySelector('button, a[href], [tabindex]') ?? triggerZone;
+
+            const close = (focusToggle = false) => {
                 panel.hidden = true;
-                trigger.setAttribute('aria-expanded', 'false');
+                toggleButton?.setAttribute('aria-expanded', 'false');
+                if (focusToggle) toggleButton?.focus?.();
             };
-            
-            const toggle = () => isOpen ? close() : open();
-            
-            const positionPanel = () => {
-                const rect = trigger.getBoundingClientRect();
-                const panelRect = panel.getBoundingClientRect();
-                const viewportWidth = window.innerWidth;
-                const viewportHeight = window.innerHeight;
-                
-                let top = rect.bottom + {{ $offset }};
-                let left = rect.left;
-                
-                // Adjust for right alignment
-                if ('{{ $align }}' === 'right') {
-                    left = rect.right - panelRect.width;
-                } else if ('{{ $align }}' === 'center') {
-                    left = rect.left + (rect.width - panelRect.width) / 2;
-                }
-                
-                // Keep within viewport
-                if (left < 8) left = 8;
-                if (left + panelRect.width > viewportWidth - 8) {
-                    left = viewportWidth - panelRect.width - 8;
-                }
-                if (top + panelRect.height > viewportHeight - 8) {
-                    top = rect.top - panelRect.height - {{ $offset }};
-                }
-                
-                panel.style.top = top + 'px';
-                panel.style.left = left + 'px';
+            const open = () => {
+                panel.hidden = false;
+                toggleButton?.setAttribute('aria-expanded', 'true');
             };
-            
-            trigger.addEventListener('click', (e) => {
-                e.stopPropagation();
-                toggle();
+
+            triggerZone?.addEventListener('click', (event) => {
+                event.stopPropagation();
+                panel.hidden ? open() : close();
             });
-            
-            document.addEventListener('click', (e) => {
-                if (!wrapper.contains(e.target)) {
+
+            wrapper?.addEventListener('click', (event) => {
+                if (!triggerZone?.contains(event.target) && event.target.closest('a[href], button')) {
                     close();
                 }
             });
-            
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                    close();
-                }
+
+            document.addEventListener('click', (event) => {
+                if (wrapper && !wrapper.contains(event.target)) close();
             });
-            
-            window.addEventListener('resize', () => {
-                if (isOpen) positionPanel();
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && !panel.hidden) close(true);
             });
         })();
     </script>

@@ -43,22 +43,48 @@ collapseButton?.addEventListener('click', () => {
     try { localStorage.setItem('edunexa-sidebar', collapsed ? 'collapsed' : 'expanded'); } catch { /* noop */ }
 });
 
-const closeMobile = () => {
-    document.body.classList.remove('ex-mobile-open');
-    document.querySelector('[data-ex-mobile-toggle]')?.setAttribute('aria-expanded', 'false');
+const mobileToggle = document.querySelector('[data-ex-mobile-toggle]');
+const sidebar = document.querySelector('.ex-sidebar');
+
+const syncMobileSidebar = () => {
+    const mobile = window.innerWidth <= 1024;
+    const open = document.body.classList.contains('ex-mobile-open');
+    // An off-canvas sidebar is still in the tab order / accessibility tree
+    // unless made inert while closed on small screens.
+    sidebar?.toggleAttribute('inert', mobile && !open);
+    mobileToggle?.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+    mobileToggle?.setAttribute('aria-expanded', String(open));
 };
 
-document.querySelector('[data-ex-mobile-toggle]')?.addEventListener('click', (event) => {
+const closeMobile = (restoreFocus = false) => {
+    const wasOpen = document.body.classList.contains('ex-mobile-open');
+    document.body.classList.remove('ex-mobile-open');
+    syncMobileSidebar();
+    if (restoreFocus && wasOpen) mobileToggle?.focus();
+};
+
+document.querySelector('[data-ex-mobile-toggle]')?.addEventListener('click', () => {
     if (window.innerWidth <= 1024) {
         document.body.classList.remove('ex-sidebar-collapsed');
         syncCollapseButton();
     }
-    const open = document.body.classList.toggle('ex-mobile-open');
-    event.currentTarget.setAttribute('aria-expanded', String(open));
+    document.body.classList.toggle('ex-mobile-open');
+    syncMobileSidebar();
+    if (document.body.classList.contains('ex-mobile-open')) {
+        sidebar?.querySelector('.ex-sidebar-close')?.focus();
+    }
 });
 
-document.querySelector('[data-ex-scrim]')?.addEventListener('click', closeMobile);
-document.querySelector('[data-ex-sidebar-close]')?.addEventListener('click', closeMobile);
+document.querySelector('[data-ex-scrim]')?.addEventListener('click', () => closeMobile(true));
+document.querySelector('[data-ex-sidebar-close]')?.addEventListener('click', () => closeMobile(true));
+
+window.matchMedia('(max-width: 1024px)').addEventListener('change', () => {
+    if (window.innerWidth > 1024) {
+        document.body.classList.remove('ex-mobile-open');
+    }
+    syncMobileSidebar();
+});
+syncMobileSidebar();
 
 const menus = [...document.querySelectorAll('[data-ex-menu]')];
 
@@ -83,13 +109,46 @@ menus.forEach((menu) => {
         toggle.setAttribute('aria-expanded', String(willOpen));
     });
     panel.addEventListener('click', (event) => event.stopPropagation());
+    // Keyboard navigation inside the open panel (APG menu-button pattern):
+    // arrows/Home/End move between items, Escape closes and refocuses.
+    panel.addEventListener('keydown', (event) => {
+        const items = [...panel.querySelectorAll('a[href], button:not([disabled])')];
+        if (items.length === 0) return;
+        const index = items.indexOf(document.activeElement);
+        if (event.key === 'Escape') {
+            event.stopPropagation();
+            panel.setAttribute('hidden', '');
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.focus();
+        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const next = event.key === 'ArrowDown'
+                ? items[(index + 1) % items.length]
+                : items[(index - 1 + items.length) % items.length];
+            next?.focus();
+        } else if (event.key === 'Home') {
+            event.preventDefault();
+            items[0].focus();
+        } else if (event.key === 'End') {
+            event.preventDefault();
+            items[items.length - 1].focus();
+        }
+    });
+    toggle.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowDown' || !panel.hasAttribute('hidden')) return;
+        event.preventDefault();
+        closeMenus(menu);
+        panel.removeAttribute('hidden');
+        toggle.setAttribute('aria-expanded', 'true');
+        panel.querySelector('a[href], button:not([disabled])')?.focus();
+    });
 });
 
 document.addEventListener('click', () => closeMenus());
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
         closeMenus();
-        closeMobile();
+        closeMobile(true);
     }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         const palette = document.querySelector('[data-cc-palette]');
@@ -107,7 +166,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 /* Animated KPI counters (respect reduced-motion via CSS media query elsewhere). */
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches || root.dataset.motion === 'reduced';
 
 document.querySelectorAll('[data-ex-count]').forEach((node) => {
     const target = Number(node.dataset.exCount);
@@ -152,6 +211,8 @@ document.querySelectorAll('[data-en-password-toggle]').forEach((button) => {
         const show = input.type === 'password';
         input.type = show ? 'text' : 'password';
         button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        button.setAttribute('aria-pressed', String(show));
+        button.querySelector('use')?.setAttribute('href', show ? '#icon-eye-off' : '#icon-eye');
         input.focus();
     });
 });
@@ -212,6 +273,13 @@ document.querySelectorAll('[data-ex-auto-submit]').forEach((select) => {
     select.addEventListener('change', () => select.form?.requestSubmit());
 });
 
+/* Auth workspace chooser buttons (no inline handlers). */
+document.querySelectorAll('[data-en-workspace][data-href]').forEach((button) => {
+    button.addEventListener('click', () => {
+        window.location.href = button.dataset.href;
+    });
+});
+
 /* ============================================================================
  * Calm Command Center shell layer (presentation-only enhancements).
  * Everything below is progressive: without JS the shell, URLs, labels and
@@ -235,7 +303,7 @@ const storage = {
     },
 };
 
-const toast = (message, type = 'success') => window.LarevionUI?.toast?.(message, type);
+const toast = (message, type = 'success') => window.EdunexaUI?.toast?.(message, type);
 
 /* ---- Display preferences: density + motion (pre-paint in workspace-theme) ---- */
 const syncPreferenceButtons = () => {
@@ -251,7 +319,9 @@ syncPreferenceButtons();
 document.querySelectorAll('[data-cc-density-btn]').forEach((button) => {
     button.addEventListener('click', () => {
         root.dataset.density = button.dataset.ccDensityBtn;
-        storage.set('cc-density', root.dataset.density);
+        // Stored raw (not JSON) to match the pre-paint reader in
+        // partials/workspace-theme.blade.php.
+        try { localStorage.setItem('cc-density', root.dataset.density); } catch { /* storage unavailable */ }
         syncPreferenceButtons();
     });
 });
@@ -259,7 +329,7 @@ document.querySelectorAll('[data-cc-density-btn]').forEach((button) => {
 document.querySelectorAll('[data-cc-motion-btn]').forEach((button) => {
     button.addEventListener('click', () => {
         root.dataset.motion = button.dataset.ccMotionBtn;
-        storage.set('cc-motion', root.dataset.motion);
+        try { localStorage.setItem('cc-motion', root.dataset.motion); } catch { /* storage unavailable */ }
         syncPreferenceButtons();
     });
 });
@@ -452,7 +522,12 @@ paletteInput?.addEventListener('input', () => {
     renderPalette(paletteInput.value);
 });
 paletteInput?.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (event.key === 'Tab') {
+        // Modal dialog: keep focus on the input instead of tabbing into the
+        // background page (palette items are activated via arrows/Enter).
+        event.preventDefault();
+        paletteInput.focus();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         setPaletteActive(paletteActive + (event.key === 'ArrowDown' ? 1 : -1));
     } else if (event.key === 'Enter') {
@@ -537,8 +612,8 @@ document.querySelectorAll('form[data-cc-filter-bar]').forEach((form) => {
 
     form.querySelector('[data-cc-save-view]')?.addEventListener('click', async () => {
         let name = null;
-        if (window.LarevionUI?.form) {
-            const result = await window.LarevionUI.form({
+        if (window.EdunexaUI?.form) {
+            const result = await window.EdunexaUI.form({
                 heading: 'Save this view',
                 message: 'Saved views stay on this device and can be reapplied from the filter bar.',
                 action: 'Save view',
@@ -610,8 +685,8 @@ document.querySelectorAll('[data-cc-bulk-scope]').forEach((scope) => {
             if (ids.length === 0) return;
             const { ccBulkAction: action, ccBulkLabel: label } = button.dataset;
             let confirmed = true;
-            if (window.LarevionUI?.confirm) {
-                confirmed = await window.LarevionUI.confirm({
+            if (window.EdunexaUI?.confirm) {
+                confirmed = await window.EdunexaUI.confirm({
                     heading: `${label} ${ids.length} selected item${ids.length === 1 ? '' : 's'}?`,
                     message: `This will apply “${label}” to the ${ids.length} selected row${ids.length === 1 ? '' : 's'}. This action can be reviewed before it is finalised.`,
                     action: label,
