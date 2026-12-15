@@ -40,7 +40,7 @@ class MenuService
         abort_unless($user && $user->role === $role, 403);
 
         $menuItems = $this->getMenuItemsForRole($role, $user);
-        $groups = ['nav' => [], 'quickActions' => []];
+        $groups = ['nav' => [], 'quick_actions' => []];
 
         foreach ($menuItems as $item) {
             $route = Route::getRoutes()->getByName($item['route']);
@@ -160,7 +160,13 @@ class MenuService
         $isSuperAdmin = $role === 'super_admin' || (is_object($user) && app(SuperAdminService::class)->isSuperAdmin($user));
 
         if ($isSuperAdmin) {
+            $superAdminRole = Role::whereNull('tenant_id')->where('slug', 'super_admin')->first();
+            if (! $superAdminRole) {
+                return [];
+            }
+
             $items = RoleMenuItem::query()
+                ->where('role_id', $superAdminRole->id)
                 ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
                 ->leftJoin('permissions', 'permissions.id', '=', 'workspace_menu_items.permission_id')
                 ->where('workspace_menu_items.is_active', true)
@@ -300,7 +306,7 @@ class MenuService
             ->join('workspace_menu_items as items', 'items.id', '=', 'assignments.menu_item_id')
             ->leftJoin('permissions', 'permissions.id', '=', 'items.permission_id')
             ->when(! $isSuperAdmin, fn ($q) => $q->whereNull('roles.tenant_id')->where('roles.slug', $role))
-            ->when($isSuperAdmin, fn ($q) => $q)
+            ->when($isSuperAdmin, fn ($q) => $q->where('roles.slug', 'super_admin'))
             ->where('assignments.placement', $portal)
             ->where('items.portal', $portal)
             ->where('items.is_active', true)
@@ -404,7 +410,13 @@ class MenuService
         $isSuperAdmin = $role === 'super_admin';
 
         if ($isSuperAdmin) {
+            $superAdminRole = Role::whereNull('tenant_id')->where('slug', 'super_admin')->first();
+            if (! $superAdminRole) {
+                return [];
+            }
+
             $items = RoleMenuItem::query()
+                ->where('role_id', $superAdminRole->id)
                 ->where('placement', $placement)
                 ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
                 ->where('workspace_menu_items.is_active', true)
