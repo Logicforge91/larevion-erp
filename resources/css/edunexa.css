@@ -97,11 +97,11 @@
 
 .ex-collapse {
     position: absolute;
-    top: 22px;
-    right: 16px;
+    top: 20px;
+    right: 14px;
     display: grid;
-    width: 30px;
-    height: 30px;
+    width: 38px;
+    height: 38px;
     place-items: center;
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 9px;
@@ -230,7 +230,7 @@
 
 .ex-nav__label {
     padding: 14px 11px 7px;
-    color: #637d99;
+    color: #8ba6c4;
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.13em;
@@ -288,7 +288,7 @@
 
 .ex-context-card small {
     display: block;
-    color: #637d99;
+    color: #8ba6c4;
     font-size: 9.5px;
     font-weight: 800;
     letter-spacing: 0.13em;
@@ -392,11 +392,11 @@ body.ex-sidebar-collapsed .marketplace-shell:has(> .ex-sidebar) .marketplace-mai
 
 .ex-sidebar-close {
     position: absolute;
-    top: 22px;
-    right: 54px;
+    top: 20px;
+    right: 56px;
     display: none;
-    width: 30px;
-    height: 30px;
+    width: 38px;
+    height: 38px;
     place-items: center;
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 9px;
@@ -456,8 +456,8 @@ body.ex-sidebar-collapsed .marketplace-shell:has(> .ex-sidebar) .marketplace-mai
 
 .ex-side-user__logout {
     display: grid;
-    width: 30px;
-    height: 30px;
+    width: 38px;
+    height: 38px;
     place-items: center;
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 9px;
@@ -559,7 +559,17 @@ body.ex-sidebar-collapsed .ex-main { margin-left: var(--ex-sidebar-w-collapsed);
 }
 
 @media (max-width: 1280px) {
-    .ex-shell-switchers { display: none; }
+    /* Keep tenant/school switching reachable on smaller laptops: compact
+       selects instead of removing the controls entirely. */
+    .ex-shell-switchers { gap: 6px; }
+    .ex-tenant-switcher select,
+    .ex-school-switcher select { max-width: 136px; }
+}
+
+@media (max-width: 720px) {
+    .ex-tenant-switcher select,
+    .ex-school-switcher select { max-width: 100px; }
+    .ex-search { min-width: 0; }
 }
 
 /* Tasks / notifications groups inside the top bar feed panel */
@@ -985,6 +995,26 @@ body.ex-sidebar-collapsed .ex-main { margin-left: var(--ex-sidebar-w-collapsed);
 .ex-section__link svg { width: 14px; height: 14px; transition: transform 160ms ease; }
 
 .ex-section__link:hover svg { transform: translateX(3px); }
+
+/* Platform dashboard scope banner (school-scoped vs platform-wide). */
+.ex-scope-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin: 0 0 18px;
+    padding: 12px 16px;
+    border: 1px solid var(--ui-line);
+    border-left: 4px solid var(--ui-teal);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-surface);
+    color: var(--ui-ink-soft);
+    font-size: 13px;
+}
+
+.ex-scope-banner svg { flex: 0 0 auto; width: 18px; height: 18px; color: var(--ui-teal); }
+.ex-scope-banner p { margin: 0; flex: 1 1 260px; }
+.ex-scope-banner .ex-section__link { min-height: 36px; }
 
 .ex-grid-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
 
@@ -1583,6 +1613,27 @@ body.ex-sidebar-collapsed .ex-main { margin-left: var(--ex-sidebar-w-collapsed);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 16%, transparent);
 }
 
+/* Plain inputs (no leading icon) sit flush with the label edge: they are
+   direct .en-field children, unlike icon inputs inside .en-input-wrap. */
+.en-field > .en-input { padding-left: 14px; }
+.en-disclosure { margin-top: 20px; }
+.en-disclosure > summary, .en-disclosure__summary { cursor: pointer; margin-bottom: 10px; }
+
+/* Quiet inline action (e.g. per-session "Sign out" in the sessions list). */
+.en-inline-btn {
+    min-height: 36px;
+    padding: 7px 12px;
+    border: 1px solid var(--ui-line);
+    border-radius: 8px;
+    background: var(--ui-surface);
+    color: var(--ui-primary);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.en-inline-btn:hover { border-color: var(--ui-primary); background: var(--ui-primary-soft); }
+
 .en-input::placeholder { color: var(--ui-muted); }
 
 .en-password-toggle {
@@ -1634,6 +1685,12 @@ body.ex-sidebar-collapsed .ex-main { margin-left: var(--ex-sidebar-w-collapsed);
 }
 
 .en-submit:hover { transform: translateY(-1px); box-shadow: 0 18px 34px color-mix(in srgb, var(--ui-primary) 34%, transparent); }
+
+:root[data-theme="dark"] .en-submit,
+:root[data-theme="dark"] .ex-create-btn {
+    background: linear-gradient(135deg, #2b6cb0, #0f766e);
+    color: #fff;
+}
 
 .en-submit[disabled] { opacity: 0.65; cursor: wait; transform: none; }
 
@@ -1697,7 +1754,10 @@ body.ex-sidebar-collapsed .ex-main { margin-left: var(--ex-sidebar-w-collapsed);
     .en-brand { padding: 26px 26px 30px; }
     .en-brand__hero { padding: 34px 0 8px; }
     .en-brand__hero h1 { font-size: 32px; }
-    .en-brand__features, .en-brand__workspaces { display: none; }
+    .en-brand__workspaces { display: none; }
+    .en-brand__features { display: grid; gap: 6px; margin-top: 18px; font-size: 13px; }
+    .en-brand__features span { gap: 8px; }
+    .en-brand__features svg { width: 15px; height: 15px; }
     .en-form-side { padding: 30px 18px 44px; align-items: flex-start; }
 }
 

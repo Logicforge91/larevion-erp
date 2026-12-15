@@ -25,7 +25,7 @@
             ...(apiToken() ? { Authorization: 'Bearer ' + apiToken() } : {}),
         });
         const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#039;' })[character]);
-        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
         open?.addEventListener('click', () => {
             if (panel) panel.hidden = false;
             form?.querySelector('select, input')?.focus();

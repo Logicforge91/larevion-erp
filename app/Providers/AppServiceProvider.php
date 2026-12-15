@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\Tenant;
 use App\Policies\StudentPolicy;
 use App\Policies\TenantPolicy;
+use App\Services\SuperAdminService;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
@@ -19,6 +20,15 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(Student::class, StudentPolicy::class);
+
+        Gate::before(function ($user, string $ability): ?bool {
+            if ($user !== null && app(SuperAdminService::class)->isSuperAdmin($user)) {
+                return true;
+            }
+
+            return null;
+        });
+
         View::composer('layouts.edunexa', WorkspaceRegistry::composeLayout(...));
     }
 }

@@ -76,12 +76,12 @@ class RolesPermissionsNavigationTest extends TestCase
 
         $this->assertNotNull($roles);
         $this->assertSame('Roles', $roles->label);
-        $this->assertSame('{"module":"roles"}', $roles->params);
+        $this->assertSame(['module' => 'roles'], json_decode($roles->params, true));
         $this->assertSame('roles.view', Permission::whereKey($roles->permission_id)->value('name'));
 
         $this->assertNotNull($permissions);
         $this->assertSame('Permissions', $permissions->label);
-        $this->assertSame('{"module":"permissions"}', $permissions->params);
+        $this->assertSame(['module' => 'permissions'], json_decode($permissions->params, true));
         $this->assertSame('permissions.view', Permission::whereKey($permissions->permission_id)->value('name'));
 
         $this->assertDatabaseMissing('workspace_menu_items', ['label' => 'Roles & permissions']);
@@ -133,22 +133,22 @@ class RolesPermissionsNavigationTest extends TestCase
     {
         $admin = $this->userFor('super_admin');
 
-        $this->actingAs($admin)->get('/super-admin/roles')
+        $this->actingAs($admin)->get('/roles')
             ->assertOk()
             ->assertSee('Create role')
             ->assertDontSee('Permission catalogue')
             ->assertDontSee('Save permission');
 
-        $this->actingAs($admin)->get('/super-admin/permissions')
+        $this->actingAs($admin)->get('/permissions')
             ->assertOk()
             ->assertSee('Permission catalogue')
             ->assertSee('Create permission')
             ->assertDontSee('Create role');
 
-        $this->actingAs($admin)->get('/super-admin/roles-permissions')
+        $this->actingAs($admin)->get('/roles-permissions')
             ->assertRedirect(route('super-admin.module', ['module' => 'roles']));
 
-        $this->actingAs($admin)->get('/super-admin/roles-permissions?edit_permission=7')
+        $this->actingAs($admin)->get('/roles-permissions?edit_permission=7')
             ->assertRedirect(route('super-admin.module', ['module' => 'permissions', 'edit_permission' => 7]));
     }
 

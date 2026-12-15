@@ -98,7 +98,7 @@
         const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content
             || document.querySelector('input[name="_token"]')?.value || '';
         const apiToken = () => document.querySelector('meta[name="api-token"]')?.content || '';
-        const toast = (message, type = 'success') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'success') => window.EdunexaUI?.toast(message, type);
 
         document.querySelectorAll('form[data-rd-ajax]').forEach((form) => {
             form.addEventListener('submit', async (event) => {

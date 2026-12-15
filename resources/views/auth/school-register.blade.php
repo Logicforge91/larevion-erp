@@ -21,32 +21,32 @@
         @csrf
         <div class="en-field">
             <label class="en-field__label" for="school-name">School name <span>(required)</span></label>
-            <input id="school-name" class="en-input" type="text" name="name" value="{{ old('name') }}" required autocomplete="organization" style="padding-left:14px">
+            <input id="school-name" class="en-input" type="text" name="name" value="{{ old('name') }}" required autocomplete="organization">
             @error('name')<small class="en-field__error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="school-slug">Workspace slug (optional)</label>
-            <input id="school-slug" class="en-input" type="text" name="slug" value="{{ old('slug') }}" placeholder="e.g. greenwood-academy" autocomplete="organization" style="padding-left:14px">
+            <input id="school-slug" class="en-input" type="text" name="slug" value="{{ old('slug') }}" placeholder="e.g. greenwood-academy" autocomplete="organization">
             @error('slug')<small class="en-field__error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="school-address">Address</label>
-            <input id="school-address" class="en-input" type="text" name="address" value="{{ old('address') }}" autocomplete="street-address" style="padding-left:14px">
+            <input id="school-address" class="en-input" type="text" name="address" value="{{ old('address') }}" autocomplete="street-address">
             @error('address')<small class="en-field__error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="school-phone">School phone</label>
-            <input id="school-phone" class="en-input" type="tel" name="phone" value="{{ old('phone') }}" autocomplete="tel" style="padding-left:14px">
+            <input id="school-phone" class="en-input" type="tel" name="phone" value="{{ old('phone') }}" autocomplete="tel">
             @error('phone')<small class="en-field__error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="school-email">School email</label>
-            <input id="school-email" class="en-input" type="email" name="email" value="{{ old('email') }}" autocomplete="email" style="padding-left:14px">
+            <input id="school-email" class="en-input" type="email" name="email" value="{{ old('email') }}" autocomplete="email">
             @error('email')<small class="en-field__error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="school-plan">Subscription plan</label>
-            <select id="school-plan" class="en-input" name="plan_id" style="padding-left:14px">
+            <select id="school-plan" class="en-input" name="plan_id">
                 <option value="">Recommended for my school</option>
                 @foreach ($plans as $plan)
                     <option value="{{ $plan->id }}" @selected(old('plan_id') == $plan->id)>{{ $plan->name }} — {{ $plan->currency }} {{ number_format($plan->monthly_price / 100, 2) }}/month</option>
@@ -56,41 +56,41 @@
         </div>
         <div class="en-field">
             <label class="en-field__label" for="owner-name">School owner name <span>(required)</span></label>
-            <input id="owner-name" class="en-input" type="text" name="owner_name" value="{{ old('owner_name') }}" required autocomplete="name" style="padding-left:14px">
+            <input id="owner-name" class="en-input" type="text" name="owner_name" value="{{ old('owner_name') }}" required autocomplete="name">
             @error('owner_name')<small class="en-field__error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="owner-email">School owner email <span>(required)</span></label>
-            <input id="owner-email" class="en-input" type="email" name="owner_email" value="{{ old('owner_email') }}" required autocomplete="email" style="padding-left:14px">
-            @error('owner_email')<small class="en-field__error">{{ $message }}</small>@enderror
+            <input id="owner-email" class="en-input" type="email" name="owner_email" value="{{ old('owner_email') }}" required autocomplete="email" @if ($errors->has('owner_email')) aria-invalid="true" aria-describedby="owner-email-error" @endif>
+            @error('owner_email')<small class="en-field__error" id="owner-email-error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="owner-phone">Owner phone</label>
-            <input id="owner-phone" class="en-input" type="tel" name="owner_phone" value="{{ old('owner_phone') }}" autocomplete="tel" style="padding-left:14px">
+            <input id="owner-phone" class="en-input" type="tel" name="owner_phone" value="{{ old('owner_phone') }}" autocomplete="tel">
             @error('owner_phone')<small class="en-field__error">{{ $message }}</small>@enderror
         </div>
 
         <p>Supporting documents (PDF, JPG or PNG, up to 10 MB each). At least one document is required.</p>
         <div class="en-field">
             <label class="en-field__label" for="document-type-0">Document 1 type <span>(required)</span></label>
-            <select id="document-type-0" class="en-input" name="documents[0][type]" required style="padding-left:14px">
+            <select id="document-type-0" class="en-input" name="documents[0][type]" required>
                 @foreach (['registration' => 'Registration certificate', 'ownership' => 'Ownership proof', 'tax' => 'Tax document', 'accreditation' => 'Accreditation', 'address_proof' => 'Address proof'] as $value => $label)
                     <option value="{{ $value }}" @selected(old('documents.0.type', 'registration') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
             <label class="en-field__label" for="document-file-0">Document 1 file <span>(required)</span></label>
-            <input id="document-file-0" class="en-input" type="file" name="documents[0][file]" accept=".pdf,.jpg,.jpeg,.png" required style="padding-left:14px">
-            @error('documents.0.file')<small class="en-field__error">{{ $message }}</small>@enderror
+            <input id="document-file-0" class="en-input" type="file" name="documents[0][file]" accept=".pdf,.jpg,.jpeg,.png" required @if ($errors->has('documents.0.file')) aria-invalid="true" aria-describedby="document-file-0-error" @endif>
+            @error('documents.0.file')<small class="en-field__error" id="document-file-0-error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="document-type-1">Document 2 type (optional)</label>
-            <select id="document-type-1" class="en-input" name="documents[1][type]" style="padding-left:14px">
+            <select id="document-type-1" class="en-input" name="documents[1][type]">
                 @foreach (['registration' => 'Registration certificate', 'ownership' => 'Ownership proof', 'tax' => 'Tax document', 'accreditation' => 'Accreditation', 'address_proof' => 'Address proof'] as $value => $label)
                     <option value="{{ $value }}" @selected(old('documents.1.type', 'ownership') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
             <label class="en-field__label" for="document-file-1">Document 2 file (optional)</label>
-            <input id="document-file-1" class="en-input" type="file" name="documents[1][file]" accept=".pdf,.jpg,.jpeg,.png" style="padding-left:14px">
+            <input id="document-file-1" class="en-input" type="file" name="documents[1][file]" accept=".pdf,.jpg,.jpeg,.png">
             @error('documents.1.file')<small class="en-field__error">{{ $message }}</small>@enderror
         </div>
         @error('documents')<small class="en-field__error">{{ $message }}</small>@enderror
