@@ -3,14 +3,24 @@
 namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class LoginOtpNotification extends Notification
+class LoginOtpNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public string $code) {}
+    public int $tries = 3;
+
+    /** @var array<int, int> short delays: the code expires in minutes */
+    public array $backoff = [5, 15, 30];
+
+    public function __construct(public string $code)
+    {
+        $this->afterCommit();
+        $this->onQueue('notifications');
+    }
 
     /**
      * Get the notification's delivery channels.

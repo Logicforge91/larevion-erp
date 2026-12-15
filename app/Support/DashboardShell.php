@@ -7,7 +7,6 @@ use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Services\PermissionService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -36,6 +35,7 @@ class DashboardShell
     public function __construct(
         private readonly SchoolWorkspace $schools,
         private readonly TenantContext $tenantContext,
+        private readonly TenantCache $tenantCache,
     ) {}
 
     /**
@@ -321,8 +321,9 @@ class DashboardShell
         }
         try {
             /** @var list<array{id: int, name: string}> $bases */
-            $bases = Cache::remember(
-                'shell:tenant-options:'.$user->getKey(),
+            $bases = $this->tenantCache->rememberForScope(
+                'user:'.$user->getKey(),
+                'shell.tenant-options',
                 self::OPTIONS_CACHE_TTL_SECONDS,
                 fn (): array => $user->tenantMemberships()
                     ->withoutGlobalScope(TenantScope::class)
@@ -380,8 +381,9 @@ class DashboardShell
         try {
             if (app(PermissionService::class)->hasPlatformAccess($user)) {
                 /** @var list<array{id: int, name: string}> $bases */
-                $bases = Cache::remember(
-                    'shell:school-options:platform',
+                $bases = $this->tenantCache->rememberForScope(
+                    'platform',
+                    'shell.school-options',
                     self::OPTIONS_CACHE_TTL_SECONDS,
                     fn (): array => School::withoutGlobalScope(TenantScope::class)
                         ->orderBy('name')

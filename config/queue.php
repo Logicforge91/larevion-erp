@@ -40,8 +40,10 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),
-            'after_commit' => false,
+            // Must exceed the longest job timeout (300s, see app/Jobs)
+            // so a running job is never re-reserved mid-flight.
+            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 360),
+            'after_commit' => env('QUEUE_AFTER_COMMIT', false),
         ],
 
         'beanstalkd' => [
@@ -68,9 +70,14 @@ return [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
+            // Must exceed the longest job timeout (300s, see app/Jobs)
+            // so a running job is never re-reserved mid-flight.
+            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 360),
             'block_for' => null,
-            'after_commit' => false,
+            // Jobs dispatch only after the surrounding transaction
+            // commits: a worker must never observe rows (or a tenant)
+            // that are about to roll back.
+            'after_commit' => env('QUEUE_AFTER_COMMIT', true),
         ],
 
         'deferred' => [
@@ -124,6 +131,9 @@ return [
         'driver' => env('QUEUE_FAILED_DRIVER', 'database-uuids'),
         'database' => env('DB_CONNECTION', 'sqlite'),
         'table' => 'failed_jobs',
+        // `failed-jobs:report` (scheduled hourly) exits non-zero when
+        // this many jobs failed inside its window, for cron alerting.
+        'monitor_threshold' => (int) env('QUEUE_FAILED_ALERT_THRESHOLD', 25),
     ],
 
 ];

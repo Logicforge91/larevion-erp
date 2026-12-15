@@ -8,15 +8,18 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\IdCardService;
 use App\Support\TenantContext;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
-class IdCardGenerationJob implements ShouldQueue
+class IdCardGenerationJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable, UsesTenantContext;
 
     public int $tries = 3;
+
+    public int $timeout = 300;
 
     public array $backoff = [10, 30, 60];
 

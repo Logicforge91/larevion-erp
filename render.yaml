@@ -1,3 +1,17 @@
+# NOTE: this single free web instance has no Redis service attached, so
+# it intentionally stays on the database drivers below (fully
+# supported). To enable Redis caching/queues/sessions: add a Render
+# Key Value (Redis) service, set REDIS_URL from it, and change
+# SESSION_DRIVER, CACHE_STORE and QUEUE_CONNECTION to `redis`
+# (CACHE_STORE=failover also works and falls back to the database).
+#
+# Horizontal scaling on Render additionally needs (paid instances):
+#   - APP_MAINTENANCE_DRIVER=cache (the file driver is per-instance)
+#   - a background worker service running:
+#       php artisan queue:work --queue=notifications,default --tries=3 --timeout=300
+#     with this web service's RUN_BACKGROUND_WORKERS=false
+#   - shared object storage for uploads (FILESYSTEM_DISK=s3); the
+#     `local` disk is per-instance. See docs/infrastructure.md.
 services:
   - type: web
     name: larevion-erp
@@ -35,6 +49,15 @@ services:
         value: database
       - key: QUEUE_CONNECTION
         value: database
+      # Single-container topology: this instance migrates on boot and
+      # runs the queue worker + scheduler next to the web server.
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: RUN_BACKGROUND_WORKERS
+        value: "true"
+      # Set to the CDN origin when one fronts this service (optional).
+      - key: ASSET_URL
+        sync: false
 
 databases:
   - name: larevion-erp-db

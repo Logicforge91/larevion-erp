@@ -1,0 +1,85 @@
+# Production PHP-FPM + nginx image (recommended topology; see
+# docker-compose.fpm.yml and docs/infrastructure.md). The Apache image
+# (Dockerfile) remains the supported path for single-service platforms
+# such as the current Render deployment.
+#
+# Layout: one container, supervisor manages php-fpm + nginx (+ optional
+# queue worker/scheduler when RUN_BACKGROUND_WORKERS=true). For real
+# horizontal scaling split nginx into a sidecar in front of the FPM
+# service (fastcgi_pass app:9000) - see docs/infrastructure.md.
+
+FROM node:22-bookworm-slim AS assets
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY resources ./resources
+COPY vite.config.js ./
+RUN npm run build
+
+FROM composer:2 AS dependencies
+
+WORKDIR /app
+
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+
+FROM php:8.3-fpm-bookworm
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        curl \
+        default-mysql-client \
+        libicu-dev \
+        libonig-dev \
+        libpq-dev \
+        libzip-dev \
+        nginx \
+        postgresql-client \
+        procps \
+        supervisor \
+    && docker-php-ext-install bcmath intl mbstring opcache pcntl pdo_pgsql zip \
+    && pecl install redis-6.2.0 \
+    && docker-php-ext-enable redis \
+    && rm -rf /var/lib/apt/lists/*
+
+# PHP configuration: production ini + tuned OPcache (loaded last via 99-).
+COPY docker/php/php.ini /usr/local/etc/php/php.ini
+COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/99-opcache-tuning.ini
+
+# PHP-FPM: tuned global config + worker pool.
+COPY docker/php/php-fpm.conf /usr/local/etc/php-fpm.conf
+COPY docker/php/www.conf /usr/local/etc/php-fpm.d/www.conf
+
+# nginx site (gzip, immutable /build caching, FPM upstream).
+RUN rm -f /etc/nginx/sites-enabled/default
+COPY docker/nginx/default.conf /etc/nginx/sites-enabled/default
+
+# supervisor: web programs always on; worker/scheduler staged in
+# available.d and enabled by the entrypoint when requested.
+COPY docker/supervisor/supervisord.conf /etc/supervisor/supervisord.conf
+COPY docker/supervisor/php-fpm.conf /etc/supervisor/conf.d/php-fpm.conf
+COPY docker/supervisor/nginx.conf /etc/supervisor/conf.d/nginx.conf
+COPY docker/supervisor/queue-worker.conf /etc/supervisor/available.d/queue-worker.conf
+COPY docker/supervisor/scheduler.conf /etc/supervisor/available.d/scheduler.conf
+
+WORKDIR /var/www/html
+
+COPY --from=dependencies /app/vendor ./vendor
+COPY . .
+COPY --from=assets /app/public/build ./public/build
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+
+RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+        /var/log/php-fpm /var/log/supervisor \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod +x /usr/local/bin/docker-entrypoint.sh
+
+EXPOSE 80 9000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
+    CMD curl -fsS "http://127.0.0.1:${PORT:-80}/up" || exit 1
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

@@ -12,9 +12,15 @@ class AssignmentDeadlineReminderNotification extends Notification implements Sho
 {
     use Queueable;
 
+    public int $tries = 3;
+
+    /** @var array<int, int> */
+    public array $backoff = [10, 30, 60];
+
     public function __construct(public readonly Assignment $assignment)
     {
         $this->afterCommit();
+        $this->onQueue('notifications');
     }
 
     /** @return array<int, string> */
