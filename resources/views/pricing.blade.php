@@ -29,6 +29,7 @@
                             @endforeach
                         </ul>
                     @endif
+                    <p class="mt-auto pt-2"><a class="btn btn-primary" href="{{ route('website.demo') }}" aria-label="Book a demo for the {{ $plan->name }} plan">Book a demo</a></p>
                 </article>
             </div>
         @empty

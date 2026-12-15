@@ -65,7 +65,7 @@ $attributes = $attributes->except(['class', 'id'])->merge(
     </div>
 </div>
 
-@push('modals')
+@push('scripts')
     <script>
         (() => {
             const modal = document.getElementById('{{ $id }}');

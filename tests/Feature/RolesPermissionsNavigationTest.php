@@ -133,22 +133,22 @@ class RolesPermissionsNavigationTest extends TestCase
     {
         $admin = $this->userFor('super_admin');
 
-        $this->actingAs($admin)->get('/super-admin/roles')
+        $this->actingAs($admin)->get('/roles')
             ->assertOk()
             ->assertSee('Create role')
             ->assertDontSee('Permission catalogue')
             ->assertDontSee('Save permission');
 
-        $this->actingAs($admin)->get('/super-admin/permissions')
+        $this->actingAs($admin)->get('/permissions')
             ->assertOk()
             ->assertSee('Permission catalogue')
             ->assertSee('Create permission')
             ->assertDontSee('Create role');
 
-        $this->actingAs($admin)->get('/super-admin/roles-permissions')
+        $this->actingAs($admin)->get('/roles-permissions')
             ->assertRedirect(route('super-admin.module', ['module' => 'roles']));
 
-        $this->actingAs($admin)->get('/super-admin/roles-permissions?edit_permission=7')
+        $this->actingAs($admin)->get('/roles-permissions?edit_permission=7')
             ->assertRedirect(route('super-admin.module', ['module' => 'permissions', 'edit_permission' => 7]));
     }
 

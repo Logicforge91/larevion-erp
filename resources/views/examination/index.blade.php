@@ -9,7 +9,7 @@ erp-2026 school-admin-portal examination-module
 @section('content')
 @switch($screen)
 @case('create')
-<main class="content school-admin-content examination-content" id="main-content" tabindex="-1" data-examination-workspace data-after-create-url="{{ route('school-admin.examinations.index') }}">
+<div class="content school-admin-content examination-content" id="main-content" tabindex="-1" data-examination-workspace data-after-create-url="{{ route('school-admin.examinations.index') }}">
     <div class="exam-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.examinations.index') }}">Examinations</a><span>/</span><strong>Create examination</strong></div>
     <section class="page-heading examination-page-heading">
         <div><div class="eyebrow"><i></i> Examination setup</div><h1>Create examination</h1><p>Configure the assessment scope, dates and marking workflow.</p></div>
@@ -29,10 +29,10 @@ erp-2026 school-admin-portal examination-module
             </form>
         </article>
     </section>
-</main>
+</div>
 @break
 @case('dashboard')
-<main class="content school-admin-content examination-content dashboard-overview" id="main-content" tabindex="-1">
+<div class="content school-admin-content examination-content dashboard-overview" id="main-content" tabindex="-1">
     <div class="exam-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.examinations.index') }}">Examinations</a><span>/</span><strong>Exam dashboard</strong></div>
     <section class="page-heading examination-page-heading"><div><div class="eyebrow"><i></i> Examination management</div><h1>Exam dashboard</h1><p>Plan assessments, validate marks and publish results from one workspace.</p></div><div class="heading-actions"><a class="btn btn-quiet" href="{{ route('school-admin.examinations.screen', ['screen' => 'performance']) }}"><svg class="icon icon-sm"><use href="#icon-chart"/></svg> Performance report</a><a class="btn btn-primary" href="{{ route('school-admin.examinations.screen', ['screen' => 'create']) }}"><svg class="icon icon-sm"><use href="#icon-plus"/></svg> Create examination</a></div></section>
 
@@ -42,17 +42,17 @@ erp-2026 school-admin-portal examination-module
         <article class="module-card exam-list-card"><div class="module-card__heading"><div><h2>Pending marks</h2><p>Teacher submissions that need attention.</p></div><a class="exam-text-link" href="{{ route('school-admin.examinations.screen', ['screen' => 'marks']) }}">Open marks entry <svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></a></div><div class="exam-list">@foreach ($pendingMarks as $item)<div class="exam-list-row exam-list-row--compact"><span class="exam-round-icon {{ $item['tone'] }}"><svg class="icon icon-sm"><use href="#icon-report"/></svg></span><div class="exam-list-copy"><strong>{{ $item['subject'] }}</strong><small>{{ $item['exam'] }} · {{ $item['classes'] }}</small></div><div class="exam-list-meta"><b>{{ $item['pending'] }}</b><small class="exam-due exam-due--{{ $item['tone'] }}">{{ $item['due'] }}</small></div></div>@endforeach</div><div class="exam-card-footer"><span>Marks are submitted by subject teachers.</span><a href="{{ route('school-admin.examinations.screen', ['screen' => 'verification']) }}">Review submissions <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></div></article></section>
 
     <section class="module-card exam-list-card exam-published-card"><div class="module-card__heading"><div><h2>Published results</h2><p>Recently published result batches available to students and parents.</p></div><a class="exam-text-link" href="{{ route('school-admin.examinations.screen', ['screen' => 'publishing']) }}">Manage publishing <svg class="icon icon-sm"><use href="#icon-chevron-right"/></svg></a></div><div class="exam-published-grid">@foreach ($publishedResults as $result)<div class="exam-published-item"><span class="exam-round-icon green"><svg class="icon icon-sm"><use href="#icon-check"/></svg></span><div><strong>{{ $result['name'] }}</strong><small>{{ $result['classes'] }} · {{ $result['students'] }} students</small><span>Published {{ $result['published'] }}</span></div><x-ui.badge :status="$result['tone']">{{ $result['status'] }}</x-ui.badge></div>@endforeach</div></section>
-</main>
+</div>
 @break
 @case('grades')
-<main class="content school-admin-content examination-content" id="main-content" tabindex="-1">
+<div class="content school-admin-content examination-content" id="main-content" tabindex="-1">
     <div class="exam-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.examinations.index') }}">Examinations</a><span>/</span><strong>Grade setup</strong></div>
     <section class="page-heading examination-page-heading"><div><div class="eyebrow"><i></i> Assessment settings</div><h1>Grade setup</h1><p>Define score ranges, grade points and reusable report card remarks.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button" data-exam-toast="Grade setup imported"><svg class="icon icon-sm"><use href="#icon-upload"/></svg> Import grading scale</button><button class="btn btn-primary" type="button" data-exam-toast="Grade scale saved"><svg class="icon icon-sm"><use href="#icon-check"/></svg> Save changes</button></div></section>
     <section class="exam-grade-layout"><article class="module-card exam-table-card"><div class="module-card__heading"><div><h2>{{ $academicYear }} · Grading scale</h2><p>School-configured grades applied to report cards.</p></div><x-ui.badge status="information">{{ count($grades) }} bands</x-ui.badge></div><div class="exam-table-wrap"><table class="data-table exam-table grade-table"><thead><tr><th>Grade</th><th>Marks range</th><th>Minimum</th><th>Maximum</th><th>Grade points</th><th>Default remark</th><th></th></tr></thead><tbody>@forelse ($grades as $grade)<tr><td><span class="exam-grade-pill exam-grade-pill--{{ strtolower(str_replace('+', 'plus', $grade['grade'])) }}">{{ $grade['grade'] }}</span></td><td><strong>{{ $grade['range'] }}</strong></td><td>{{ $grade['min'] }}</td><td>{{ $grade['max'] }}</td><td>{{ $grade['points'] }}</td><td>{{ $grade['remark'] }}</td><td><button class="exam-icon-button" type="button" data-exam-toast="Grade row edit opened" aria-label="Edit grade {{ $grade['grade'] }}"><svg class="icon icon-sm"><use href="#icon-settings"/></svg></button></td></tr>@empty<tr><td colspan="7">No grading bands configured.</td></tr>@endforelse</tbody></table></div></article><aside class="module-card exam-grade-editor"><div class="module-card__heading"><div><h2>Add grade band</h2><p>Create a school-specific range.</p></div></div><form class="exam-form"><div class="exam-field"><label for="grade-name">Grade</label><input id="grade-name" type="text" placeholder="e.g. A+"></div><div class="exam-form-two"><div class="exam-field"><label for="grade-min">Minimum mark</label><input id="grade-min" type="number" placeholder="Minimum"></div><div class="exam-field"><label for="grade-max">Maximum mark</label><input id="grade-max" type="number" placeholder="Maximum"></div></div><div class="exam-field"><label for="grade-points">Grade points</label><input id="grade-points" type="number" step="0.1" placeholder="Points"></div><div class="exam-field"><label for="grade-remark">Default remark</label><input id="grade-remark" type="text" placeholder="Remark"></div><button class="btn btn-primary" type="button" data-exam-toast="Grade band added">Add grade band</button></form><div class="exam-grade-note"><svg class="icon icon-sm"><use href="#icon-report"/></svg><span>Ranges must cover the configured marks scale without overlaps or gaps.</span></div></aside></section>
-</main>
+</div>
 @break
 @case('marks')
-<main class="content school-admin-content examination-content" id="main-content" tabindex="-1" data-examination-workspace data-mark-exam-id="{{ $markContext['exam_id'] ?? '' }}">
+<div class="content school-admin-content examination-content" id="main-content" tabindex="-1" data-examination-workspace data-mark-exam-id="{{ $markContext['exam_id'] ?? '' }}">
     <div class="exam-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.examinations.index') }}">Examinations</a><span>/</span><strong>Marks entry</strong></div>
     <section class="page-heading examination-page-heading">
         <div><div class="eyebrow"><i></i> Assessment workflow</div><h1>Marks entry</h1><p>Enter marks for the latest examination and save them to the verification queue.</p></div>
@@ -69,19 +69,19 @@ erp-2026 school-admin-portal examination-module
     @else
         <section class="module-card exam-table-card"><div class="listing-empty"><strong>Create an examination first</strong><span>Once an examination has subjects and students, its mark register will appear here.</span><a class="btn btn-primary" href="{{ route('school-admin.examinations.screen', ['screen' => 'create']) }}">Create examination</a></div></section>
     @endif
-</main>
+</div>
 @break
 @case('performance')
-<main class="content school-admin-content examination-content" id="main-content" tabindex="-1">
+<div class="content school-admin-content examination-content" id="main-content" tabindex="-1">
     <div class="exam-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.examinations.index') }}">Examinations</a><span>/</span><strong>Performance report</strong></div>
     <section class="page-heading examination-page-heading"><div><div class="eyebrow"><i></i> Analytics &amp; insights</div><h1>Performance report</h1><p>Understand subject outcomes from published result records.</p></div><button class="btn btn-primary" type="button">Export report</button></section>
     <section class="exam-stat-grid exam-performance-stats"><article><span class="exam-stat-icon indigo"><svg class="icon"><use href="#icon-chart"/></svg></span><div><strong>—</strong><small>Overall average</small><em>No published results</em></div></article><article><span class="exam-stat-icon green"><svg class="icon"><use href="#icon-check"/></svg></span><div><strong>—</strong><small>Pass rate</small><em>No published results</em></div></article><article><span class="exam-stat-icon blue"><svg class="icon"><use href="#icon-users"/></svg></span><div><strong>{{ count($performanceStudents) }}</strong><small>Students assessed</small><em>Current scope</em></div></article></section>
     <section class="exam-performance-layout"><article class="module-card exam-chart-card"><div class="module-card__heading"><h2>Subject-wise performance</h2></div><div class="listing-empty"><strong>No performance data available</strong><span>Publish marks to calculate subject averages and pass rates.</span></div></article><article class="module-card exam-insight-card"><div class="module-card__heading"><h2>Key insights</h2></div><div class="listing-empty"><strong>No insights available</strong><span>Insights are generated from published result records.</span></div></article></section>
     <section class="module-card exam-table-card"><div class="module-card__heading"><h2>Student-wise performance</h2></div><div class="exam-table-wrap"><table class="data-table exam-table"><thead><tr><th>Student</th><th>Average</th><th>Attendance</th><th>Rank</th><th>Trend</th></tr></thead><tbody>@forelse($performanceStudents as $student)<tr><td>{{ $student['name'] }}</td><td>{{ $student['average'] }}</td><td>{{ $student['attendance'] }}</td><td>{{ $student['rank'] }}</td><td>{{ $student['trend'] }}</td></tr>@empty<tr><td colspan="5">No student performance records found.</td></tr>@endforelse</tbody></table></div></section>
-</main>
+</div>
 @break
 @case('publishing')
-<main class="content school-admin-content examination-content" id="main-content" tabindex="-1" data-examination-workspace>
+<div class="content school-admin-content examination-content" id="main-content" tabindex="-1" data-examination-workspace>
     <div class="exam-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.examinations.index') }}">Examinations</a><span>/</span><strong>Result publishing</strong></div>
     <section class="page-heading examination-page-heading">
         <div><div class="eyebrow"><i></i> Results workflow</div><h1>Result publishing</h1><p>Preview, approve and publish verified results.</p></div>
@@ -101,26 +101,26 @@ erp-2026 school-admin-portal examination-module
         </article>
         <aside class="module-card exam-publish-preview"><div class="module-card__heading"><h2>Publishing checklist</h2></div><div class="listing-empty"><strong>Use Preview before approval</strong><span>Results can be approved only after all verified marks are calculated.</span></div></aside>
     </section>
-</main>
+</div>
 @break
 @case('report-card')
-<main class="content school-admin-content examination-content exam-report-page" id="main-content" tabindex="-1">
+<div class="content school-admin-content examination-content exam-report-page" id="main-content" tabindex="-1">
     <div class="exam-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.examinations.index') }}">Examinations</a><span>/</span><strong>Report card</strong></div>
     <section class="page-heading examination-page-heading"><div><div class="eyebrow"><i></i> Student result</div><h1>Report card</h1><p>Preview the branded report card before publishing it to the student portal.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button">Print</button><button class="btn btn-primary" type="button">Download PDF</button></div></section>
     <section class="exam-report-toolbar"><label>Student<select><option>{{ $reportCard['student'] }} · {{ $reportCard['admission'] }}</option>@foreach($students as $student)<option>{{ $student['name'] }} · {{ $student['admission'] }}</option>@endforeach</select></label><span><i></i> Preview mode</span></section>
     <article class="report-card-preview" data-report-card><header><div class="report-school-mark">{{ strtoupper(substr($school->name ?: 'S', 0, 1)) }}</div><div><h2>{{ $school->name }}</h2><p>Academic performance report · {{ $reportCard['term'] }}</p><small>{{ $school->address ?: 'Address not configured' }} · {{ $school->email ?: 'Contact not configured' }}</small></div><div class="report-card-label">REPORT<br><strong>CARD</strong></div></header><section class="report-student-summary"><div><span>Student</span><strong>{{ $reportCard['student'] }}</strong><small>{{ $reportCard['admission'] }}</small></div><div><span>Class &amp; section</span><strong>{{ $reportCard['class'] }}</strong><small>{{ $academicYear }}</small></div><div><span>Overall grade</span><strong class="report-grade">{{ $reportCard['grade'] }}</strong><small>{{ $reportCard['overall'] }} average</small></div><div><span>Class rank</span><strong>{{ $reportCard['rank'] }}</strong><small>Attendance {{ $reportCard['attendance'] }}</small></div></section><section class="report-card-section"><div class="report-section-heading"><div><h3>Subject performance</h3><p>Marks, grades and teacher remarks</p></div></div><table><thead><tr><th>Subject</th><th>Marks</th><th>Grade</th><th>Remark</th></tr></thead><tbody>@forelse ($reportCard['marks'] as $mark)<tr><td>{{ $mark['subject'] }}</td><td>{{ $mark['score'] }} / {{ $mark['max'] }}</td><td>{{ $mark['grade'] }}</td><td>{{ $mark['remark'] }}</td></tr>@empty<tr><td colspan="4">No published marks found.</td></tr>@endforelse</tbody></table></section><section class="report-card-remark"><span>Principal’s remark</span><p>{{ $reportCard['principalRemark'] }}</p></section></article>
-</main>
+</div>
 @break
 @case('timetable')
-<main class="content school-admin-content examination-content" id="main-content" tabindex="-1">
+<div class="content school-admin-content examination-content" id="main-content" tabindex="-1">
     <div class="exam-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.examinations.index') }}">Examinations</a><span>/</span><strong>Exam timetable</strong></div>
     <section class="page-heading examination-page-heading"><div><div class="eyebrow"><i></i> Examination setup</div><h1>Exam timetable</h1><p>Schedule papers with room, duration and invigilator coverage.</p></div><div class="heading-actions"><button class="btn btn-quiet" type="button">Preview</button><button class="btn btn-primary" type="button">Add session</button></div></section>
     <section class="exam-filter-card"><label>Academic year<select><option>{{ $academicYear }}</option>@foreach($academicYearOptions as $year)<option>{{ $year }}</option>@endforeach</select></label><label>Class<select><option>All classes</option>@foreach($classOptions as $class)<option>{{ $class }}</option>@endforeach</select></label><span class="exam-filter-status"><i></i> {{ count($timetableRows) }} sessions</span></section>
     <section class="module-card exam-table-card"><div class="module-card__heading"><div><h2>Scheduled papers</h2><p>Timetable sessions are loaded from examination records.</p></div></div><div class="exam-table-wrap"><table class="data-table exam-table"><thead><tr><th>Date</th><th>Time</th><th>Subject</th><th>Class</th><th>Duration</th><th>Room</th><th>Status</th></tr></thead><tbody>@forelse ($timetableRows as $row)<tr><td>{{ $row['date'] }}</td><td>{{ $row['time'] }}</td><td>{{ $row['subject'] }}</td><td>{{ $row['class'] }}</td><td>{{ $row['duration'] }}</td><td>{{ $row['room'] }}</td><td>{{ $row['status'] }}</td></tr>@empty<tr><td colspan="7">No timetable sessions found.</td></tr>@endforelse</tbody></table></div></section>
-</main>
+</div>
 @break
 @case('verification')
-<main class="content school-admin-content examination-content" id="main-content" tabindex="-1" data-examination-workspace>
+<div class="content school-admin-content examination-content" id="main-content" tabindex="-1" data-examination-workspace>
     <div class="exam-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><a href="{{ route('school-admin.examinations.index') }}">Examinations</a><span>/</span><strong>Marks verification</strong></div>
     <section class="page-heading examination-page-heading">
         <div><div class="eyebrow"><i></i> Assessment workflow</div><h1>Marks verification</h1><p>Review teacher submissions before results are made visible to families.</p></div>
@@ -132,7 +132,7 @@ erp-2026 school-admin-portal examination-module
         <div class="exam-table-wrap"><table class="data-table exam-table verification-table"><thead><tr><th><input type="checkbox" aria-label="Select all marks" data-verification-select-all></th><th>Student</th><th>Examination</th><th>Subject</th><th>Marks</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>@forelse ($verificationRows as $row)<tr data-verification-row data-status="{{ $row['verification_status'] }}"><td><input type="checkbox" aria-label="Select {{ $row['student'] }} {{ $row['subject'] }}" data-verification-checkbox data-exam-id="{{ $row['exam_id'] }}" data-exam-subject-id="{{ $row['exam_subject_id'] }}" @disabled($row['verification_status'] !== 'pending')></td><td><strong>{{ $row['student'] }}</strong></td><td>{{ $row['exam'] }}</td><td>{{ $row['subject'] }}</td><td><strong>{{ $row['marks'] }}</strong></td><td>{{ $row['submitted'] }}</td><td><x-ui.badge :status="$row['tone']">{{ $row['status'] }}</x-ui.badge></td><td><div class="exam-row-actions"><button type="button" data-exam-toast="Detailed review is not available yet">Review</button>@if ($row['verification_status'] === 'pending')<button type="button" data-verify-mark data-exam-id="{{ $row['exam_id'] }}" data-exam-subject-id="{{ $row['exam_subject_id'] }}">Verify</button>@endif</div></td></tr>@empty<tr><td colspan="8">No marks submitted for verification.</td></tr>@endforelse</tbody></table></div>
         <div class="exam-table-footer"><span>Verification locks the mark from teacher edits.</span><div><button class="btn btn-quiet" type="button" data-reject-selected>Reject selected</button><button class="btn btn-primary" type="button" data-verify-selected>Verify selected</button></div></div>
     </section>
-</main>
+</div>
 @break
 @endswitch
 <script>
@@ -140,7 +140,7 @@ erp-2026 school-admin-portal examination-module
         const workspace = document.querySelector('[data-examination-workspace]');
         if (!workspace) return;
 
-        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
 
         const request = async (path, method = 'GET', payload = null) => {
             const apiToken = document.querySelector('meta[name="api-token"]')?.content;
@@ -155,7 +155,7 @@ erp-2026 school-admin-portal examination-module
                 },
                 body: payload ? JSON.stringify(payload) : undefined,
             });
-            const result = await window.LarevionUI.readApiResponse(response, 'The examination request failed.');
+            const result = await window.EdunexaUI.readApiResponse(response, 'The examination request failed.');
             return result.data;
         };
 

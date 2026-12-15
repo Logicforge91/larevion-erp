@@ -259,12 +259,22 @@ class DashboardShell
             ];
         }
         if (! empty($payload['recentSchools']) && app(PermissionService::class)->hasPlatformAccess($user)) {
-            $notifications[] = [
-                'kind' => 'notification',
-                'title' => 'Platform health at a glance',
-                'copy' => ($payload['platformStats']['activeSchools'] ?? 0).' active schools · '.($payload['platformStats']['openTickets'] ?? 0).' open tickets · '.($payload['platformStats']['expiringSoon'] ?? 0).' renewals due soon.',
-                'icon' => 'chart', 'tone' => 'blue', 'href' => route('super-admin.schools', [], false),
-            ];
+            $stats = $payload['platformStats'] ?? [];
+            if (! empty($stats['scoped']) && ! empty($stats['scopeSchoolName'])) {
+                $notifications[] = [
+                    'kind' => 'notification',
+                    'title' => 'School scope: '.$stats['scopeSchoolName'],
+                    'copy' => number_format((int) ($stats['scopedStudents'] ?? 0)).' students · '.number_format((int) ($stats['scopedStaff'] ?? 0)).' staff accounts in this school. Clear the scope from the top bar to return to platform-wide metrics.',
+                    'icon' => 'school', 'tone' => 'teal', 'href' => route('dashboard', [], false),
+                ];
+            } else {
+                $notifications[] = [
+                    'kind' => 'notification',
+                    'title' => 'Platform health at a glance',
+                    'copy' => ($stats['activeSchools'] ?? 0).' active schools · '.($stats['openTickets'] ?? 0).' open tickets · '.($stats['expiringSoon'] ?? 0).' renewals due soon. Pick a school in the top bar to scope this dashboard.',
+                    'icon' => 'chart', 'tone' => 'blue', 'href' => route('super-admin.schools', [], false),
+                ];
+            }
         }
 
         return [$notifications, $tasks];

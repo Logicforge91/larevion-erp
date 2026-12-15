@@ -1,11 +1,11 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0F172A">
-    <meta name="description" content="Larevion platform owner access for platform governance and school network administration.">
-    <title>Larevion Platform · Owner workspace</title>
+    <meta name="description" content="EduNexa platform owner access for platform governance and school network administration.">
+    <title>EduNexa Platform · Owner workspace</title>
     @if ($hasViteAssets)
             @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
@@ -13,7 +13,7 @@
 <body class="platform-owner-home">
     @include('school-admin.partials.icons')
     <header class="platform-owner-header">
-        <a class="platform-owner-brand" href="{{ route('platform.owner.home', [], false) }}" aria-label="Larevion Platform home"><span class="platform-owner-brand__mark"><svg class="icon"><use href="#icon-shield"/></svg></span><span class="platform-owner-brand__name">Larevion <small>Platform</small></span></a>
+        <a class="platform-owner-brand" href="{{ route('platform.owner.home', [], false) }}" aria-label="EduNexa Platform home"><span class="platform-owner-brand__mark"><svg class="icon"><use href="#icon-shield"/></svg></span><span class="platform-owner-brand__name">EduNexa <small>Platform</small></span></a>
         <nav class="platform-owner-nav" aria-label="Platform owner navigation"><a href="#platform-capabilities">Platform capabilities</a><a href="{{ route('home', [], false) }}">School portals</a></nav>
         <a class="ui-button ui-button--primary" href="{{ route('login', ['module' => 'platform'], false) }}">Super Admin sign in <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a>
     </header>
@@ -25,7 +25,7 @@
         <section class="platform-owner-capabilities" id="platform-capabilities"><div class="platform-owner-section-heading"><div><span class="platform-owner-eyebrow">PLATFORM OPERATIONS</span><h2>Purpose-built for the application owner.</h2><p>Platform governance is separate from each school’s daily workspace.</p></div></div><div class="platform-owner-capability-grid"><article><span class="platform-owner-capability-icon platform-owner-module-icon--purple"><svg class="icon"><use href="#icon-school"/></svg></span><h3>Tenant and school network</h3><p>Review onboarding, workspace status, domains, settings and school approvals.</p></article><article><span class="platform-owner-capability-icon platform-owner-module-icon--blue"><svg class="icon"><use href="#icon-chart"/></svg></span><h3>Plans and platform health</h3><p>Manage subscription plans, usage limits and network-level operating metrics.</p></article><article><span class="platform-owner-capability-icon platform-owner-module-icon--green"><svg class="icon"><use href="#icon-store"/></svg></span><h3>Marketplace governance</h3><p>Oversee vendors and marketplace operations across participating schools.</p></article></div></section>
         <section class="platform-owner-cta"><div><span class="platform-owner-eyebrow">RESTRICTED ADMINISTRATION</span><h2>Continue to Super Admin.</h2><p>Sign-in is restricted to authorized platform administrator accounts.</p></div><a class="ui-button ui-button--primary" href="{{ route('login', ['module' => 'platform'], false) }}">Super Admin sign in <svg class="icon icon-sm"><use href="#icon-arrow"/></svg></a></section>
     </main>
-    <footer class="platform-owner-footer"><a class="platform-owner-footer__brand" href="{{ route('platform.owner.home', [], false) }}">{{ config('app.name', 'Larevion') }} <span>Platform</span></a><span>© {{ $currentYear }} {{ config('app.name', 'Larevion') }}</span><nav aria-label="Footer links"><a href="{{ route('home', [], false) }}">School portals</a><a href="{{ route('login', ['module' => 'platform'], false) }}">Super Admin sign in</a></nav></footer>
+    <footer class="platform-owner-footer"><a class="platform-owner-footer__brand" href="{{ route('platform.owner.home', [], false) }}">{{ config('app.name', 'EduNexa') }} <span>Platform</span></a><span>© {{ $currentYear }} {{ config('app.name', 'EduNexa') }}</span><nav aria-label="Footer links"><a href="{{ route('home', [], false) }}">School portals</a><a href="{{ route('login', ['module' => 'platform'], false) }}">Super Admin sign in</a></nav></footer>
     @include('partials.workspace-toast-flash')
 </body>
 </html>

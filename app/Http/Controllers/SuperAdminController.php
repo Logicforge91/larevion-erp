@@ -641,7 +641,9 @@ class SuperAdminController extends Controller
             $featureFlags = FeatureFlag::query()->where('is_active', true)->orderBy('sort_order')->orderBy('label')->get(['key', 'label']);
             $moduleRows = SubscriptionPlan::query()->with(['features', 'limits'])->withCount('subscriptions')->latest()->get();
         } elseif ($module === 'branches') {
-            $moduleRows = Branch::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(100)->get();
+            $moduleRows = Branch::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
+                ->when($request->filled('school_id') && $school->exists, fn ($query) => $query->where('school_id', $school->getKey()))
+                ->latest()->limit(100)->get();
             $schoolOptions = School::withoutGlobalScope(TenantScope::class)->orderBy('name')->get(['id', 'name']);
         } elseif ($module === 'subscriptions') {
             $activePlanOptions = SubscriptionPlan::query()->where('is_active', true)->orderBy('monthly_price')->orderBy('id')->get(['id', 'name']);
@@ -690,7 +692,9 @@ class SuperAdminController extends Controller
                 'user' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
             ])->latest()->limit(100)->get();
         } elseif ($module === 'users') {
-            $moduleRows = User::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(100)->get();
+            $moduleRows = User::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
+                ->when($request->filled('school_id') && $school->exists, fn ($query) => $query->where('school_id', $school->getKey()))
+                ->latest()->limit(100)->get();
             $schoolOptions = School::withoutGlobalScope(TenantScope::class)
                 ->where('status', 'active')
                 ->whereNotNull('tenant_id')
@@ -746,7 +750,7 @@ class SuperAdminController extends Controller
                 ['label' => 'Enabled modules', 'value' => $featureFlags->where('is_active', true)->count(), 'detail' => 'Available to tenant plans'],
             ];
             $settingsOverview = [
-                ['label' => 'Application', 'value' => (string) config('app.name', 'Larevion'), 'detail' => 'Configured application name'],
+                ['label' => 'Application', 'value' => (string) config('app.name', 'EduNexa'), 'detail' => 'Configured application name'],
                 ['label' => 'Environment', 'value' => ucfirst((string) config('app.env', 'production')), 'detail' => config('app.debug') ? 'Debug mode is enabled' : 'Debug mode is disabled'],
                 ['label' => 'Database', 'value' => strtoupper((string) config('database.default', 'mysql')), 'detail' => 'Primary application connection'],
                 ['label' => 'Queue', 'value' => strtoupper((string) config('queue.default', 'sync')), 'detail' => 'Background job connection'],
@@ -767,7 +771,7 @@ class SuperAdminController extends Controller
                 'workspaceKey' => 'platform',
                 'groups' => $sidebarGroups,
                 'activeKey' => $module,
-                'brand' => ['name' => 'Larevion', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
+                'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
                 'contextLabel' => 'Workspace',
                 'contextTitle' => 'Platform workspace',
                 'contextSubtitle' => 'Super Admin portal',
@@ -783,6 +787,7 @@ class SuperAdminController extends Controller
             ])),
             'module' => $module,
             'page' => $pages[$module],
+            'schoolScopeName' => $request->filled('school_id') && $school->exists ? $school->name : null,
             'school' => $school,
             'schoolBranches' => $schoolBranches,
             'vendorAssignments' => $vendorAssignments,

@@ -1,6 +1,6 @@
 <script>
     (() => {
-        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
         document.querySelectorAll('[data-marketplace-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.marketplaceToast)));
 
         const closeHeaderMenus = () => document.querySelectorAll('.header-menu.is-open').forEach((menu) => { menu.classList.remove('is-open'); menu.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); });

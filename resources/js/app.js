@@ -173,7 +173,7 @@ const createFeedbackLayer = () => {
 };
 
 const feedback = createFeedbackLayer();
-window.LarevionUI = feedback;
+window.EdunexaUI = feedback;
 
 const displayedFlashes = new Set();
 document.querySelectorAll('[data-flash-toast]').forEach((notice) => {
@@ -334,7 +334,7 @@ if (portalFinder) {
     });
 }
 
-document.querySelectorAll('[data-schoolos-enquiry]').forEach((form) => {
+document.querySelectorAll('[data-edunexa-enquiry]').forEach((form) => {
     const submit = form.querySelector('button[type="submit"]');
     const label = submit.textContent;
     form.addEventListener('submit', () => {

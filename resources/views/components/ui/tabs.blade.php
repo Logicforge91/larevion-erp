@@ -21,7 +21,7 @@ $classes = [
 ];
 
 $attributes = $attributes->except(['class', 'role'])->merge(
-    ['class' => implode(' ', array_filter($classes)), 'role' => 'tablist']
+    ['class' => implode(' ', array_filter($classes))]
 );
 
 $activeTab = $active ?? ($tabs[0]['key'] ?? null);
@@ -36,11 +36,13 @@ $activeTab = $active ?? ($tabs[0]['key'] ?? null);
                 $panelId = $tab['key'] . '-panel';
             @endphp
             <button
+                type="button"
                 role="tab"
                 id="{{ $tabId }}"
                 class="ex-tabs__tab {{ $isActive ? 'is-active' : '' }}"
                 aria-selected="{{ $isActive ? 'true' : 'false' }}"
                 aria-controls="{{ $panelId }}"
+                tabindex="{{ $isActive ? '0' : '-1' }}"
                 data-tab="{{ $tab['key'] }}"
                 {{ ($tab['disabled'] ?? false) ? 'disabled aria-disabled="true"' : '' }}
             >
@@ -99,6 +101,7 @@ $activeTab = $active ?? ($tabs[0]['key'] ?? null);
                     tabs.forEach(t => {
                         t.classList.toggle('is-active', t === tab);
                         t.setAttribute('aria-selected', t === tab);
+                        t.tabIndex = t === tab ? 0 : -1;
                     });
                     
                     panels.forEach(p => {
@@ -116,13 +119,16 @@ $activeTab = $active ?? ($tabs[0]['key'] ?? null);
                 };
                 
                 // Initialize indicator position
-                const activeTab = container.querySelector('[role="tab"].is-active');
-                if (activeTab && indicator) {
-                    const rect = activeTab.getBoundingClientRect();
+                const positionIndicator = () => {
+                    const current = container.querySelector('[role="tab"].is-active');
+                    if (!current || !indicator) return;
+                    const rect = current.getBoundingClientRect();
                     const containerRect = container.getBoundingClientRect();
                     indicator.style.width = rect.width + 'px';
                     indicator.style.left = (rect.left - containerRect.left) + 'px';
-                }
+                };
+                positionIndicator();
+                window.addEventListener('resize', positionIndicator);
                 
                 tabs.forEach(tab => {
                     tab.addEventListener('click', () => {

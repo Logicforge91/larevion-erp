@@ -7,7 +7,7 @@ Class Timetable
 erp-2026 school-admin-portal timetable-module
 @endsection
 @section('content')
-<main class="content school-admin-content timetable-content" id="main-content" tabindex="-1" data-timetable-id="{{ $selectedTimetable?->id }}" data-academic-year-id="{{ $selectedYearId }}" data-class-id="{{ $selectedClass?->id }}" data-branch-id="{{ $selectedBranchId }}">
+<div class="content school-admin-content timetable-content" id="main-content" tabindex="-1" data-timetable-id="{{ $selectedTimetable?->id }}" data-academic-year-id="{{ $selectedYearId }}" data-class-id="{{ $selectedClass?->id }}" data-branch-id="{{ $selectedBranchId }}">
     <div class="timetable-breadcrumbs"><a href="{{ route('dashboard') }}">School Admin</a><span>/</span><strong>{{ $screen === 'teacher' ? 'Teacher timetable' : ($screen === 'substitution' ? 'Substitutions' : 'Class timetable') }}</strong></div>
     <section class="page-heading timetable-page-heading">
         <div><div class="eyebrow"><i></i> Timetable management</div><h1>{{ $screen === 'teacher' ? 'Teacher timetable' : ($screen === 'substitution' ? 'Substitution management' : 'Class timetable') }}</h1><p>{{ $screen === 'teacher' ? 'Review published teaching periods for your account.' : ($screen === 'substitution' ? 'Assign an eligible substitute to a published lesson.' : 'Build and publish conflict checked class schedules.') }}</p></div>
@@ -39,13 +39,13 @@ erp-2026 school-admin-portal timetable-module
         <div class="modal-backdrop" data-timetable-modal="substitution" hidden><section class="module-card" role="dialog" aria-modal="true" aria-labelledby="substitution-title"><div class="module-card__heading"><div><h2 id="substitution-title">Assign substitute teacher</h2><p>The substitute is checked against the published schedule.</p></div><button type="button" data-close-timetable-modal aria-label="Close">×</button></div><form data-substitution-form><label>Lesson<select name="timetable_entry_id" required>@foreach ($substitutionEntries as $entry)<option value="{{ $entry->id }}" data-day="{{ $entry->day_of_week }}">{{ $entry->subject?->name }} · {{ $entry->teacher?->name }} · {{ $entry->period?->name }}</option>@endforeach</select></label><label>Substitute teacher<select name="substitute_teacher_id" required>@foreach ($teachers as $teacher)<option value="{{ $teacher->id }}">{{ $teacher->name }}</option>@endforeach</select></label><label>Date<input name="substitution_date" type="date" required></label><label>Reason<textarea name="reason" maxlength="1000"></textarea></label><button class="btn btn-primary" type="submit">Save substitution</button></form></section></div>
     @endif
     <div class="timetable-toast" role="status" aria-live="polite" data-timetable-toast-region></div>
-</main>
+</div>
 <script>
     (() => {
         const root = document.querySelector('.timetable-content');
         if (!root) return;
 
-        const toast = (message, type = 'info') => window.LarevionUI?.toast(message, type);
+        const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
 
         const request = async (path, payload) => {
             const apiToken = document.querySelector('meta[name="api-token"]')?.content;
@@ -60,7 +60,7 @@ erp-2026 school-admin-portal timetable-module
                 },
                 body: JSON.stringify(payload ?? {}),
             });
-            const result = await window.LarevionUI.readApiResponse(response, 'The timetable request failed.');
+            const result = await window.EdunexaUI.readApiResponse(response, 'The timetable request failed.');
             return result.data;
         };
 

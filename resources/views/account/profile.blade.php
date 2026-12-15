@@ -22,24 +22,18 @@
         @method('PATCH')
         <div class="en-field">
             <label class="en-field__label" for="name">Full name</label>
-            <div class="en-input-wrap">
-                <input id="name" class="en-input" type="text" name="name" value="{{ old('name', $user->name) }}" autocomplete="name" required>
-            </div>
-            @error('name')<small class="en-field__error">{{ $message }}</small>@enderror
+            <input id="name" class="en-input" type="text" name="name" value="{{ old('name', $user->name) }}" autocomplete="name" required @if ($errors->has('name')) aria-invalid="true" aria-describedby="profile-name-error" @endif>
+            @error('name')<small class="en-field__error" id="profile-name-error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="email">Email address</label>
-            <div class="en-input-wrap">
-                <input id="email" class="en-input" type="email" name="email" value="{{ old('email', $user->email) }}" autocomplete="email" required>
-            </div>
-            @error('email')<small class="en-field__error">{{ $message }}</small>@enderror
+            <input id="email" class="en-input" type="email" name="email" value="{{ old('email', $user->email) }}" autocomplete="email" required @if ($errors->has('email')) aria-invalid="true" aria-describedby="profile-email-error" @endif>
+            @error('email')<small class="en-field__error" id="profile-email-error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
             <label class="en-field__label" for="current-password">Current password (to confirm changes)</label>
-            <div class="en-input-wrap">
-                <input id="current-password" class="en-input" type="password" name="current_password" autocomplete="current-password" required>
-            </div>
-            @error('current_password')<small class="en-field__error">{{ $message }}</small>@enderror
+            <input id="current-password" class="en-input" type="password" name="current_password" autocomplete="current-password" required @if ($errors->has('current_password')) aria-invalid="true" aria-describedby="current-password-error" @endif>
+            @error('current_password')<small class="en-field__error" id="current-password-error">{{ $message }}</small>@enderror
         </div>
         <button class="en-submit" type="submit"><span data-en-submit-label>Save profile</span></button>
     </form>

@@ -15,9 +15,9 @@ unchanged. Innovation lives in non-disruptive shell layers.
 | `components/rd/*` | School-admin record dialogs/lists | Module-owned records UI; not part of the shared primitive set. |
 
 One confirmation system exists: `form[data-confirm]` → the shared
-`window.LarevionUI.confirm` dialog in `resources/js/app.js`. The former
+`window.EdunexaUI.confirm` dialog in `resources/js/app.js`. The former
 Bootstrap modal (`ui.bootstrap-confirmation` + `super-admin.js` Modal wiring)
-was removed. One toast system: `window.LarevionUI.toast` via
+was removed. One toast system: `window.EdunexaUI.toast` via
 `workspace-toasts.js` and the flash partial.
 
 CSS ownership follows the same split: `resources/css/app.css` holds the
@@ -44,7 +44,7 @@ Both are loaded by the shell layout; neither is dead code.
 | Badge | `x-ui.badge` | ✅ status/variant/tone aliases |
 | Empty / Loading / Error | `x-ui.empty-state`, `x-ui.loading-state`, `x-ui.error-state` | ✅ |
 | Pagination | `x-ui.pagination` | ✅ |
-| Confirmation dialog | `LarevionUI.confirm` | ✅ single system |
+| Confirmation dialog | `EdunexaUI.confirm` | ✅ single system |
 | Activity timeline | `x-ui.timeline` | ✅ adopted on dashboard activity |
 | Bulk bar | `x-ui.bulk-bar` | ✅ confirm + `cc:bulk-action` event |
 | Command palette | `x-ui.command-palette` | ✅ ⌘K/Ctrl+K |

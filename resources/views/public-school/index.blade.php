@@ -58,7 +58,7 @@
         <script>
             (() => {
                 try {
-                    const savedTheme = localStorage.getItem('larevion-theme');
+                    const savedTheme = localStorage.getItem('edunexa-theme') || localStorage.getItem('larevion-theme');
                     document.documentElement.dataset.theme = savedTheme || 'light';
                 } catch (error) {
                     document.documentElement.dataset.theme = 'light';
@@ -113,7 +113,7 @@
                 @else
                     <span>{{ $initials }}</span>
                 @endif
-                <span class="public-school-brand__copy"><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'Larevion') }}</small></span>
+                <span class="public-school-brand__copy"><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'EduNexa') }}</small></span>
             </a>
             <nav class="public-school-nav public-school-nav--2026" aria-label="Public website navigation">
                 <a href="{{ $homeUrl }}#about">Our story</a>
@@ -256,7 +256,7 @@
             </section>
         </main>
 
-        <footer class="public-school-footer public-school-footer--2026"><a href="{{ $homeUrl }}"><span class="public-school-footer__mark">{{ $initials }}</span><span><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'Larevion') }}</small></span></a><span>© {{ now()->year }} {{ $schoolName }}</span><a href="{{ route('home', [], false) }}">{{ config('app.name', 'Larevion') }} School OS <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a></footer>
+        <footer class="public-school-footer public-school-footer--2026"><a href="{{ $homeUrl }}"><span class="public-school-footer__mark">{{ $initials }}</span><span><strong>{{ $schoolName }}</strong><small>Powered by {{ config('app.name', 'EduNexa') }}</small></span></a><span>© {{ now()->year }} {{ $schoolName }}</span><a href="{{ route('home', [], false) }}">{{ config('app.name', 'EduNexa') }} <svg class="icon icon-sm"><use href="#icon-arrow" /></svg></a></footer>
         @include('partials.workspace-toast-flash')
     </body>
 </html>

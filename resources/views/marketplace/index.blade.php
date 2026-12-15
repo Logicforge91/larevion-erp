@@ -9,7 +9,6 @@
 @endsection
 
 @section('content')
-    <a class="skip-link" href="#marketplace-main-content">Skip to main content</a>
     <div class="marketplace-main-panel" id="marketplace-main-content">
         @include('marketplace.partials.screen')
     </div>

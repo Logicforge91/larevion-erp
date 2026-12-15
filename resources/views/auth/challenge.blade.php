@@ -21,21 +21,21 @@
         @csrf
         <div class="en-field">
             <label class="en-field__label" for="code">Email verification code</label>
-            <input id="code" class="en-otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" required autofocus>
-            @error('code')<small class="en-field__error">{{ $message }}</small>@enderror
+            <input id="code" class="en-otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" required autofocus @if ($errors->has('code')) aria-invalid="true" aria-describedby="code-error" @endif>
+            @error('code')<small class="en-field__error" id="code-error">{{ $message }}</small>@enderror
         </div>
         <button class="en-submit" type="submit"><span data-en-submit-label>Verify code</span></button>
     </form>
 
-    <details style="margin-top:20px">
-        <summary class="en-field__label" style="cursor:pointer">Use a recovery code instead</summary>
+    <details class="en-disclosure">
+        <summary class="en-field__label en-disclosure__summary">Use a recovery code instead</summary>
         <form method="POST" action="{{ route('auth.challenge.recovery', [], false) }}" data-en-form style="margin-top:14px">
             @csrf
             <div class="en-field">
                 <label class="en-field__label" for="recovery-code">Unused recovery code</label>
                 <div class="en-input-wrap">
                     <svg class="icon en-input-icon" aria-hidden="true"><use href="#icon-shield"/></svg>
-                    <input id="recovery-code" class="en-input" name="recovery_code" autocomplete="one-time-code" placeholder="Enter a recovery code" required style="padding-left:14px">
+                    <input id="recovery-code" class="en-input" name="recovery_code" autocomplete="one-time-code" placeholder="Enter a recovery code" required>
                 </div>
                 @error('recovery_code')<small class="en-field__error">{{ $message }}</small>@enderror
             </div>
