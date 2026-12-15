@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#174B80">
-    <meta name="theme-color" content="#174B80">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <title>@yield('title', 'Sign in') · {{ config('app.name', 'EduNexa') }}</title>
     @include('partials.workspace-theme')
     <link rel="preconnect" href="https://fonts.googleapis.com">
