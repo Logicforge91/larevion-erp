@@ -227,7 +227,7 @@ class AttendanceController extends Controller
             $absent = $classRecords->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ABSENT')->count();
             $leave = $classRecords->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ON_LEAVE')->count();
             $total = $classRecords->count();
-            $rate = $total > 0 ? round(($present / $total) * 100) : 0;
+            $rate = $total > 0 ? round(($present / $total) * 100, 1) : 0;
 
             return [
                 'class' => $class,
@@ -261,7 +261,7 @@ class AttendanceController extends Controller
                 $date = $dayRecords->first()->session->session_date;
                 $total = $dayRecords->count();
                 $present = $dayRecords->filter(fn (StudentAttendance $record): bool => in_array($this->normalizedStatus($record->status), ['PRESENT', 'LATE'], true))->count();
-                $rate = $total > 0 ? round(($present / $total) * 100) : 0;
+                $rate = $total > 0 ? round(($present / $total) * 100, 1) : 0;
 
                 return ['day' => $date->format('d'), 'weekday' => $date->format('D'), 'rate' => $rate.'%', 'present' => (string) $present, 'status' => $rate >= 90 ? 'Good' : 'Needs attention', 'tone' => $rate >= 90 ? 'good' : 'watch'];
             })->sortBy('day')->values()->all();

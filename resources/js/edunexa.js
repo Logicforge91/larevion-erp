@@ -4,6 +4,16 @@ import '../css/edunexa.css';
 
 const root = document.documentElement;
 
+const debounce = (fn, delay) => {
+    let timer;
+    return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+    };
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+
 const restoreSidebar = () => {
     try {
         if (localStorage.getItem('edunexa-sidebar') === 'collapsed' && window.innerWidth > 1024) {
@@ -241,10 +251,10 @@ if (workspaceGrid && workspaceSelect) {
             workspaceGrid.querySelectorAll('button').forEach((item) => {
                 item.classList.toggle('is-selected', item === button);
                 item.setAttribute('aria-pressed', String(item === button));
-            });
         });
     });
 }
+})(); // End DOMContentLoaded
 
 /* Keep the workspace <select> (accessible fallback) in sync. */
 workspaceSelect?.addEventListener('change', () => {
@@ -266,15 +276,31 @@ if (searchInput) {
             const matches = query !== '' && link.textContent.toLowerCase().includes(query);
             link.hidden = query !== '' && !matches;
 
-            // Highlight matching text
+            // Highlight matching text via DOM nodes (never innerHTML)
             const span = link.querySelector('span');
             if (span) {
-                const text = span.textContent;
+                const text = span.textContent ?? '';
+                span.replaceChildren();
                 if (query && matches) {
-                    const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-                    span.innerHTML = text.replace(regex, '<mark>$1</mark>');
-                } else {
-                    span.innerHTML = text;
+                    const lowerText = text.toLowerCase();
+                    const lowerQuery = query.toLowerCase();
+                    let position = 0;
+                    while (position < text.length) {
+                        const matchIndex = lowerText.indexOf(lowerQuery, position);
+                        if (matchIndex === -1) {
+                            span.append(document.createTextNode(text.slice(position)));
+                            break;
+                        }
+                        if (matchIndex > position) {
+                            span.append(document.createTextNode(text.slice(position, matchIndex)));
+                        }
+                        const mark = document.createElement('mark');
+                        mark.textContent = text.slice(matchIndex, matchIndex + lowerQuery.length);
+                        span.append(mark);
+                        position = matchIndex + lowerQuery.length;
+                    }
+                } else if (text !== '') {
+                    span.append(document.createTextNode(text));
                 }
             }
         });
@@ -282,6 +308,14 @@ if (searchInput) {
 }
 
 /* Section collapse/expand in sidebar */
+const saveSectionState = debounce((index, isCollapsed) => {
+    try {
+        const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
+        states[index] = isCollapsed;
+        localStorage.setItem('edunexa-section-states', JSON.stringify(states));
+    } catch { /* storage unavailable */ }
+}, 100);
+
 document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
     button.addEventListener('click', () => {
         const section = button.closest('.ex-nav__section');
@@ -291,14 +325,9 @@ document.querySelectorAll('[data-ex-section-toggle]').forEach((button) => {
         if (content) {
             content.hidden = isCollapsed;
         }
-        // Persist state
         const index = section?.dataset.sectionIndex;
         if (index !== undefined) {
-            try {
-                const states = JSON.parse(localStorage.getItem('edunexa-section-states') || '{}');
-                states[index] = isCollapsed;
-                localStorage.setItem('edunexa-section-states', JSON.stringify(states));
-            } catch { /* storage unavailable */ }
+            saveSectionState(index, isCollapsed);
         }
     });
 });
@@ -317,6 +346,8 @@ try {
         }
     });
 } catch { /* storage unavailable */ }
+
+})(); // End DOMContentLoaded
 
 /* Keyboard shortcuts help panel (Shift+? or Ctrl+Shift+?) */
 const shortcutsPanel = document.querySelector('[data-cc-shortcuts-panel]');
@@ -347,6 +378,8 @@ document.addEventListener('keydown', (event) => {
 
 shortcutsPanel?.querySelector('[data-cc-shortcuts-close]')?.addEventListener('click', () => closeShortcuts(true));
 shortcutsPanel?.querySelector('[data-cc-shortcuts-backdrop]')?.addEventListener('click', () => closeShortcuts(true));
+
+document.querySelector('[data-cc-shortcuts-trigger]')?.addEventListener('click', () => openShortcuts());
 
 /* Tenant/school switchers in the shell top bar submit on change. */
 document.querySelectorAll('[data-ex-auto-submit]').forEach((select) => {

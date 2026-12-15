@@ -13,6 +13,7 @@ use App\Models\MessMenu;
 use App\Models\School;
 use App\Models\Student;
 use App\Services\HostelService;
+use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,11 +21,15 @@ use Illuminate\Validation\Rule;
 
 class HostelManagementController extends Controller
 {
-    public function __construct(private readonly HostelService $hostel) {}
+    public function __construct(
+        private readonly HostelService $hostel,
+        private readonly PermissionService $permissions,
+    ) {}
 
     public function dashboard(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         return response()->json(['data' => $this->hostel->dashboardStats($school)]);
     }
@@ -32,6 +37,7 @@ class HostelManagementController extends Controller
     public function hostels(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = Hostel::query()->where('school_id', $school->getKey())->with('warden')->withCount(['rooms', 'activeAllocations'])->orderBy('name');
         if ($request->filled('status')) {
@@ -61,6 +67,7 @@ class HostelManagementController extends Controller
     public function rooms(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = HostelRoom::query()->where('school_id', $school->getKey())->with('hostel')->withCount('activeAllocations')->orderBy('room_number');
         if ($request->filled('hostel_id')) {
@@ -102,6 +109,7 @@ class HostelManagementController extends Controller
     public function allocations(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = HostelAllocation::query()->where('school_id', $school->getKey())->with(['hostel', 'room', 'student'])->latest('allocated_on')->latest('id');
         if ($request->filled('student_id')) {
@@ -123,6 +131,7 @@ class HostelManagementController extends Controller
     public function showAllocation(Request $request, TenantContext $context, int $id): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
         $allocation = HostelAllocation::query()->where('school_id', $school->getKey())->whereKey($id)
             ->with(['hostel', 'room', 'student', 'leaveRequests'])->firstOrFail();
 
@@ -171,6 +180,7 @@ class HostelManagementController extends Controller
     public function attendance(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = HostelAttendance::query()->where('school_id', $school->getKey())->with(['hostel', 'student', 'marker'])->latest('attendance_date')->latest('id');
         if ($request->filled('student_id')) {
@@ -218,6 +228,7 @@ class HostelManagementController extends Controller
     public function messMenus(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = MessMenu::query()->where('school_id', $school->getKey())->with('hostel')->latest('menu_date');
         if ($request->filled('hostel_id')) {
@@ -253,6 +264,7 @@ class HostelManagementController extends Controller
     public function complaints(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = HostelComplaint::query()->where('school_id', $school->getKey())->with(['hostel', 'student', 'submitter', 'resolver'])->latest();
         if ($request->filled('status')) {
@@ -303,6 +315,7 @@ class HostelManagementController extends Controller
     public function leaveRequests(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
+        $this->assertViewPermission($request, $school);
 
         $query = HostelLeaveRequest::query()->where('school_id', $school->getKey())->with(['student', 'allocation.room', 'reviewer'])->latest('starts_on');
         if ($request->filled('status')) {
@@ -412,6 +425,11 @@ class HostelManagementController extends Controller
             'items' => [$required, 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:255'],
         ];
+    }
+
+    private function assertViewPermission(Request $request, School $school): void
+    {
+        abort_unless($this->permissions->allows($request->user(), 'hostel.view', 'school', (int) $school->getKey()), 403, 'Permission denied.');
     }
 
     private function school(Request $request, TenantContext $context): School

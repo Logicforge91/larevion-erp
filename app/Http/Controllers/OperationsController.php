@@ -84,6 +84,7 @@ use App\Support\SchoolWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -288,7 +289,7 @@ class OperationsController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in(array_keys(self::STAFF_ROLES))],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $school->getKey())],
-            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
+            'password' => ['required', 'confirmed', Password::min(12)->letters()->numbers()],
             'return_to' => ['nullable', Rule::in(['settings', 'hr'])],
         ]);
 
@@ -768,7 +769,9 @@ class OperationsController extends Controller
                 $inventoryWarehouses = InventoryWarehouse::query()->where('school_id', $school->getKey())->withCount(['items', 'movements'])->orderBy('name')->limit(200)->get();
                 $inventorySuppliers = Supplier::query()->where('school_id', $school->getKey())->orderBy('name')->limit(200)->get();
                 $inventoryItems = InventoryItem::query()->where('school_id', $school->getKey())
-                    ->with(['category', 'warehouse', 'supplier'])->orderBy('name')->limit(300)->get();
+                    ->with(['category', 'warehouse', 'supplier'])
+                    ->withSum('movements as movements_sum_quantity', 'quantity')
+                    ->orderBy('name')->limit(300)->get();
                 $inventoryItems->each(fn (InventoryItem $item) => $item->setAttribute('on_hand', $item->onHand()));
                 $inventoryMovements = StockMovement::query()->where('school_id', $school->getKey())
                     ->with(['item', 'warehouse', 'performer'])->latest('moved_at')->latest('id')->limit(200)->get();
@@ -779,7 +782,8 @@ class OperationsController extends Controller
                 $inventoryAssets = SchoolAsset::query()->where('school_id', $school->getKey())
                     ->with(['item', 'assignedTo'])->orderBy('asset_tag')->limit(200)->get();
                 $inventoryUsers = User::query()->where('school_id', $school->getKey())->where('is_active', true)->orderBy('name')->limit(200)->get();
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                Log::warning('operations.inventory_unavailable', ['exception' => $e::class, 'message' => substr($e->getMessage(), 0, 500)]);
                 $inventoryCategories = collect();
                 $inventoryWarehouses = collect();
                 $inventorySuppliers = collect();
@@ -1857,7 +1861,9 @@ class OperationsController extends Controller
                         'notes' => $record->notes,
                     ])->all(),
             };
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('operations.records_unavailable', ['exception' => $e::class, 'message' => substr($e->getMessage(), 0, 500)]);
+
             return [];
         }
     }

@@ -8,6 +8,7 @@ use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Services\MarketplaceOrderService;
 use App\Services\PermissionService;
+use App\Support\CurrencySymbol;
 use App\Support\DashboardShell;
 use App\Support\MarketplaceNavigation;
 use App\Support\Money;
@@ -95,20 +96,19 @@ class MarketplaceController extends Controller
 
         $productModels = $query->get();
         $products = $productModels->map(fn (VendorProduct $product): array => $this->productCard($product))->all();
-        $cartItems = $cart?->items->map(function ($item) use ($catalogueSchool): array {
+        $currencySymbol = CurrencySymbol::forSchool($catalogueSchool);
+        $cartItems = $cart?->items->map(function ($item) use ($catalogueSchool, $currencySymbol): array {
             $item->product->load(['schoolMappings' => fn (HasMany $query) => $query->where('school_id', $catalogueSchool->getKey())->where('status', 'active')]);
             $lineTotalMinor = $item->unit_price_minor * $item->quantity;
 
-            return ['product' => $this->productCard($item->product), 'quantity' => $item->quantity, 'lineTotal' => '₹'.number_format((float) Money::fromMinor($lineTotalMinor), 2), 'lineTotalMinor' => $lineTotalMinor];
+            return ['product' => $this->productCard($item->product), 'quantity' => $item->quantity, 'lineTotal' => $currencySymbol.number_format((float) Money::fromMinor($lineTotalMinor), 2), 'lineTotalMinor' => $lineTotalMinor];
         })->values()->all() ?? $productModels->whereIn('id', $cartProductIds)->map(fn (VendorProduct $product): array => [
-            'product' => $this->productCard($product), 'quantity' => 0, 'lineTotal' => '₹0.00', 'lineTotalMinor' => 0,
+            'product' => $this->productCard($product), 'quantity' => 0, 'lineTotal' => $currencySymbol.'0.00', 'lineTotalMinor' => 0,
         ])->values()->all();
         $categories = $productModels->groupBy('category')->map(fn ($items, $category): array => ['name' => $category, 'description' => 'School-ready products', 'count' => $items->count(), 'tone' => 'purple', 'icon' => 'store'])->values()->all();
         $orders = $request->user()?->id && $school->exists
-            ? Order::query()->where('school_id', $school->id)->where('buyer_user_id', $request->user()->id)->latest()->get()->map(fn (Order $order): array => ['number' => $order->order_number, 'status' => ucfirst($order->status), 'amount' => '₹'.number_format($order->total_minor / 100, 2)])->all()
+            ? Order::query()->where('school_id', $school->id)->where('buyer_user_id', $request->user()->id)->latest()->get()->map(fn (Order $order): array => ['number' => $order->order_number, 'status' => ucfirst($order->status), 'amount' => CurrencySymbol::forSchool($school).number_format($order->total_minor / 100, 2)])->all()
             : [];
-
-        $supportItem = collect($navigationGroups)->pluck('items')->collapse()->firstWhere('screen', 'support');
 
         return view('marketplace.index', [
             'shell' => DashboardShell::flatten($this->shell->build($request, [
@@ -116,11 +116,8 @@ class MarketplaceController extends Controller
                 'activeKey' => $screen,
                 'badges' => ['cart' => count($cartItems)],
                 'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'School marketplace', 'icon' => 'store'],
-                'contextLabel' => 'Purchasing for',
-                'contextTitle' => $school->name ?: 'School workspace',
                 'showUser' => false,
                 'ariaLabel' => 'Marketplace navigation',
-                'support' => $supportItem ? ['title' => 'Need help?', 'copy' => 'Marketplace support is online', 'href' => $supportItem['href'], 'label' => 'Contact support'] : null,
                 'school' => $school,
                 'breadcrumbs' => [['label' => 'EduNexa'], ['label' => 'Marketplace'], ['label' => $screens[$screen]['title'] ?? $screen]],
             ])),

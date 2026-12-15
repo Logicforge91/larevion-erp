@@ -54,6 +54,7 @@ class SuperAdminIntegrationTest extends TestCase
         $this->actingAs($user);
 
         $menus = app(MenuService::class)->getWorkspaceNavigation('super_admin', request());
+        $this->assertSame(['nav', 'quickActions'], array_keys($menus));
         $this->assertNotEmpty($menus['nav'] ?? []);
     }
 

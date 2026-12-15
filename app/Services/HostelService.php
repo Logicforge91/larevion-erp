@@ -13,6 +13,7 @@ use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\SchoolAdmin\AuditService;
+use Illuminate\Support\Facades\DB;
 
 class HostelService
 {
@@ -113,28 +114,32 @@ class HostelService
     {
         abort_unless((int) $student->school_id === (int) $school->getKey(), 422, 'The student does not belong to this school.');
         $this->assertSchool($school, $room);
-        abort_unless($room->status === HostelRoom::STATUS_ACTIVE, 422, 'Students can only be allocated to an active room.');
-        abort_if($room->isFull(), 422, 'The room is at full capacity.');
 
-        $existing = HostelAllocation::query()->where('school_id', $school->getKey())
-            ->where('student_id', $student->getKey())->where('status', HostelAllocation::STATUS_ACTIVE)->first();
-        abort_if($existing, 422, 'The student already has an active hostel allocation.');
+        return DB::transaction(function () use ($school, $student, $room, $data): HostelAllocation {
+            $lockedRoom = HostelRoom::query()->whereKey($room->getKey())->lockForUpdate()->firstOrFail();
+            abort_unless($lockedRoom->status === HostelRoom::STATUS_ACTIVE, 422, 'Students can only be allocated to an active room.');
+            abort_if($lockedRoom->isFull(), 422, 'The room is at full capacity.');
 
-        $allocation = HostelAllocation::create([
-            'school_id' => $school->getKey(),
-            'hostel_id' => $room->hostel_id,
-            'hostel_room_id' => $room->getKey(),
-            'student_id' => $student->getKey(),
-            'bed_label' => $data['bed_label'] ?? null,
-            'status' => HostelAllocation::STATUS_ACTIVE,
-            'allocated_on' => $data['allocated_on'] ?? now()->toDateString(),
-            'notes' => $data['notes'] ?? null,
-        ]);
-        $this->audit->record($school, 'hostel.allocation.created', HostelAllocation::class, $allocation->getKey(), [
-            'student_id' => $student->getKey(), 'hostel_room_id' => $room->getKey(),
-        ]);
+            $existing = HostelAllocation::query()->where('school_id', $school->getKey())
+                ->where('student_id', $student->getKey())->where('status', HostelAllocation::STATUS_ACTIVE)->first();
+            abort_if($existing, 422, 'The student already has an active hostel allocation.');
 
-        return $allocation;
+            $allocation = HostelAllocation::create([
+                'school_id' => $school->getKey(),
+                'hostel_id' => $lockedRoom->hostel_id,
+                'hostel_room_id' => $lockedRoom->getKey(),
+                'student_id' => $student->getKey(),
+                'bed_label' => $data['bed_label'] ?? null,
+                'status' => HostelAllocation::STATUS_ACTIVE,
+                'allocated_on' => $data['allocated_on'] ?? now()->toDateString(),
+                'notes' => $data['notes'] ?? null,
+            ]);
+            $this->audit->record($school, 'hostel.allocation.created', HostelAllocation::class, $allocation->getKey(), [
+                'student_id' => $student->getKey(), 'hostel_room_id' => $lockedRoom->getKey(),
+            ]);
+
+            return $allocation;
+        });
     }
 
     /**
@@ -145,20 +150,25 @@ class HostelService
         $this->assertSchool($school, $allocation);
         abort_unless($allocation->status === HostelAllocation::STATUS_ACTIVE, 422, 'Only an active allocation can be transferred.');
         $this->assertSchool($school, $newRoom);
-        abort_unless($newRoom->status === HostelRoom::STATUS_ACTIVE, 422, 'Students can only be transferred to an active room.');
-        abort_if((int) $newRoom->getKey() !== (int) $allocation->hostel_room_id && $newRoom->isFull(), 422, 'The destination room is at full capacity.');
 
-        $allocation->update([
-            'hostel_id' => $newRoom->hostel_id,
-            'hostel_room_id' => $newRoom->getKey(),
-            'bed_label' => $data['bed_label'] ?? $allocation->bed_label,
-            'notes' => $data['notes'] ?? $allocation->notes,
-        ]);
-        $this->audit->record($school, 'hostel.allocation.transferred', HostelAllocation::class, $allocation->getKey(), [
-            'hostel_room_id' => $newRoom->getKey(),
-        ]);
+        return DB::transaction(function () use ($school, $allocation, $newRoom, $data): HostelAllocation {
+            $lockedAllocation = HostelAllocation::query()->whereKey($allocation->getKey())->lockForUpdate()->firstOrFail();
+            $lockedRoom = HostelRoom::query()->whereKey($newRoom->getKey())->lockForUpdate()->firstOrFail();
+            abort_unless($lockedRoom->status === HostelRoom::STATUS_ACTIVE, 422, 'Students can only be transferred to an active room.');
+            abort_if((int) $lockedRoom->getKey() !== (int) $lockedAllocation->hostel_room_id && $lockedRoom->isFull(), 422, 'The destination room is at full capacity.');
 
-        return $allocation->refresh();
+            $lockedAllocation->update([
+                'hostel_id' => $lockedRoom->hostel_id,
+                'hostel_room_id' => $lockedRoom->getKey(),
+                'bed_label' => $data['bed_label'] ?? $lockedAllocation->bed_label,
+                'notes' => $data['notes'] ?? $lockedAllocation->notes,
+            ]);
+            $this->audit->record($school, 'hostel.allocation.transferred', HostelAllocation::class, $lockedAllocation->getKey(), [
+                'hostel_room_id' => $lockedRoom->getKey(),
+            ]);
+
+            return $lockedAllocation->refresh();
+        });
     }
 
     public function checkoutAllocation(School $school, HostelAllocation $allocation, ?string $checkedOutOn = null): HostelAllocation

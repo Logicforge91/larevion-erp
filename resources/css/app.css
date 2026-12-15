@@ -55,6 +55,7 @@
     --marketplace-sidebar-width: 256px;
     --ui-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --ui-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --ui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 40%, transparent);
 }
 
 :root[data-theme="dark"] {
@@ -69,23 +70,24 @@
     --ui-canvas: #0a1622;
     --ui-sidebar: #081826;
     --ui-sidebar-soft: #0f2438;
-    --ui-primary: #4d8fd1;
+    --ui-primary: #60a5fa;
     --ui-primary-dark: #7db1e2;
-    --ui-primary-soft: #17324f;
-    --ui-teal: #35c9bb;
+    --ui-primary-soft: #1e3a5f;
+    --ui-teal: #14b8a6;
     --ui-teal-soft: #0f3532;
     --ui-blue: #7db1e2;
     --ui-blue-soft: #17324f;
     --ui-orange: #f2b13d;
-    --ui-red: #ff8f84;
-    --ui-green: #4cc38a;
-    --ui-purple: #b3a6ff;
     --ui-orange-soft: #49311f;
+    --ui-red: #f87171;
     --ui-red-soft: #482330;
+    --ui-green: #4ade80;
     --ui-green-soft: #153e31;
+    --ui-purple: #b3a6ff;
     --ui-purple-soft: #31265e;
     --ui-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.2);
     --ui-shadow-md: 0 18px 50px rgba(0, 0, 0, 0.28);
+    --ui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 40%, transparent);
 }
 
 *,
@@ -232,6 +234,56 @@ svg.ui-icon {
 ::selection {
     background: var(--ui-primary-soft);
     color: var(--ui-ink);
+}
+
+/* ===== Accessibility: Universal focus ring ===== */
+*:focus-visible {
+    outline: none;
+    box-shadow: var(--ui-focus-ring);
+}
+
+/* Ensure sticky topbar doesn't obscure focused content */
+.ex-topbar,
+.ex-header,
+.edunexa-home-header,
+.public-school-header,
+.operations-page-header,
+.vendor-page-header {
+    scroll-padding-top: calc(var(--ex-header-h, 64px) + 16px);
+}
+
+/* Minimum 44x44 touch targets for interactive elements */
+.ex-collapse,
+.ex-sidebar-close,
+.ex-icon-btn,
+.ex-side-user__logout,
+.en-password-toggle,
+.btn,
+.ui-button,
+.edunexa-home-button,
+.public-school-button,
+.operations-page-button,
+.vendor-page-button,
+.ex-ws-button,
+.ex-ws-option,
+.ui-command-palette__item,
+.ex-menu-item,
+.ex-nav-link,
+.ex-nav-link--parent,
+.ex-nav-link--child {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+/* Sidebar icons need 3:1 contrast against sidebar background */
+.ex-nav-link svg {
+    color: currentColor;
+    opacity: 0.7;
+}
+
+.ex-nav-link:hover svg,
+.ex-nav-link.is-active svg {
+    opacity: 1;
 }
 
 /* Shared controls */
@@ -992,73 +1044,6 @@ button.workspace-switcher {
 
 .portal-main-panel {
     margin-left: var(--portal-sidebar-width);
-}
-
-@media (min-width: 981px) {
-    body.sidebar-collapsed .sidebar {
-        width: var(--workspace-sidebar-collapsed-width);
-        padding-right: 10px;
-        padding-left: 10px;
-    }
-
-    body.sidebar-collapsed .main-panel {
-        margin-left: var(--workspace-sidebar-collapsed-width);
-    }
-
-    body.sidebar-collapsed .brand {
-        justify-content: center;
-        gap: 8px;
-        padding-right: 0;
-        padding-left: 0;
-    }
-
-    body.sidebar-collapsed .brand-name,
-    body.sidebar-collapsed .workspace-copy,
-    body.sidebar-collapsed .workspace-switcher > .icon,
-    body.sidebar-collapsed .sidebar-label,
-    body.sidebar-collapsed .side-link span,
-    body.sidebar-collapsed .help-card,
-    body.sidebar-collapsed .side-user-copy,
-    body.sidebar-collapsed .side-user > .icon,
-    body.sidebar-collapsed .side-user > a,
-    body.sidebar-collapsed .side-user > form,
-    body.sidebar-collapsed .submenu-toggle,
-    body.sidebar-collapsed .side-subnav {
-        display: none;
-    }
-
-    body.sidebar-collapsed .sidebar-collapse {
-        margin-left: 0;
-    }
-
-    body.sidebar-collapsed .workspace-switcher {
-        justify-content: center;
-        margin-right: 0;
-        margin-left: 0;
-        padding-right: 8px;
-        padding-left: 8px;
-    }
-
-    body.sidebar-collapsed .side-link {
-        justify-content: center;
-        padding-right: 10px;
-        padding-left: 10px;
-    }
-
-    body.sidebar-collapsed .side-link.active {
-        box-shadow: none;
-    }
-
-    body.sidebar-collapsed .sidebar-nav-scroll {
-        margin-right: 0;
-        padding-right: 0;
-    }
-
-    body.sidebar-collapsed .side-user {
-        justify-content: center;
-        padding-right: 0;
-        padding-left: 0;
-    }
 }
 
 .topbar,
@@ -8924,64 +8909,6 @@ textarea:focus {
 .super-admin-portal .listing-shell {
     border-radius: 18px;
     box-shadow: var(--ui-shadow-sm);
-}
-
-@media (min-width: 981px) {
-    body.sidebar-collapsed .super-admin-portal .admin-sidebar {
-        width: var(--workspace-sidebar-collapsed-width);
-        padding-right: 9px;
-        padding-left: 9px;
-    }
-
-    body.sidebar-collapsed .super-admin-portal .main-panel {
-        margin-left: var(--workspace-sidebar-collapsed-width);
-    }
-
-    body.sidebar-collapsed .admin-sidebar__brand {
-        justify-content: center;
-        padding-right: 0;
-        padding-left: 0;
-    }
-
-    body.sidebar-collapsed .admin-brand__copy,
-    body.sidebar-collapsed .admin-workspace-card .workspace-copy,
-    body.sidebar-collapsed .admin-workspace-card__status,
-    body.sidebar-collapsed .admin-sidebar__section-title,
-    body.sidebar-collapsed .admin-sidebar .sidebar-label,
-    body.sidebar-collapsed .admin-nav-link > span:not(.admin-nav-link__icon),
-    body.sidebar-collapsed .admin-nav-link__active-dot,
-    body.sidebar-collapsed .admin-help-card,
-    body.sidebar-collapsed .admin-user-card .side-user-copy,
-    body.sidebar-collapsed .admin-user-card form {
-        display: none;
-    }
-
-    body.sidebar-collapsed .admin-workspace-card,
-    body.sidebar-collapsed .admin-nav-link,
-    body.sidebar-collapsed .admin-user-card {
-        justify-content: center;
-    }
-
-    body.sidebar-collapsed .admin-workspace-card {
-        margin-right: 0;
-        margin-left: 0;
-        padding-right: 7px;
-        padding-left: 7px;
-    }
-
-    body.sidebar-collapsed .admin-nav-link {
-        padding-right: 7px;
-        padding-left: 7px;
-    }
-
-    body.sidebar-collapsed .admin-nav-link.active {
-        box-shadow: none;
-    }
-
-    body.sidebar-collapsed .admin-user-card {
-        padding-right: 0;
-        padding-left: 0;
-    }
 }
 
 @media (max-width: 1180px) {

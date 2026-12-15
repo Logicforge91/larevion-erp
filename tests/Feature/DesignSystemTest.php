@@ -147,7 +147,7 @@ class DesignSystemTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->get(route('dashboard'))
+            ->get(route('dashboard', ['workspace' => 'principal']))
             ->assertOk()
             ->assertSee('data-cc-palette', false)
             ->assertSee('data-cc-palette-input', false)

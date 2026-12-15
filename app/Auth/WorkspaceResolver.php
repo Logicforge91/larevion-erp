@@ -89,12 +89,11 @@ class WorkspaceResolver
 
     public function destinationFor(User $user): string
     {
-        if ($user->role === 'vendor') {
-            return route('vendor.dashboard', [], false);
-        }
-
-        if (WorkspaceRegistry::edunexaKeyForRole($user->role) !== null) {
-            return '/dashboard';
+        // Canonical post-login landing: /dashboard?workspace=<own key>
+        // (vendor: /vendor?workspace=vendor).
+        $key = WorkspaceRegistry::workspaceKeyForUser($user);
+        if ($key !== null) {
+            return WorkspaceRegistry::dashboardUrl($key);
         }
 
         $homeRoute = $this->workspaceForRole($user->role)['home_route'] ?? 'dashboard';

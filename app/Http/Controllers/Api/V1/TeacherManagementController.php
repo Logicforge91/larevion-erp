@@ -58,7 +58,7 @@ class TeacherManagementController extends Controller
         $school = $this->school($request);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'], 'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
+            'password' => ['required', 'confirmed', Password::min(12)->letters()->numbers()],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $school->getKey())],
             'employee_number' => ['nullable', 'string', 'max:80', Rule::unique('teacher_profiles', 'employee_number')->where('school_id', $school->getKey())],
             'designation' => ['nullable', 'string', 'max:120'], 'employment_type' => ['nullable', Rule::in(['full_time', 'part_time', 'contract', 'substitute'])],

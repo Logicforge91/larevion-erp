@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Models\Scopes\TenantScope;
+use Database\Factories\RoleFactory;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -12,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[ScopedBy([TenantScope::class])]
 class Role extends Model
 {
+    /** @use HasFactory<RoleFactory> */
+    use HasFactory;
+
     protected $fillable = ['tenant_id', 'name', 'slug', 'is_system', 'description'];
 
     protected function casts(): array

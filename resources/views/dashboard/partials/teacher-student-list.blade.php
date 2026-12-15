@@ -1,5 +1,5 @@
 <section>
-    <div class="portal-breadcrumb"><a href="{{ route('dashboard') }}">Teacher Portal</a><i>/</i><strong>Student list</strong></div>
+    <div class="portal-breadcrumb"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">Teacher Portal</a><i>/</i><strong>Student list</strong></div>
     <section class="portal-screen-heading"><div><span class="portal-eyebrow">Authorized classroom access</span><h1>Student list</h1><p>{{ $screenMeta['description'] }}</p></div></section>
     @php($studentClasses = collect($data['students'])->pluck('class')->filter()->unique())
     <section class="portal-filter-bar"><label class="portal-search-field"><svg class="icon icon-sm"><use href="#icon-search"/></svg><input type="search" placeholder="Search students" aria-label="Search students"></label><select class="portal-select"><option>All classes</option>@foreach ($studentClasses as $class)<option>{{ $class }}</option>@endforeach</select><span class="portal-count-label">{{ count($data['students']) }} students shown</span></section>
