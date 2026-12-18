@@ -1,39 +1,43 @@
 <?php
 
-use App\Http\Controllers\Api\V1\TransportManagementController;
+use App\Http\Controllers\Api\V1\Transport\AllocationController;
+use App\Http\Controllers\Api\V1\Transport\MaintenanceController;
+use App\Http\Controllers\Api\V1\Transport\OverviewController;
+use App\Http\Controllers\Api\V1\Transport\RouteController;
+use App\Http\Controllers\Api\V1\Transport\VehicleController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/v1/transport')->middleware(['auth.token', 'auth', 'tenant.resolve', 'tenant.member', 'permission'])->group(function (): void {
-    Route::get('/dashboard', [TransportManagementController::class, 'dashboard']);
-    Route::get('/tracking', [TransportManagementController::class, 'tracking']);
+    Route::get('/dashboard', [OverviewController::class, 'dashboard']);
+    Route::get('/tracking', [OverviewController::class, 'tracking']);
 
-    Route::get('/vehicles', [TransportManagementController::class, 'vehicles']);
-    Route::post('/vehicles', [TransportManagementController::class, 'storeVehicle']);
-    Route::patch('/vehicles/{id}', [TransportManagementController::class, 'updateVehicle'])->whereNumber('id');
-    Route::delete('/vehicles/{id}', [TransportManagementController::class, 'destroyVehicle'])->whereNumber('id');
+    Route::get('/vehicles', [VehicleController::class, 'index']);
+    Route::post('/vehicles', [VehicleController::class, 'store']);
+    Route::patch('/vehicles/{id}', [VehicleController::class, 'update'])->whereNumber('id');
+    Route::delete('/vehicles/{id}', [VehicleController::class, 'destroy'])->whereNumber('id');
 
-    Route::get('/drivers', [TransportManagementController::class, 'drivers']);
-    Route::post('/drivers', [TransportManagementController::class, 'storeDriver']);
-    Route::patch('/drivers/{id}', [TransportManagementController::class, 'updateDriver'])->whereNumber('id');
-    Route::delete('/drivers/{id}', [TransportManagementController::class, 'destroyDriver'])->whereNumber('id');
+    Route::get('/drivers', [VehicleController::class, 'drivers']);
+    Route::post('/drivers', [VehicleController::class, 'storeDriver']);
+    Route::patch('/drivers/{id}', [VehicleController::class, 'updateDriver'])->whereNumber('id');
+    Route::delete('/drivers/{id}', [VehicleController::class, 'destroyDriver'])->whereNumber('id');
 
-    Route::get('/routes', [TransportManagementController::class, 'routes']);
-    Route::post('/routes', [TransportManagementController::class, 'storeRoute']);
-    Route::patch('/routes/{id}', [TransportManagementController::class, 'updateRoute'])->whereNumber('id');
-    Route::post('/routes/{id}/assign', [TransportManagementController::class, 'assignRoute'])->whereNumber('id');
-    Route::delete('/routes/{id}', [TransportManagementController::class, 'destroyRoute'])->whereNumber('id');
+    Route::get('/routes', [RouteController::class, 'index']);
+    Route::post('/routes', [RouteController::class, 'store']);
+    Route::patch('/routes/{id}', [RouteController::class, 'update'])->whereNumber('id');
+    Route::post('/routes/{id}/assign', [RouteController::class, 'assign'])->whereNumber('id');
+    Route::delete('/routes/{id}', [RouteController::class, 'destroy'])->whereNumber('id');
 
-    Route::get('/routes/{id}/stops', [TransportManagementController::class, 'stops'])->whereNumber('id');
-    Route::post('/routes/{id}/stops', [TransportManagementController::class, 'storeStop'])->whereNumber('id');
-    Route::patch('/stops/{id}', [TransportManagementController::class, 'updateStop'])->whereNumber('id');
-    Route::delete('/stops/{id}', [TransportManagementController::class, 'destroyStop'])->whereNumber('id');
+    Route::get('/routes/{id}/stops', [RouteController::class, 'stops'])->whereNumber('id');
+    Route::post('/routes/{id}/stops', [RouteController::class, 'storeStop'])->whereNumber('id');
+    Route::patch('/stops/{id}', [RouteController::class, 'updateStop'])->whereNumber('id');
+    Route::delete('/stops/{id}', [RouteController::class, 'destroyStop'])->whereNumber('id');
 
-    Route::get('/allocations', [TransportManagementController::class, 'allocations']);
-    Route::post('/allocations', [TransportManagementController::class, 'storeAllocation']);
-    Route::patch('/allocations/{id}', [TransportManagementController::class, 'updateAllocation'])->whereNumber('id');
-    Route::post('/allocations/{id}/cancel', [TransportManagementController::class, 'cancelAllocation'])->whereNumber('id');
+    Route::get('/allocations', [AllocationController::class, 'index']);
+    Route::post('/allocations', [AllocationController::class, 'store']);
+    Route::patch('/allocations/{id}', [AllocationController::class, 'update'])->whereNumber('id');
+    Route::post('/allocations/{id}/cancel', [AllocationController::class, 'cancel'])->whereNumber('id');
 
-    Route::get('/maintenance', [TransportManagementController::class, 'maintenance']);
-    Route::post('/maintenance', [TransportManagementController::class, 'storeMaintenance']);
-    Route::patch('/maintenance/{id}', [TransportManagementController::class, 'updateMaintenance'])->whereNumber('id');
+    Route::get('/maintenance', [MaintenanceController::class, 'index']);
+    Route::post('/maintenance', [MaintenanceController::class, 'store']);
+    Route::patch('/maintenance/{id}', [MaintenanceController::class, 'update'])->whereNumber('id');
 });

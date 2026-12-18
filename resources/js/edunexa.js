@@ -268,6 +268,89 @@ if (searchInput) {
     }, 120));
 }
 
+/* Global record search stays tenant-safe on the server while the same field
+   continues to filter the permission-filtered navigation locally. */
+const globalSearchResults = document.querySelector('[data-global-search-results]');
+if (searchInput && globalSearchResults) {
+    let globalSearchController;
+
+    const closeGlobalSearch = () => {
+        globalSearchResults.hidden = true;
+        searchInput.setAttribute('aria-expanded', 'false');
+    };
+
+    const showGlobalSearchMessage = (message) => {
+        globalSearchResults.replaceChildren();
+        const empty = document.createElement('div');
+        empty.className = 'ex-global-search__empty';
+        empty.textContent = message;
+        globalSearchResults.append(empty);
+        globalSearchResults.hidden = false;
+        searchInput.setAttribute('aria-expanded', 'true');
+    };
+
+    const renderGlobalSearchResults = (results) => {
+        globalSearchResults.replaceChildren();
+        if (!results.length) {
+            showGlobalSearchMessage('No matching records found.');
+            return;
+        }
+
+        results.forEach((result) => {
+            const link = document.createElement('a');
+            link.className = 'ex-global-search__result';
+            link.href = result.href;
+            link.setAttribute('role', 'option');
+
+            const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            icon.classList.add('icon');
+            icon.setAttribute('aria-hidden', 'true');
+            const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+            use.setAttribute('href', `#icon-${result.icon || 'search'}`);
+            icon.append(use);
+
+            const copy = document.createElement('span');
+            copy.className = 'ex-global-search__copy';
+            const title = document.createElement('strong');
+            title.textContent = result.title || 'Untitled result';
+            const subtitle = document.createElement('small');
+            subtitle.textContent = `${result.type || 'Record'} · ${result.subtitle || ''}`;
+            copy.append(title, subtitle);
+            link.append(icon, copy);
+            globalSearchResults.append(link);
+        });
+
+        globalSearchResults.hidden = false;
+        searchInput.setAttribute('aria-expanded', 'true');
+    };
+
+    const fetchGlobalSearchResults = debounce(async () => {
+        const query = searchInput.value.trim();
+        if (query.length < 2) {
+            closeGlobalSearch();
+            return;
+        }
+
+        globalSearchController?.abort();
+        globalSearchController = new AbortController();
+        try {
+            const url = new URL(searchInput.dataset.globalSearchUrl, window.location.origin);
+            url.searchParams.set('q', query);
+            const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: globalSearchController.signal });
+            if (!response.ok) throw new Error('Search request failed');
+            const payload = await response.json();
+            renderGlobalSearchResults(Array.isArray(payload.data) ? payload.data : []);
+        } catch (error) {
+            if (error.name !== 'AbortError') showGlobalSearchMessage('Search is temporarily unavailable.');
+        }
+    }, 220);
+
+    searchInput.addEventListener('input', fetchGlobalSearchResults);
+    document.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-global-search]')) closeGlobalSearch();
+    });
+}
+
 /* Sidebar filter mirrors the topbar search; typing in either filters both. */
 const navFilterInput = document.querySelector('[data-ex-nav-filter]');
 if (navFilterInput) {
@@ -902,4 +985,3 @@ document.querySelectorAll('[data-cc-bulk-scope]').forEach((scope) => {
         });
     });
 });
-
