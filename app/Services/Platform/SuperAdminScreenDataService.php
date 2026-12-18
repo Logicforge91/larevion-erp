@@ -386,11 +386,12 @@ class SuperAdminScreenDataService
             ->with(['tenant', 'permissions'])
             ->orderBy('name')
             ->get();
-        $permissions = Permission::query()
+        $permissionQuery = Permission::query()
             ->withCount(['roles' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
             ->orderBy('module')
-            ->orderBy('name')
-            ->get();
+            ->orderBy('name');
+        $permissions = (clone $permissionQuery)->get();
+        $permissionRows = $permissionQuery->paginate(15)->withQueryString();
         $accessTenants = Tenant::query()->orderBy('name')->get(['id', 'name']);
         $editRole = $moduleRows->find($request->integer('edit_role'));
         $editRole?->load('permissions');
@@ -405,7 +406,7 @@ class SuperAdminScreenDataService
         $editPermission = $permissions->find($request->integer('edit_permission'));
         $accessSection = $module === 'roles-permissions' ? 'roles' : $module;
 
-        return compact('moduleRows', 'permissions', 'accessTenants', 'editRole', 'editPermission', 'endpoints', 'endpoint', 'endpointPermissions', 'menuOptions', 'assignedMenus', 'accessSection');
+        return compact('moduleRows', 'permissions', 'permissionRows', 'accessTenants', 'editRole', 'editPermission', 'endpoints', 'endpoint', 'endpointPermissions', 'menuOptions', 'assignedMenus', 'accessSection');
     }
 
     /**

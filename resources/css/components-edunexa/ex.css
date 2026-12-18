@@ -3217,6 +3217,12 @@ body.ex-sidebar-collapsed .ex-nav-link__key {
   margin-bottom: 18px;
 }
 
+.ex-shell--neo .access-permission-stack {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
 .ex-shell--neo .access-crud-card {
   min-width: 0;
   overflow: hidden;
@@ -3229,6 +3235,47 @@ body.ex-sidebar-collapsed .ex-nav-link__key {
   gap: 16px;
   padding: 22px 22px 18px;
   border-bottom: 1px solid #e5edf3;
+}
+
+.ex-shell--neo .access-crud-card__header-actions {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 210px;
+}
+
+.ex-shell--neo .access-crud-card__header-actions--pagination {
+  align-items: center;
+  min-width: 0;
+}
+
+.ex-shell--neo .access-crud-card__header-actions--pagination .ex-pagination {
+  gap: 8px;
+  padding: 0;
+}
+
+.ex-shell--neo .access-crud-card__header-actions--pagination .ex-pagination__controls {
+  gap: 4px;
+}
+
+.ex-shell--neo .access-role-selector {
+  min-width: 210px;
+  margin: 0;
+}
+
+.ex-shell--neo .access-role-selector .access-field {
+  gap: 6px;
+}
+
+.ex-shell--neo .access-role-selector select {
+  min-height: 39px;
+  padding: 7px 10px;
+  border-color: #b9d9df;
+  background: #f4fbfc;
+  color: #174b68;
+  font-size: 11px;
+  font-weight: 800;
 }
 
 .ex-shell--neo .access-crud-card__header h2 {
@@ -3451,9 +3498,25 @@ body.ex-sidebar-collapsed .ex-nav-link__key {
 }
 
 .ex-shell--neo .access-permission-fieldset legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 0 6px;
   color: #1d3e5b;
   font-size: 12px;
+  font-weight: 800;
+}
+
+.ex-shell--neo .access-permission-fieldset__meta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e4f5f3;
+  color: #0e827b;
+  font-size: 10px;
   font-weight: 800;
 }
 
@@ -3986,6 +4049,21 @@ body.ex-sidebar-collapsed .ex-nav-link__key {
   .ex-shell--neo .access-crud-card__header {
     flex-wrap: wrap;
     padding: 18px 16px 15px;
+  }
+
+  .ex-shell--neo .access-crud-card__header-actions,
+  .ex-shell--neo .access-role-selector {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ex-shell--neo .access-crud-card__header-actions {
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+
+  .ex-shell--neo .access-role-selector select {
+    width: 100%;
   }
 
   .ex-shell--neo .access-crud-form,

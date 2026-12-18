@@ -3,6 +3,7 @@
 use App\Http\Controllers\Platform\AccessControlController;
 use App\Http\Controllers\Platform\SubscriptionController;
 use App\Http\Controllers\Platform\SubscriptionPlanController;
+use App\Http\Controllers\Platform\SystemMaintenanceController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\TenantDirectoryController;
 use App\Http\Controllers\VendorController;
@@ -65,6 +66,7 @@ Route::post('/vendor-school-assignments/{assignment}/reject', [VendorController:
     ->name('super-admin.vendor-school-assignments.reject');
 
 Route::middleware(['auth', 'platform.permission'])->group(function (): void {
+    Route::post('/system-settings/cache/clear', [SystemMaintenanceController::class, 'clearCache'])->name('super-admin.system-settings.cache.clear');
     Route::patch('/access/menu-permission', [AccessControlController::class, 'updateMenuPermission'])->name('super-admin.menu-permission.update');
     Route::patch('/access/endpoint', [AccessControlController::class, 'updateEndpoint'])->name('super-admin.endpoint.update');
     Route::patch('/roles/{id}/menus', [AccessControlController::class, 'updateMenus'])->whereNumber('id')->name('super-admin.roles.menus');

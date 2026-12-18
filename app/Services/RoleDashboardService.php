@@ -28,6 +28,7 @@ use App\Models\WorkspaceRecord;
 use App\Support\CurrencySymbol;
 use App\Support\Percentage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -68,13 +69,13 @@ class RoleDashboardService
      * @param  array{students: int, staff: int, branches: int, applications: int}  $base
      * @return array<string, mixed>
      */
-    public function workspaceDashboard(string $role, School $school, array $base): array
+    public function workspaceDashboard(string $role, School $school, array $base, array $filters = []): array
     {
         return match ($role) {
             'librarian' => $this->librarianDashboard($school),
             'transport_manager' => $this->transportDashboard($school),
-            'school_owner' => $this->schoolOwnerDashboard($school, $base),
-            default => $this->schoolAdminDashboard($school, $base),
+            'school_owner' => $this->schoolOwnerDashboard($school, $base, $filters),
+            default => $this->schoolAdminDashboard($school, $base, $filters),
         };
     }
 
@@ -83,11 +84,15 @@ class RoleDashboardService
      *
      * @return array<string, mixed>
      */
-    public function platformDashboard(): array
+    public function platformDashboard(array $filters = []): array
     {
         try {
-            $openTickets = SupportTicket::query()->whereNotIn('status', ['closed', 'resolved'])->count();
-            $recentTickets = SupportTicket::query()->latest('updated_at')->limit(6)->get()
+            $openTicketsQuery = SupportTicket::query()->whereNotIn('status', ['closed', 'resolved']);
+            $this->applyDateFilter($openTicketsQuery, $filters, 'created_at');
+            $openTickets = $openTicketsQuery->count();
+            $recentTicketsQuery = SupportTicket::query()->latest('updated_at')->limit(6);
+            $this->applyDateFilter($recentTicketsQuery, $filters, 'created_at');
+            $recentTickets = $recentTicketsQuery->get()
                 ->map(fn (SupportTicket $ticket): array => [
                     'subject' => $ticket->subject,
                     'status' => Str::headline((string) $ticket->status),
@@ -104,12 +109,16 @@ class RoleDashboardService
                         'Created' => $ticket->created_at?->format('d M Y H:i') ?: '—',
                     ]),
                 ])->values()->all();
-            $expiringSoon = Subscription::withoutGlobalScope(TenantScope::class)
+            $expiringSoonQuery = Subscription::withoutGlobalScope(TenantScope::class)
                 ->whereIn('status', ['active', 'trialing', 'trial'])
                 ->whereNotNull('current_period_end')
-                ->whereBetween('current_period_end', [now(), now()->addDays(14)])
-                ->count();
-            $schoolsByStatus = School::withoutGlobalScope(TenantScope::class)
+                ->whereBetween('current_period_end', [now(), now()->addDays(14)]);
+            $this->applyDateFilter($expiringSoonQuery, $filters, 'created_at');
+            $expiringSoon = $expiringSoonQuery->count();
+            $schoolsByStatusQuery = School::withoutGlobalScope(TenantScope::class)
+                ->when($filters['date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('created_at', '>=', $date))
+                ->when($filters['date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('created_at', '<=', $date));
+            $schoolsByStatus = $schoolsByStatusQuery
                 ->selectRaw('status, COUNT(*) as aggregate_count')
                 ->groupBy('status')
                 ->pluck('aggregate_count', 'status');
@@ -878,7 +887,7 @@ class RoleDashboardService
      * @param  array{students: int, staff: int, branches: int, applications: int}  $base
      * @return array<string, mixed>
      */
-    private function schoolAdminDashboard(School $school, array $base): array
+    private function schoolAdminDashboard(School $school, array $base, array $filters = []): array
     {
         if (! $school->exists) {
             return $this->emptyWorkspace('school_admin');
@@ -886,16 +895,24 @@ class RoleDashboardService
 
         try {
             $currency = $this->currencySymbol($school);
-            $summary = $school->feeInvoices()
+            $summaryQuery = $school->feeInvoices();
+            $this->applyDashboardFilters($summaryQuery, $filters);
+            $summary = $summaryQuery
                 ->selectRaw('COALESCE(SUM(amount_paid),0) as collected, COALESCE(SUM(CASE WHEN total > amount_paid THEN total - amount_paid ELSE 0 END),0) as outstanding')
                 ->first();
             $collected = (float) ($summary?->collected ?? 0);
             $outstanding = (float) ($summary?->outstanding ?? 0);
-            $pendingLeave = LeaveApplication::query()->where('school_id', $school->getKey())->where('status', 'pending')->count();
-            $newEnquiries = $school->admissionEnquiries()->whereIn('status', ['new', 'pending', 'contacted'])->count();
+            $pendingLeaveQuery = LeaveApplication::query()->where('school_id', $school->getKey())->where('status', 'pending');
+            $this->applyDashboardFilters($pendingLeaveQuery, $filters, false);
+            $pendingLeave = $pendingLeaveQuery->count();
+            $newEnquiriesQuery = $school->admissionEnquiries()->whereIn('status', ['new', 'pending', 'contacted']);
+            $this->applyDashboardFilters($newEnquiriesQuery, $filters);
+            $newEnquiries = $newEnquiriesQuery->count();
 
             $details = [];
-            $recentApplications = $school->admissionApplications()->latest('id')->limit(5)->get()
+            $recentApplicationsQuery = $school->admissionApplications()->latest('id')->limit(5);
+            $this->applyDashboardFilters($recentApplicationsQuery, $filters);
+            $recentApplications = $recentApplicationsQuery->get()
                 ->map(function ($application) use (&$details): array {
                     $name = trim(($application->first_name ?? '').' '.($application->last_name ?? '')) ?: 'Applicant';
                     $id = 'application-'.$application->getKey();
@@ -947,7 +964,7 @@ class RoleDashboardService
      * @param  array{students: int, staff: int, branches: int, applications: int}  $base
      * @return array<string, mixed>
      */
-    private function schoolOwnerDashboard(School $school, array $base): array
+    private function schoolOwnerDashboard(School $school, array $base, array $filters = []): array
     {
         if (! $school->exists) {
             return $this->emptyWorkspace('school_owner');
@@ -955,20 +972,28 @@ class RoleDashboardService
 
         try {
             $currency = $this->currencySymbol($school);
-            $summary = $school->feeInvoices()
+            $summaryQuery = $school->feeInvoices();
+            $this->applyDashboardFilters($summaryQuery, $filters);
+            $summary = $summaryQuery
                 ->selectRaw('COALESCE(SUM(amount_paid),0) as collected, COALESCE(SUM(CASE WHEN total > amount_paid THEN total - amount_paid ELSE 0 END),0) as outstanding')
                 ->first();
-            $studentsByBranch = $school->students()
+            $studentsByBranchQuery = $school->students();
+            $this->applyDashboardFilters($studentsByBranchQuery, $filters);
+            $studentsByBranch = $studentsByBranchQuery
                 ->selectRaw('branch_id, COUNT(*) as aggregate_count')
                 ->groupBy('branch_id')
                 ->pluck('aggregate_count', 'branch_id');
-            $applicationsByBranch = $school->admissionApplications()
+            $applicationsByBranchQuery = $school->admissionApplications();
+            $this->applyDashboardFilters($applicationsByBranchQuery, $filters);
+            $applicationsByBranch = $applicationsByBranchQuery
                 ->selectRaw('branch_id, COUNT(*) as aggregate_count')
                 ->groupBy('branch_id')
                 ->pluck('aggregate_count', 'branch_id');
 
             $details = [];
-            $branches = $school->branches()->where('is_active', true)->orderBy('name')->get()
+            $branchesQuery = $school->branches()->where('is_active', true)->orderBy('name');
+            $this->applyDashboardFilters($branchesQuery, $filters, false);
+            $branches = $branchesQuery->get()
                 ->map(function ($branch) use ($studentsByBranch, $applicationsByBranch, &$details): array {
                     $id = 'branch-'.$branch->getKey();
                     $students = (int) $studentsByBranch->get($branch->getKey(), 0);
@@ -1331,6 +1356,21 @@ class RoleDashboardService
             'exception' => $exception::class,
             'message' => Str::limit($exception->getMessage(), 500, ''),
         ]);
+    }
+
+    private function applyDateFilter(Builder $query, array $filters, string $column = 'created_at'): void
+    {
+        $query
+            ->when($filters['date_from'] ?? null, fn (Builder $builder, string $date) => $builder->whereDate($column, '>=', $date))
+            ->when($filters['date_to'] ?? null, fn (Builder $builder, string $date) => $builder->whereDate($column, '<=', $date));
+    }
+
+    private function applyDashboardFilters(Builder|Relation $query, array $filters, bool $applyBranch = true, string $dateColumn = 'created_at'): void
+    {
+        $query
+            ->when($applyBranch && ($filters['branch_id'] ?? null), fn ($builder, $branchId) => $builder->where('branch_id', $branchId))
+            ->when($filters['date_from'] ?? null, fn ($builder, $date) => $builder->whereDate($dateColumn, '>=', $date))
+            ->when($filters['date_to'] ?? null, fn ($builder, $date) => $builder->whereDate($dateColumn, '<=', $date));
     }
 
     private function canDo(User $user, string $permission): bool

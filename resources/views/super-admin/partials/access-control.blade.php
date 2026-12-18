@@ -4,10 +4,11 @@
     $showPermissions = in_array($accessSection, ['permissions', 'roles-permissions'], true);
     $roleIndexUrl = route('super-admin.module', ['module' => 'roles']);
     $permissionIndexUrl = route('super-admin.module', ['module' => 'permissions']);
+    $roleModalOpen = $editRole || old('slug') !== null;
 @endphp
 
 @if ($showRoles)
-    <section class="access-crud-grid" aria-label="Role management">
+    <section class="access-role-layout" aria-label="Role management">
         <section class="module-card access-crud-card">
             <div class="access-crud-card__header">
                 <div>
@@ -15,7 +16,7 @@
                     <h2>Roles</h2>
                     <p>Define reusable access profiles for platform and school workspaces.</p>
                 </div>
-                <a class="ui-button ui-button--outline" href="{{ $roleIndexUrl }}#role-form">New role</a>
+                <button class="ui-button ui-button--outline" type="button" data-modal-open="role-access-modal">New role</button>
             </div>
 
             <div class="super-admin-table-wrap">
@@ -71,19 +72,37 @@
             </div>
         </section>
 
-        <section class="module-card access-crud-card" id="role-form">
-            <div class="access-crud-card__header">
+        <div class="ui-modal {{ $roleModalOpen ? 'is-open' : '' }}" id="role-access-modal" data-super-admin-modal aria-hidden="{{ $roleModalOpen ? 'false' : 'true' }}">
+            <div class="ui-modal__backdrop" data-modal-close></div>
+            <div class="ui-modal__dialog ui-modal__dialog--wide access-role-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="role-access-title">
+                <div class="ui-modal__header">
                 <div>
-                    <p class="access-crud-card__eyebrow">{{ $editRole ? 'Update access' : 'Create access' }}</p>
-                    <h2>{{ $editRole ? 'Edit role' : 'Create role' }}</h2>
+                    <p class="eyebrow">{{ $editRole ? 'Update access' : 'Create access' }}</p>
+                    <h2 id="role-access-title">{{ $editRole ? 'Edit role' : 'Create role' }}</h2>
                     <p>{{ $editRole ? 'Update the role identity and permission grants.' : 'Start with a clear role name and assign only the access it needs.' }}</p>
                 </div>
-                @if ($editRole)
-                    <a class="access-inline-link" href="{{ $roleIndexUrl }}">Cancel</a>
-                @endif
-            </div>
+                <div class="access-crud-card__header-actions">
+                    @if ($moduleRows->isNotEmpty())
+                        <form class="access-role-selector" method="GET" action="{{ $roleIndexUrl }}">
+                            <label class="access-field" for="access-role-select">
+                                <span>View grants for role</span>
+                                <select id="access-role-select" name="edit_role" data-ex-auto-submit aria-label="View grants for role">
+                                    <option value="">New role</option>
+                                    @foreach ($moduleRows as $roleOption)
+                                        <option value="{{ $roleOption->id }}" @selected($editRole?->id === $roleOption->id)>{{ $roleOption->name }} · {{ $roleOption->tenant?->name ?: 'Platform' }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        </form>
+                    @endif
+                    @if ($editRole)
+                        <a class="access-inline-link" href="{{ $roleIndexUrl }}">New role</a>
+                    @endif
+                </div>
+                    <button class="ui-button ui-button--icon" type="button" data-modal-close aria-label="Close role form"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+                </div>
 
-            <form class="access-crud-form" method="POST" action="{{ $editRole ? route('super-admin.roles.update', ['id' => $editRole->id]) : route('super-admin.roles.store') }}">
+                <form class="access-crud-form access-role-modal__form" method="POST" action="{{ $editRole ? route('super-admin.roles.update', ['id' => $editRole->id]) : route('super-admin.roles.store') }}">
                 @csrf
                 @if ($editRole)
                     @method('PATCH')
@@ -130,8 +149,19 @@
                     </div>
                 @else
                     <fieldset class="access-permission-fieldset">
-                        <legend>Permission grants</legend>
-                        <p>Select the actions this role can perform.</p>
+                        <legend>
+                            Permission grants
+                            @if ($editRole)
+                                <span class="access-permission-fieldset__meta">{{ $editRole->permissions->count() }} of {{ $permissions->count() }} granted</span>
+                            @endif
+                        </legend>
+                        <p>
+                            @if ($editRole)
+                                Showing grants for <strong>{{ $editRole->name }}</strong>. Select the actions this role can perform.
+                            @else
+                                Select the initial actions this new role can perform.
+                            @endif
+                        </p>
                         @forelse ($permissions->groupBy('module') as $moduleName => $items)
                             <div class="access-permission-group">
                                 <div class="access-permission-group__heading">
@@ -169,20 +199,21 @@
                 </div>
             </form>
 
-            @if ($editRole && ! $editRole->is_system && $editRole->slug !== 'super_admin')
-                <div class="access-danger-zone">
-                    <div>
-                        <strong>Delete this role</strong>
-                        <span>Users must be reassigned before this role can be removed.</span>
+                @if ($editRole && ! $editRole->is_system && $editRole->slug !== 'super_admin')
+                    <div class="access-danger-zone">
+                        <div>
+                            <strong>Delete this role</strong>
+                            <span>Users must be reassigned before this role can be removed.</span>
+                        </div>
+                        <form method="POST" action="{{ route('super-admin.roles.destroy', ['id' => $editRole->id]) }}" data-confirm="Delete {{ $editRole->name }}?">
+                            @csrf
+                            @method('DELETE')
+                            <button class="ui-button ui-button--danger" type="submit">Delete role</button>
+                        </form>
                     </div>
-                    <form method="POST" action="{{ route('super-admin.roles.destroy', ['id' => $editRole->id]) }}" data-confirm="Delete {{ $editRole->name }}?">
-                        @csrf
-                        @method('DELETE')
-                        <button class="ui-button ui-button--danger" type="submit">Delete role</button>
-                    </form>
-                </div>
-            @endif
-        </section>
+                @endif
+            </div>
+        </div>
     </section>
 
     @if ($editRole && $menuOptions->isNotEmpty())
@@ -231,7 +262,7 @@
 @endif
 
 @if ($showPermissions)
-    <section class="access-crud-grid" aria-label="Permission management">
+    <section class="access-permission-stack" aria-label="Permission management">
         <section class="module-card access-crud-card">
             <div class="access-crud-card__header">
                 <div>
@@ -239,7 +270,10 @@
                     <h2>Permission catalogue</h2>
                     <p>Maintain the individual actions that can be granted to roles.</p>
                 </div>
-                <a class="ui-button ui-button--outline" href="{{ $permissionIndexUrl }}#permission-form">New permission</a>
+                <div class="access-crud-card__header-actions access-crud-card__header-actions--pagination">
+                    <a class="ui-button ui-button--outline" href="{{ $permissionIndexUrl }}#permission-form">New permission</a>
+                    <x-ui.pagination :paginator="$permissionRows" :show-records="false" :show-first-last="false" />
+                </div>
             </div>
 
             <div class="super-admin-table-wrap">
@@ -254,7 +288,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse ($permissions as $permission)
+                        @forelse ($permissionRows as $permission)
                             <tr>
                                 <td>
                                     <strong>{{ $permission->name }}</strong>

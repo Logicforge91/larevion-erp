@@ -112,6 +112,7 @@ class AuthorizationService
             str_starts_with($name, 'super-admin.categories.'),
             str_starts_with($name, 'super-admin.commissions.') => ['platform.marketplace.manage'],
             str_starts_with($name, 'super-admin.tenants.') => ['platform.tenants.manage'],
+            str_starts_with($name, 'super-admin.system-settings.cache.') => ['platform.system_settings.manage'],
             default => [],
         };
         if ($namedPermissions !== []) {

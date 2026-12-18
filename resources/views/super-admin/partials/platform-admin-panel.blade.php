@@ -64,4 +64,25 @@
             </table>
         </div>
     </section>
+
+    <section class="module-card">
+        <div class="module-card__heading">
+            <div>
+                <h2>Cache maintenance</h2>
+                <p>Keep the application cache, routes and configuration current after deployments or settings changes.</p>
+            </div>
+            <x-ui.badge status="active">Automatic enabled</x-ui.badge>
+        </div>
+        <div class="module-form-actions">
+            <div>
+                <strong>Automatic cleanup</strong>
+                <p>Runs daily at 03:00 through the Laravel scheduler.</p>
+            </div>
+            <form method="POST" action="{{ route('super-admin.system-settings.cache.clear') }}" data-confirm="Clear the application caches now?">
+                @csrf
+                <button class="ui-button ui-button--primary" type="submit">Clear caches now</button>
+            </form>
+        </div>
+        <p class="form-help">Both automatic and manual cleanup use the application Kernel and the separate <code>app:cache-clear</code> command to run <code>config:cache</code>, <code>cache:clear</code>, <code>route:clear</code>, <code>config:clear</code> and <code>optimize:clear</code>.</p>
+    </section>
 @endif
