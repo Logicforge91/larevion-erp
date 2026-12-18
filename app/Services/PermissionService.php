@@ -259,6 +259,71 @@ class PermissionService
     }
 
     /**
+     * Check a platform permission without treating full platform access as an
+     * implicit grant. Super Admin remains the only global bypass.
+     */
+    public function allowsPlatformPermission(User $user, string $permission): bool
+    {
+        $key = 'platform-allows:u'.$user->getKey().':'.$permission;
+
+        return $this->memo[$key] ??= $this->allowsPlatformPermissionUncached($user, $permission);
+    }
+
+    private function allowsPlatformPermissionUncached(User $user, string $permission): bool
+    {
+        if (app(SuperAdminService::class)->isSuperAdmin($user)) {
+            return true;
+        }
+
+        $permissionId = $this->permissionId($permission);
+        if (! $permissionId) {
+            return false;
+        }
+
+        $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
+        if ($tenantId) {
+            $override = DB::table('user_permissions')
+                ->where('tenant_id', $tenantId)
+                ->where('user_id', $user->id)
+                ->where('permission_id', $permissionId)
+                ->value('allowed');
+            if ($override !== null) {
+                return (bool) $override;
+            }
+        }
+
+        $roleIds = Role::query()
+            ->whereNull('tenant_id')
+            ->where('slug', $user->role)
+            ->pluck('id');
+
+        return $roleIds->isNotEmpty()
+            && DB::table('role_permissions')
+                ->whereIn('role_id', $roleIds)
+                ->where('permission_id', $permissionId)
+                ->exists();
+    }
+
+    /**
+     * Fetch only explicitly granted platform permissions for platform menu
+     * rendering. This keeps navigation aligned with the route guard.
+     *
+     * @param  list<string>  $permissions
+     * @return list<string>
+     */
+    public function allowedPlatformNavigationPermissions(User $user, array $permissions): array
+    {
+        if (! $this->hasPlatformAccess($user)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_values(array_unique($permissions)),
+            fn (string $permission): bool => $this->allowsPlatformPermission($user, $permission),
+        ));
+    }
+
+    /**
      * Fetch permissions for navigation in a bounded number of queries.
      *
      * @param  list<string>  $permissions

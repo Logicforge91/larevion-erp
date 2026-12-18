@@ -12,6 +12,7 @@ use App\Models\SubscriptionCoupon;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\VendorSchoolAssignment;
+use App\Services\AuthorizationService;
 use App\Services\Platform\SuperAdminScreenDataService;
 use App\Services\PlatformAuditService;
 use App\Services\RoleService;
@@ -41,7 +42,7 @@ class SuperAdminController extends Controller
         return [
             'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
             'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
-            'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
+            'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'notifications', 'audit-logs', 'reports', 'system-settings', 'settings',
         ];
     }
 
@@ -526,6 +527,12 @@ class SuperAdminController extends Controller
 
     public function show(Request $request, string $module): View|RedirectResponse
     {
+        $authorization = app(AuthorizationService::class);
+        abort_unless($authorization->hasPlatformAccess($request->user()), 403, 'Platform access required.');
+        foreach ($authorization->platformModulePermissions($module, $request) as $permission) {
+            abort_unless($authorization->allowsPlatform($request->user(), $permission), 403, 'Permission denied.');
+        }
+
         if ($module === 'create-school') {
             return redirect()->route('website.schools', ['workspace' => 'platform'])->with('open_school_create', true);
         }
@@ -579,14 +586,16 @@ class SuperAdminController extends Controller
             'orders' => ['eyebrow' => 'Marketplace', 'title' => 'Orders', 'description' => 'Monitor marketplace orders, fulfilment, cancellations and delivery status.', 'action' => 'Export orders'],
             'returns' => ['eyebrow' => 'Marketplace', 'title' => 'Returns', 'description' => 'Review return requests, exchanges and supporting evidence.', 'action' => null],
             'refunds' => ['eyebrow' => 'Marketplace', 'title' => 'Refunds', 'description' => 'Review refund requests, payment references and approval status.', 'action' => null],
-            'users' => ['eyebrow' => 'Administration', 'title' => 'Users', 'description' => 'Review platform users, workspace access, activation and suspension.', 'action' => 'Add user'],
+            'users' => ['eyebrow' => 'Administration', 'title' => $request->query('role') === 'school_owner' ? 'School Owners' : 'Users', 'description' => $request->query('role') === 'school_owner' ? 'Create, edit and manage school owner accounts and access.' : 'Review platform users, workspace access, activation and suspension.', 'action' => 'Add user'],
             'roles' => ['eyebrow' => 'Administration', 'title' => 'Roles', 'description' => 'Create and manage workspace roles, their permission grants and assigned menus.', 'action' => null],
             'permissions' => ['eyebrow' => 'Administration', 'title' => 'Permissions', 'description' => 'Manage the permission catalogue and endpoint permission requirements.', 'action' => null],
             'roles-permissions' => ['eyebrow' => 'Administration', 'title' => 'Roles & permissions', 'description' => 'Review role, tenant, branch and record-level access policies.', 'action' => null],
             'support-tickets' => ['eyebrow' => 'Administration', 'title' => 'Support tickets', 'description' => 'Review school and vendor requests with status and priority context.', 'action' => null],
             'audit-logs' => ['eyebrow' => 'Administration', 'title' => 'Audit logs', 'description' => 'Trace platform changes by user, tenant, action and timestamp.', 'action' => 'Export audit log'],
             'notifications' => ['eyebrow' => 'Administration', 'title' => 'Notifications', 'description' => 'Review platform delivery logs and notification status.', 'action' => null],
-            'settings' => ['eyebrow' => 'Administration', 'title' => 'Global settings', 'description' => 'Platform-wide configuration is managed through deployment configuration and tenant settings. Website content below is editable and applies to the public pages immediately.', 'action' => null],
+            'reports' => ['eyebrow' => 'Insights & Security', 'title' => 'Reports & analytics', 'description' => 'Monitor the operating health of schools, workspaces, users and enabled modules.', 'action' => 'Export report'],
+            'system-settings' => ['eyebrow' => 'Insights & Security', 'title' => 'System settings', 'description' => 'Review safe runtime configuration and platform health without exposing deployment secrets.', 'action' => null],
+            'settings' => ['eyebrow' => 'Administration', 'title' => 'Global settings', 'description' => 'Platform-wide configuration is managed through deployment configuration and tenant settings.', 'action' => null],
         ];
 
         abort_unless(isset($pages[$module]), 404);
@@ -608,14 +617,14 @@ class SuperAdminController extends Controller
                 'groups' => $sidebarGroups,
                 'activeKey' => $module,
                 'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'School ERP', 'icon' => 'school'],
-                'userRoleLabel' => 'Platform administrator',
+                'userRoleLabel' => 'Platform Admin',
                 'showLogout' => true,
-                'ariaLabel' => 'Super Admin navigation',
+                'ariaLabel' => 'Platform Admin navigation',
                 'school' => null,
                 'resolveSchool' => false,
                 'notifications' => [],
                 'tasks' => [],
-                'breadcrumbs' => [['label' => 'Super Admin'], ['label' => $pages[$module]['eyebrow']], ['label' => $pages[$module]['title']]],
+                'breadcrumbs' => [['label' => 'Platform Admin'], ['label' => $pages[$module]['eyebrow']], ['label' => $pages[$module]['title']]],
             ])),
             'module' => $module,
             'page' => $pages[$module],

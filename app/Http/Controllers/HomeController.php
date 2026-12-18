@@ -6,6 +6,8 @@ use App\Models\FeeInvoice;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
 use App\Models\SupportTicket;
+use App\Services\AuthorizationService;
+use App\Services\PermissionService;
 use App\Services\SiteContentService;
 use App\Services\SubscriptionService;
 use App\Support\WorkspaceRegistry;
@@ -127,16 +129,18 @@ class HomeController extends Controller
         if ($key === 'schools') {
             $workspace = $request->query('workspace');
             $user = $request->user();
-            $platformAccess = $user && app(\App\Services\PermissionService::class)->hasPlatformAccess($user);
+            $platformAccess = $user && app(PermissionService::class)->hasPlatformAccess($user);
 
             if ($workspace === 'platform' || (($workspace === null || $workspace === '') && $platformAccess)) {
-                if (!$platformAccess) {
+                if (! $platformAccess) {
                     if ($user) {
                         abort(403);
                     }
 
                     return redirect()->route('login', ['module' => 'platform']);
                 }
+
+                abort_unless(app(AuthorizationService::class)->allowsPlatform($user, 'platform.schools.view'), 403, 'Permission denied.');
 
                 return app(SchoolManagementController::class)->index($request);
             }

@@ -13,7 +13,7 @@ class AuditLog extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['school_id', 'user_id', 'action', 'entity_type', 'entity_id', 'metadata', 'ip_address'];
+    protected $fillable = ['tenant_id', 'school_id', 'user_id', 'module', 'action', 'entity_type', 'entity_id', 'metadata', 'ip_address'];
 
     protected function casts(): array
     {
@@ -23,6 +23,11 @@ class AuditLog extends Model
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);
+    }
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
     }
 
     public function user(): BelongsTo

@@ -15,6 +15,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="{{ asset('og-image.png') }}">
     <title>{{ $label }} · {{ config('app.name', 'EduNexa') }}</title>
+    @include('partials.favicon')
     @include('partials.head-fonts')
     <script>document.documentElement.classList.add('js');</script>
     @if ($hasViteAssets)

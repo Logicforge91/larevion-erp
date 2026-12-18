@@ -1,8 +1,8 @@
-@extends('layouts.auth')
+@extends('account.layout')
 
 @section('title', 'Preferences')
 
-@section('content')
+@section('account-content')
     <h2>Preferences</h2>
     <p>Choose how EduNexa looks and communicates with you.</p>
 

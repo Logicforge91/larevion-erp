@@ -1,7 +1,7 @@
 @php $siteSection = \App\Support\SiteSection::current(); @endphp
 <header class="edunexa-home-header site-header site-header--{{ $siteSection }}" data-section="{{ $siteSection }}">
     <a class="edunexa-home-brand" href="{{ route('home') }}" aria-label="{{ config('app.name', 'EduNexa') }} — home">
-        <span class="edunexa-home-brand__mark" aria-hidden="true"><svg class="icon"><use href="#icon-graduation" /></svg></span>
+        <img class="edunexa-home-brand__mark" src="{{ asset('favicon.svg') }}" alt="" width="37" height="37">
         <span class="edunexa-home-brand__copy">{{ config('app.name', 'EduNexa') }}<small>School ERP</small></span>
     </a>
     <nav class="edunexa-home-nav site-main-nav" id="site-main-nav" aria-label="Main navigation">

@@ -11,6 +11,7 @@ use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\WorkspaceRecord;
+use App\Services\AuthorizationService;
 use App\Services\Operations\ScreenDataService;
 use App\Services\Operations\ScreenRowsService;
 use App\Services\PermissionService;
@@ -104,6 +105,11 @@ class OperationsController extends Controller
                 }
 
                 return redirect()->route('login', ['module' => 'platform']);
+            }
+
+            $authorization = app(AuthorizationService::class);
+            foreach ($authorization->platformModulePermissions($module, $request) as $permission) {
+                abort_unless($authorization->allowsPlatform($user, $permission), 403, 'Permission denied.');
             }
 
             return app(SuperAdminController::class)->show($request, $module);

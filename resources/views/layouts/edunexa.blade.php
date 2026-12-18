@@ -56,7 +56,7 @@
     <meta name="theme-color" content="#174B80">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="api-token" content="{{ session('api_token') }}">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    @include('partials.favicon')
     <title>@yield('title', ($workspace['label'] ?? 'Dashboard').' workspace') · {{ config('app.name', 'EduNexa') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -71,7 +71,7 @@
     <a class="ex-skip" href="#ex-main-content">Skip to main content</a>
     @include('school-admin.partials.icons')
 
-    <div class="ex-shell" style="--ex-role-accent: {{ $roleUx['accent'] }}; --ex-role-accent2: {{ $roleUx['accent2'] }}">
+    <div class="ex-shell ex-shell--neo" style="--ex-role-accent: {{ $roleUx['accent'] }}; --ex-role-accent2: {{ $roleUx['accent2'] }}">
         {{-- ================= Sidebar (single app-sidebar for every portal) ================= --}}
         <x-app-sidebar
             :brand-name="$brand['name'] ?? 'Edu'"

@@ -1,8 +1,8 @@
-@extends('layouts.auth')
+@extends('account.layout')
 
 @section('title', 'Security settings')
 
-@section('content')
+@section('account-content')
     <h2>Security settings</h2>
     <p>
         Email: {{ $user->email }}
@@ -70,7 +70,7 @@
     @if (empty($accessSessions))
         <p>No active sessions found.</p>
     @else
-        <ul>
+        <ul class="account-session-list">
             @foreach ($accessSessions as $accessSession)
                 <li>
                     @if (($accessSession['type'] ?? null) === 'token')

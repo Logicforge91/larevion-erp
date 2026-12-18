@@ -14,3 +14,13 @@ transport         transport.demo@larevion.test	    Transport@12345
 
 
 php artisan db:wipe
+
+php artisan migrate
+
+php artisan db:seed
+
+
+php artisan config:cache && php artisan cache:clear && php artisan route:clear && php artisan config:clear && php artisan optimize:clear
+
+php artisan app:cache-clears
+php artisan app:refresh

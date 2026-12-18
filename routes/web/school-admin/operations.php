@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/roles-permissions', function (): RedirectResponse {
     return redirect()->route('super-admin.module', ['module' => 'roles']);
 })
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->name('super-admin.roles-permissions');
 
 Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin,school_owner,librarian,transport_manager,super_admin,principal,accountant,hr', 'subscription.module'])->group(function (): void {

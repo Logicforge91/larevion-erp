@@ -4,9 +4,7 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
-use App\Models\AuditLog;
 use App\Models\CommissionRule;
-use App\Models\FeatureFlag;
 use App\Models\PlatformTransaction;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
@@ -16,10 +14,11 @@ use App\Models\SubscriptionPayment;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
 use App\Models\Vendor;
+use App\Services\AuditActivityService;
+use App\Services\AuthorizationService;
 use App\Services\PlatformAuditService;
 use App\Services\SchoolApprovalService;
 use App\Services\SubscriptionService;
-use App\Services\TenantService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -182,74 +181,17 @@ class PlatformAdminController extends Controller
     public function verifyVendor(Request $request, int $id, PlatformAuditService $audit): JsonResponse
     {
         $data = $request->validate(['status' => ['required', Rule::in(['active', 'rejected', 'suspended'])]]);
+        $permission = match ($data['status']) {
+            'active' => 'platform.vendors.approve',
+            'rejected' => 'platform.vendors.reject',
+            'suspended' => 'platform.vendors.suspend',
+        };
+        abort_unless(app(AuthorizationService::class)->allowsPlatform($request->user(), $permission), 403, 'Permission denied.');
         $vendor = Vendor::query()->findOrFail($id);
         $vendor->update(['status' => $data['status']]);
         $audit->record($request, 'platform.vendor.status_changed', $vendor, ['status' => $vendor->status]);
 
         return response()->json(['data' => $vendor->refresh()]);
-    }
-
-    public function featureFlags(Request $request): JsonResponse
-    {
-        return $this->paginatedQuery(
-            FeatureFlag::query(),
-            $request,
-            ['boolean' => ['is_active'], 'exact' => ['module'], 'search' => ['label', 'key'], 'sortable' => ['sort_order', 'label'], 'default_sort' => 'sort_order'],
-            null,
-            $this->lookupPerPage($request),
-        );
-    }
-
-    public function storeFeatureFlag(Request $request, PlatformAuditService $audit): JsonResponse
-    {
-        $data = $request->validate([
-            'key' => ['required', 'string', 'max:100', 'alpha_dash', Rule::unique('feature_flags', 'key')],
-            'label' => ['required', 'string', 'max:150'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'module' => ['nullable', 'string', 'max:80'],
-            'is_active' => ['sometimes', 'boolean'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-            'metadata' => ['sometimes', 'array'],
-        ]);
-        $flag = FeatureFlag::query()->create($data);
-        $audit->record($request, 'platform.feature_flag.created', $flag);
-
-        return response()->json(['data' => $flag], 201);
-    }
-
-    public function updateFeatureFlag(Request $request, int $id, PlatformAuditService $audit): JsonResponse
-    {
-        $flag = FeatureFlag::query()->findOrFail($id);
-        $data = $request->validate([
-            'key' => ['sometimes', 'string', 'max:100', 'alpha_dash', Rule::unique('feature_flags', 'key')->ignore($flag->id)],
-            'label' => ['sometimes', 'string', 'max:150'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
-            'module' => ['sometimes', 'nullable', 'string', 'max:80'],
-            'is_active' => ['sometimes', 'boolean'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-            'metadata' => ['sometimes', 'array'],
-        ]);
-        $flag->update($data);
-        $audit->record($request, 'platform.feature_flag.updated', $flag);
-
-        return response()->json(['data' => $flag->refresh()]);
-    }
-
-    public function updateTenantFeatures(Request $request, int $tenant, TenantService $tenants, PlatformAuditService $audit): JsonResponse
-    {
-        $tenantRecord = Tenant::query()->findOrFail($tenant);
-        $data = $request->validate([
-            'features' => ['required', 'array', 'max:100'],
-            'features.*.feature' => ['required', 'string', 'max:100'],
-            'features.*.enabled' => ['required', 'boolean'],
-        ]);
-        $keys = collect($data['features'])->pluck('feature')->unique();
-        $knownKeys = FeatureFlag::query()->whereIn('key', $keys)->where('is_active', true)->pluck('key');
-        abort_unless($keys->diff($knownKeys)->isEmpty(), 422, 'Every feature must be an active platform feature flag.');
-        $tenantRecord = $tenants->update($tenantRecord, ['features' => $data['features']]);
-        $audit->record($request, 'platform.tenant.features_updated', $tenantRecord, ['features' => $data['features']]);
-
-        return response()->json(['data' => $tenantRecord->load(['features' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])]);
     }
 
     public function commissionRules(Request $request): JsonResponse
@@ -358,18 +300,21 @@ class PlatformAdminController extends Controller
         ])]);
     }
 
-    public function auditLogs(Request $request): JsonResponse
+    public function auditLogs(Request $request, AuditActivityService $activities): JsonResponse
     {
-        $data = $request->validate(['action' => ['sometimes', 'nullable', 'string', 'max:100'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
-        $query = AuditLog::withoutGlobalScopes()->with([
-            'school' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class)->select(['id', 'name']),
-            'user' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class)->select(['id', 'name', 'email']),
-        ])->latest();
-        if (! empty($data['action'])) {
-            $query->where('action', 'like', '%'.$data['action'].'%');
-        }
+        $data = $request->validate([
+            'action' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
+            'tenant_id' => ['sometimes', 'nullable', 'integer', 'exists:tenants,id'],
+            'module' => ['sometimes', 'nullable', Rule::in($activities->modules())],
+            'date_from' => ['sometimes', 'nullable', 'date'],
+            'date_to' => ['sometimes', 'nullable', 'date', 'after_or_equal:date_from'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+        $perPage = (int) ($data['per_page'] ?? 50);
+        unset($data['per_page']);
 
-        return response()->json($query->paginate($data['per_page'] ?? 50));
+        return response()->json($activities->paginate($data, $perPage));
     }
 
     public function suspendSchool(Request $request, int $id, SchoolApprovalService $approvals, PlatformAuditService $audit): JsonResponse

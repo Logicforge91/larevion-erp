@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#174B80">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    @include('partials.favicon')
     <script>document.documentElement.classList.add('js');</script>
     <title>@yield('title', 'Sign in') · {{ config('app.name', 'EduNexa') }}</title>
     @include('partials.workspace-theme')
@@ -23,7 +23,7 @@
     <div class="en-shell">
         <aside class="en-brand" aria-label="About {{ config('app.name', 'EduNexa') }}">
             <a class="en-brand__logo" href="{{ route('home', [], false) }}">
-                <span class="en-brand__mark" aria-hidden="true">E</span>
+                <img class="en-brand__mark" src="{{ asset('favicon.svg') }}" alt="" width="44" height="44">
                 <span><strong>Edu<em>Nexa</em></strong><span>School ERP</span></span>
             </a>
 

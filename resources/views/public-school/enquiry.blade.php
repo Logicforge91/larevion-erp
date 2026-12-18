@@ -6,6 +6,7 @@
         <meta name="theme-color" content="{{ $secondaryColor }}">
         <meta name="description" content="Start an admissions enquiry with {{ $schoolName }}.">
         <title>Admissions enquiry · {{ $schoolName }}</title>
+        @include('partials.favicon')
         @if ($hasViteAssets)
             @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
