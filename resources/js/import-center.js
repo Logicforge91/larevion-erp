@@ -60,9 +60,15 @@ if (taskReview) {
             const task = payload.data || payload;
             const status = taskReview.querySelector('[data-import-task-status]');
             if (status && task.status) {
-                status.querySelector('strong').textContent = `Background task: ${task.status.charAt(0).toUpperCase()}${task.status.slice(1)}`;
-                status.querySelectorAll('strong')[1].textContent = `${task.progress || 0}%`;
-                status.querySelector('span').textContent = task.message || 'Processing…';
+                const label = status.querySelector('[data-ui-progress-label]');
+                const value = status.querySelector('[data-ui-progress-value]');
+                const message = status.querySelector('[data-ui-progress-message]');
+                const fill = status.querySelector('[data-ui-progress-fill]');
+                const progress = Math.max(0, Math.min(100, Number(task.progress) || 0));
+                if (label) label.textContent = `Background task: ${task.status.charAt(0).toUpperCase()}${task.status.slice(1)}`;
+                if (value) value.textContent = `${progress}%`;
+                if (message) message.textContent = task.message || 'Processing…';
+                if (fill) fill.style.width = `${progress}%`;
             }
             if (['completed', 'failed'].includes(task.status)) {
                 window.location.href = taskReview.dataset.importReloadUrl;

@@ -182,6 +182,11 @@ video {
 
 @keyframes ui-skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
+@keyframes ui-progress-indeterminate {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(290%); }
+}
+
 @keyframes site-header-pulse {
     70% { box-shadow: 0 0 0 9px transparent; }
     100% { box-shadow: 0 0 0 0 transparent; }

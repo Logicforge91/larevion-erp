@@ -20,6 +20,7 @@
 
 <?php
 $classes = [
+    'ui-table-wrap',
     'ex-table-wrap',
     $bordered ? '' : 'ex-table-no-border',
     $compact ? 'ex-table-compact' : '',
@@ -32,7 +33,7 @@ $attributes = $attributes->except(['class'])->merge(
 
 <div {{ $attributes }} data-cc-bulk-scope>
     @if(count($data) > 0)
-        <table class="ex-table" role="grid">
+        <table class="ui-table ex-table" role="grid">
             <thead>
                 <tr>
                     @if($checkboxes)

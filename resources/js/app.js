@@ -183,6 +183,55 @@ const feedback = createFeedbackLayer();
 window.EdunexaUI = feedback;
 window.EdunexaApi = { get: apiGet, request: apiRequest, invalidate: invalidateApiCache, debounce };
 
+document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) {
+        return;
+    }
+
+    const retryButton = event.target.closest('[data-ui-retry]');
+    if (!(retryButton instanceof HTMLButtonElement) || retryButton.disabled) {
+        return;
+    }
+
+    const state = retryButton.closest('[data-ui-state]');
+    const retryEvent = new CustomEvent('ui:retry', {
+        bubbles: true,
+        cancelable: true,
+        detail: {
+            button: retryButton,
+            state,
+            target: retryButton.dataset.uiRetryTarget || null,
+        },
+    });
+
+    if (!retryButton.dispatchEvent(retryEvent)) {
+        return;
+    }
+
+    const retryMode = retryButton.dataset.uiRetryMode || 'reload';
+    if (retryMode === 'event') {
+        return;
+    }
+
+    const label = retryButton.dataset.uiRetryLoadingLabel || 'Retrying…';
+    retryButton.disabled = true;
+    retryButton.setAttribute('aria-busy', 'true');
+    retryButton.replaceChildren();
+    const spinner = document.createElement('span');
+    spinner.className = 'ui-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    const labelNode = document.createElement('span');
+    labelNode.textContent = label;
+    retryButton.append(spinner, labelNode);
+
+    if (retryButton.dataset.uiRetryUrl) {
+        window.location.assign(retryButton.dataset.uiRetryUrl);
+        return;
+    }
+
+    window.location.reload();
+});
+
 initPortalExperience();
 initPublicNavigation();
 

@@ -1,0 +1,613 @@
+/* Shared application design system.
+   Legacy component names are intentionally included so existing screens
+   render with the same foundation while they migrate to ui-* components. */
+
+body {
+  font-family: var(--ui-font);
+  font-size: var(--ui-font-size-md);
+  line-height: var(--ui-leading-normal);
+}
+
+:is(.btn, .ui-button, .ex-btn, .edunexa-home-button, .public-school-button, .operations-page-button, .vendor-page-button) {
+  min-height: var(--ui-control-h);
+  padding: 0 var(--ui-control-padding-x);
+  border: 1px solid transparent;
+  border-radius: var(--ui-control-radius);
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-bold);
+  line-height: 1;
+  white-space: nowrap;
+  transition: border-color var(--ui-motion-base) ease, background-color var(--ui-motion-base) ease, color var(--ui-motion-base) ease, box-shadow var(--ui-motion-base) ease;
+}
+
+:is(.btn, .ui-button, .ex-btn, .edunexa-home-button, .public-school-button, .operations-page-button, .vendor-page-button):hover {
+  transform: none;
+}
+
+:is(.btn, .ui-button, .ex-btn, .edunexa-home-button, .public-school-button, .operations-page-button, .vendor-page-button):active {
+  transform: translateY(1px);
+}
+
+:is(.btn-primary, .ui-button--primary, .ex-btn-primary, .edunexa-home-button--primary, .public-school-button--primary, .operations-page-button--primary, .vendor-page-button--primary) {
+  background: var(--ui-primary);
+  color: #fff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--ui-primary) 20%, transparent);
+}
+
+:is(.btn-primary, .ui-button--primary, .ex-btn-primary, .edunexa-home-button--primary, .public-school-button--primary, .operations-page-button--primary, .vendor-page-button--primary):hover {
+  background: var(--ui-primary-dark);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--ui-primary) 25%, transparent);
+}
+
+:is(.btn-quiet, .btn-outline, .ui-button--quiet, .ui-button--outline, .ex-btn-ghost, .edunexa-home-button--quiet, .public-school-button--quiet) {
+  border-color: var(--ui-line-strong);
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+  box-shadow: none;
+}
+
+:is(.btn-quiet, .btn-outline, .ui-button--quiet, .ui-button--outline, .ex-btn-ghost, .edunexa-home-button--quiet, .public-school-button--quiet):hover {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+}
+
+:is(.ui-button--secondary, .ui-button--ghost) {
+  background: var(--ui-surface-soft);
+  color: var(--ui-ink-soft);
+  box-shadow: none;
+}
+
+.ui-button--ghost:hover {
+  border-color: var(--ui-line);
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+}
+
+:is(.ui-button--success, .ui-button--warning, .ui-button--danger) {
+  color: #fff;
+  box-shadow: 0 4px 12px color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.ui-button--success { background: var(--ui-green); }
+.ui-button--warning { background: var(--ui-orange); }
+.ui-button--danger { background: var(--ui-red); }
+
+:is(.ui-button--success, .ui-button--warning, .ui-button--danger):hover {
+  filter: brightness(0.94);
+}
+
+.ui-button--text,
+.ui-button--link {
+  min-height: auto;
+  padding-inline: 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ui-primary);
+  box-shadow: none;
+}
+
+.ui-button--icon {
+  width: var(--ui-control-h);
+  min-width: var(--ui-control-h);
+  padding: 0;
+  border-color: var(--ui-line);
+  background: var(--ui-surface);
+}
+
+.ui-button--icon:hover {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+}
+
+.ui-button--sm,
+.ex-btn-sm {
+  min-height: var(--ui-control-h-sm);
+  padding-inline: 10px;
+  font-size: var(--ui-font-size-xs);
+}
+
+.ui-button--lg {
+  min-height: var(--ui-control-h-lg);
+  padding-inline: 18px;
+  font-size: var(--ui-font-size-md);
+}
+
+:is(.ui-button, .btn, .ex-btn)[disabled],
+:is(.ui-button, .btn, .ex-btn)[aria-disabled="true"] {
+  box-shadow: none;
+  transform: none;
+}
+
+:is(.operations-row-button, .finance-row-button, .portal-row-button, .operations-text-button, .super-admin-text-button) {
+  min-height: var(--ui-control-h-sm);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-control-radius);
+  font-size: var(--ui-font-size-sm);
+}
+
+:is(.operations-row-button, .finance-row-button, .portal-row-button, .operations-text-button, .super-admin-text-button):hover {
+  border-color: var(--ui-line);
+  background: var(--ui-primary-soft);
+}
+
+:is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea) {
+  min-height: var(--ui-control-h);
+  padding: 9px var(--ui-control-padding-x);
+  border: 1px solid var(--ui-control-border);
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-control-background);
+  color: var(--ui-ink);
+  font-size: var(--ui-font-size-sm);
+  line-height: 1.4;
+  outline: 0;
+  transition: border-color var(--ui-motion-base) ease, background-color var(--ui-motion-base) ease, box-shadow var(--ui-motion-base) ease;
+}
+
+textarea {
+  min-height: 100px;
+  padding-block: 10px;
+  resize: vertical;
+}
+
+:is(input, select, textarea)[aria-invalid="true"],
+.has-error :is(input, select, textarea),
+.ex-field-error :is(input, select, textarea) {
+  border-color: var(--ui-red);
+}
+
+:is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea):focus {
+  border-color: var(--ui-primary);
+  box-shadow: var(--ui-focus-ring);
+}
+
+:is(.ui-field, .ex-field, .module-form-field, .finance-filter-field, .operations-field, .vendor-field, .admission-field, .exam-field) {
+  gap: 6px;
+}
+
+:is(.ui-field__label, .ex-field__label, .module-form-field, .finance-filter-field > span, .operations-field > span, .vendor-field > span, .admission-field__label, .exam-field > span) {
+  color: var(--ui-ink-soft);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-bold);
+  line-height: 1.35;
+}
+
+:is(.ui-field__message, .ex-field__help, .field-error, .form-error, .ui-field__required) {
+  font-size: var(--ui-font-size-xs);
+}
+
+.ui-field__message,
+:is(.ex-field__error, .field-error, .form-error) {
+  color: var(--ui-red);
+}
+
+:is(.ui-field__wrap, .ex-select-wrap) {
+  width: 100%;
+}
+
+.ex-select {
+  padding-right: 36px;
+}
+
+:is(.ui-badge, .ex-badge, .portal-status, .vendor-status-chip, .plan-label, .listing-live-indicator) {
+  min-height: 24px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-pill);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-bold);
+  line-height: 1.25;
+}
+
+.ui-badge--sm,
+.ex-badge-sm {
+  min-height: 20px;
+  padding: 2px 7px;
+  font-size: 10px;
+}
+
+.ui-badge--lg {
+  min-height: 28px;
+  padding: 5px 10px;
+  font-size: var(--ui-font-size-sm);
+}
+
+:is(.ui-badge--active, .ui-badge--approved, .ui-badge--success, .portal-status--approved, .is-success, .status-approved) {
+  border-color: color-mix(in srgb, var(--ui-green) 20%, transparent);
+}
+
+:is(.ui-badge--pending, .ui-badge--warning, .portal-status--pending, .portal-status--warning, .is-pending, .status-pending) {
+  border-color: color-mix(in srgb, var(--ui-orange) 22%, transparent);
+}
+
+:is(.ui-badge--danger, .ui-badge--rejected, .is-danger, .status-rejected) {
+  border-color: color-mix(in srgb, var(--ui-red) 22%, transparent);
+}
+
+:is(.ui-table-wrap, .ex-table-wrap, .data-table-wrap, .module-table-wrap, .portal-table-wrap, .vendor-table-wrap, .finance-table-wrap, .exam-table-wrap, .academic-table-wrap, .attendance-table-wrap, .super-admin-table-wrap, .operations-report-table-wrap, .listing-table-wrap) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-color: var(--ui-line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+:is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table, .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table, .expense-table, .operations-report-table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-font-size-sm);
+  line-height: 1.45;
+}
+
+:is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table, .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table, .expense-table, .operations-report-table) :is(th, td) {
+  padding: 12px var(--ui-space-4);
+  border-bottom: 1px solid var(--ui-line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+:is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table, .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table, .expense-table, .operations-report-table) thead th {
+  background: color-mix(in srgb, var(--ui-surface-soft) 70%, var(--ui-surface));
+  color: var(--ui-muted);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-extrabold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+:is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table, .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table, .expense-table, .operations-report-table) tbody tr {
+  transition: background-color var(--ui-motion-fast) ease;
+}
+
+:is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table, .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table, .expense-table, .operations-report-table) tbody tr:hover {
+  background: var(--ui-surface-soft);
+}
+
+:is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table, .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table, .expense-table, .operations-report-table) td strong {
+  color: var(--ui-ink);
+}
+
+:is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table, .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table, .expense-table, .operations-report-table) td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--ui-muted);
+  font-size: var(--ui-font-size-xs);
+}
+
+:is(.ui-alert, .ex-alert, .alert) {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 var(--ui-space-4);
+  padding: 12px 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+  font-size: var(--ui-font-size-sm);
+  line-height: var(--ui-leading-relaxed);
+}
+
+:is(.ui-alert, .ex-alert, .alert) :is(strong, .ex-alert__title) {
+  color: var(--ui-ink);
+}
+
+:is(.ui-alert--info, .ex-alert-info, .alert-info) { border-color: color-mix(in srgb, var(--ui-blue) 28%, var(--ui-line)); background: var(--ui-blue-soft); }
+:is(.ui-alert--success, .ex-alert-success, .alert-success) { border-color: color-mix(in srgb, var(--ui-green) 28%, var(--ui-line)); background: var(--ui-green-soft); }
+:is(.ui-alert--warning, .ex-alert-warning, .alert-warning) { border-color: color-mix(in srgb, var(--ui-orange) 28%, var(--ui-line)); background: var(--ui-orange-soft); }
+:is(.ui-alert--danger, .ex-alert-danger, .alert-danger, .alert-error) { border-color: color-mix(in srgb, var(--ui-red) 28%, var(--ui-line)); background: var(--ui-red-soft); }
+
+:is(.ui-alert, .ex-alert) .ex-alert__icon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+:is(.ui-modal, .ex-modal, .modal-backdrop) {
+  z-index: 100;
+}
+
+.ex-modal {
+  width: 100%;
+  max-width: none;
+  background: color-mix(in srgb, #081021 52%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+:is(.ex-modal-sm, .ex-modal-md, .ex-modal-lg, .ex-modal-xl, .ex-modal-full) {
+  max-width: none;
+}
+
+.ex-modal.ex-modal-sm .ex-modal-panel { max-width: 400px; }
+.ex-modal.ex-modal-md .ex-modal-panel { max-width: 560px; }
+.ex-modal.ex-modal-lg .ex-modal-panel { max-width: 720px; }
+.ex-modal.ex-modal-xl .ex-modal-panel { max-width: 960px; }
+.ex-modal.ex-modal-full .ex-modal-panel { max-width: calc(100vw - 48px); }
+
+:is(.ex-modal-panel, .ui-modal__dialog, .modal-backdrop > section) {
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-md);
+}
+
+:is(.ex-modal-header, .ui-modal__header) {
+  padding: var(--ui-space-5) var(--ui-space-6);
+  border-bottom-color: var(--ui-line);
+}
+
+:is(.ex-modal-body, .modal-backdrop form) {
+  padding: var(--ui-space-5) var(--ui-space-6);
+}
+
+.ui-stack {
+  display: grid;
+  gap: var(--ui-space-4);
+}
+
+.ui-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+.ui-section {
+  margin-block: var(--ui-space-7);
+}
+
+/* Application-specific controls use these same dimensions and interaction
+   states while their templates continue to use established class names. */
+
+:is(.portal-primary-button, .portal-outline-button, .academic-row-action, .attendance-status-button, .attendance-row-button, .timetable-status-actions button, .timetable-grid-footer button) {
+  min-height: var(--ui-control-h-sm);
+  padding: 0 10px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-bold);
+  line-height: 1;
+  transition: border-color var(--ui-motion-base) ease, background-color var(--ui-motion-base) ease, color var(--ui-motion-base) ease, box-shadow var(--ui-motion-base) ease;
+}
+
+:is(.portal-primary-button, .timetable-status-actions button, .timetable-grid-footer button) {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary);
+  color: #fff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--ui-primary) 18%, transparent);
+}
+
+.portal-outline-button:hover,
+.academic-row-action:hover,
+.attendance-status-button:hover,
+.attendance-row-button:hover {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+}
+
+.portal-primary-button:hover,
+:is(.timetable-status-actions button, .timetable-grid-footer button):hover {
+  border-color: var(--ui-primary-dark);
+  background: var(--ui-primary-dark);
+}
+
+:is(.attendance-row-button--approve, .academic-row-action:not(.academic-row-action--danger)) {
+  border-color: color-mix(in srgb, var(--ui-green) 35%, var(--ui-line));
+}
+
+:is(.attendance-row-button--reject, .academic-row-action--danger) {
+  border-color: color-mix(in srgb, var(--ui-red) 35%, var(--ui-line));
+  color: var(--ui-red);
+}
+
+:is(.module-select, .portal-select, .portal-status-select, .student-filter-select, .attendance-month-nav select, .operations-toolbar select, .timetable-context-field select, .finance-filter-card select, .finance-filter-card input, .exam-filter-card select, .exam-filter-card input) {
+  min-height: var(--ui-control-h-sm);
+  padding: 7px 10px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+  font-size: var(--ui-font-size-xs);
+}
+
+:is(.listing-empty, .operations-empty, .vendor-empty, .marketplace-empty, .empty-state, .document-center__empty, .portal-empty-state, .vendor-empty-state) {
+  display: grid;
+  min-height: 160px;
+  place-items: center;
+  align-content: center;
+  gap: 7px;
+  padding: var(--ui-space-6);
+  border: 1px dashed var(--ui-line-strong);
+  border-radius: var(--ui-radius-md);
+  background: color-mix(in srgb, var(--ui-surface-soft) 42%, var(--ui-surface));
+  color: var(--ui-muted);
+  text-align: center;
+}
+
+:is(.listing-empty, .operations-empty, .vendor-empty, .marketplace-empty, .empty-state, .document-center__empty, .portal-empty-state, .vendor-empty-state) strong {
+  color: var(--ui-ink);
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-bold);
+}
+
+:is(.listing-empty, .operations-empty, .vendor-empty, .marketplace-empty, .empty-state, .document-center__empty, .portal-empty-state, .vendor-empty-state) span {
+  max-width: 44ch;
+  color: var(--ui-muted);
+  font-size: var(--ui-font-size-xs);
+  line-height: var(--ui-leading-relaxed);
+}
+
+:is(.vendor-error-notice, .import-center-alert--error, .import-center-validation, .document-center__errors, .portal-form-error, .form-error, .field-error) {
+  border-color: color-mix(in srgb, var(--ui-red) 30%, var(--ui-line));
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-red-soft);
+  color: var(--ui-red);
+}
+
+:is(.vendor-success-notice, .import-center-alert--success) {
+  border-color: color-mix(in srgb, var(--ui-green) 30%, var(--ui-line));
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-green-soft);
+  color: var(--ui-green);
+}
+
+:is(.progress, .admin-progress, .curriculum-progress, .portal-progress, .finance-progress-track, .ex-progress, .academic-banner-progress span) {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-line);
+}
+
+:is(.progress, .admin-progress, .curriculum-progress, .portal-progress, .finance-progress-track, .ex-progress, .academic-banner-progress span) > span,
+.academic-banner-progress span > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ui-primary), var(--ui-teal));
+  transition: width var(--ui-motion-slow) ease;
+}
+
+.ui-loading-state {
+  width: 100%;
+  min-height: 120px;
+  padding: var(--ui-space-6);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+}
+
+.ui-loading-state--card {
+  min-height: 180px;
+}
+
+.ui-loading-state--table {
+  min-height: 240px;
+}
+
+.ui-loading-state__message {
+  margin: 0 0 var(--ui-space-2);
+  color: var(--ui-muted);
+  font-size: var(--ui-font-size-sm);
+}
+
+.ui-loading-state__progress {
+  margin-bottom: var(--ui-space-2);
+}
+
+.ui-progress {
+  display: grid;
+  gap: var(--ui-space-2);
+  width: 100%;
+}
+
+.ui-progress__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  color: var(--ui-ink-soft);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-bold);
+}
+
+.ui-progress__value,
+.ui-progress__status {
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-progress__track {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-line);
+}
+
+.ui-progress__fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ui-primary), var(--ui-teal));
+  transition: width var(--ui-motion-slow) ease;
+}
+
+.ui-progress--sm .ui-progress__track { height: 5px; }
+.ui-progress--lg .ui-progress__track { height: 12px; }
+.ui-progress--success .ui-progress__fill { background: var(--ui-green); }
+.ui-progress--warning .ui-progress__fill { background: var(--ui-orange); }
+.ui-progress--danger .ui-progress__fill { background: var(--ui-red); }
+
+.ui-progress--indeterminate .ui-progress__fill {
+  width: 38%;
+  background: linear-gradient(90deg, transparent, var(--ui-primary), var(--ui-teal), transparent);
+  animation: ui-progress-indeterminate 1.25s ease-in-out infinite;
+}
+
+.ui-progress__message {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-font-size-xs);
+  line-height: var(--ui-leading-relaxed);
+}
+
+.ui-empty-state__eyebrow {
+  color: var(--ui-primary);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-extrabold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ui-error-state {
+  position: relative;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  column-gap: var(--ui-space-3);
+}
+
+.ui-error-state__icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--ui-red-soft);
+  color: var(--ui-red);
+}
+
+.ui-error-state__icon + strong,
+.ui-error-state__icon + strong + p {
+  grid-column: 2;
+}
+
+.ui-error-state > .ui-button,
+.ui-error-state > :not(.ui-error-state__icon):last-child {
+  grid-column: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton,
+  .ui-spinner,
+  .ex-search__loading,
+  .ui-progress--indeterminate .ui-progress__fill {
+    animation: none;
+  }
+}
+
+@media (max-width: 767px) {
+  :is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table, .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table, .expense-table, .operations-report-table) {
+    min-width: 680px;
+  }
+
+  :is(.ui-page-header__actions, .heading-actions, .module-form-actions, .operations-form-footer, .vendor-form-actions, .admission-form-actions, .exam-form-actions) > :is(.btn, .ui-button, .ex-btn) {
+    flex: 1 1 auto;
+  }
+}
