@@ -4,7 +4,9 @@ use App\Http\Controllers\Platform\AccessControlController;
 use App\Http\Controllers\Platform\SubscriptionController;
 use App\Http\Controllers\Platform\SubscriptionPlanController;
 use App\Http\Controllers\Platform\SystemMaintenanceController;
+use App\Http\Controllers\SchoolManagementController;
 use App\Http\Controllers\SuperAdminController;
+use App\Http\Controllers\TablePreferenceController;
 use App\Http\Controllers\TenantDirectoryController;
 use App\Http\Controllers\VendorController;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +26,9 @@ Route::post('/schools/directory', [SuperAdminController::class, 'storeDirectoryS
 Route::post('/schools/import', [SuperAdminController::class, 'importSchools'])
     ->middleware(['auth', 'platform.permission'])
     ->name('super-admin.schools.import');
+Route::get('/schools/export', [SchoolManagementController::class, 'export'])
+    ->middleware(['auth', 'platform.permission'])
+    ->name('super-admin.schools.export');
 Route::patch('/schools/{id}', [SuperAdminController::class, 'updateSchool'])
     ->middleware(['auth', 'platform.permission'])
     ->whereNumber('id')
@@ -66,6 +71,13 @@ Route::post('/vendor-school-assignments/{assignment}/reject', [VendorController:
     ->name('super-admin.vendor-school-assignments.reject');
 
 Route::middleware(['auth', 'platform.permission'])->group(function (): void {
+    Route::post('/tables/{table}/saved-filters', [TablePreferenceController::class, 'store'])
+        ->where('table', '[a-z0-9-]+')
+        ->name('tables.saved-filters.store');
+    Route::delete('/tables/{table}/saved-filters/{key}', [TablePreferenceController::class, 'destroy'])
+        ->where('table', '[a-z0-9-]+')
+        ->where('key', '[a-z0-9-]+')
+        ->name('tables.saved-filters.destroy');
     Route::post('/system-settings/cache/clear', [SystemMaintenanceController::class, 'clearCache'])->name('super-admin.system-settings.cache.clear');
     Route::patch('/access/menu-permission', [AccessControlController::class, 'updateMenuPermission'])->name('super-admin.menu-permission.update');
     Route::patch('/access/endpoint', [AccessControlController::class, 'updateEndpoint'])->name('super-admin.endpoint.update');

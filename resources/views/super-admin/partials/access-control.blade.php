@@ -5,6 +5,8 @@
     $roleIndexUrl = route('super-admin.module', ['module' => 'roles']);
     $permissionIndexUrl = route('super-admin.module', ['module' => 'permissions']);
     $roleModalOpen = $editRole || old('slug') !== null;
+    $permissionModalOpen = $editPermission || old('name') !== null;
+    $endpointModalOpen = filled($endpoint);
 @endphp
 
 @if ($showRoles)
@@ -271,7 +273,7 @@
                     <p>Maintain the individual actions that can be granted to roles.</p>
                 </div>
                 <div class="access-crud-card__header-actions access-crud-card__header-actions--pagination">
-                    <a class="ui-button ui-button--outline" href="{{ $permissionIndexUrl }}#permission-form">New permission</a>
+                    <button class="ui-button ui-button--outline" type="button" data-modal-open="permission-access-modal">New permission</button>
                     <x-ui.pagination :paginator="$permissionRows" :show-records="false" :show-first-last="false" />
                 </div>
             </div>
@@ -316,19 +318,19 @@
             </div>
         </section>
 
-        <section class="module-card access-crud-card" id="permission-form">
-            <div class="access-crud-card__header">
+        <div class="ui-modal {{ $permissionModalOpen ? 'is-open' : '' }}" id="permission-access-modal" data-super-admin-modal aria-hidden="{{ $permissionModalOpen ? 'false' : 'true' }}">
+            <div class="ui-modal__backdrop" data-modal-close></div>
+            <div class="ui-modal__dialog access-permission-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="permission-access-title">
+                <div class="ui-modal__header">
                 <div>
-                    <p class="access-crud-card__eyebrow">{{ $editPermission ? 'Update access rule' : 'Create access rule' }}</p>
-                    <h2>{{ $editPermission ? 'Edit permission' : 'Create permission' }}</h2>
+                    <p class="eyebrow">{{ $editPermission ? 'Update access rule' : 'Create access rule' }}</p>
+                    <h2 id="permission-access-title">{{ $editPermission ? 'Edit permission' : 'Create permission' }}</h2>
                     <p>{{ $editPermission ? 'Update the description without changing the stable key.' : 'Use a stable module.action key that can be reused across the platform.' }}</p>
                 </div>
-                @if ($editPermission)
-                    <a class="access-inline-link" href="{{ $permissionIndexUrl }}">Cancel</a>
-                @endif
-            </div>
+                    <button class="ui-button ui-button--icon" type="button" data-modal-close aria-label="Close permission form"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+                </div>
 
-            <form class="access-crud-form" method="POST" action="{{ $editPermission ? route('super-admin.permissions.update', ['id' => $editPermission->id]) : route('super-admin.permissions.store') }}">
+                <form class="access-crud-form access-permission-modal__form" method="POST" action="{{ $editPermission ? route('super-admin.permissions.update', ['id' => $editPermission->id]) : route('super-admin.permissions.store') }}">
                 @csrf
                 @if ($editPermission)
                     @method('PATCH')
@@ -350,22 +352,23 @@
                         <button class="ui-button ui-button--primary" type="submit">{{ $editPermission ? 'Save changes' : 'Create permission' }}</button>
                     </div>
                 </div>
-            </form>
+                </form>
 
-            @if ($editPermission)
-                <div class="access-danger-zone">
-                    <div>
-                        <strong>Delete this permission</strong>
-                        <span>Remove all assignments and endpoint mappings before deleting it.</span>
+                @if ($editPermission)
+                    <div class="access-danger-zone">
+                        <div>
+                            <strong>Delete this permission</strong>
+                            <span>Remove all assignments and endpoint mappings before deleting it.</span>
+                        </div>
+                        <form method="POST" action="{{ route('super-admin.permissions.destroy', ['id' => $editPermission->id]) }}" data-confirm="Delete {{ $editPermission->name }}?">
+                            @csrf
+                            @method('DELETE')
+                            <button class="ui-button ui-button--danger" type="submit">Delete permission</button>
+                        </form>
                     </div>
-                    <form method="POST" action="{{ route('super-admin.permissions.destroy', ['id' => $editPermission->id]) }}" data-confirm="Delete {{ $editPermission->name }}?">
-                        @csrf
-                        @method('DELETE')
-                        <button class="ui-button ui-button--danger" type="submit">Delete permission</button>
-                    </form>
-                </div>
-            @endif
-        </section>
+                @endif
+            </div>
+        </div>
     </section>
 
     <section class="module-card access-crud-card access-endpoint-card">
@@ -375,35 +378,59 @@
                 <h2>Endpoint requirements</h2>
                 <p>Connect protected application actions to the permissions required to execute them.</p>
             </div>
+            <button class="ui-button ui-button--outline" type="button" data-modal-open="endpoint-requirements-modal">Manage requirements</button>
         </div>
-        <form class="access-endpoint-picker" method="GET" action="{{ $permissionIndexUrl }}">
-            <label class="access-field">
-                <span>Protected action</span>
-                <select name="endpoint" required>
-                    <option value="">Choose an action</option>
-                    @foreach ($endpoints as $option)
-                        <option value="{{ $option }}" @selected($endpoint === $option)>{{ $option }}</option>
-                    @endforeach
-                </select>
-            </label>
-            <button class="ui-button ui-button--outline" type="submit">Load requirements</button>
-        </form>
         @if ($endpoint)
-            <form class="access-endpoint-editor" method="POST" action="{{ route('super-admin.endpoint.update') }}">
-                @csrf
-                @method('PATCH')
-                <input type="hidden" name="endpoint" value="{{ $endpoint }}">
-                <div class="access-endpoint-editor__heading">
-                    <strong>{{ $endpoint }}</strong>
-                    <span>Select one or more permissions.</span>
-                </div>
-                <select name="permissions[]" multiple required size="9" aria-label="Required permissions for {{ $endpoint }}">
-                    @foreach ($permissions as $permission)
-                        <option value="{{ $permission->id }}" @selected($endpointPermissions->contains($permission->id))>{{ $permission->name }}</option>
-                    @endforeach
-                </select>
-                <button class="ui-button ui-button--primary" type="submit">Save requirements</button>
-            </form>
+            <div class="access-endpoint-current">
+                <span>Selected action</span>
+                <strong>{{ $endpoint }}</strong>
+                <span>{{ $endpointPermissions->count() }} required permissions</span>
+            </div>
         @endif
     </section>
+
+    <div class="ui-modal {{ $endpointModalOpen ? 'is-open' : '' }}" id="endpoint-requirements-modal" data-super-admin-modal aria-hidden="{{ $endpointModalOpen ? 'false' : 'true' }}">
+        <div class="ui-modal__backdrop" data-modal-close></div>
+        <div class="ui-modal__dialog ui-modal__dialog--wide access-endpoint-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="endpoint-requirements-title">
+            <div class="ui-modal__header">
+                <div>
+                    <p class="access-crud-card__eyebrow">Policy mapping</p>
+                    <h2 id="endpoint-requirements-title">Endpoint requirements</h2>
+                    <p>Connect protected application actions to the permissions required to execute them.</p>
+                </div>
+                <button class="ui-button ui-button--icon" type="button" data-modal-close aria-label="Close endpoint requirements">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+                </button>
+            </div>
+            <form class="access-endpoint-picker" method="GET" action="{{ $permissionIndexUrl }}">
+                <label class="access-field">
+                    <span>Protected action</span>
+                    <select name="endpoint" required>
+                        <option value="">Choose an action</option>
+                        @foreach ($endpoints as $option)
+                            <option value="{{ $option }}" @selected($endpoint === $option)>{{ $option }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <button class="ui-button ui-button--outline" type="submit">Load requirements</button>
+            </form>
+            @if ($endpoint)
+                <form class="access-endpoint-editor" method="POST" action="{{ route('super-admin.endpoint.update') }}">
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="endpoint" value="{{ $endpoint }}">
+                    <div class="access-endpoint-editor__heading">
+                        <strong>{{ $endpoint }}</strong>
+                        <span>Select one or more permissions.</span>
+                    </div>
+                    <select name="permissions[]" multiple required size="9" aria-label="Required permissions for {{ $endpoint }}">
+                        @foreach ($permissions as $permission)
+                            <option value="{{ $permission->id }}" @selected($endpointPermissions->contains($permission->id))>{{ $permission->name }}</option>
+                        @endforeach
+                    </select>
+                    <button class="ui-button ui-button--primary" type="submit">Save requirements</button>
+                </form>
+            @endif
+        </div>
+    </div>
 @endif

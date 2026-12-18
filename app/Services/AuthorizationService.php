@@ -89,6 +89,7 @@ class AuthorizationService
             str_starts_with($name, 'super-admin.schools.store') => ['platform.schools.create'],
             $name === 'super-admin.schools.directory.store' => ['platform.schools.create'],
             $name === 'super-admin.schools.import' => ['platform.schools.create'],
+            $name === 'super-admin.schools.export' => ['platform.schools.view'],
             $name === 'super-admin.schools.update' => ['platform.schools.edit'],
             $name === 'super-admin.schools.destroy' => ['platform.schools.suspend'],
             $name === 'super-admin.schools.bulk' => ['platform.schools.edit'],
@@ -113,6 +114,7 @@ class AuthorizationService
             str_starts_with($name, 'super-admin.commissions.') => ['platform.marketplace.manage'],
             str_starts_with($name, 'super-admin.tenants.') => ['platform.tenants.manage'],
             str_starts_with($name, 'super-admin.system-settings.cache.') => ['platform.system_settings.manage'],
+            str_starts_with($name, 'tables.saved-filters.') => ['platform.schools.view'],
             default => [],
         };
         if ($namedPermissions !== []) {
