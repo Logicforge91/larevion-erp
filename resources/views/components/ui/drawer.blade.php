@@ -8,7 +8,7 @@
      Opened via [data-cc-drawer-open="<id>"]; behaviour in edunexa.js. --}}
 <div class="ui-drawer-backdrop" data-cc-drawer-backdrop="{{ $id }}" hidden></div>
 <aside
-    {{ $attributes->merge(['class' => 'ui-drawer', 'role' => 'dialog', 'aria-modal' => 'true', 'aria-labelledby' => $id.'-title']) }}
+    {{ $attributes->merge(['class' => 'ui-drawer', 'role' => 'dialog', 'aria-modal' => 'true', 'aria-hidden' => 'true', 'inert' => true, 'aria-labelledby' => $id.'-title']) }}
     id="{{ $id }}"
     data-cc-drawer
     hidden

@@ -20,6 +20,7 @@
 
 <?php
 $classes = [
+    'ui-table-wrap',
     'ex-table-wrap',
     $bordered ? '' : 'ex-table-no-border',
     $compact ? 'ex-table-compact' : '',
@@ -32,7 +33,7 @@ $attributes = $attributes->except(['class'])->merge(
 
 <div {{ $attributes }} data-cc-bulk-scope>
     @if(count($data) > 0)
-        <table class="ex-table" role="grid">
+        <table class="ui-table ex-table">
             <thead>
                 <tr>
                     @if($checkboxes)
@@ -44,7 +45,7 @@ $attributes = $attributes->except(['class'])->merge(
                         </th>
                     @endif
                     @foreach($columns as $column)
-                        <th scope="col" class="{{ $column['class'] ?? '' }}" @if(!empty($column['width'])) style="width: {{ $column['width'] }}" @endif @if(!empty($column['nowrap'])) data-nowrap @endif>
+                        <th scope="col" class="{{ $column['class'] ?? '' }}" @if($sortColumn === ($column['key'] ?? null)) aria-sort="{{ $sortDirection === 'desc' ? 'descending' : 'ascending' }}" @endif @if(!empty($column['width'])) style="width: {{ $column['width'] }}" @endif @if(!empty($column['nowrap'])) data-nowrap @endif>
                             @if($sortable && isset($column['sortable']) && $column['sortable'])
                                 <a href="#" class="ex-table-sort" data-sort="{{ $column['key'] }}" data-direction="{{ $sortColumn === $column['key'] && $sortDirection === 'asc' ? 'desc' : 'asc' }}">
                                     {{ $column['label'] }}
@@ -72,7 +73,7 @@ $attributes = $attributes->except(['class'])->merge(
                         @if($checkboxes)
                             <td class="ex-table-col-checkbox">
                                 <label class="ex-checkbox-label">
-                                    <input type="checkbox" class="ex-checkbox-input ex-checkbox-sm ex-table-row-checkbox" name="{{ $checkboxName }}[]" value="{{ $row[$rowKey] }}" {{ in_array($row[$rowKey], (array)$selected) ? 'checked' : '' }} aria-label="Select row">
+                                    <input type="checkbox" class="ex-checkbox-input ex-checkbox-sm ex-table-row-checkbox" name="{{ $checkboxName }}[]" value="{{ $row[$rowKey] }}" {{ in_array($row[$rowKey], (array)$selected) ? 'checked' : '' }} aria-label="Select row {{ $row[$rowKey] ?? $loop->iteration }}">
                                     <span class="ex-checkbox-box"><svg class="ex-checkbox-check" aria-hidden="true"><use href="#icon-check"/></svg></span>
                                 </label>
                             </td>

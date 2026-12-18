@@ -126,14 +126,14 @@
                 />
             @endif
 
-            <div class="ex-content" id="ex-main-content" tabindex="-1" role="main">
+            <main class="ex-content" id="ex-main-content" tabindex="-1">
                 @if (View::hasSection('contextual-actions'))
                     <div class="ex-contextual-actions">
                         @yield('contextual-actions')
                     </div>
                 @endif
                 @yield('content')
-            </div>
+            </main>
         </div>
     </div>
 
@@ -150,7 +150,7 @@
     <x-ui.command-palette />
 
     {{-- Keyboard Shortcuts Help Panel (Shift+? or Ctrl+Shift+?) --}}
-    <div class="ex-shortcuts-panel" data-cc-shortcuts-panel hidden>
+    <div class="ex-shortcuts-panel" data-cc-shortcuts-panel aria-hidden="true" inert hidden>
         <div class="ex-shortcuts-panel__backdrop" data-cc-shortcuts-backdrop></div>
         <div class="ex-shortcuts-panel__dialog" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
             <header class="ex-shortcuts-panel__head">

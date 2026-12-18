@@ -16,7 +16,7 @@
     // Canonical form field. Absorbs the former edunexa.input API (hint,
     // required marker, icon, textarea) while keeping the ui-field markup
     // and attribute pass-through existing forms rely on.
-    $fieldId = $attributes->get('id', $name);
+    $fieldId = $attributes->get('id') ?: ($name ?: 'field-'.uniqid());
     $helpText = $help ?? $hint;
     $wrapClass = $icon ? ' has-icon-'.$iconPosition : '';
 @endphp
