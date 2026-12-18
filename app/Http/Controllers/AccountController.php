@@ -23,6 +23,7 @@ use App\Http\Requests\Account\UpdatePreferencesRequest;
 use App\Http\Requests\Account\UpdateProfileRequest;
 use App\Http\Requests\Account\VerifyOtpRequest;
 use App\Http\Requests\Account\VerifyRecoveryCodeRequest;
+use App\Models\NotificationDeliveryLog;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
 use App\Models\SubscriptionInvoice;
@@ -32,6 +33,7 @@ use App\Models\TenantMembership;
 use App\Models\User;
 use App\Services\AuthenticationAuditService;
 use App\Services\InvitationService;
+use App\Services\NotificationCenterService;
 use App\Services\PasswordResetService;
 use App\Services\PermissionService;
 use App\Services\SchoolOnboardingService;
@@ -351,10 +353,26 @@ class AccountController extends Controller
     public function notifications(Request $request): View
     {
         $user = $request->user();
+        $status = $request->string('status')->toString();
+        $notifications = $user->notifications()->latest();
+
+        if ($status === 'unread') {
+            $notifications->whereNull('read_at');
+        } elseif ($status === 'read') {
+            $notifications->whereNotNull('read_at');
+        }
 
         return $this->accountView($request, 'account.notifications', [
-            'notifications' => $user->notifications()->latest()->paginate(20),
+            'notifications' => $notifications->paginate(20)->withQueryString(),
             'unreadCount' => $user->unreadNotifications()->count(),
+            'notificationStatus' => $status,
+            'deliveryLogs' => NotificationDeliveryLog::query()
+                ->withoutGlobalScopes()
+                ->where('user_id', $user->getKey())
+                ->when(app(TenantContext::class)->id(), fn ($query, $tenantId) => $query->where('tenant_id', $tenantId))
+                ->latest()
+                ->limit(12)
+                ->get(),
         ]);
     }
 
@@ -373,7 +391,15 @@ class AccountController extends Controller
         return back()->with('status', 'All notifications marked as read.');
     }
 
-    public function preferences(Request $request): View
+    public function markNotificationUnread(Request $request, string $id): RedirectResponse
+    {
+        $notification = $request->user()->notifications()->whereKey($id)->firstOrFail();
+        $notification->forceFill(['read_at' => null])->save();
+
+        return back()->with('status', 'Notification marked as unread.');
+    }
+
+    public function preferences(Request $request, NotificationCenterService $notifications): View
     {
         $preferences = array_merge([
             'theme' => 'light',
@@ -381,10 +407,15 @@ class AccountController extends Controller
             'email_notifications' => true,
         ], $request->user()->preferences ?? []);
 
-        return $this->accountView($request, 'account.preferences', ['preferences' => $preferences]);
+        return $this->accountView($request, 'account.preferences', [
+            'preferences' => $preferences,
+            'notificationPreferences' => $notifications->preferencesFor($request->user()),
+            'notificationChannels' => $notifications->channels(),
+            'notificationCategories' => $notifications->categories(),
+        ]);
     }
 
-    public function updatePreferences(UpdatePreferencesRequest $request): RedirectResponse
+    public function updatePreferences(UpdatePreferencesRequest $request, NotificationCenterService $notifications): RedirectResponse
     {
         $data = $request->validated();
 
@@ -395,6 +426,9 @@ class AccountController extends Controller
             'email_notifications' => $request->boolean('email_notifications'),
         ]);
         $user->save();
+        if (array_key_exists('notification_preferences', $data)) {
+            $notifications->updatePreferences($user, $data['notification_preferences']);
+        }
 
         return back()->with('status', 'Preferences updated successfully.');
     }
@@ -515,8 +549,8 @@ class AccountController extends Controller
         $data = $request->validated();
 
         $user = $request->user();
-        $user->fill(['name' => $data['name'], 'email' => $data['email']])->save();
-        $audit->record('profile.updated', $user, $request, ['fields' => ['name', 'email']]);
+        $user->fill(['name' => $data['name'], 'email' => $data['email'], 'phone' => $data['phone'] ?? null])->save();
+        $audit->record('profile.updated', $user, $request, ['fields' => ['name', 'email', 'phone']]);
 
         return back()->with('status', 'Profile updated successfully.');
     }

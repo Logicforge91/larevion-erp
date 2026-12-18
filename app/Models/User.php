@@ -19,7 +19,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'username', 'password', 'school_id', 'department_id', 'designation_id', 'role', 'is_active', 'last_login_at'])]
+#[Fillable(['name', 'email', 'phone', 'username', 'password', 'school_id', 'department_id', 'designation_id', 'role', 'is_active', 'last_login_at'])]
 #[ScopedBy([TenantScope::class])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
@@ -68,6 +68,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function tenantMemberships(): HasMany
     {
         return $this->hasMany(TenantMembership::class);
+    }
+
+    public function notificationPreferences(): HasMany
+    {
+        return $this->hasMany(NotificationPreference::class);
+    }
+
+    public function notificationDeliveryLogs(): HasMany
+    {
+        return $this->hasMany(NotificationDeliveryLog::class);
     }
 
     public function roleAssignments(): HasMany

@@ -38,6 +38,7 @@ use App\Models\LeaveApplication;
 use App\Models\MessageDelivery;
 use App\Models\MessageTemplate;
 use App\Models\MessMenu;
+use App\Models\NotificationDeliveryLog;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\PickupChangeRequest;
@@ -228,14 +229,7 @@ class ScreenRowsService
                     'updated' => optional($message->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($message->status),
                 ])->all(),
-                $module === 'communication' && $screen === 'delivery-history' => MessageDelivery::query()->where('school_id', $school->getKey())->latest()->limit(100)->get()->map(fn (MessageDelivery $delivery): array => [
-                    'id' => $delivery->id,
-                    'name' => $delivery->recipient_label,
-                    'detail' => ($delivery->message?->subject ?? 'Message').' · '.ucfirst(str_replace('_', ' ', $delivery->channel)),
-                    'owner' => $delivery->failure_reason ?: '—',
-                    'updated' => $delivery->sent_at?->format('d M Y') ?: '—',
-                    'status' => ucfirst($delivery->status),
-                ])->all(),
+                $module === 'communication' && $screen === 'delivery-history' => $this->communicationDeliveryHistory($school),
                 $module === 'events' && $screen === 'calendar' => AcademicHoliday::query()->where('school_id', $school->getKey())->whereDate('ends_on', '>=', now()->toDateString())->orderBy('starts_on')->limit(100)->get()->map(fn (AcademicHoliday $holiday): array => [
                     'id' => $holiday->id,
                     'name' => $holiday->name,
@@ -776,5 +770,45 @@ class ScreenRowsService
 
             return [];
         }
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function communicationDeliveryHistory($school): array
+    {
+        $messageDeliveries = MessageDelivery::query()
+            ->where('school_id', $school->getKey())
+            ->with('message')
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn (MessageDelivery $delivery): array => [
+                'id' => $delivery->id,
+                'name' => $delivery->recipient_label,
+                'detail' => ($delivery->message?->subject ?? 'Message').' · '.ucfirst(str_replace('_', ' ', $delivery->channel)),
+                'owner' => $delivery->failure_reason ?: '—',
+                'updated' => $delivery->sent_at?->format('d M Y') ?: '—',
+                'status' => ucfirst($delivery->status),
+            ]);
+        $notificationDeliveries = NotificationDeliveryLog::query()
+            ->withoutGlobalScopes()
+            ->where('school_id', $school->getKey())
+            ->with('user')
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn (NotificationDeliveryLog $delivery): array => [
+                'id' => 'notification-'.$delivery->id,
+                'name' => $delivery->user?->name ?: $delivery->recipient ?: 'Notification recipient',
+                'detail' => ($delivery->subject ?: 'Notification').' · '.ucfirst(str_replace('_', ' ', $delivery->channel)),
+                'owner' => $delivery->failure_reason ?: ($delivery->template_key ?: 'Automated notification'),
+                'updated' => ($delivery->sent_at ?: $delivery->created_at)?->format('d M Y') ?: '—',
+                'status' => ucfirst($delivery->status),
+            ]);
+
+        return $messageDeliveries->concat($notificationDeliveries)
+            ->sortByDesc('updated')
+            ->take(100)
+            ->values()
+            ->all();
     }
 }

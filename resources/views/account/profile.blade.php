@@ -29,6 +29,12 @@
             @error('email')<small class="en-field__error" id="profile-email-error">{{ $message }}</small>@enderror
         </div>
         <div class="en-field">
+            <label class="en-field__label" for="phone">Mobile number</label>
+            <input id="phone" class="en-input" type="tel" name="phone" value="{{ old('phone', $user->phone) }}" autocomplete="tel" placeholder="+94 77 123 4567" @if ($errors->has('phone')) aria-invalid="true" aria-describedby="profile-phone-error" @endif>
+            <small class="en-field__hint">Used for SMS and WhatsApp notifications when enabled.</small>
+            @error('phone')<small class="en-field__error" id="profile-phone-error">{{ $message }}</small>@enderror
+        </div>
+        <div class="en-field">
             <label class="en-field__label" for="current-password">Current password (to confirm changes)</label>
             <input id="current-password" class="en-input" type="password" name="current_password" autocomplete="current-password" required @if ($errors->has('current_password')) aria-invalid="true" aria-describedby="current-password-error" @endif>
             @error('current_password')<small class="en-field__error" id="current-password-error">{{ $message }}</small>@enderror

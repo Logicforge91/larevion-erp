@@ -43,6 +43,7 @@ Route::get('/search', GlobalSearchController::class)->middleware('auth')->name('
 Route::get('/account/notifications', [AccountController::class, 'notifications'])->middleware('auth')->name('account.notifications');
 Route::post('/account/notifications/read-all', [AccountController::class, 'markAllNotificationsRead'])->middleware('auth')->name('account.notifications.read-all');
 Route::post('/account/notifications/{id}/read', [AccountController::class, 'markNotificationRead'])->middleware('auth')->name('account.notifications.read');
+Route::post('/account/notifications/{id}/unread', [AccountController::class, 'markNotificationUnread'])->middleware('auth')->name('account.notifications.unread');
 Route::get('/account/preferences', [AccountController::class, 'preferences'])->middleware('auth')->name('account.preferences');
 Route::patch('/account/preferences', [AccountController::class, 'updatePreferences'])->middleware('auth')->name('account.preferences.update');
 Route::get('/account/subscription', [AccountController::class, 'subscription'])->middleware('auth')->name('account.subscription');
