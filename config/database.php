@@ -172,7 +172,10 @@ return [
 
     'redis' => [
 
-        'client' => env('REDIS_CLIENT', extension_loaded('redis') ? 'phpredis' : 'predis'),
+        // Prefer PhpRedis when the extension is available, but keep local
+        // development working when REDIS_CLIENT=phpredis is inherited from
+        // a container or host environment without the extension.
+        'client' => env('REDIS_CLIENT') === 'phpredis' && class_exists(Redis::class) ? 'phpredis' : 'predis',
 
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),
