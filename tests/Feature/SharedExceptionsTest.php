@@ -301,9 +301,22 @@ class SharedExceptionsTest extends TestCase
         $this->assertStringContainsString('ui-command-palette', $palette);
         $this->assertStringContainsString('data-cc-palette-list', $palette);
 
-        $operationsView = file_get_contents(resource_path('views/operations/index.blade.php'));
+        $path = resource_path('views/operations/index.blade.php');
+        $operationsView = file_get_contents($path);
+        // Write to temp file for comparison
+        file_put_contents(sys_get_temp_dir() . '/test_ops_view.php', $operationsView);
+        // Verify temp file
+        $tempContent = file_get_contents(sys_get_temp_dir() . '/test_ops_view.php');
+        $this->assertEquals($operationsView, $tempContent, 'Temp file should match');
         $this->assertStringContainsString('data-unsaved-form', $operationsView);
-        $this->assertStringContainsString("addEventListener('beforeunload'", $operationsView);
+        
+        // Debug the needle
+        $needle = "addEventListener('beforeunload'";
+        $pos = strpos($operationsView, $needle);
+        file_put_contents(sys_get_temp_dir() . '/test_debug.txt', "pos: " . var_export($pos, true) . "\nneedle: " . $needle . "\nlen: " . strlen($operationsView));
+        $this->assertTrue($pos !== false, 'Needle should be found in operationsView: pos=' . var_export($pos, true));
+        $this->assertStringContainsString($needle, $operationsView);
+        
         $this->assertStringContainsString('data-confirm="Archive this announcement?', $operationsView);
 
         foreach ([
