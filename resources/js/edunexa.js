@@ -20,7 +20,70 @@ const debounce = (fn, delay) => {
     };
 };
 
+const initBackgroundTasks = () => {
+    const root = document.querySelector('[data-background-tasks]');
+    const list = root?.querySelector('[data-background-task-list]');
+    const badge = root?.querySelector('[data-background-task-count]');
+    const summary = root?.querySelector('[data-background-task-summary]');
+    if (!root || !list || !badge || !summary) return;
+
+    const headers = () => {
+        const token = document.querySelector('meta[name="api-token"]')?.content;
+        return token ? { Accept: 'application/json', Authorization: `Bearer ${token}` } : { Accept: 'application/json' };
+    };
+    const label = (type) => String(type || 'Background operation').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const render = (tasks) => {
+        const active = tasks.filter((task) => ['queued', 'running'].includes(task.status));
+        badge.textContent = String(active.length);
+        badge.hidden = active.length === 0;
+        summary.textContent = active.length ? `${active.length} active` : 'No active work';
+        list.replaceChildren();
+        if (tasks.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'ex-menu-empty';
+            empty.textContent = 'No background tasks yet.';
+            list.append(empty);
+            return;
+        }
+        tasks.slice(0, 8).forEach((task) => {
+            const item = document.createElement('div');
+            item.className = 'ex-background-task';
+            const title = document.createElement('strong');
+            title.textContent = label(task.type);
+            const copy = document.createElement('small');
+            copy.textContent = task.error || task.message || task.status;
+            const bar = document.createElement('span');
+            bar.className = 'ex-background-task__bar';
+            const fill = document.createElement('i');
+            fill.style.width = `${Math.max(0, Math.min(100, Number(task.progress) || 0))}%`;
+            bar.append(fill);
+            item.append(title, copy, bar);
+            if (task.download_url) {
+                const link = document.createElement('a');
+                link.href = task.download_url;
+                link.textContent = 'Download result';
+                item.append(link);
+            }
+            list.append(item);
+        });
+    };
+    const refresh = async () => {
+        try {
+            const response = await fetch('/api/v1/background-tasks?per_page=10', { credentials: 'same-origin', headers: headers() });
+            if (!response.ok) return;
+            const payload = await response.json();
+            render(Array.isArray(payload.data) ? payload.data : []);
+        } catch {
+            /* The task panel is optional; keep the workspace usable offline. */
+        }
+    };
+    refresh();
+    setInterval(refresh, 5000);
+};
+
 document.addEventListener('DOMContentLoaded', () => {
+
+initBackgroundTasks();
 
 const restoreSidebar = () => {
     try {
@@ -561,57 +624,132 @@ if (recentsSection && recentsList && readRecents().length > 0) {
     recentsSection.hidden = false;
 }
 
-/* ---- Command palette: harvests the already permission-filtered nav ---- */
+/* ---- Command palette: permission-filtered destinations + live records ---- */
 const palette = document.querySelector('[data-cc-palette]');
 const paletteInput = palette?.querySelector('[data-cc-palette-input]');
 const paletteList = palette?.querySelector('[data-cc-palette-list]');
+const paletteSearchUrl = palette?.dataset.ccPaletteSearchUrl;
 let paletteItems = [];
 let paletteActive = 0;
 let palettePreviousFocus = null;
+let paletteRequestController = null;
+let paletteRequestToken = 0;
 
 const paletteGroupFor = (link) => {
     const section = link.closest('.ex-nav__section');
     return section?.querySelector('.ex-nav__label')?.textContent?.trim() || 'Workspace';
 };
 
+const paletteIconFor = (link) => link.querySelector('use')?.getAttribute('href')?.replace('#icon-', '') || 'search';
+
+const paletteTypeFor = (label, group) => /setting|configuration|preference|security|branding/i.test(label + ' ' + group)
+    ? 'Setting'
+    : 'Module';
+
 const collectPaletteItems = () => {
     const items = [];
     const seen = new Set();
-    const push = (label, href, group) => {
+    const push = ({ label, href, group, type = 'Module', icon = 'search', subtitle = '', keywords = '' }) => {
         const clean = (label || '').trim().replace(/\s+/g, ' ');
         if (!clean || !href || href === '#' || seen.has(href)) return;
         seen.add(href);
-        items.push({ label: clean, href, group });
+        items.push({
+            label: clean,
+            href,
+            group,
+            type,
+            icon,
+            subtitle,
+            keywords: (clean + ' ' + group + ' ' + keywords).toLowerCase(),
+        });
     };
 
     document.querySelectorAll('[data-ex-nav-link][href]').forEach((link) => {
-        push(link.textContent, link.getAttribute('href'), paletteGroupFor(link));
+        const label = link.textContent;
+        const group = paletteGroupFor(link);
+        push({
+            label,
+            href: link.getAttribute('href'),
+            group,
+            type: paletteTypeFor(label, group),
+            icon: paletteIconFor(link),
+            keywords: (link.getAttribute('aria-label') || '') + ' ' + (link.getAttribute('href') || ''),
+        });
     });
     document.querySelectorAll('[data-ex-menu-panel]').forEach((panel) => {
         if (!/quick (create|actions)|quick actions|^add |^create /i.test(panel.querySelector('.ex-menu-panel__head')?.textContent || '')) return;
         panel.querySelectorAll('a[href]').forEach((link) => {
-            push(link.textContent, link.getAttribute('href'), 'Quick actions');
+            push({
+                label: link.textContent,
+                href: link.getAttribute('href'),
+                group: 'Quick actions',
+                type: 'Action',
+                icon: paletteIconFor(link),
+                keywords: (link.getAttribute('aria-label') || '') + ' ' + (link.getAttribute('href') || ''),
+            });
         });
     });
 
     return items;
 };
 
-const renderPalette = (query) => {
+const paletteRemoteItems = async (query) => {
+    if (!paletteSearchUrl || query.length < 2) return [];
+
+    paletteRequestController?.abort();
+    paletteRequestController = new AbortController();
+    const requestToken = ++paletteRequestToken;
+    const url = new URL(paletteSearchUrl, window.location.origin);
+    url.searchParams.set('q', query);
+
+    try {
+        const response = await fetch(url, {
+            headers: { Accept: 'application/json' },
+            signal: paletteRequestController.signal,
+        });
+        if (!response.ok) throw new Error('Command palette search failed');
+        const payload = await response.json();
+        if (requestToken !== paletteRequestToken) return [];
+
+        return (Array.isArray(payload.data) ? payload.data : []).map((result) => ({
+            label: result.title || 'Untitled result',
+            href: result.href || '#',
+            group: result.type || 'Records',
+            type: result.type || 'Record',
+            icon: result.icon || 'search',
+            subtitle: result.subtitle || '',
+            keywords: (result.title || '') + ' ' + (result.subtitle || '') + ' ' + (result.type || ''),
+        }));
+    } catch (error) {
+        if (error.name === 'AbortError') return [];
+        return [];
+    }
+};
+
+const renderPalette = (query, remoteItems = []) => {
     if (!paletteList) return;
     const needle = query.trim().toLowerCase();
     const recents = readRecents();
     const recentHrefs = new Set(recents.map((item) => item.href));
     const matches = needle
-        ? paletteItems.filter((item) => item.label.toLowerCase().includes(needle))
+        ? paletteItems.filter((item) => item.keywords.includes(needle))
         : [];
+    const remoteMatches = needle
+        ? remoteItems.filter((item) => item.keywords.toLowerCase().includes(needle) || item.label.toLowerCase().includes(needle))
+        : [];
+    const source = [...matches, ...remoteMatches].filter((item, index, all) => all.findIndex((candidate) => candidate.href === item.href) === index);
 
     const groups = [];
     if (!needle && recents.length > 0) {
-        groups.push({ label: 'Recently used', items: recents.filter((item) => paletteItems.some((candidate) => candidate.href === item.href)) });
+        groups.push({
+            label: 'Recently used',
+            items: recents
+                .filter((item) => paletteItems.some((candidate) => candidate.href === item.href))
+                .map((item) => ({ ...item, type: 'Recent', icon: item.icon || 'history', keywords: item.label.toLowerCase() })),
+        });
     }
-    const source = needle ? matches : paletteItems;
-    source.forEach((item) => {
+    const filteredSource = needle ? source : paletteItems;
+    filteredSource.forEach((item) => {
         if (!needle && recentHrefs.has(item.href)) return;
         let group = groups.find((candidate) => candidate.label === item.group);
         if (!group) {
@@ -637,17 +775,24 @@ const renderPalette = (query) => {
             entry.setAttribute('role', 'option');
             entry.setAttribute('aria-selected', String(index === paletteActive));
             entry.dataset.href = item.href;
+            entry.dataset.group = item.group || item.type || 'Workspace';
             entry.dataset.index = String(index);
+            const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            icon.classList.add('icon');
+            icon.setAttribute('aria-hidden', 'true');
+            const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+            use.setAttribute('href', '#icon-' + (item.icon || 'search'));
+            icon.append(use);
             const copy = document.createElement('span');
             const title = document.createElement('strong');
             title.textContent = item.label;
             copy.append(title);
-            if (item.group && item.group !== group.label) {
+            if (item.subtitle || (item.group && item.group !== group.label)) {
                 const meta = document.createElement('small');
-                meta.textContent = item.group;
+                meta.textContent = item.subtitle || item.group;
                 copy.append(meta);
             }
-            entry.append(copy);
+            entry.append(icon, copy);
             entry.addEventListener('mouseenter', () => setPaletteActive(index, false));
             entry.addEventListener('click', () => choosePaletteItem(index));
             paletteList.append(entry);
@@ -659,7 +804,9 @@ const renderPalette = (query) => {
     if (index === 0) {
         const empty = document.createElement('li');
         empty.className = 'ui-command-palette__empty';
-        empty.textContent = 'No matching modules or actions.';
+        empty.textContent = needle
+            ? 'No matching users, schools, modules, settings, or actions.'
+            : 'No modules or actions are available for this account.';
         paletteList.append(empty);
     }
 };
@@ -680,7 +827,7 @@ const choosePaletteItem = (index = paletteActive) => {
     const entry = paletteList?.querySelectorAll('.ui-command-palette__item')[index];
     if (!entry) return;
     const label = entry.querySelector('strong')?.textContent || '';
-    recordRecent(label, entry.dataset.href);
+    recordRecent(label, entry.dataset.href, entry.dataset.group || 'Workspace');
     window.location.href = entry.dataset.href;
 };
 
@@ -698,6 +845,8 @@ function openCommandPalette() {
 
 const closeCommandPalette = () => {
     if (!palette || palette.hidden) return;
+    paletteRequestController?.abort();
+    paletteRequestToken += 1;
     palette.hidden = true;
     palettePreviousFocus?.focus?.();
 };
@@ -706,6 +855,12 @@ palette?.querySelector('[data-cc-palette-close]')?.addEventListener('click', clo
 paletteInput?.addEventListener('input', () => {
     paletteActive = 0;
     renderPalette(paletteInput.value);
+    void paletteRemoteItems(paletteInput.value.trim().toLowerCase()).then((items) => {
+        if (!palette.hidden && paletteInput.value.trim().length >= 2) {
+            paletteActive = 0;
+            renderPalette(paletteInput.value, items);
+        }
+    });
 });
 paletteInput?.addEventListener('keydown', (event) => {
     if (event.key === 'Tab') {

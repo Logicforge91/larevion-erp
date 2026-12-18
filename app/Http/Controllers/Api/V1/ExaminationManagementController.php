@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
+use App\Jobs\GenerateReportCardPdfJob;
 use App\Models\Exam;
 use App\Models\ExamType;
 use App\Models\GradingSystem;
 use App\Models\ReportCard;
 use App\Models\School;
+use App\Services\BackgroundTaskService;
 use App\Services\ExaminationService;
 use App\Services\GuardianService;
 use App\Services\ReportCardPdfService;
@@ -245,6 +247,13 @@ class ExaminationManagementController extends Controller
             $query->where('status', 'published');
         }
         $record = $query->with(['exam', 'studentResult.items.subject'])->firstOrFail();
+
+        if ($request->boolean('async') || $request->routeIs('api.v1.examinations.student-report-card-pdf.queue')) {
+            $task = app(BackgroundTaskService::class)->create('report_card_pdf', $request->user(), $school->tenant_id, $school->getKey(), 1);
+            GenerateReportCardPdfJob::dispatch($school->getKey(), $record->getKey(), $task->getKey(), $school->tenant_id)->afterCommit();
+
+            return response()->json(['data' => ['task_id' => $task->getKey(), 'status_url' => route('api.v1.background-tasks.show', ['task' => $task->getKey()])]], 202);
+        }
 
         return response($this->reportCardPdfService->render($record), 200, [
             'Content-Type' => 'application/pdf',

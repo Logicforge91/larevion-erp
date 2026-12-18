@@ -25,6 +25,10 @@ $registerExaminationRoutes = static function (string $namePrefix = ''): void {
         ->whereNumber(['id', 'reportCard'])
         ->middleware(['permission', 'subscription.feature:examinations'])
         ->name($namePrefix.'examinations.student-report-card-pdf');
+    Route::post('/students/{id}/report-cards/{reportCard}/pdf/queue', [ExaminationManagementController::class, 'studentReportCardPdf'])
+        ->whereNumber(['id', 'reportCard'])
+        ->middleware(['permission', 'subscription.feature:examinations'])
+        ->name($namePrefix.'examinations.student-report-card-pdf.queue');
     Route::post('/revaluation-requests', [ExaminationManagementController::class, 'createRevaluationRequest'])->middleware(['permission', 'subscription.feature:examinations']);
     Route::post('/revaluation-requests/{id}/review', [ExaminationManagementController::class, 'reviewRevaluationRequest'])->whereNumber('id')->middleware(['permission', 'subscription.feature:examinations']);
 };

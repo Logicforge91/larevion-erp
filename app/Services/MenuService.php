@@ -15,6 +15,22 @@ use Illuminate\Support\Facades\Route;
 
 class MenuService
 {
+    /** @var list<string> Roles whose navigation is maintained by the canonical role catalogue. */
+    private const CANONICAL_NAVIGATION_ROLES = [
+        'super_admin',
+        'school_owner',
+        'school_admin',
+        'principal',
+        'teacher',
+        'student',
+        'parent',
+        'accountant',
+        'hr',
+        'librarian',
+        'transport_manager',
+        'vendor',
+    ];
+
     /** @var array<string, list<string>> */
     private array $routePermissionCache = [];
 
@@ -86,6 +102,9 @@ class MenuService
             $groups[$group] = $this->buildLinks($items, $request, $allowed);
         }
 
+        if (in_array($role, self::CANONICAL_NAVIGATION_ROLES, true)) {
+            $groups['nav'] = $this->deduplicateNavigationItems($groups['nav']);
+        }
         $groups['quick_actions'] = $this->deduplicateQuickActions($groups['quick_actions']);
 
         // Build tree structure for nav items
@@ -121,6 +140,32 @@ class MenuService
             }
 
             $seen[$key] = true;
+            $unique[] = $item;
+        }
+
+        return $unique;
+    }
+
+    /**
+     * Keep one sidebar entry for each role-specific label. This is a
+     * defensive guard for databases that still contain legacy duplicate
+     * assignments while the canonical menu seeder is being applied.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, array<string, mixed>>
+     */
+    private function deduplicateNavigationItems(array $items): array
+    {
+        $seen = [];
+        $unique = [];
+
+        foreach ($items as $item) {
+            $label = preg_replace('/\s+/', ' ', strtolower(trim((string) ($item['label'] ?? '')))) ?: '';
+            if ($label === '' || isset($seen[$label])) {
+                continue;
+            }
+
+            $seen[$label] = true;
             $unique[] = $item;
         }
 
@@ -417,6 +462,9 @@ class MenuService
             array_values(array_unique($required)),
         );
         $links = $this->buildLinks($items, $request, $allowed);
+        if (in_array($portal, ['platform_menu', 'vendor'], true)) {
+            $links = $this->deduplicateNavigationItems($links);
+        }
 
         $sections = [];
         foreach (collect($links)->groupBy('section') as $section => $members) {

@@ -63,73 +63,50 @@ class RolesPermissionsNavigationTest extends TestCase
         return $user;
     }
 
-    public function test_platform_menu_items_are_distinct_and_separately_gated(): void
+    public function test_platform_menu_has_one_roles_and_permissions_entry(): void
     {
-        $roles = DB::table('workspace_menu_items')
+        $access = DB::table('workspace_menu_items')
             ->where('portal', 'platform_menu')
-            ->where('item_key', 'roles')
-            ->first();
-        $permissions = DB::table('workspace_menu_items')
-            ->where('portal', 'platform_menu')
-            ->where('item_key', 'permissions')
+            ->where('item_key', 'platform.roles-permissions')
             ->first();
 
-        $this->assertNotNull($roles);
-        $this->assertSame('Roles', $roles->label);
-        $this->assertSame(['module' => 'roles', 'workspace' => 'platform'], json_decode($roles->params, true));
-        $this->assertSame('roles.view', Permission::whereKey($roles->permission_id)->value('name'));
-
-        $this->assertNotNull($permissions);
-        $this->assertSame('Permissions', $permissions->label);
-        $this->assertSame(['module' => 'permissions', 'workspace' => 'platform'], json_decode($permissions->params, true));
-        $this->assertSame('permissions.view', Permission::whereKey($permissions->permission_id)->value('name'));
-
-        $this->assertDatabaseMissing('workspace_menu_items', ['label' => 'Roles & permissions']);
-        $this->assertDatabaseMissing('workspace_menu_items', ['item_key' => 'roles-permissions']);
-        $this->assertDatabaseMissing('workspace_menu_items', ['portal' => 'platform_menu', 'label' => 'Roles & Permissions']);
-        $this->assertDatabaseMissing('workspace_menu_items', ['portal' => 'platform_menu', 'item_key' => 'platform-roles-permissions']);
+        $this->assertNotNull($access);
+        $this->assertSame('Roles & Permissions', $access->label);
+        $this->assertSame(['module' => 'roles-permissions', 'workspace' => 'platform'], json_decode($access->params, true));
+        $this->assertSame('roles.view', Permission::whereKey($access->permission_id)->value('name'));
+        $this->assertDatabaseMissing('workspace_menu_items', ['portal' => 'platform_menu', 'label' => 'Roles']);
+        $this->assertDatabaseMissing('workspace_menu_items', ['portal' => 'platform_menu', 'label' => 'Permissions']);
     }
 
-    public function test_menu_visibility_follows_the_authenticated_users_permissions(): void
+    public function test_roles_and_permissions_menu_visibility_follows_the_authenticated_users_permissions(): void
     {
         Route::middleware(['web', 'auth'])->get('/test-roles-permissions-menu', fn () => app(PortalNavigation::class)->groups('platform_menu', request()));
 
         $reviewerRole = Role::create(['name' => 'Reviewer', 'slug' => 'reviewer', 'is_system' => false]);
         DB::table('roles')->whereKey($reviewerRole->id)->update(['full_platform_access' => true]);
-        foreach (['roles', 'permissions'] as $index => $key) {
-            $itemId = DB::table('workspace_menu_items')
-                ->where('portal', 'platform_menu')
-                ->where('item_key', $key)
-                ->value('id');
-            DB::table('role_menu_items')->insert([
-                'role_id' => $reviewerRole->id,
-                'menu_item_id' => $itemId,
-                'placement' => 'platform_menu',
-                'position' => 900 + $index,
-                'is_primary' => false,
-            ]);
-        }
+        $itemId = DB::table('workspace_menu_items')
+            ->where('portal', 'platform_menu')
+            ->where('item_key', 'platform.roles-permissions')
+            ->value('id');
+        DB::table('role_menu_items')->insert([
+            'role_id' => $reviewerRole->id,
+            'menu_item_id' => $itemId,
+            'placement' => 'platform_menu',
+            'position' => 900,
+            'is_primary' => false,
+        ]);
 
         $user = $this->userFor('reviewer');
 
         $this->actingAs($user)->getJson('/test-roles-permissions-menu')
             ->assertOk()
-            ->assertJsonMissing(['key' => 'roles'])
-            ->assertJsonMissing(['key' => 'permissions']);
+            ->assertJsonMissing(['key' => 'platform.roles-permissions']);
 
         $reviewerRole->permissions()->attach(Permission::where('name', 'roles.view')->firstOrFail());
 
         $this->actingAs($user)->getJson('/test-roles-permissions-menu')
             ->assertOk()
-            ->assertJsonFragment(['key' => 'roles', 'label' => 'Roles'])
-            ->assertJsonMissing(['key' => 'permissions']);
-
-        $reviewerRole->permissions()->attach(Permission::where('name', 'permissions.view')->firstOrFail());
-
-        $this->actingAs($user)->getJson('/test-roles-permissions-menu')
-            ->assertOk()
-            ->assertJsonFragment(['key' => 'roles', 'label' => 'Roles'])
-            ->assertJsonFragment(['key' => 'permissions', 'label' => 'Permissions']);
+            ->assertJsonFragment(['key' => 'platform.roles-permissions', 'label' => 'Roles & Permissions']);
     }
 
     public function test_super_admin_roles_and_permissions_pages_are_distinct(): void

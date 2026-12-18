@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\GeneratePaymentReceiptPdfJob;
 use App\Jobs\IdCardGenerationJob;
 use App\Models\Certificate;
 use App\Models\Document;
 use App\Models\DocumentTemplate;
 use App\Models\FileAccessLog;
 use App\Models\PaymentReceipt;
+use App\Services\BackgroundTaskService;
 use App\Services\CertificateService;
 use App\Services\FileStorageService;
 use App\Services\IdCardService;
@@ -15,6 +17,7 @@ use App\Services\PaymentReceiptPdfService;
 use App\Services\PermissionService;
 use App\Services\TenantService;
 use App\Support\SchoolWorkspace;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -148,7 +151,7 @@ class DocumentLibraryController extends Controller
         return Storage::disk($certificate->disk)->download($certificate->path, $certificate->certificate_number.'.pdf');
     }
 
-    public function downloadReceipt(Request $request, string $id, PaymentReceiptPdfService $pdf): Response
+    public function downloadReceipt(Request $request, string $id, PaymentReceiptPdfService $pdf): Response|JsonResponse
     {
         $school = $this->workspace->current();
         abort_unless(app(PermissionService::class)->allowsForAction($request->user(), __CLASS__.'::downloadReceipt / fees view'), 403);
@@ -156,6 +159,12 @@ class DocumentLibraryController extends Controller
         $student = $receipt->payment?->student;
         if ($student) {
             abort_unless(app(PermissionService::class)->allowsResourceForAction($request->user(), __CLASS__.'::downloadReceipt / fees view', $student, 'branch'), 403);
+        }
+        if ($request->boolean('async') || $request->routeIs('school-admin.payment-receipts.queue')) {
+            $task = app(BackgroundTaskService::class)->create('payment_receipt_pdf', $request->user(), $school->tenant_id, $school->getKey(), 1);
+            GeneratePaymentReceiptPdfJob::dispatch($school->getKey(), $receipt->getKey(), $task->getKey(), $school->tenant_id)->afterCommit();
+
+            return response()->json(['data' => ['task_id' => $task->getKey(), 'status_url' => route('api.v1.background-tasks.show', ['task' => $task->getKey()])]], 202);
         }
         FileAccessLog::query()->create(['tenant_id' => $school->tenant_id, 'school_id' => $school->id, 'actor_id' => $request->user()->id, 'action' => 'receipt_download', 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500), 'created_at' => now()]);
 
@@ -238,7 +247,8 @@ class DocumentLibraryController extends Controller
             return redirect()->route('school-admin.id-cards.preview.show', ['file' => basename($path)]);
         }
 
-        IdCardGenerationJob::dispatch($school->getKey(), $students->modelKeys(), $request->user()->getKey())->afterCommit();
+        $task = app(BackgroundTaskService::class)->create('id_cards_pdf', $request->user(), $school->tenant_id, $school->getKey(), $students->count());
+        IdCardGenerationJob::dispatch($school->getKey(), $students->modelKeys(), $request->user()->getKey(), $task->getKey(), $school->tenant_id)->afterCommit();
 
         return back()->with('status', 'ID card generation queued. It will appear when the PDF is ready.');
     }

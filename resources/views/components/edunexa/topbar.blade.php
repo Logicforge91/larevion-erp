@@ -153,6 +153,19 @@ $contextParts = $isPlatform
         </div>
     </div>
 
+    <div class="ex-menu" data-ex-menu data-background-tasks>
+        <button class="ex-icon-btn" type="button" data-ex-menu-toggle data-background-tasks-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Background tasks" title="Background tasks">
+            <svg class="icon" aria-hidden="true"><use href="#icon-chart"/></svg>
+            <span class="ex-icon-btn__badge" data-background-task-count hidden>0</span>
+        </button>
+        <div class="ex-menu-panel ex-background-tasks-panel" data-ex-menu-panel data-background-tasks-panel role="menu" hidden>
+            <div class="ex-menu-panel__head">Background tasks <span data-background-task-summary>Ready</span></div>
+            <div data-background-task-list>
+                <div class="ex-menu-empty">No background tasks yet.</div>
+            </div>
+        </div>
+    </div>
+
     <div class="ex-menu" data-ex-menu>
         <button class="ex-icon-btn ex-topbar__display-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Display preferences" title="Display preferences">
             <svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg>

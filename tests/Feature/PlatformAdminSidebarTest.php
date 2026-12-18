@@ -64,8 +64,7 @@ class PlatformAdminSidebarTest extends TestCase
         'Platform Billing' => 'platform.billing.view',
         'Vendor Management' => 'platform.vendors.view',
         'Marketplace' => 'platform.marketplace.manage',
-        'Roles' => 'roles.view',
-        'Permissions' => 'permissions.view',
+        'Roles & Permissions' => 'roles.view',
         'Support Tickets' => 'platform.support_tickets.view',
         'Notifications' => 'platform.notifications.view',
         'Reports & Analytics' => 'platform.reports_analytics.view',
@@ -117,6 +116,16 @@ class PlatformAdminSidebarTest extends TestCase
 
     public function test_platform_admin_sidebar_destinations_are_unique(): void
     {
+        $superAdminRoleId = DB::table('roles')->whereNull('tenant_id')->where('slug', 'super_admin')->value('id');
+        $labels = DB::table('role_menu_items')
+            ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
+            ->where('role_menu_items.role_id', $superAdminRoleId)
+            ->where('role_menu_items.placement', 'platform_menu')
+            ->orderBy('role_menu_items.position')
+            ->pluck('workspace_menu_items.label');
+
+        $this->assertCount($labels->unique()->count(), $labels);
+
         $expectedModules = [
             'Reports & Analytics' => 'reports',
             'System Settings' => 'system-settings',

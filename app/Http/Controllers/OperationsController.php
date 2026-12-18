@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\BulkWorkspaceRecordsJob;
+use App\Jobs\ImportWorkspaceRecordsJob;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Permission;
@@ -12,6 +14,7 @@ use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\WorkspaceRecord;
 use App\Services\AuthorizationService;
+use App\Services\BackgroundTaskService;
 use App\Services\Operations\ScreenDataService;
 use App\Services\Operations\ScreenRowsService;
 use App\Services\PermissionService;
@@ -160,6 +163,22 @@ class OperationsController extends Controller
         $headers = fgetcsv($handle);
         $headers = is_array($headers) ? array_map(fn ($header): string => str($header)->trim()->lower()->replace(' ', '_')->toString(), $headers) : [];
         abort_unless(in_array('name', $headers, true), 422, 'The CSV must contain a name column.');
+        if (! app()->environment('testing') && config('queue.default') !== 'sync') {
+            $total = 0;
+            while (($values = fgetcsv($handle)) !== false) {
+                if (count(array_filter($values, fn ($value): bool => trim((string) $value) !== '')) > 0) {
+                    $total++;
+                }
+            }
+            $path = $data['file']->store('background-tasks/'.$school->tenant_id, 'local');
+            abort_unless(is_string($path), 500, 'The import file could not be stored for background processing.');
+            $task = app(BackgroundTaskService::class)->create('workspace_import', $request->user(), $school->tenant_id, $school->getKey(), $total);
+            ImportWorkspaceRecordsJob::dispatch($school->getKey(), $module, $screen, $path, $headers, $request->user()->getKey(), $task->getKey(), $school->tenant_id)->afterCommit();
+            fclose($handle);
+
+            return back()->with('status', 'Import queued. Track its progress from the background tasks panel.');
+        }
+
         $imported = 0;
 
         DB::transaction(function () use ($handle, $headers, $school, $module, $screen, $request, &$imported): void {
@@ -237,6 +256,13 @@ class OperationsController extends Controller
         ]);
         $query = $school->workspaceRecords()->where('module', $module)->where('screen', $screen)->whereIn('id', $data['ids']);
         $count = $query->count();
+        if (! app()->environment('testing') && config('queue.default') !== 'sync') {
+            $task = app(BackgroundTaskService::class)->create('workspace_bulk', $request->user(), $school->tenant_id, $school->getKey(), $count);
+            BulkWorkspaceRecordsJob::dispatch($school->getKey(), $module, $screen, $data['action'], $data['status'] ?? null, array_map('intval', $data['ids']), $request->user()->getKey(), $task->getKey(), $school->tenant_id)->afterCommit();
+
+            return back()->with('status', 'Bulk action queued. Track its progress from the background tasks panel.');
+        }
+
         if ($data['action'] === 'delete') {
             $query->delete();
         } else {

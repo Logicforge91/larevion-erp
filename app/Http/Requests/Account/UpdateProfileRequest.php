@@ -22,6 +22,7 @@ class UpdateProfileRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user?->getKey()],
+            'phone' => ['nullable', 'string', 'max:60'],
             'current_password' => ['required', 'current_password'],
         ];
     }

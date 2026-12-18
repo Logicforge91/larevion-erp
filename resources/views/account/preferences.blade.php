@@ -44,6 +44,34 @@
                 Email notifications
             </label>
         </div>
+        <fieldset class="en-field">
+            <legend class="en-field__label">Notification channels</legend>
+            <p class="en-field__hint">Choose which channels may be used for each type of update. SMS and WhatsApp require a mobile number in your profile.</p>
+            <div class="account-preference-grid">
+                @php
+                    $channelLabels = ['in_app' => 'In-app', 'email' => 'Email', 'sms' => 'SMS', 'whatsapp' => 'WhatsApp'];
+                    $categoryLabels = ['general' => 'General', 'communication' => 'Communication', 'approval' => 'Approvals', 'security' => 'Security', 'billing' => 'Billing', 'academic' => 'Academic', 'attendance' => 'Attendance'];
+                @endphp
+                <div class="account-preference-grid__row">
+                    <span>Category</span>
+                    @foreach ($notificationChannels as $channel)<span>{{ $channelLabels[$channel] ?? ucfirst($channel) }}</span>@endforeach
+                </div>
+                @foreach ($notificationCategories as $category)
+                    <div class="account-preference-grid__row">
+                        <strong>{{ $categoryLabels[$category] ?? ucfirst($category) }}</strong>
+                        @foreach ($notificationChannels as $channel)
+                            @php($field = "notification_preferences[{$category}][{$channel}]")
+                            @php($oldField = "notification_preferences.{$category}.{$channel}")
+                            <label>
+                                <input type="hidden" name="{{ $field }}" value="0">
+                                <input type="checkbox" name="{{ $field }}" value="1" @checked(old($oldField, $notificationPreferences[$category][$channel] ?? false))>
+                                <span class="sr-only">{{ $categoryLabels[$category] ?? ucfirst($category) }} {{ $channelLabels[$channel] ?? ucfirst($channel) }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                @endforeach
+            </div>
+        </fieldset>
         <button class="en-submit" type="submit"><span data-en-submit-label>Save preferences</span></button>
     </form>
 

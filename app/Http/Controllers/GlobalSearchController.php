@@ -9,6 +9,7 @@ use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\PermissionService;
+use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -111,14 +112,14 @@ class GlobalSearchController extends Controller
     /** @return list<array{type: string, title: string, subtitle: string, href: string, icon: string}> */
     private function schoolResults(?User $user, string $term): array
     {
-        if (! $user || ! $user->school_id || ! in_array($user->role, ['school_owner', 'school_admin', 'principal', 'teacher'], true)) {
+        if (! $user || ! $user->school_id) {
             return [];
         }
 
         $school = School::withoutGlobalScope(TenantScope::class)
             ->whereKey($user->school_id)
             ->where('status', 'active')
-            ->first(['id', 'tenant_id']);
+            ->first(['id', 'name', 'tenant_id', 'status']);
         if (! $school || ! $school->tenant_id || $school->tenant?->status !== 'active' || ! $user->tenantMemberships()
             ->withoutGlobalScope(TenantScope::class)
             ->where('tenant_id', $school->tenant_id)
@@ -129,6 +130,17 @@ class GlobalSearchController extends Controller
 
         $pattern = '%'.$term.'%';
         $results = collect();
+        $results = $results->merge(collect([$school])->filter(fn (School $currentSchool): bool => str_contains(
+            mb_strtolower($currentSchool->name.' '.$currentSchool->status),
+            mb_strtolower($term),
+        ))->map(fn (School $currentSchool): array => $this->result(
+            'School',
+            $currentSchool->name,
+            'Current school · '.ucfirst((string) $currentSchool->status),
+            WorkspaceRegistry::dashboardUrlForUser($user),
+            'school',
+        )));
+
         $studentPermission = $user->role.'.students.view';
         if ($this->permissions->allows($user, $studentPermission)) {
             $students = Student::withoutGlobalScope(TenantScope::class)

@@ -25,6 +25,7 @@ Route::prefix('api/v1/communication')->middleware(['auth.token', 'auth', 'tenant
     Route::post('/messages/dispatch-due', [CommunicationManagementController::class, 'dispatchDue']);
 
     Route::get('/deliveries', [CommunicationManagementController::class, 'deliveries']);
+    Route::get('/notification-delivery-logs', [CommunicationManagementController::class, 'notificationDeliveryLogs']);
     Route::get('/inbox', [CommunicationManagementController::class, 'inbox']);
     Route::post('/deliveries/{id}/read', [CommunicationManagementController::class, 'markDeliveryRead'])->whereNumber('id');
 });

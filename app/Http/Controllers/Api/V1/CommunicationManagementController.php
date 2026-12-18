@@ -8,6 +8,7 @@ use App\Models\Announcement;
 use App\Models\CommunicationMessage;
 use App\Models\MessageDelivery;
 use App\Models\MessageTemplate;
+use App\Models\NotificationDeliveryLog;
 use App\Models\School;
 use App\Services\CommunicationService;
 use App\Support\TenantContext;
@@ -185,6 +186,28 @@ class CommunicationManagementController extends Controller
         }
         if ($request->filled('message_id')) {
             $query->where('communication_message_id', $request->integer('message_id'));
+        }
+
+        return response()->json(['data' => $query->paginate($this->perPage($request))]);
+    }
+
+    public function notificationDeliveryLogs(Request $request, TenantContext $context): JsonResponse
+    {
+        $school = $this->school($request, $context);
+
+        $query = NotificationDeliveryLog::query()
+            ->where('tenant_id', $context->id())
+            ->where('school_id', $school->getKey())
+            ->with('user')
+            ->latest();
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status')->toString());
+        }
+        if ($request->filled('channel')) {
+            $query->where('channel', $request->string('channel')->toString());
+        }
+        if ($request->filled('category')) {
+            $query->where('category', $request->string('category')->toString());
         }
 
         return response()->json(['data' => $query->paginate($this->perPage($request))]);
