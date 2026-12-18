@@ -51,6 +51,10 @@ $attributes = $attributes->except(['class'])->merge(
             const wrapper = panel.closest('[data-dropdown]');
             const triggerZone = wrapper?.querySelector('[data-dropdown-trigger]');
             const toggleButton = triggerZone?.querySelector('button, a[href], [tabindex]') ?? triggerZone;
+            const menuItems = () => [...panel.querySelectorAll('a[href], button:not([disabled])')];
+
+            toggleButton?.setAttribute('aria-controls', panel.id);
+            toggleButton?.setAttribute('aria-haspopup', 'menu');
 
             const close = (focusToggle = false) => {
                 panel.hidden = true;
@@ -65,6 +69,40 @@ $attributes = $attributes->except(['class'])->merge(
             triggerZone?.addEventListener('click', (event) => {
                 event.stopPropagation();
                 panel.hidden ? open() : close();
+            });
+
+            toggleButton?.addEventListener('keydown', (event) => {
+                if (!['ArrowDown', 'Enter', ' '].includes(event.key)) return;
+                event.preventDefault();
+                if (panel.hidden) {
+                    open();
+                    menuItems()[0]?.focus();
+                } else if (event.key === 'ArrowDown') {
+                    menuItems()[0]?.focus();
+                }
+            });
+
+            panel.addEventListener('keydown', (event) => {
+                const items = menuItems();
+                const index = items.indexOf(document.activeElement);
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    close(true);
+                } else if (event.key === 'ArrowDown' && items.length) {
+                    event.preventDefault();
+                    items[(index + 1) % items.length]?.focus();
+                } else if (event.key === 'ArrowUp' && items.length) {
+                    event.preventDefault();
+                    items[(index - 1 + items.length) % items.length]?.focus();
+                } else if (event.key === 'Home' && items.length) {
+                    event.preventDefault();
+                    items[0]?.focus();
+                } else if (event.key === 'End' && items.length) {
+                    event.preventDefault();
+                    items.at(-1)?.focus();
+                } else if (event.key === 'Tab') {
+                    close();
+                }
             });
 
             wrapper?.addEventListener('click', (event) => {

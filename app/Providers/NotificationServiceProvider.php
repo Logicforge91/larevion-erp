@@ -9,6 +9,7 @@ use App\Jobs\SendAssignmentEvaluatedNotifications;
 use App\Jobs\SendAssignmentPublishedNotifications;
 use App\Jobs\SendAssignmentSubmittedNotification;
 use App\Notifications\StudentAbsenceNotification;
+use App\Support\TenantContext;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\DB;
@@ -20,17 +21,25 @@ class NotificationServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(NotificationSent::class, function (NotificationSent $event): void {
-            if ($event->notification instanceof StudentAbsenceNotification) {
-                DB::table('attendance_notification_logs')->where('id', $event->notification->notificationLogId)->update(['status' => 'sent', 'sent_at' => now(), 'updated_at' => now()]);
+            $tenantId = app(TenantContext::class)->id();
+            if ($event->notification instanceof StudentAbsenceNotification && $tenantId !== null) {
+                DB::table('attendance_notification_logs')
+                    ->where('id', $event->notification->notificationLogId)
+                    ->where('tenant_id', $tenantId)
+                    ->update(['status' => 'sent', 'sent_at' => now(), 'updated_at' => now()]);
             }
         });
         Event::listen(NotificationFailed::class, function (NotificationFailed $event): void {
-            if ($event->notification instanceof StudentAbsenceNotification) {
-                DB::table('attendance_notification_logs')->where('id', $event->notification->notificationLogId)->update([
-                    'status' => 'failed',
-                    'failure_reason' => $event->data['exception']->getMessage() ?? 'Delivery failed.',
-                    'updated_at' => now(),
-                ]);
+            $tenantId = app(TenantContext::class)->id();
+            if ($event->notification instanceof StudentAbsenceNotification && $tenantId !== null) {
+                DB::table('attendance_notification_logs')
+                    ->where('id', $event->notification->notificationLogId)
+                    ->where('tenant_id', $tenantId)
+                    ->update([
+                        'status' => 'failed',
+                        'failure_reason' => $event->data['exception']->getMessage() ?? 'Delivery failed.',
+                        'updated_at' => now(),
+                    ]);
             }
         });
         Event::listen(AssignmentPublished::class, function (AssignmentPublished $event): void {

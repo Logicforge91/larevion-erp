@@ -42,7 +42,7 @@ class PlatformAuthorizationTest extends TestCase
         $user = $this->createPlatformUser(['roles.view']);
         $rolesMenuItemId = DB::table('workspace_menu_items')
             ->where('portal', 'platform_menu')
-            ->where('item_key', 'roles')
+            ->where('item_key', 'platform.roles-permissions')
             ->value('id');
 
         DB::table('role_menu_items')->insert([
@@ -57,7 +57,7 @@ class PlatformAuthorizationTest extends TestCase
         $navigation = app(PortalNavigation::class)->groups('platform_menu', request());
 
         $this->assertSame(
-            ['roles'],
+            ['platform.roles-permissions'],
             collect($navigation)->flatMap(fn (array $group): array => $group['items'])->pluck('key')->all(),
         );
     }

@@ -35,7 +35,7 @@
     <input {{ $inputAttributes }}>
 
     @if ($clearable && $value)
-        <button type="button" class="ex-search__clear" aria-label="Clear search" tabindex="-1">
+        <button type="button" class="ex-search__clear" aria-label="Clear search">
             <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
         </button>
     @endif

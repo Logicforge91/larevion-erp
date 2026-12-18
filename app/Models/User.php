@@ -6,6 +6,7 @@ namespace App\Models;
 use App\Models\Scopes\TenantScope;
 use App\Notifications\PasswordResetNotification;
 use App\Notifications\VerifyEmailNotification;
+use App\Support\TenantContext;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,11 +16,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'username', 'password', 'school_id', 'department_id', 'designation_id', 'role', 'is_active', 'last_login_at'])]
+#[Fillable(['name', 'email', 'phone', 'username', 'password', 'school_id', 'department_id', 'designation_id', 'role', 'is_active', 'last_login_at'])]
 #[ScopedBy([TenantScope::class])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
@@ -68,6 +71,32 @@ class User extends Authenticatable implements MustVerifyEmail
     public function tenantMemberships(): HasMany
     {
         return $this->hasMany(TenantMembership::class);
+    }
+
+    public function notificationPreferences(): HasMany
+    {
+        return $this->hasMany(NotificationPreference::class);
+    }
+
+    public function notificationDeliveryLogs(): HasMany
+    {
+        return $this->hasMany(NotificationDeliveryLog::class);
+    }
+
+    /**
+     * Return only notifications belonging to the active tenant.
+     *
+     * The relation also supplies the tenant when a notification is created,
+     * including notifications sent through Laravel's database channel.
+     * Tenant-less notifications are visible only when no tenant is active.
+     *
+     * @return MorphMany<DatabaseNotification, $this>
+     */
+    public function notifications(): MorphMany
+    {
+        return $this->morphMany(DatabaseNotification::class, 'notifiable')
+            ->withAttributes(['tenant_id' => app(TenantContext::class)->id()])
+            ->latest();
     }
 
     public function roleAssignments(): HasMany

@@ -12,6 +12,8 @@ use App\Support\TenantContext;
 use App\Support\TenantUserProvider;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
@@ -35,22 +37,31 @@ class TenantServiceProvider extends ServiceProvider
         Queue::createPayloadUsing(fn (string $connection, ?string $queue, array $payload): array => [
             'tenant_id' => app(TenantContext::class)->id(),
         ]);
-        Queue::before(function (JobProcessing $event): void {
+        $activeJobContexts = [];
+        Queue::before(function (JobProcessing $event) use (&$activeJobContexts): void {
             $context = app(TenantContext::class);
             $tenantId = $event->job->payload()['tenant_id'] ?? null;
             $tenant = $tenantId ? Tenant::query()->findOrFail((int) $tenantId) : null;
             $context->push();
+            $activeJobContexts[(string) $event->job->getJobId()] = true;
             if ($tenant) {
                 $context->set($tenant);
             } else {
                 $context->clear();
             }
         });
-        $restoreQueueTenantContext = static function (): void {
+        $restoreQueueTenantContext = static function (JobProcessed|JobExceptionOccurred|JobFailed $event) use (&$activeJobContexts): void {
+            $jobId = (string) $event->job->getJobId();
+            if (! isset($activeJobContexts[$jobId])) {
+                return;
+            }
+
+            unset($activeJobContexts[$jobId]);
             app(TenantContext::class)->restore();
         };
         Queue::after($restoreQueueTenantContext);
         Event::listen(JobExceptionOccurred::class, $restoreQueueTenantContext);
+        Event::listen(JobFailed::class, $restoreQueueTenantContext);
 
         foreach ([TenantMembership::class, TenantSetting::class, TenantFeature::class, TenantUsage::class] as $model) {
             $model::creating(function ($record): void {

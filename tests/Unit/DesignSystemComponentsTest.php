@@ -101,4 +101,80 @@ class DesignSystemComponentsTest extends TestCase
         $this->assertStringContainsString('data-ui-state="error"', $error);
         $this->assertStringContainsString('data-ui-retry', $error);
     }
+
+    public function test_loading_state_supports_variants_and_busy_semantics(): void
+    {
+        $html = Blade::render('<x-ui.loading-state variant="table" rows="2" message="Loading records" />');
+
+        $this->assertStringContainsString('ui-loading-state--table', $html);
+        $this->assertStringContainsString('data-ui-loading-variant="table"', $html);
+        $this->assertStringContainsString('aria-busy="true"', $html);
+        $this->assertStringContainsString('Loading records', $html);
+        $this->assertSame(2, substr_count($html, 'class="ui-skeleton"'));
+    }
+
+    public function test_error_and_empty_states_have_recovery_and_guidance_hooks(): void
+    {
+        $error = Blade::render('<x-ui.error-state />');
+        $empty = Blade::render('<x-ui.empty-state action="Create a record" />');
+
+        $this->assertStringContainsString('aria-live="assertive"', $error);
+        $this->assertStringContainsString('data-ui-retry', $error);
+        $this->assertStringContainsString('Try again', $error);
+        $this->assertStringContainsString('Create a record', $empty);
+    }
+
+    public function test_progress_state_exposes_determinate_and_indeterminate_accessibility(): void
+    {
+        $determinate = Blade::render('<x-ui.progress value="42.5" label="Importing records" message="Almost there" />');
+        $indeterminate = Blade::render('<x-ui.progress label="Preparing export" indeterminate="true" />');
+
+        $this->assertStringContainsString('role="progressbar"', $determinate);
+        $this->assertStringContainsString('aria-valuenow="42.5"', $determinate);
+        $this->assertStringContainsString('width: 42.5%;', $determinate);
+        $this->assertStringContainsString('Almost there', $determinate);
+        $this->assertStringContainsString('ui-progress--indeterminate', $indeterminate);
+        $this->assertStringContainsString('aria-valuetext="In progress"', $indeterminate);
+        $this->assertStringNotContainsString('aria-valuenow=', $indeterminate);
+    }
+
+    public function test_error_state_supports_custom_retry_targets_and_loading_copy(): void
+    {
+        $html = Blade::render('<x-ui.error-state retryMode="event" retryTarget="records-panel" retryLoadingLabel="Loading records…" />');
+
+        $this->assertStringContainsString('data-ui-retry-mode="event"', $html);
+        $this->assertStringContainsString('data-ui-retry-target="records-panel"', $html);
+        $this->assertStringContainsString('data-ui-retry-loading-label="Loading records…"', $html);
+    }
+
+    public function test_dialogs_are_hidden_from_assistive_technology_until_opened(): void
+    {
+        $modal = Blade::render('<x-ui.modal title="Confirm changes">Body</x-ui.modal>');
+        $palette = Blade::render('<x-ui.command-palette />');
+
+        $this->assertStringContainsString('aria-hidden="true"', $modal);
+        $this->assertStringContainsString('inert', $modal);
+        $this->assertStringContainsString('aria-label="Close Confirm changes"', $modal);
+        $this->assertStringContainsString('aria-hidden="true"', $palette);
+        $this->assertStringContainsString('inert', $palette);
+    }
+
+    public function test_data_tables_expose_table_header_and_sorting_semantics(): void
+    {
+        $html = Blade::render(<<<'BLADE'
+            <x-ui.table
+                :columns="[['key' => 'name', 'label' => 'Name', 'sortable' => true]]"
+                :data="[['id' => 7, 'name' => 'Asha Rao']]"
+                sortable="true"
+                sortColumn="name"
+                sortDirection="desc"
+                checkboxes="true"
+            />
+        BLADE);
+
+        $this->assertStringContainsString('<th scope="col"', $html);
+        $this->assertStringContainsString('aria-sort="descending"', $html);
+        $this->assertStringContainsString('aria-label="Select row 7"', $html);
+        $this->assertStringNotContainsString('role="grid"', $html);
+    }
 }

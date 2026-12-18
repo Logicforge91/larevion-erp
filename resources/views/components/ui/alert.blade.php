@@ -8,11 +8,11 @@
 
 <?php
 $variantClasses = [
-    'info' => 'ex-alert ex-alert-info',
-    'success' => 'ex-alert ex-alert-success',
-    'warning' => 'ex-alert ex-alert-warning',
-    'danger' => 'ex-alert ex-alert-danger',
-    'error' => 'ex-alert ex-alert-danger',
+    'info' => 'ui-alert ui-alert--info ex-alert ex-alert-info',
+    'success' => 'ui-alert ui-alert--success ex-alert ex-alert-success',
+    'warning' => 'ui-alert ui-alert--warning ex-alert ex-alert-warning',
+    'danger' => 'ui-alert ui-alert--danger ex-alert ex-alert-danger',
+    'error' => 'ui-alert ui-alert--danger ex-alert ex-alert-danger',
 ];
 
 $iconMap = [

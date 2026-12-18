@@ -1,13 +1,14 @@
 @props([
-    'placeholder' => 'Search modules and actions…',
+    'placeholder' => 'Search users, schools, modules, settings, and actions…',
 ])
 
 {{-- Command palette (Calm Command Center shell layer).
      Items are harvested client-side from the permission-filtered sidebar
-     navigation, the top-bar quick actions and workspace options — no new
-     endpoint, no new permissions. ⌘K/Ctrl+K opens it (edunexa.js);
-     recently used destinations are kept in localStorage (cc-recents). --}}
-<div class="ui-command-palette" data-cc-palette hidden>
+     navigation, the top-bar quick actions and live permission-scoped
+     records — the sidebar remains the source of truth for allowed
+     destinations. ⌘K/Ctrl+K opens it (edunexa.js); recently used
+     destinations are kept in localStorage (cc-recents). --}}
+<div class="ui-command-palette" data-cc-palette data-cc-palette-search-url="{{ route('global.search', [], false) }}" aria-hidden="true" inert hidden>
     <div class="ui-command-palette__backdrop" data-cc-palette-close></div>
     <div
         class="ui-command-palette__panel"
@@ -28,6 +29,7 @@
                 aria-activedescendant=""
                 aria-autocomplete="list"
                 autocomplete="off"
+                aria-label="Search users, schools, modules, settings, and actions"
             >
             <kbd>Esc</kbd>
         </div>

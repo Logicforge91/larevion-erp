@@ -18,12 +18,14 @@
 <?php
 $id = $id ?? $name ?? 'select-' . uniqid();
 $classes = [
+    'ui-field',
     'ex-field',
     $error ? 'ex-field-error' : '',
     $disabled ? 'ex-field-disabled' : '',
 ];
 
 $selectClasses = [
+    'ui-field__input',
     'ex-select',
     $multiple ? 'ex-select-multiple' : '',
 ];
@@ -45,13 +47,13 @@ $attributes = $attributes->except(['class', 'id', 'name', 'value', 'disabled', '
 
 <div class="{{ implode(' ', array_filter($classes)) }}">
     @if($label)
-        <label class="ex-field__label" for="{{ $id }}">
+        <label class="ui-field__label ex-field__label" for="{{ $id }}">
             {{ $label }}
             @if($required)<span class="ex-field__required" aria-hidden="true">*</span>@endif
         </label>
     @endif
 
-    <div class="ex-select-wrap">
+    <div class="ui-field__wrap ex-select-wrap">
         <svg class="ex-select-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
         <select {{ $attributes }}>
             @if($placeholder && !$required && !$multiple)
@@ -79,7 +81,7 @@ $attributes = $attributes->except(['class', 'id', 'name', 'value', 'disabled', '
     </div>
 
     @if($hint || $error)
-        <div id="{{ $id }}-help" class="ex-field__help" role="alert">
+        <div id="{{ $id }}-help" class="ex-field__help" @if($error) role="alert" aria-live="assertive" @endif>
             @if($error)
                 <span class="ex-field__error">{{ $error }}</span>
             @elseif($hint)

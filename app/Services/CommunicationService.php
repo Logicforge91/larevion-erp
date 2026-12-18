@@ -18,7 +18,10 @@ class CommunicationService
     /** @var list<string> */
     private const STAFF_ROLES = ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin', 'school_owner'];
 
-    public function __construct(private readonly AuditService $audit) {}
+    public function __construct(
+        private readonly AuditService $audit,
+        private readonly NotificationCenterService $notifications,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -240,6 +243,25 @@ class CommunicationService
                 'recipient_count' => $recipients->count(),
             ]);
         });
+
+        foreach ($recipients->where('type', 'user') as $recipient) {
+            /** @var User|null $user */
+            $user = $recipient['user'] ?? null;
+            if (! $user) {
+                continue;
+            }
+
+            $this->notifications->send($user, 'communication', [
+                'title' => $message->subject,
+                'subject' => $message->subject,
+                'message' => $message->body,
+                'template_key' => $message->message_template_id ? 'message_template:'.$message->message_template_id : null,
+                'action_url' => route('account.notifications', [], false),
+                'action_label' => 'Open notification center',
+                'data' => ['communication_message_id' => $message->getKey()],
+            ], [$channel], $school);
+        }
+
         $this->audit->record($school, 'communication.message.sent', CommunicationMessage::class, $message->getKey(), [
             'recipient_count' => $recipients->count(),
             'channel' => $message->channel,
@@ -302,7 +324,7 @@ class CommunicationService
     }
 
     /**
-     * @return Collection<int, array{id: int, type: string, label: string, email: ?string}>
+     * @return Collection<int, array{id: int, type: string, label: string, email: ?string, user?: User}>
      */
     private function recipientsFor(School $school, string $audience): Collection
     {
@@ -311,15 +333,15 @@ class CommunicationService
 
         if (in_array($audience, ['all', 'staff'], true)) {
             $users = $users->concat(User::query()->where('school_id', $school->getKey())->whereIn('role', self::STAFF_ROLES)->where('is_active', true)->orderBy('name')->get()
-                ->map(fn (User $user): array => ['id' => $user->getKey(), 'type' => 'user', 'label' => $user->name, 'email' => $user->email]));
+                ->map(fn (User $user): array => ['id' => $user->getKey(), 'type' => 'user', 'label' => $user->name, 'email' => $user->email, 'user' => $user]));
         }
         if (in_array($audience, ['all', 'parents'], true)) {
             $users = $users->concat(User::query()->where('school_id', $school->getKey())->where('role', 'parent')->where('is_active', true)->orderBy('name')->get()
-                ->map(fn (User $user): array => ['id' => $user->getKey(), 'type' => 'user', 'label' => $user->name, 'email' => $user->email]));
+                ->map(fn (User $user): array => ['id' => $user->getKey(), 'type' => 'user', 'label' => $user->name, 'email' => $user->email, 'user' => $user]));
         }
         if ($audience === 'teachers') {
             $users = User::query()->where('school_id', $school->getKey())->where('role', 'teacher')->where('is_active', true)->orderBy('name')->get()
-                ->map(fn (User $user): array => ['id' => $user->getKey(), 'type' => 'user', 'label' => $user->name, 'email' => $user->email]);
+                ->map(fn (User $user): array => ['id' => $user->getKey(), 'type' => 'user', 'label' => $user->name, 'email' => $user->email, 'user' => $user]);
         }
         if (in_array($audience, ['all', 'students'], true)) {
             $students = Student::query()->where('school_id', $school->getKey())->where('status', 'active')->orderBy('first_name')->get()

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\BulkSchoolActionJob;
+use App\Jobs\ImportSchoolsJob;
 use App\Models\Branch;
 use App\Models\CommissionRule;
 use App\Models\ProductCategory;
@@ -13,6 +15,7 @@ use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\VendorSchoolAssignment;
 use App\Services\AuthorizationService;
+use App\Services\BackgroundTaskService;
 use App\Services\Platform\SuperAdminScreenDataService;
 use App\Services\PlatformAuditService;
 use App\Services\RoleService;
@@ -42,7 +45,7 @@ class SuperAdminController extends Controller
         return [
             'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
             'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
-            'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'notifications', 'audit-logs', 'reports', 'system-settings', 'settings',
+            'users', 'roles', 'permissions', 'roles-permissions', 'approval-workflows', 'support-tickets', 'notifications', 'audit-logs', 'reports', 'system-settings', 'settings',
         ];
     }
 
@@ -174,6 +177,13 @@ class SuperAdminController extends Controller
         ]);
         $schools = School::withoutGlobalScope(TenantScope::class)->whereIn('id', $data['ids'])->get();
 
+        if (! app()->environment('testing') && config('queue.default') !== 'sync') {
+            $task = app(BackgroundTaskService::class)->create('schools_bulk', $request->user(), null, null, $schools->count());
+            BulkSchoolActionJob::dispatch($data['action'], array_map('intval', $data['ids']), $request->user()->getKey(), $task->getKey())->afterCommit();
+
+            return back()->with('status', 'School bulk action queued. Track its progress from the background tasks panel.');
+        }
+
         DB::transaction(function () use ($data, $schools, $request, $audit): void {
             foreach ($schools as $school) {
                 if ($data['action'] === 'delete') {
@@ -233,6 +243,31 @@ class SuperAdminController extends Controller
             $headers = array_map(fn ($header): string => Str::snake(trim((string) $header)), $headers);
             if (! in_array('name', $headers, true) || in_array('', $headers, true) || count(array_unique($headers)) !== count($headers)) {
                 throw ValidationException::withMessages(['file' => 'The CSV needs unique, non-empty column names, including a name column.']);
+            }
+
+            if (! app()->environment('testing') && config('queue.default') !== 'sync') {
+                $rows = [];
+                while (($values = fgetcsv($handle, escape: '')) !== false) {
+                    $values = array_map(function (?string $value): ?string {
+                        $value = trim((string) $value);
+
+                        return $value === '' ? null : $value;
+                    }, $values);
+                    if (array_filter($values, fn (?string $value): bool => $value !== null) === []) {
+                        continue;
+                    }
+                    if (count($values) > count($headers)) {
+                        throw ValidationException::withMessages(['file' => 'A CSV row has more values than the header.']);
+                    }
+                    $rows[] = array_combine($headers, array_pad($values, count($headers), null));
+                }
+                if ($rows === []) {
+                    throw ValidationException::withMessages(['file' => 'The CSV file has no school records to import.']);
+                }
+                $task = app(BackgroundTaskService::class)->create('schools_import', $request->user(), null, null, count($rows));
+                ImportSchoolsJob::dispatch($rows, $request->user()->getKey(), $task->getKey())->afterCommit();
+
+                return back()->with('status', 'School import queued. Track its progress from the background tasks panel.');
             }
 
             $created = DB::transaction(function () use ($handle, $headers): int {
@@ -590,6 +625,7 @@ class SuperAdminController extends Controller
             'roles' => ['eyebrow' => 'Administration', 'title' => 'Roles', 'description' => 'Create and manage workspace roles, their permission grants and assigned menus.', 'action' => null],
             'permissions' => ['eyebrow' => 'Administration', 'title' => 'Permissions', 'description' => 'Manage the permission catalogue and endpoint permission requirements.', 'action' => null],
             'roles-permissions' => ['eyebrow' => 'Administration', 'title' => 'Roles & permissions', 'description' => 'Review role, tenant, branch and record-level access policies.', 'action' => null],
+            'approval-workflows' => ['eyebrow' => 'Administration', 'title' => 'Approval workflows', 'description' => 'Configure multi-stage approvals for admissions, expenses, vendors, schools, refunds and leave requests.', 'action' => 'Create workflow'],
             'support-tickets' => ['eyebrow' => 'Administration', 'title' => 'Support tickets', 'description' => 'Review school and vendor requests with status and priority context.', 'action' => null],
             'audit-logs' => ['eyebrow' => 'Administration', 'title' => 'Audit logs', 'description' => 'Trace platform changes by user, tenant, action and timestamp.', 'action' => 'Export audit log'],
             'notifications' => ['eyebrow' => 'Administration', 'title' => 'Notifications', 'description' => 'Review platform delivery logs and notification status.', 'action' => null],

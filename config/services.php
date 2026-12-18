@@ -35,4 +35,19 @@ return [
         ],
     ],
 
+    'notifications' => [
+        'sms' => [
+            'driver' => env('NOTIFICATIONS_SMS_DRIVER', 'log'),
+            'endpoint' => env('NOTIFICATIONS_SMS_ENDPOINT'),
+            'token' => env('NOTIFICATIONS_SMS_TOKEN'),
+            'from' => env('NOTIFICATIONS_SMS_FROM'),
+        ],
+        'whatsapp' => [
+            'driver' => env('NOTIFICATIONS_WHATSAPP_DRIVER', 'log'),
+            'endpoint' => env('NOTIFICATIONS_WHATSAPP_ENDPOINT'),
+            'token' => env('NOTIFICATIONS_WHATSAPP_TOKEN'),
+            'from' => env('NOTIFICATIONS_WHATSAPP_FROM'),
+        ],
+    ],
+
 ];

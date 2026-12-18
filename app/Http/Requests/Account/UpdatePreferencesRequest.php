@@ -21,6 +21,9 @@ class UpdatePreferencesRequest extends FormRequest
         return [
             'theme' => ['nullable', Rule::in(['light', 'dark'])],
             'locale' => ['nullable', Rule::in(['en', 'hi'])],
+            'notification_preferences' => ['sometimes', 'array'],
+            'notification_preferences.*' => ['array'],
+            'notification_preferences.*.*' => ['boolean'],
         ];
     }
 }

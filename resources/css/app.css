@@ -50,6 +50,7 @@
 @import "./components/figma.css";
 @import "./components/school-admin.css";
 @import "./components/admin.css";
+@import "./components/import-center.css";
 @import "./components/rd.css";
 @import "./components/edunexa-site.css";
 @import "./components/site.css";
@@ -57,3 +58,4 @@
 @import "./components/feature.css";
 @import "./components/site-header.css";
 @import "./components/misc.css";
+@import "./components/design-system.css";

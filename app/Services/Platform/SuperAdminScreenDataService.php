@@ -2,6 +2,7 @@
 
 namespace App\Services\Platform;
 
+use App\Models\ApprovalWorkflow;
 use App\Models\AttendanceNotificationLog;
 use App\Models\Branch;
 use App\Models\CommissionRule;
@@ -26,6 +27,7 @@ use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Models\VendorSettlement;
 use App\Repositories\TenantRepository;
+use App\Services\ApprovalWorkflowService;
 use App\Services\AuditActivityService;
 use App\Services\PermissionService;
 use App\Support\SchoolWorkspace;
@@ -45,6 +47,7 @@ class SuperAdminScreenDataService
         private readonly TenantRepository $tenants,
         private readonly PermissionService $permissionService,
         private readonly AuditActivityService $activities,
+        private readonly ApprovalWorkflowService $approvalWorkflows,
     ) {}
 
     /**
@@ -66,6 +69,10 @@ class SuperAdminScreenDataService
             'featureFlags' => collect(),
             'settingsMetrics' => [],
             'settingsOverview' => [],
+            'workflowRows' => collect(),
+            'workflowModules' => [],
+            'workflowRoles' => collect(),
+            'workflowUsers' => collect(),
         ];
 
         return match ($module) {
@@ -80,6 +87,7 @@ class SuperAdminScreenDataService
             'commissions' => array_merge($defaults, $this->commissionsData($request)),
             'support-tickets' => array_merge($defaults, $this->supportTicketsData($request)),
             'audit-logs' => array_merge($defaults, $this->auditLogsData($request)),
+            'approval-workflows' => array_merge($defaults, $this->approvalWorkflowsData()),
             'users' => array_merge($defaults, $this->usersData($request)),
             'coupons' => array_merge($defaults, $this->couponsData()),
             'categories' => array_merge($defaults, $this->categoriesData($request)),
@@ -277,6 +285,22 @@ class SuperAdminScreenDataService
         $auditModules = $this->activities->modules();
 
         return compact('moduleRows', 'auditFilters', 'auditUsers', 'auditTenants', 'auditModules');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function approvalWorkflowsData(): array
+    {
+        $workflowRows = ApprovalWorkflow::withoutGlobalScopes()
+            ->with(['stages', 'tenant', 'school'])
+            ->latest('id')
+            ->get();
+        $workflowModules = $this->approvalWorkflows->moduleLabels();
+        $workflowRoles = Role::withoutGlobalScopes()->whereIn('slug', ['school_admin', 'school_owner', 'principal', 'accountant', 'hr', 'super_admin'])->orderBy('name')->get(['id', 'name', 'slug']);
+        $workflowUsers = User::withoutGlobalScopes()->where('is_active', true)->orderBy('name')->limit(250)->get(['id', 'name', 'email']);
+
+        return compact('workflowRows', 'workflowModules', 'workflowRoles', 'workflowUsers');
     }
 
     /**
