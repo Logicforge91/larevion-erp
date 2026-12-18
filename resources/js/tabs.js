@@ -12,7 +12,7 @@
                     
                     tabs.forEach(t => {
                         t.classList.toggle('is-active', t === tab);
-                        t.setAttribute('aria-selected', t === tab);
+                        t.setAttribute('aria-selected', String(t === tab));
                         t.tabIndex = t === tab ? 0 : -1;
                     });
                     
@@ -51,14 +51,25 @@
                     
                     tab.addEventListener('keydown', (e) => {
                         const index = Array.from(tabs).indexOf(tab);
+                        const direction = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
                         let newIndex = index;
-                        
-                        if (e.key === 'ArrowRight') newIndex = (index + 1) % tabs.length;
-                        else if (e.key === 'ArrowLeft') newIndex = (index - 1 + tabs.length) % tabs.length;
-                        else if (e.key === 'Home') newIndex = 0;
-                        else if (e.key === 'End') newIndex = tabs.length - 1;
-                        
-                        if (newIndex !== index && !tabs[newIndex].disabled) {
+
+                        if (direction !== 0) {
+                            for (let offset = 1; offset <= tabs.length; offset += 1) {
+                                const candidate = (index + (direction * offset) + tabs.length) % tabs.length;
+                                if (!tabs[candidate].disabled) {
+                                    newIndex = candidate;
+                                    break;
+                                }
+                            }
+                        } else if (e.key === 'Home' || e.key === 'End') {
+                            const candidates = [...tabs].filter((candidate) => !candidate.disabled);
+                            newIndex = e.key === 'Home'
+                                ? tabs.indexOf(candidates[0])
+                                : tabs.indexOf(candidates.at(-1));
+                        }
+
+                        if (newIndex !== index && tabs[newIndex] && !tabs[newIndex].disabled) {
                             e.preventDefault();
                             activateTab(tabs[newIndex]);
                             tabs[newIndex].focus();

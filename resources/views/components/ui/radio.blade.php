@@ -13,7 +13,7 @@
 ])
 
 <?php
-$id = $id ?? $name . '-' . $value ?? 'radio-' . uniqid();
+$id = $id ?? (($name && $value !== null) ? $name . '-' . $value : 'radio-' . uniqid());
 $classes = [
     'ex-field',
     $inline ? 'ex-field-inline' : '',
@@ -52,7 +52,7 @@ $attributes = $attributes->except(['class', 'id', 'name', 'value', 'checked', 'd
     </label>
 
     @if($hint || $error)
-        <div id="{{ $id }}-help" class="ex-field__help" role="alert">
+        <div id="{{ $id }}-help" class="ex-field__help" @if($error) role="alert" aria-live="assertive" @endif>
             @if($error)
                 <span class="ex-field__error">{{ $error }}</span>
             @elseif($hint)

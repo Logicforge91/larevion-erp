@@ -161,7 +161,7 @@ $contextParts = $isPlatform
         <div class="ex-menu-panel ex-background-tasks-panel" data-ex-menu-panel data-background-tasks-panel role="menu" hidden>
             <div class="ex-menu-panel__head">Background tasks <span data-background-task-summary>Ready</span></div>
             <div data-background-task-list>
-                <div class="ex-menu-empty">No background tasks yet.</div>
+                <x-ui.loading-state label="Loading background tasks" message="Checking queued work…" rows="2" />
             </div>
         </div>
     </div>

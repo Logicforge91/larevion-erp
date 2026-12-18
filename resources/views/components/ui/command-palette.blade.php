@@ -8,7 +8,7 @@
      records — the sidebar remains the source of truth for allowed
      destinations. ⌘K/Ctrl+K opens it (edunexa.js); recently used
      destinations are kept in localStorage (cc-recents). --}}
-<div class="ui-command-palette" data-cc-palette data-cc-palette-search-url="{{ route('global.search', [], false) }}" hidden>
+<div class="ui-command-palette" data-cc-palette data-cc-palette-search-url="{{ route('global.search', [], false) }}" aria-hidden="true" inert hidden>
     <div class="ui-command-palette__backdrop" data-cc-palette-close></div>
     <div
         class="ui-command-palette__panel"

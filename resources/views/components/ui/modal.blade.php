@@ -29,7 +29,7 @@ $classes = [
 ];
 
 $attributes = $attributes->except(['class', 'id'])->merge(
-    ['class' => implode(' ', array_filter($classes)), 'id' => $id, 'role' => 'dialog', 'aria-modal' => 'true', 'aria-labelledby' => $title ? $id . '-title' : null, 'aria-describedby' => $description ? $id . '-description' : null]
+    ['class' => implode(' ', array_filter($classes)), 'id' => $id, 'role' => 'dialog', 'aria-modal' => 'true', 'aria-hidden' => 'true', 'inert' => true, 'aria-labelledby' => $title ? $id . '-title' : null, 'aria-describedby' => $description ? $id . '-description' : null]
 );
 ?>
 
@@ -51,7 +51,7 @@ $attributes = $attributes->except(['class', 'id'])->merge(
                         </div>
                     @endif
                     @if($closeable)
-                        <button type="button" class="ex-modal-close" data-modal-close aria-label="Close">
+                        <button type="button" class="ex-modal-close" data-modal-close aria-label="Close{{ $title ? ' '.$title : '' }}">
                             <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
                         </button>
                     @endif
@@ -78,6 +78,7 @@ $attributes = $attributes->except(['class', 'id'])->merge(
             const open = () => {
                 previousFocus = document.activeElement;
                 modal.hidden = false;
+                modal.removeAttribute('inert');
                 document.body.classList.add('modal-open');
                 modal.setAttribute('aria-hidden', 'false');
                 
@@ -88,9 +89,10 @@ $attributes = $attributes->except(['class', 'id'])->merge(
             
             const close = () => {
                 modal.hidden = true;
+                modal.setAttribute('inert', '');
                 document.body.classList.remove('modal-open');
                 modal.setAttribute('aria-hidden', 'true');
-                previousFocus?.focus();
+                previousFocus?.focus?.();
             };
             
             closeButtons.forEach(btn => btn.addEventListener('click', close));

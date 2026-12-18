@@ -118,8 +118,11 @@
 
                     @if ($batchTask)
                         <div class="import-center-task" data-import-task-status>
-                            <div><strong>Background task: {{ ucfirst($batchTask->status) }}</strong><span>{{ $batchTask->message ?: 'The queue worker will update progress here.' }}</span></div>
-                            <strong>{{ (int) $batchTask->progress }}%</strong>
+                            <x-ui.progress
+                                :value="(int) $batchTask->progress"
+                                :label="'Background task: '.ucfirst($batchTask->status)"
+                                :message="$batchTask->message ?: 'The queue worker will update progress here.'"
+                            />
                         </div>
                         @if ($batchTask->status === 'completed' && is_array($batchTask->result))
                             <div class="import-center-result"><strong>{{ number_format((int) ($batchTask->result['created'] ?? 0)) }} rows imported</strong><span>{{ count($batchTask->result['errors'] ?? []) }} row errors retained for review.</span></div>
