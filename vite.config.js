@@ -23,6 +23,7 @@ export default defineConfig({
                 'resources/js/role-dashboard.js',
                 'resources/js/marketplace.js',
                 'resources/js/vendor.js',
+                'resources/js/import-center.js',
                 'resources/js/super-admin-scripts.js',
                 'resources/js/tabs.js',
                 'resources/js/user-menu.js',

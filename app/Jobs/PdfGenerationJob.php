@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Concerns\TracksBackgroundTask;
 use App\Jobs\Concerns\UsesTenantContext;
 use App\Models\Certificate;
 use App\Models\School;
@@ -16,7 +17,7 @@ use Throwable;
 
 class PdfGenerationJob implements ShouldBeUnique, ShouldQueue
 {
-    use Queueable, UsesTenantContext;
+    use Queueable, TracksBackgroundTask, UsesTenantContext;
 
     public int $tries = 4;
 
@@ -26,9 +27,13 @@ class PdfGenerationJob implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 3600;
 
-    public function __construct(public readonly int $certificateId, ?int $tenantId = null)
+    public ?string $backgroundTaskId = null;
+
+    public function __construct(public readonly int $certificateId, ?int $tenantId = null, ?string $backgroundTaskId = null)
     {
+        $this->backgroundTaskId = $backgroundTaskId;
         $this->tenantId = $tenantId ?? app(TenantContext::class)->id();
+        $this->onQueue('pdf');
     }
 
     public function uniqueId(): string
@@ -39,6 +44,7 @@ class PdfGenerationJob implements ShouldBeUnique, ShouldQueue
     public function handle(CertificatePdfService $pdf, TenantService $tenantFiles): void
     {
         $this->runInTenantContext(function () use ($pdf, $tenantFiles): void {
+            $this->startBackgroundTask('Generating certificate PDF.');
             $certificate = Certificate::query()->findOrFail($this->certificateId);
             $school = School::query()->where('tenant_id', $certificate->tenant_id)->findOrFail($certificate->school_id);
             $path = $tenantFiles->storagePathForSchool($school, 'certificates/'.$certificate->certificate_number.'.pdf');
@@ -51,6 +57,7 @@ class PdfGenerationJob implements ShouldBeUnique, ShouldQueue
                     throw new \RuntimeException('The certificate PDF could not be finalized.');
                 }
                 $certificate->forceFill(['disk' => 'local', 'path' => $path, 'status' => 'issued', 'generated_at' => now()])->save();
+                $this->completeBackgroundTask(['file_path' => $path, 'file_name' => $certificate->certificate_number.'.pdf'], 'Certificate PDF is ready.');
             } catch (Throwable $exception) {
                 $disk->delete($temporaryPath);
                 throw $exception;

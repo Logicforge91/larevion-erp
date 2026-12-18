@@ -6,10 +6,13 @@ use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\SchoolAdmin\StudentManagementRequest;
 use App\Http\Resources\StudentResource;
+use App\Jobs\ExportStudentsJob;
+use App\Jobs\ImportStudentsJob;
 use App\Models\FileAccessLog;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentDocument;
+use App\Services\BackgroundTaskService;
 use App\Services\CertificateService;
 use App\Services\FileStorageService;
 use App\Services\GuardianService;
@@ -345,6 +348,13 @@ class StudentManagementController extends Controller
                 'file' => 'The import columns must include: '.implode(', ', $requiredHeaders).'. Optional columns are: '.implode(', ', array_diff($allowedHeaders, $requiredHeaders)).'.',
             ]);
         }
+        if (! app()->environment('testing') && config('queue.default') !== 'sync') {
+            $task = app(BackgroundTaskService::class)->create('students_import', $request->user(), $school->tenant_id, $school->getKey(), count($import['rows']));
+            ImportStudentsJob::dispatch($school->getKey(), $import['rows'], $request->user()->getKey(), $task->getKey(), $school->tenant_id)->afterCommit();
+
+            return response()->json(['data' => ['task_id' => $task->getKey(), 'status_url' => route('api.v1.background-tasks.show', ['task' => $task->getKey()])]], 202);
+        }
+
         $created = 0;
         $errors = [];
         foreach ($import['rows'] as $index => $item) {
@@ -379,7 +389,7 @@ class StudentManagementController extends Controller
         return response()->json(['data' => ['created' => $created, 'errors' => $errors]], $errors === [] ? 201 : 207);
     }
 
-    public function export(Request $request, TenantContext $context, GuardianService $guardians): StreamedResponse
+    public function export(Request $request, TenantContext $context, GuardianService $guardians): JsonResponse|StreamedResponse
     {
         $school = $this->school($request, $context);
         $query = $school->students()->orderBy('id');
@@ -400,6 +410,18 @@ class StudentManagementController extends Controller
                 $query->whereIn('class_name', DB::table('academic_classes')->where('school_id', $school->id)->whereIn('id', $classIds)->pluck('name'));
             }
         }
+        if (! app()->environment('testing') && config('queue.default') !== 'sync') {
+            $task = app(BackgroundTaskService::class)->create('students_export', $request->user(), $school->tenant_id, $school->getKey(), $query->count());
+            $branchIds = $request->user()->role === 'parent' ? null : app(PermissionService::class)->scopeIdsForAction($request->user(), __CLASS__.'::export / students export', 'branch');
+            $resourceIds = $request->user()->role === 'parent'
+                ? $query->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all()
+                : app(PermissionService::class)->scopeIdsForAction($request->user(), __CLASS__.'::export / students export', 'resource');
+            $classIds = $request->user()->role === 'parent' ? null : app(PermissionService::class)->scopeIdsForAction($request->user(), __CLASS__.'::export / students export', 'class');
+            ExportStudentsJob::dispatch($school->getKey(), $branchIds, $resourceIds, $classIds, $request->user()->getKey(), $task->getKey(), $school->tenant_id)->afterCommit();
+
+            return response()->json(['data' => ['task_id' => $task->getKey(), 'status_url' => route('api.v1.background-tasks.show', ['task' => $task->getKey()])]], 202);
+        }
+
         $filename = 'students-'.$school->id.'-'.now()->format('Ymd').'.csv';
 
         return response()->streamDownload(function () use ($query): void {

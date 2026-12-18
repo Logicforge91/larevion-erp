@@ -67,7 +67,8 @@ class CertificateService
         });
 
         if ($certificate->wasRecentlyCreated) {
-            PdfGenerationJob::dispatch($certificate->id)->afterCommit();
+            $task = app(BackgroundTaskService::class)->create('certificate_pdf', $actor, $school->tenant_id, $school->getKey(), 1);
+            PdfGenerationJob::dispatch($certificate->id, $school->tenant_id, $task->getKey())->afterCommit();
             $certificate->setAttribute('verification_code', $verificationCode);
         }
 
