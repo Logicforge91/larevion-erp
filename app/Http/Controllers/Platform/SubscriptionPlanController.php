@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Platform;
 use App\Http\Controllers\Controller;
 use App\Models\FeatureFlag;
 use App\Models\SubscriptionPlan;
+use App\Services\AuthorizationService;
 use App\Services\PlatformAuditService;
 use App\Services\SubscriptionService;
 use App\Support\Money;
@@ -16,6 +17,7 @@ class SubscriptionPlanController extends Controller
 {
     public function store(Request $request, SubscriptionService $subscriptions, PlatformAuditService $audit): RedirectResponse
     {
+        $this->authorizePlatform($request, 'platform.plans.create');
         $plan = $subscriptions->createPlan($this->validatedPlan($request));
         $audit->record($request, 'platform.subscription_plan.created', $plan);
 
@@ -24,6 +26,7 @@ class SubscriptionPlanController extends Controller
 
     public function update(Request $request, SubscriptionPlan $plan, SubscriptionService $subscriptions, PlatformAuditService $audit): RedirectResponse
     {
+        $this->authorizePlatform($request, 'platform.plans.edit');
         $plan = $subscriptions->updatePlan($plan, $this->validatedPlan($request, $plan));
         $audit->record($request, 'platform.subscription_plan.updated', $plan);
 
@@ -32,6 +35,7 @@ class SubscriptionPlanController extends Controller
 
     public function destroy(Request $request, SubscriptionPlan $plan, PlatformAuditService $audit): RedirectResponse
     {
+        $this->authorizePlatform($request, 'platform.plans.archive');
         abort_if($plan->subscriptions()->exists(), 409, 'Plans with subscriptions cannot be deleted. Deactivate the plan instead.');
         $plan->delete();
         $audit->record($request, 'platform.subscription_plan.deleted', $plan);
@@ -72,5 +76,10 @@ class SubscriptionPlanController extends Controller
             'features' => collect($selectedFeatures)->map(fn (string $feature): array => ['feature' => $feature, 'enabled' => true])->all(),
             'limits' => $limits,
         ];
+    }
+
+    private function authorizePlatform(Request $request, string $permission): void
+    {
+        abort_unless(app(AuthorizationService::class)->allowsPlatform($request->user(), $permission), 403, 'Permission denied.');
     }
 }

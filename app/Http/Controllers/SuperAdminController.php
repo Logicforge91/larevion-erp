@@ -12,6 +12,7 @@ use App\Models\SubscriptionCoupon;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\VendorSchoolAssignment;
+use App\Services\AuthorizationService;
 use App\Services\Platform\SuperAdminScreenDataService;
 use App\Services\PlatformAuditService;
 use App\Services\RoleService;
@@ -526,6 +527,12 @@ class SuperAdminController extends Controller
 
     public function show(Request $request, string $module): View|RedirectResponse
     {
+        $authorization = app(AuthorizationService::class);
+        abort_unless($authorization->hasPlatformAccess($request->user()), 403, 'Platform access required.');
+        foreach ($authorization->platformModulePermissions($module, $request) as $permission) {
+            abort_unless($authorization->allowsPlatform($request->user(), $permission), 403, 'Permission denied.');
+        }
+
         if ($module === 'create-school') {
             return redirect()->route('website.schools', ['workspace' => 'platform'])->with('open_school_create', true);
         }

@@ -39,7 +39,10 @@ class MenuService
     public function getWorkspaceNavigation(string $role, Request $request): array
     {
         $user = $request->user() ?? auth()->user();
-        abort_unless($user && $user->role === $role, 403);
+        $platformWorkspace = $role === 'super_admin'
+            && $user
+            && app(AuthorizationService::class)->hasPlatformAccess($user);
+        abort_unless($user && ($user->role === $role || $platformWorkspace), 403);
 
         $menuItems = $this->getMenuItemsForRole($role, $user);
         $groups = ['nav' => [], 'quick_actions' => []];
@@ -75,7 +78,9 @@ class MenuService
         }
 
         $required = collect($groups)->flatten(1)->pluck('requiredPermissions')->flatten()->unique()->values()->all();
-        $allowed = app(PermissionService::class)->allowedNavigationPermissions($user, $required);
+        $allowed = $platformWorkspace
+            ? app(PermissionService::class)->allowedPlatformNavigationPermissions($user, $required)
+            : app(PermissionService::class)->allowedNavigationPermissions($user, $required);
 
         foreach ($groups as $group => $items) {
             $groups[$group] = $this->buildLinks($items, $request, $allowed);
@@ -404,9 +409,10 @@ class MenuService
             ];
         }
 
-        // Build links, keeping only items whose required permissions the
-        // user's roles actually grant (super_admin bypasses in the service).
-        $allowed = app(PermissionService::class)->allowedNavigationPermissions(
+        // Platform navigation uses the same explicit platform permission
+        // checks as the platform route middleware. Super Admin is the only
+        // role that bypasses the individual permission rows.
+        $allowed = app(PermissionService::class)->allowedPlatformNavigationPermissions(
             $user,
             array_values(array_unique($required)),
         );

@@ -13,58 +13,58 @@ use Illuminate\Support\Facades\Route;
 // Canonical platform schools directory: GET /schools?workspace=platform
 // (route name `website.schools`, dispatched in HomeController@page because
 // the public marketing page shares /schools). The write routes below keep
-// the super-admin.schools.* names and the platform.access guard.
+// the super-admin.schools.* names and the centralized platform.permission guard.
 Route::post('/schools', [SuperAdminController::class, 'storeSchool'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->name('super-admin.schools.store');
 Route::post('/schools/directory', [SuperAdminController::class, 'storeDirectorySchool'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->name('super-admin.schools.directory.store');
 Route::post('/schools/import', [SuperAdminController::class, 'importSchools'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->name('super-admin.schools.import');
 Route::patch('/schools/{id}', [SuperAdminController::class, 'updateSchool'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->whereNumber('id')
     ->name('super-admin.schools.update');
 Route::delete('/schools/{id}', [SuperAdminController::class, 'destroySchool'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->whereNumber('id')
     ->name('super-admin.schools.destroy');
 Route::post('/schools/bulk', [SuperAdminController::class, 'bulkSchoolAction'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->name('super-admin.schools.bulk');
 Route::post('/schools/{id}/approve', [SuperAdminController::class, 'approveSchool'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->whereNumber('id')
     ->name('super-admin.schools.approve');
 Route::post('/schools/{id}/reject', [SuperAdminController::class, 'rejectSchool'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->whereNumber('id')
     ->name('super-admin.schools.reject');
 Route::post('/schools/{id}/documents/{document}/review', [SuperAdminController::class, 'reviewSchoolDocument'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->whereNumber(['id', 'document'])
     ->name('super-admin.schools.documents.review');
 Route::post('/plans', [SubscriptionPlanController::class, 'store'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->name('super-admin.plans.store');
 Route::patch('/plans/{plan}', [SubscriptionPlanController::class, 'update'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->whereNumber('plan')
     ->name('super-admin.plans.update');
 Route::delete('/plans/{plan}', [SubscriptionPlanController::class, 'destroy'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->whereNumber('plan')
     ->name('super-admin.plans.destroy');
 Route::post('/vendor-school-assignments/{assignment}/approve', [VendorController::class, 'approveSchoolAssignment'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->name('super-admin.vendor-school-assignments.approve');
 Route::post('/vendor-school-assignments/{assignment}/reject', [VendorController::class, 'rejectSchoolAssignment'])
-    ->middleware(['auth', 'platform.access'])
+    ->middleware(['auth', 'platform.permission'])
     ->name('super-admin.vendor-school-assignments.reject');
 
-Route::middleware(['auth', 'platform.access'])->group(function (): void {
+Route::middleware(['auth', 'platform.permission'])->group(function (): void {
     Route::patch('/access/menu-permission', [AccessControlController::class, 'updateMenuPermission'])->name('super-admin.menu-permission.update');
     Route::patch('/access/endpoint', [AccessControlController::class, 'updateEndpoint'])->name('super-admin.endpoint.update');
     Route::patch('/roles/{id}/menus', [AccessControlController::class, 'updateMenus'])->whereNumber('id')->name('super-admin.roles.menus');

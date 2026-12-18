@@ -8,6 +8,7 @@ use App\Models\School;
 use App\Models\SchoolDocument;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
+use App\Services\AuthorizationService;
 use App\Services\PermissionService;
 use App\Services\PlatformAuditService;
 use App\Services\SchoolApprovalService;
@@ -141,7 +142,8 @@ class SchoolManagementController extends Controller
             $audit->record($request, 'platform.school.updated', $school, ['fields' => array_keys($data)]);
         }
         if ($status) {
-            abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403, 'Only platform admins can change school status.');
+            $statusPermission = $status === 'active' ? 'platform.schools.activate' : 'platform.schools.suspend';
+            abort_unless(app(AuthorizationService::class)->allowsPlatform($request->user(), $statusPermission), 403, 'Permission denied.');
             $school = $approvals->changeStatus($school, $status);
             $audit->record($request, 'platform.school.status_changed', $school, ['status' => $status]);
         }
@@ -218,7 +220,13 @@ class SchoolManagementController extends Controller
 
     private function authorizeSchool(User $user, School $school, string $permission, PermissionService $permissions, TenantContext $context): void
     {
-        if (app(PermissionService::class)->hasPlatformAccess($user)) {
+        $authorization = app(AuthorizationService::class);
+        if ($authorization->hasPlatformAccess($user)) {
+            $platformPermission = str_contains($permission, 'schools view')
+                ? 'platform.schools.view'
+                : 'platform.schools.edit';
+            abort_unless($authorization->allowsPlatform($user, $platformPermission), 403, 'Permission denied.');
+
             return;
         }
         $activeTenantId = $context->id() ?? $user->school?->tenant_id;

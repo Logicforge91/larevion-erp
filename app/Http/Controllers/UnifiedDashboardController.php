@@ -12,6 +12,7 @@ use App\Models\StudentAttendance;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Services\AuthorizationService;
 use App\Services\GuardianService;
 use App\Services\RoleDashboardService;
 use App\Support\CurrencySymbol;
@@ -55,7 +56,9 @@ class UnifiedDashboardController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $ownKey = WorkspaceRegistry::edunexaKeyForRole($user->role);
+        $authorization = app(AuthorizationService::class);
+        $platformAccess = $authorization->hasPlatformAccess($user);
+        $ownKey = $platformAccess ? 'platform' : WorkspaceRegistry::edunexaKeyForRole($user->role);
         $requested = $request->query('workspace');
 
         if (! is_string($requested) || $requested === '') {
@@ -79,9 +82,17 @@ class UnifiedDashboardController extends Controller
             return redirect()->to(WorkspaceRegistry::dashboardUrl('vendor', $query));
         }
 
+        if ($requested === 'platform') {
+            abort_unless($authorization->allowsPlatform($user, 'platform.analytics.view'), 403, 'Permission denied.');
+        }
+
         $workspaceConfig = WorkspaceRegistry::edunexaWorkspace($requested);
         abort_unless(is_array($workspaceConfig), 404, 'Unknown workspace.');
-        abort_unless(($workspaceConfig['role'] ?? null) === $user->role, 403, 'You do not have access to this workspace. Sign in with an authorised account.');
+        abort_unless(
+            $requested === 'platform' ? $platformAccess : ($workspaceConfig['role'] ?? null) === $user->role,
+            403,
+            'You do not have access to this workspace. Sign in with an authorised account.',
+        );
         $selectedKey = $requested;
 
         $school = $this->workspace->current();
@@ -125,7 +136,7 @@ class UnifiedDashboardController extends Controller
      */
     private function payloadFor(User $user, School $school, string $key): array
     {
-        return match ($user->role) {
+        return $key === 'platform' ? [$this->platformPayload($school), collect(), null] : match ($user->role) {
             'super_admin' => [$this->platformPayload($school), collect(), null],
             'teacher', 'principal', 'accountant', 'hr' => [
                 $this->roleDashboards->portalDashboard($user->role, $school, $user, null, [], []),

@@ -15,6 +15,7 @@ use App\Models\SubscriptionPayment;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
 use App\Models\Vendor;
+use App\Services\AuthorizationService;
 use App\Services\PlatformAuditService;
 use App\Services\SchoolApprovalService;
 use App\Services\SubscriptionService;
@@ -180,6 +181,12 @@ class PlatformAdminController extends Controller
     public function verifyVendor(Request $request, int $id, PlatformAuditService $audit): JsonResponse
     {
         $data = $request->validate(['status' => ['required', Rule::in(['active', 'rejected', 'suspended'])]]);
+        $permission = match ($data['status']) {
+            'active' => 'platform.vendors.approve',
+            'rejected' => 'platform.vendors.reject',
+            'suspended' => 'platform.vendors.suspend',
+        };
+        abort_unless(app(AuthorizationService::class)->allowsPlatform($request->user(), $permission), 403, 'Permission denied.');
         $vendor = Vendor::query()->findOrFail($id);
         $vendor->update(['status' => $data['status']]);
         $audit->record($request, 'platform.vendor.status_changed', $vendor, ['status' => $vendor->status]);
