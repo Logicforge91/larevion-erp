@@ -21,11 +21,8 @@ use App\Http\Requests\Account\SwitchTenantRequest;
 use App\Http\Requests\Account\UpdatePasswordRequest;
 use App\Http\Requests\Account\UpdatePreferencesRequest;
 use App\Http\Requests\Account\UpdateProfileRequest;
-use App\Http\Requests\Account\UpdateSchoolSetupRequest;
 use App\Http\Requests\Account\VerifyOtpRequest;
 use App\Http\Requests\Account\VerifyRecoveryCodeRequest;
-use App\Models\AcademicYear;
-use App\Models\Branch;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
 use App\Models\SubscriptionInvoice;
@@ -402,48 +399,6 @@ class AccountController extends Controller
         return back()->with('status', 'Preferences updated successfully.');
     }
 
-    public function schoolSetup(Request $request): View
-    {
-        abort_unless(in_array($request->user()->role, ['school_owner', 'school_admin', 'super_admin'], true), 403, 'School setup is available to school owners and administrators.');
-
-        $school = $this->schoolForUser($request->user());
-        abort_unless($school, 404, 'No school workspace is assigned to this account.');
-
-        $checklist = [
-            'School profile details' => filled($school->email) && filled($school->phone) && filled($school->address),
-            'Campus or branch created' => Branch::withoutGlobalScope(TenantScope::class)->where('school_id', $school->id)->exists(),
-            'Academic year configured' => AcademicYear::withoutGlobalScope(TenantScope::class)->where('school_id', $school->id)->exists(),
-            'Team members added' => TenantMembership::withoutGlobalScope(TenantScope::class)->where('tenant_id', $school->tenant_id)->count() > 1,
-            'Subscription started' => $school->tenant_id !== null && app(SubscriptionService::class)->current(Tenant::query()->findOrFail($school->tenant_id)) !== null,
-        ];
-
-        return $this->accountView($request, 'account.school-setup', [
-            'school' => $school,
-            'checklist' => $checklist,
-        ]);
-    }
-
-    public function updateSchoolSetup(UpdateSchoolSetupRequest $request): RedirectResponse
-    {
-        abort_unless(in_array($request->user()->role, ['school_owner', 'school_admin', 'super_admin'], true), 403, 'School setup is available to school owners and administrators.');
-
-        $data = $request->validated();
-
-        $school = $this->schoolForUser($request->user());
-        abort_unless($school, 404, 'No school workspace is assigned to this account.');
-
-        $school->forceFill([
-            'name' => $data['name'],
-            'email' => $data['email'] ?? null,
-            'phone' => $data['phone'] ?? null,
-            'address' => $data['address'] ?? null,
-            'timezone' => $data['timezone'] ?? $school->timezone,
-            'currency' => $data['currency'] ?? $school->currency,
-        ])->save();
-
-        return back()->with('status', 'School setup updated successfully.');
-    }
-
     public function subscription(Request $request, SubscriptionService $subscriptions, TenantResolutionService $tenants): View
     {
         $tenant = $this->tenantForUser($request->user(), $tenants);
@@ -489,7 +444,7 @@ class AccountController extends Controller
             'groups' => $groups,
             'nav' => $nav,
             'quickActions' => $quickActions,
-            'activeKey' => $request->routeIs('account.profile', 'account.security', 'account.notifications', 'account.preferences', 'account.workspaces', 'account.school-setup', 'account.subscription')
+            'activeKey' => $request->routeIs('account.profile', 'account.security', 'account.notifications', 'account.preferences', 'account.workspaces', 'account.subscription')
                 ? 'profile-security'
                 : null,
             'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'School ERP', 'icon' => 'school'],

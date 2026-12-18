@@ -7,10 +7,6 @@
         ['label' => 'Workspaces', 'route' => 'account.workspaces', 'icon' => 'grid'],
         ['label' => 'Subscription & billing', 'route' => 'account.subscription', 'icon' => 'calculator'],
     ];
-    $canConfigureSchool = in_array($user?->role, ['school_owner', 'school_admin', 'super_admin'], true);
-    if ($canConfigureSchool) {
-        $accountLinks[] = ['label' => 'School setup', 'route' => 'account.school-setup', 'icon' => 'school'];
-    }
 @endphp
 
 @extends('layouts.edunexa')
