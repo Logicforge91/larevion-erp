@@ -109,11 +109,11 @@ import { debounce } from './api-client.js';
         });
 
         document.querySelectorAll('[data-finance-view-invoice]').forEach((button) => button.addEventListener('click', async () => {
-            const modal = createModal(`Invoice ${button.dataset.invoice}`, '<p class="modal-copy" data-finance-invoice-state>Loading invoice detailsâ€¦</p>');
+            const modal = createModal(`Invoice ${button.dataset.invoice}`, '<p class="modal-copy" data-finance-invoice-state>Loading invoice details…</p>');
             try {
                 const invoice = await apiRequest(`/fee-invoices/${button.dataset.invoiceId}`);
                 const details = modal.querySelector('[data-finance-invoice-state]');
-                details.textContent = `${invoice.student?.name ?? 'Student'}\nDue ${invoice.due_date ?? 'â€”'}\nTotal ${invoice.total} · Paid ${invoice.amount_paid} · Outstanding ${invoice.outstanding}\nStatus ${invoice.status_label}`;
+                details.textContent = `${invoice.student?.name ?? 'Student'}\nDue ${invoice.due_date ?? '—'}\nTotal ${invoice.total} · Paid ${invoice.amount_paid} · Outstanding ${invoice.outstanding}\nStatus ${invoice.status_label}`;
             } catch (requestError) {
                 modal.querySelector('[data-finance-invoice-state]').textContent = requestError.message;
             }

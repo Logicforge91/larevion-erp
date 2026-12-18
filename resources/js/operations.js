@@ -201,9 +201,9 @@ document.querySelectorAll('[data-transport-stop-form]').forEach(function (f) { v
                 .filter((column) => column.key in record);
             const extraKeys = Object.keys(record).filter((key) => !headers.some((column) => column.key === key) && !['id', 'raw_status', 'can_disable', 'role_ids', 'role_slug'].includes(key));
             const rows = [
-                ...headers.map((column) => ({ label: column.label, value: String(record[column.key] ?? 'â€”') })),
-                ...extraKeys.map((key) => ({ label: key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()), value: String(record[key] ?? 'â€”') })),
-            ].filter((entry) => entry.value && entry.value !== 'â€”' || entry.label === 'Status');
+                ...headers.map((column) => ({ label: column.label, value: String(record[column.key] ?? '—') })),
+                ...extraKeys.map((key) => ({ label: key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()), value: String(record[key] ?? '—') })),
+            ].filter((entry) => entry.value && entry.value !== '—' || entry.label === 'Status');
             if (recordDialog) {
                 recordDialog.querySelector('[data-record-title]').textContent = record.name || 'Record details';
                 recordDialog.querySelector('[data-record-eyebrow]').textContent = record.status || 'Record';
@@ -316,7 +316,7 @@ document.querySelectorAll('[data-transport-stop-form]').forEach(function (f) { v
                 });
                 const matchNote = filterForm.closest('section')?.parentElement?.querySelector('.operations-report-table-card .module-card__heading p');
                 if (matchNote) matchNote.textContent = `${visible} reports match the current scope.`;
-                toast(`Report filtered â€” ${visible} row${visible === 1 ? '' : 's'} shown`);
+                toast(`Report filtered — ${visible} row${visible === 1 ? '' : 's'} shown`);
             });
             reportRoot.querySelectorAll('[data-report-reset]').forEach((button) => button.addEventListener('click', () => {
                 filterForm?.reset();

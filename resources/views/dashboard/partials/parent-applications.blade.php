@@ -19,8 +19,8 @@
     @if ($isCreate)
         <section class="portal-panel parent-application-intro">
             <div class="portal-panel-heading"><div><span class="portal-eyebrow">{{ $data['academicYear'] }}</span><h2>Apply for a school place</h2><p>Complete the school-configured form. The admissions team will review your application and every update will appear below.</p></div><a class="portal-outline-button" href="{{ route('parent.screen', ['screen' => 'applications', 'student_id' => $data['selectedStudentId']]) }}">Back to applications</a></div>
-            @if (($data['selectedStudent']['name'] ?? 'â€”') !== 'â€”')
-                <div class="parent-application-context"><span class="portal-avatar portal-avatar--purple">{{ $data['selectedStudent']['name'] !== 'â€”' ? collect(explode(' ', $data['selectedStudent']['name']))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') : 'â€”' }}</span><span><small>Application context</small><strong>{{ $data['selectedStudent']['name'] }}</strong><em>Current record · {{ $data['selectedStudent']['class'] }}</em></span></div>
+            @if (($data['selectedStudent']['name'] ?? '—') !== '—')
+                <div class="parent-application-context"><span class="portal-avatar portal-avatar--purple">{{ $data['selectedStudent']['name'] !== '—' ? collect(explode(' ', $data['selectedStudent']['name']))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') : '—' }}</span><span><small>Application context</small><strong>{{ $data['selectedStudent']['name'] }}</strong><em>Current record · {{ $data['selectedStudent']['class'] }}</em></span></div>
             @endif
         </section>
 

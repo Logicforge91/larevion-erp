@@ -20,7 +20,7 @@ const restoreSidebar = () => {
             document.body.classList.add('ex-sidebar-collapsed');
         }
     } catch {
-        /* Storage unavailable â€” sidebar still works expanded. */
+        /* Storage unavailable — sidebar still works expanded. */
     }
 };
 

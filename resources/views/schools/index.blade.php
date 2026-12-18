@@ -92,7 +92,7 @@
                                 <select id="filter-plan" data-filter-plan>
                                     <option value="">All plans</option>
                                     @foreach ($planOptions as $planOption)<option value="{{ $planOption }}">{{ $planOption }}</option>@endforeach
-                                    <option value="â€”">Not configured</option>
+                                    <option value="—">Not configured</option>
                                 </select>
                         </div>
                         <button class="listing-reset" type="button" data-filter-reset>Reset filters</button>
@@ -111,12 +111,12 @@
                             <thead>
                                 <tr>
                                     <th class="listing-check-cell"><input type="checkbox" aria-label="Select all visible schools" data-select-all></th>
-                                    <th class="column-name"><button type="button" class="sort-button" data-sort="name">School <span>â†•</span></button></th>
-                                    <th class="column-branch"><button type="button" class="sort-button" data-sort="branch">Branch <span>â†•</span></button></th>
-                                    <th class="column-students"><button type="button" class="sort-button" data-sort="students">Students <span>â†•</span></button></th>
-                                    <th class="column-plan"><button type="button" class="sort-button" data-sort="plan">Plan <span>â†•</span></button></th>
-                                    <th class="column-status"><button type="button" class="sort-button" data-sort="status">Status <span>â†•</span></button></th>
-                                    <th class="column-updated"><button type="button" class="sort-button" data-sort="updated">Last updated <span>â†•</span></button></th>
+                                    <th class="column-name"><button type="button" class="sort-button" data-sort="name">School <span>↕</span></button></th>
+                                    <th class="column-branch"><button type="button" class="sort-button" data-sort="branch">Branch <span>↕</span></button></th>
+                                    <th class="column-students"><button type="button" class="sort-button" data-sort="students">Students <span>↕</span></button></th>
+                                    <th class="column-plan"><button type="button" class="sort-button" data-sort="plan">Plan <span>↕</span></button></th>
+                                    <th class="column-status"><button type="button" class="sort-button" data-sort="status">Status <span>↕</span></button></th>
+                                    <th class="column-updated"><button type="button" class="sort-button" data-sort="updated">Last updated <span>↕</span></button></th>
                                     <th><span class="sr-only">Actions</span></th>
                                 </tr>
                             </thead>
@@ -152,8 +152,8 @@
                     </div>
 
                     <div class="listing-pagination" aria-label="Pagination">
-                        <span data-page-info>{{ $schoolCount ? 'Showing 1â€“'.min(4, $schoolCount).' of '.$schoolCount : 'Showing 0 of 0' }}</span>
-                        <div><button class="listing-page-button" type="button" data-page-prev disabled>â† Previous</button><button class="listing-page-button is-current" type="button" data-page-button="1">1</button><button class="listing-page-button" type="button" data-page-button="2" @if($schoolCount <= 4) hidden @endif>2</button><button class="listing-page-button" type="button" data-page-next @if($schoolCount <= 4) disabled @endif>Next â†’</button></div>
+                        <span data-page-info>{{ $schoolCount ? 'Showing 1–'.min(4, $schoolCount).' of '.$schoolCount : 'Showing 0 of 0' }}</span>
+                        <div><button class="listing-page-button" type="button" data-page-prev disabled>← Previous</button><button class="listing-page-button is-current" type="button" data-page-button="1">1</button><button class="listing-page-button" type="button" data-page-button="2" @if($schoolCount <= 4) hidden @endif>2</button><button class="listing-page-button" type="button" data-page-next @if($schoolCount <= 4) disabled @endif>Next →</button></div>
                     </div>
                 </section>
             </div>

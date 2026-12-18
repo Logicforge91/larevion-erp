@@ -125,7 +125,7 @@ document.getElementById('leave-request').addEventListener('submit', async functi
             if (!reviewPanel || !submissionsPanel) return;
             reviewPanel.hidden = false;
             reviewTitle.textContent = title || 'Assignment submissions';
-            submissionsPanel.innerHTML = '<div class="portal-empty-state"><strong>Loading submissionsâ€¦</strong></div>';
+            submissionsPanel.innerHTML = '<div class="portal-empty-state"><strong>Loading submissions…</strong></div>';
             try {
                 const response = await fetch('/api/v1/assignments/' + assignmentId, { credentials: 'same-origin', headers: apiHeaders() });
                 const result = await response.json().catch(() => ({}));

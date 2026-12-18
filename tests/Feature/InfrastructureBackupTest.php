@@ -43,11 +43,13 @@ class InfrastructureBackupTest extends TestCase
 
     protected function tearDown(): void
     {
-        DB::purge('sqlite');
+        if (isset($this->sqlitePath)) {
+            DB::purge('sqlite');
 
-        foreach ([$this->sqlitePath, $this->sqlitePath.'-wal', $this->sqlitePath.'-shm'] as $path) {
-            if (is_file($path)) {
-                unlink($path);
+            foreach ([$this->sqlitePath, $this->sqlitePath.'-wal', $this->sqlitePath.'-shm'] as $path) {
+                if (is_file($path)) {
+                    unlink($path);
+                }
             }
         }
 
