@@ -107,7 +107,7 @@ class SchoolManagementController extends Controller
                 'workspaceKey' => 'platform',
                 'groups' => $sidebarGroups,
                 'activeKey' => 'schools',
-                'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
+                'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'School ERP', 'icon' => 'school'],
                 'userRoleLabel' => 'Platform administrator',
                 'showLogout' => true,
                 'ariaLabel' => 'Super Admin navigation',

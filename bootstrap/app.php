@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureModulePermission;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsurePlatformAccess;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\EnsureSchoolAccess;
 use App\Http\Middleware\EnsureSubscriptionFeature;
 use App\Http\Middleware\EnsureSubscriptionModule;
 use App\Http\Middleware\EnsureSuperAdmin;

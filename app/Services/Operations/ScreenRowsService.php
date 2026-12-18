@@ -486,6 +486,7 @@ class ScreenRowsService
                     'status' => 'Recorded',
                 ])->all(),
                 $module === 'reports' && $screen === 'student-reports' => Student::query()->where('school_id', $school->getKey())->latest()->paginate(25)->through(fn (Student $student): array => [
+                    'id' => $student->id,
                     'name' => $student->full_name,
                     'detail' => $student->admission_number,
                     'owner' => trim(($student->class_name ?: '—').' · '.($student->section ?: '—')),
@@ -493,6 +494,7 @@ class ScreenRowsService
                     'status' => ucfirst($student->status ?: 'inactive'),
                 ]),
                 $module === 'reports' && $screen === 'attendance-reports' => AttendanceRecord::query()->where('school_id', $school->getKey())->with('student')->latest('attendance_date')->paginate(25)->through(fn (AttendanceRecord $record): array => [
+                    'id' => $record->id,
                     'name' => $record->student?->full_name ?: 'Student #'.$record->student_id,
                     'detail' => optional($record->attendance_date)->format('d M Y').' · '.ucfirst($record->period),
                     'owner' => ucfirst($record->status),
@@ -500,13 +502,14 @@ class ScreenRowsService
                     'status' => ucfirst(str_replace('_', ' ', $record->workflow_status)),
                 ]),
                 $module === 'reports' && $screen === 'financial-reports' => FeeInvoice::query()->where('school_id', $school->getKey())->with('student')->latest()->paginate(25)->through(fn (FeeInvoice $invoice): array => [
+                    'id' => $invoice->id,
                     'name' => $invoice->invoice_number,
                     'detail' => $invoice->student?->full_name ?: 'Student #'.$invoice->student_id,
                     'owner' => number_format((float) $invoice->total, 2),
                     'updated' => optional($invoice->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($invoice->status),
                 ]),
-                $module === 'library' && in_array($screen, ['catalogue', 'add-book'], true) => Book::query()->where('school_id', $school->getKey())->withCount(['copies', 'availableCopies'])->latest('title')->paginate(25)->through(fn (Book $book): array => [
+                $module === 'library' && in_array($screen, ['catalogue', 'add-book'], true) => Book::query()->where('school_id', $school->getKey())->withCount(['copies', 'availableCopies'])->orderBy('title')->paginate(25)->through(fn (Book $book): array => [
                     'id' => $book->id,
                     'name' => $book->title,
                     'detail' => trim(($book->author ?: 'Unknown author').($book->isbn ? ' · ISBN '.$book->isbn : '')),

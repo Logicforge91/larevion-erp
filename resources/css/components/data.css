@@ -138,6 +138,14 @@
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-color: var(--ui-line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 767px) {
+  :is(.data-table, .module-table, .portal-table, .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table, .operations-report-table) {
+    min-width: 680px;
+  }
 }
 
 .data-table tbody tr {

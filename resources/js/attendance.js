@@ -272,7 +272,7 @@ import { debounce } from './api-client.js';
         });
 
         document.querySelectorAll('[data-copy-summary]').forEach((button) => button.addEventListener('click', async () => {
-            const summary = `${document.querySelector('[data-total-count]')?.textContent || 0} students Â· ${['Present', 'Absent', 'Leave'].map((status) => `${document.querySelector(`[data-summary-count="${status}"]`)?.textContent || 0} ${status.toLowerCase()}`).join(' Â· ')}`;
+            const summary = `${document.querySelector('[data-total-count]')?.textContent || 0} students · ${['Present', 'Absent', 'Leave'].map((status) => `${document.querySelector(`[data-summary-count="${status}"]`)?.textContent || 0} ${status.toLowerCase()}`).join(' · ')}`;
             try { await navigator.clipboard.writeText(summary); } catch (error) { /* Clipboard access is optional. */ }
             toast('Attendance summary copied');
         }));

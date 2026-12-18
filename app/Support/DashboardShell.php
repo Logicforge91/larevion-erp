@@ -260,6 +260,26 @@ class DashboardShell
         $notifications = [];
         $tasks = [];
 
+        if ($user) {
+            try {
+                foreach ($user->unreadNotifications()->latest()->limit(5)->get() as $notification) {
+                    $notifications[] = [
+                        'kind' => 'notification',
+                        'title' => (string) data_get($notification->data, 'title', class_basename($notification->type)),
+                        'copy' => (string) data_get($notification->data, 'message', 'Open the notification center for details.'),
+                        'icon' => (string) data_get($notification->data, 'icon', 'bell'),
+                        'tone' => 'blue',
+                        'href' => route('account.notifications', [], false),
+                    ];
+                }
+            } catch (Throwable $e) {
+                Log::debug('dashboard.notifications_unavailable', [
+                    'exception' => $e::class,
+                    'message' => Str::limit($e->getMessage(), 300, ''),
+                ]);
+            }
+        }
+
         // Generic, truthful feed signals from live payloads only.
         $leaveQueue = $payload['leaveQueue'] ?? [];
         if (! empty($leaveQueue)) {

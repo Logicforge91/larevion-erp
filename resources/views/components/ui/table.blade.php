@@ -44,7 +44,7 @@ $attributes = $attributes->except(['class'])->merge(
                         </th>
                     @endif
                     @foreach($columns as $column)
-                        <th scope="col" class="{{ $column['class'] ?? '' }}" style="{{ $column['width'] ? 'width: ' . $column['width'] : '' }}" {{ $column['nowrap'] ? 'data-nowrap' : '' }}>
+                        <th scope="col" class="{{ $column['class'] ?? '' }}" @if(!empty($column['width'])) style="width: {{ $column['width'] }}" @endif @if(!empty($column['nowrap'])) data-nowrap @endif>
                             @if($sortable && isset($column['sortable']) && $column['sortable'])
                                 <a href="#" class="ex-table-sort" data-sort="{{ $column['key'] }}" data-direction="{{ $sortColumn === $column['key'] && $sortDirection === 'asc' ? 'desc' : 'asc' }}">
                                     {{ $column['label'] }}
@@ -78,15 +78,15 @@ $attributes = $attributes->except(['class'])->merge(
                             </td>
                         @endif
                         @foreach($columns as $column)
-                            <td class="{{ $column['class'] ?? '' }}" {{ $column['nowrap'] ? 'data-nowrap' : '' }}>
+                            <td class="{{ $column['class'] ?? '' }}" @if(!empty($column['nowrap'])) data-nowrap @endif>
                                 @php
                                     $value = data_get($row, $column['key']);
                                     $display = $column['format'] ?? fn($v) => $v;
                                     $formatted = $display($value, $row);
                                 @endphp
-                                @if($column['badge'])
+                                @if(!empty($column['badge']))
                                     <x-ui.badge :variant="$column['badge']['variant']($value, $row) ?? 'default'" :dot="$column['badge']['dot'] ?? false" :icon="$column['badge']['icon'] ?? null">{{ $formatted }}</x-ui.badge>
-                                @elseif($column['icon'])
+                                @elseif(!empty($column['icon']))
                                     <span class="ex-table-cell-icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $column['icon'] }}"/></svg></span>
                                     <span>{{ $formatted }}</span>
                                 @else
@@ -120,9 +120,6 @@ $attributes = $attributes->except(['class'])->merge(
             <x-ui.bulk-bar :actions="$bulkActions" />
         @endif
     @else
-        <div class="ex-empty" role="status">
-            <span class="ex-empty__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $emptyIcon }}"/></svg></span>
-            <strong>{{ $emptyMessage }}</strong>
-        </div>
+        <x-ui.empty-state :icon="$emptyIcon" :title="$emptyMessage" />
     @endif
 </div>

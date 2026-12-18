@@ -78,10 +78,10 @@ class SuperAdminScreenDataService
             'subscriptions' => array_merge($defaults, $this->subscriptionsData($request)),
             'invoices' => array_merge($defaults, $this->invoicesData()),
             'transactions' => array_merge($defaults, $this->transactionsData()),
-            'vendors' => array_merge($defaults, $this->vendorsData()),
+            'vendors' => array_merge($defaults, $this->vendorsData($request)),
             'commissions' => array_merge($defaults, $this->commissionsData($request)),
-            'support-tickets' => array_merge($defaults, $this->supportTicketsData()),
-            'audit-logs' => array_merge($defaults, $this->auditLogsData()),
+            'support-tickets' => array_merge($defaults, $this->supportTicketsData($request)),
+            'audit-logs' => array_merge($defaults, $this->auditLogsData($request)),
             'users' => array_merge($defaults, $this->usersData($request)),
             'coupons' => array_merge($defaults, $this->couponsData()),
             'categories' => array_merge($defaults, $this->categoriesData($request)),
@@ -90,7 +90,7 @@ class SuperAdminScreenDataService
             'orders' => array_merge($defaults, $this->ordersData()),
             'returns' => array_merge($defaults, $this->returnsData()),
             'refunds' => array_merge($defaults, $this->refundsData()),
-            'roles', 'permissions', 'roles-permissions' => array_merge($defaults, $this->accessControlData($request)),
+            'roles', 'permissions', 'roles-permissions' => array_merge($defaults, $this->accessControlData($module, $request)),
             'notifications' => array_merge($defaults, $this->notificationsData()),
             'settings' => array_merge($defaults, $this->settingsData()),
             default => $defaults,
@@ -216,9 +216,15 @@ class SuperAdminScreenDataService
     /**
      * @return array<string, mixed>
      */
-    private function vendorsData(): array
+    private function vendorsData(Request $request): array
     {
-        $moduleRows = Vendor::query()->withCount(['products', 'schoolAssignments'])->latest()->limit(100)->get();
+        $search = trim((string) $request->query('search', ''));
+        $moduleRows = Vendor::query()->withCount(['products', 'schoolAssignments'])
+            ->when($search !== '', fn ($query) => $query->where(fn ($vendorQuery) => $vendorQuery
+                ->whereLike('business_name', '%'.$search.'%')
+                ->orWhereLike('email', '%'.$search.'%')
+                ->orWhereLike('slug', '%'.$search.'%')))
+            ->latest()->limit(100)->get();
 
         return compact('moduleRows');
     }
@@ -237,13 +243,17 @@ class SuperAdminScreenDataService
     /**
      * @return array<string, mixed>
      */
-    private function supportTicketsData(): array
+    private function supportTicketsData(Request $request): array
     {
+        $search = trim((string) $request->query('search', ''));
         $moduleRows = SupportTicket::withoutGlobalScope(TenantScope::class)->with([
             'tenant:id,name',
             'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
             'requester:id,name,email',
-        ])->latest()->limit(100)->get();
+        ])->when($search !== '', fn ($query) => $query->where(fn ($ticketQuery) => $ticketQuery
+            ->whereLike('subject', '%'.$search.'%')
+            ->orWhereLike('ticket_number', '%'.$search.'%')))
+            ->latest()->limit(100)->get();
 
         return compact('moduleRows');
     }
@@ -251,12 +261,21 @@ class SuperAdminScreenDataService
     /**
      * @return array<string, mixed>
      */
-    private function auditLogsData(): array
+    private function auditLogsData(Request $request): array
     {
+        $search = trim((string) $request->query('search', ''));
         $moduleRows = AuditLog::withoutGlobalScopes()->with([
             'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
             'user' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
-        ])->latest()->limit(100)->get();
+        ])->when($search !== '', fn ($query) => $query->where(function ($auditQuery) use ($search): void {
+            $pattern = '%'.$search.'%';
+            $auditQuery->whereLike('action', $pattern)
+                ->orWhereLike('entity_type', $pattern)
+                ->orWhereLike('ip_address', $pattern)
+                ->orWhereLike('entity_id', $pattern)
+                ->orWhereHas('user', fn ($userQuery) => $userQuery->withoutGlobalScope(TenantScope::class)->whereLike('name', $pattern)->orWhereLike('email', $pattern))
+                ->orWhereHas('school', fn ($schoolQuery) => $schoolQuery->withoutGlobalScope(TenantScope::class)->whereLike('name', $pattern));
+        }))->latest()->limit(100)->get();
 
         return compact('moduleRows');
     }
@@ -267,8 +286,13 @@ class SuperAdminScreenDataService
     private function usersData(Request $request): array
     {
         $school = $this->workspace->current();
+        $search = trim((string) $request->query('search', ''));
         $moduleRows = User::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
             ->when($request->filled('school_id') && $school->exists, fn ($query) => $query->where('school_id', $school->getKey()))
+            ->when($search !== '', fn ($query) => $query->where(fn ($userQuery) => $userQuery
+                ->whereLike('name', '%'.$search.'%')
+                ->orWhereLike('email', '%'.$search.'%')
+                ->orWhereLike('role', '%'.$search.'%')))
             ->latest()->limit(100)->get();
         $schoolOptions = School::withoutGlobalScope(TenantScope::class)
             ->where('status', 'active')
@@ -354,7 +378,7 @@ class SuperAdminScreenDataService
     /**
      * @return array<string, mixed>
      */
-    private function accessControlData(Request $request): array
+    private function accessControlData(string $module, Request $request): array
     {
         abort_unless($this->permissionService->hasPlatformAccess($request->user()), 403);
         $moduleRows = Role::withoutGlobalScope(TenantScope::class)->with('tenant')->orderBy('name')->get();

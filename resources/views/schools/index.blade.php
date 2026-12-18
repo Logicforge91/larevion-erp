@@ -4,10 +4,6 @@
 
 @section('module-class', 'management-page super-admin-portal schools-directory-page')
 
-@section('topbar')
-    @include('super-admin.partials.header')
-@endsection
-
 @section('content')
         @php
             $createSchoolErrors = $errors->getBag('createSchool');
@@ -53,7 +49,7 @@
                             <button class="ui-button ui-button--outline" type="button" data-filter-toggle><svg class="ui-icon" aria-hidden="true"><use href="#icon-filter"/></svg><span>Advanced filters</span></button>
                             <label class="ui-button ui-button--outline listing-upload-button">
                                 <svg class="ui-icon" aria-hidden="true"><use href="#icon-upload"/></svg><span>Import</span>
-                                <input type="file" accept=".csv,.txt" data-import-input>
+                                <input type="file" accept=".csv,.txt" aria-label="Import schools CSV" data-import-input>
                             </label>
                             <button class="ui-button ui-button--outline" type="button" data-export><svg class="ui-icon" aria-hidden="true"><use href="#icon-download"/></svg><span>Export</span></button>
                             <div class="listing-menu-wrap">
@@ -92,7 +88,7 @@
                                 <select id="filter-plan" data-filter-plan>
                                     <option value="">All plans</option>
                                     @foreach ($planOptions as $planOption)<option value="{{ $planOption }}">{{ $planOption }}</option>@endforeach
-                                    <option value="â€”">Not configured</option>
+                                    <option value="—">Not configured</option>
                                 </select>
                         </div>
                         <button class="listing-reset" type="button" data-filter-reset>Reset filters</button>
@@ -111,12 +107,12 @@
                             <thead>
                                 <tr>
                                     <th class="listing-check-cell"><input type="checkbox" aria-label="Select all visible schools" data-select-all></th>
-                                    <th class="column-name"><button type="button" class="sort-button" data-sort="name">School <span>â†•</span></button></th>
-                                    <th class="column-branch"><button type="button" class="sort-button" data-sort="branch">Branch <span>â†•</span></button></th>
-                                    <th class="column-students"><button type="button" class="sort-button" data-sort="students">Students <span>â†•</span></button></th>
-                                    <th class="column-plan"><button type="button" class="sort-button" data-sort="plan">Plan <span>â†•</span></button></th>
-                                    <th class="column-status"><button type="button" class="sort-button" data-sort="status">Status <span>â†•</span></button></th>
-                                    <th class="column-updated"><button type="button" class="sort-button" data-sort="updated">Last updated <span>â†•</span></button></th>
+                                    <th class="column-name"><button type="button" class="sort-button" data-sort="name">School <span>↕</span></button></th>
+                                    <th class="column-branch"><button type="button" class="sort-button" data-sort="branch">Branch <span>↕</span></button></th>
+                                    <th class="column-students"><button type="button" class="sort-button" data-sort="students">Students <span>↕</span></button></th>
+                                    <th class="column-plan"><button type="button" class="sort-button" data-sort="plan">Plan <span>↕</span></button></th>
+                                    <th class="column-status"><button type="button" class="sort-button" data-sort="status">Status <span>↕</span></button></th>
+                                    <th class="column-updated"><button type="button" class="sort-button" data-sort="updated">Last updated <span>↕</span></button></th>
                                     <th><span class="sr-only">Actions</span></th>
                                 </tr>
                             </thead>
@@ -144,7 +140,7 @@
                             @php($schoolStatusLabel = $statusLabels[$school['status']] ?? ucfirst(str_replace('_', ' ', $school['status'])))
                             <article class="listing-grid-card" data-listing-card data-id="{{ $school['id'] }}" data-name="{{ $school['name'] }}" data-email="{{ $school['email'] ?? '' }}" data-phone="{{ $school['phone'] ?? '' }}" data-address="{{ $school['address'] ?? '' }}" data-branch="{{ $school['branch'] }}" data-plan="{{ $school['plan'] }}" data-status="{{ $school['status'] }}" data-updated="{{ $school['updated_timestamp'] }}" data-students="{{ $school['students'] }}" data-search="{{ strtolower($school['name'].' '.$school['branch'].' '.$school['plan'].' '.$schoolStatusLabel) }}">
                                 <div class="listing-grid-card__top"><span class="school-avatar">{{ strtoupper(substr($school['name'], 0, 1)) }}</span><input type="checkbox" aria-label="Select {{ $school['name'] }}" data-row-select></div>
-                                <h3>{{ $school['name'] }}</h3><p>{{ $school['branch'] }} Â· {{ $school['students'] }} students</p>
+                                <h3>{{ $school['name'] }}</h3><p>{{ $school['branch'] }} · {{ $school['students'] }} students</p>
                                 <div class="listing-grid-card__footer"><x-ui.badge :status="$school['status']">{{ $schoolStatusLabel }}</x-ui.badge><span class="plan-label">{{ $school['plan'] }}</span></div>
                                 <div class="listing-grid-card__actions"><a class="listing-action" href="{{ route('super-admin.module', ['module' => 'school-details', 'school_id' => $school['id']]) }}">View details</a><button class="listing-action" type="button" data-row-edit aria-label="Edit {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-edit"/></svg></button>@if ($school['can_delete'])<button class="listing-action listing-action--danger" type="button" data-delete-record aria-label="Delete {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button>@else<button class="listing-action listing-action--danger" type="button" disabled title="{{ $school['delete_reason'] }}" aria-label="Delete unavailable: {{ $school['delete_reason'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button>@endif</div>
                             </article>
@@ -152,8 +148,8 @@
                     </div>
 
                     <div class="listing-pagination" aria-label="Pagination">
-                        <span data-page-info>{{ $schoolCount ? 'Showing 1â€“'.min(4, $schoolCount).' of '.$schoolCount : 'Showing 0 of 0' }}</span>
-                        <div><button class="listing-page-button" type="button" data-page-prev disabled>â† Previous</button><button class="listing-page-button is-current" type="button" data-page-button="1">1</button><button class="listing-page-button" type="button" data-page-button="2" @if($schoolCount <= 4) hidden @endif>2</button><button class="listing-page-button" type="button" data-page-next @if($schoolCount <= 4) disabled @endif>Next â†’</button></div>
+                        <span data-page-info>{{ $schoolCount ? 'Showing 1–'.min(4, $schoolCount).' of '.$schoolCount : 'Showing 0 of 0' }}</span>
+                        <div><button class="listing-page-button" type="button" data-page-prev disabled>← Previous</button><button class="listing-page-button is-current" type="button" data-page-button="1">1</button><button class="listing-page-button" type="button" data-page-button="2" @if($schoolCount <= 4) hidden @endif>2</button><button class="listing-page-button" type="button" data-page-next @if($schoolCount <= 4) disabled @endif>Next →</button></div>
                     </div>
                 </section>
             </div>

@@ -21,7 +21,6 @@ Route::get('/features/{slug}', [HomeController::class, 'feature'])->where('slug'
 Route::get('/solutions', [HomeController::class, 'page'])->defaults('key', 'solutions')->name('website.solutions');
 Route::get('/about', [HomeController::class, 'page'])->defaults('key', 'about')->name('website.about');
 Route::get('/help', [HomeController::class, 'page'])->defaults('key', 'help-center')->name('website.help-center');
-Route::permanentRedirect('/platform', '/login?module=platform')->name('platform.owner.home');
 Route::get('/sitemap.xml', [HomeController::class, 'sitemap'])->name('website.sitemap');
 
 // Permanent redirects from the previous URL pattern (SEO/bookmark safety).

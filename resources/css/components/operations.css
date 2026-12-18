@@ -195,6 +195,16 @@ form.operations-settings-card {
   min-width: 760px;
 }
 
+.operations-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: var(--ui-line-strong) transparent;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
 .operations-row-actions,
 .operations-inline-form {
   display: flex;
@@ -467,5 +477,23 @@ form.operations-settings-card {
 @media (max-width: 720px) {
   .operations-report-filter-actions {
     width: 100%;
+  }
+
+  .operations-list-meta,
+  .operations-form-footer,
+  .operations-list-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .operations-list-meta > *,
+  .operations-form-footer > *,
+  .operations-list-footer > * {
+    width: 100%;
+  }
+
+  .operations-form-footer .ui-button,
+  .operations-list-footer .operations-page-button {
+    min-height: 40px;
   }
 }

@@ -46,7 +46,7 @@
 
                     const recordName = details.closest('tr')?.querySelector('strong')?.textContent.trim() || '';
                     const summaryText = summary.textContent.trim();
-                    const modalTitle = summaryText === 'Settings' ? `Workspace settings${recordName ? ` â€” ${recordName}` : ''}` : `${summaryText}${recordName ? ` ${recordName}` : ''}`;
+                    const modalTitle = summaryText === 'Settings' ? `Workspace settings${recordName ? ` — ${recordName}` : ''}` : `${summaryText}${recordName ? ` ${recordName}` : ''}`;
                     const titleId = `super-admin-edit-title-${index}`;
                     const modal = document.createElement('div');
                     const backdrop = document.createElement('div');

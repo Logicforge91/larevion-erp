@@ -81,6 +81,8 @@ class MenuService
             $groups[$group] = $this->buildLinks($items, $request, $allowed);
         }
 
+        $groups['quick_actions'] = $this->deduplicateQuickActions($groups['quick_actions']);
+
         // Build tree structure for nav items
         if (isset($groups['nav'])) {
             $groups['nav'] = $this->buildMenuTree($groups['nav']);
@@ -90,6 +92,34 @@ class MenuService
             'nav' => $groups['nav'],
             'quickActions' => $groups['quick_actions'],
         ];
+    }
+
+    /**
+     * Remove duplicate quick actions that can exist while legacy and current
+     * menu assignments are both present. Labels are normalized so a casing
+     * difference does not render the same destination twice.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, array<string, mixed>>
+     */
+    private function deduplicateQuickActions(array $items): array
+    {
+        $seen = [];
+        $unique = [];
+
+        foreach ($items as $item) {
+            $label = preg_replace('/\s+/', ' ', strtolower(trim((string) ($item['label'] ?? '')))) ?: '';
+            $key = $label.'|'.($item['href'] ?? '');
+
+            if (isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $unique[] = $item;
+        }
+
+        return $unique;
     }
 
     private function buildMenuTree(array $items): array

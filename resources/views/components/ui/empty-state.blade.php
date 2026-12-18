@@ -7,7 +7,7 @@
     'actionHref' => null,
 ])
 
-<div {{ $attributes->merge(['class' => 'ui-empty-state', 'role' => 'status']) }}>
+<div {{ $attributes->merge(['class' => 'ui-state ui-state--empty ui-empty-state', 'role' => 'status', 'aria-live' => 'polite', 'data-ui-state' => 'empty']) }}>
     <span class="ui-empty-state__icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $icon }}"/></svg></span>
     <strong>{{ $title }}</strong>
     @if ($description)<p>{{ $description }}</p>@endif
