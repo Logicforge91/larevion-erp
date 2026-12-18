@@ -24,3 +24,7 @@ php artisan config:cache && php artisan cache:clear && php artisan route:clear &
 
 php artisan app:cache-clears
 php artisan app:refresh
+
+
+php artisan migrate
+php artisan queue:work --queue=pdf,imports,exports,bulk,notifications,default --tries=3 --timeout=300

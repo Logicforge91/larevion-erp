@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\ExportSchoolsJob;
+use App\Services\BackgroundTaskService;
 use App\Services\Platform\SchoolDirectoryService;
 use App\Services\TablePreferenceService;
 use App\Support\DashboardShell;
@@ -101,9 +103,17 @@ class SchoolManagementController extends Controller
         ]);
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request): StreamedResponse|RedirectResponse
     {
         $filters = $this->directory->filters($request);
+
+        if (! app()->environment('testing') && config('queue.default') !== 'sync') {
+            $task = app(BackgroundTaskService::class)->create('schools_export', $request->user());
+            ExportSchoolsJob::dispatch($filters, $task->getKey(), $request->user()->getKey())->afterCommit();
+
+            return redirect()->route('website.schools', ['workspace' => 'platform'])->with('status', 'School export queued. Track its progress from the background tasks panel.');
+        }
+
         $fileName = 'schools-'.now()->format('Y-m-d-His').'.csv';
 
         return response()->streamDownload(function () use ($filters): void {

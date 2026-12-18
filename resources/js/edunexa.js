@@ -20,7 +20,70 @@ const debounce = (fn, delay) => {
     };
 };
 
+const initBackgroundTasks = () => {
+    const root = document.querySelector('[data-background-tasks]');
+    const list = root?.querySelector('[data-background-task-list]');
+    const badge = root?.querySelector('[data-background-task-count]');
+    const summary = root?.querySelector('[data-background-task-summary]');
+    if (!root || !list || !badge || !summary) return;
+
+    const headers = () => {
+        const token = document.querySelector('meta[name="api-token"]')?.content;
+        return token ? { Accept: 'application/json', Authorization: `Bearer ${token}` } : { Accept: 'application/json' };
+    };
+    const label = (type) => String(type || 'Background operation').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const render = (tasks) => {
+        const active = tasks.filter((task) => ['queued', 'running'].includes(task.status));
+        badge.textContent = String(active.length);
+        badge.hidden = active.length === 0;
+        summary.textContent = active.length ? `${active.length} active` : 'No active work';
+        list.replaceChildren();
+        if (tasks.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'ex-menu-empty';
+            empty.textContent = 'No background tasks yet.';
+            list.append(empty);
+            return;
+        }
+        tasks.slice(0, 8).forEach((task) => {
+            const item = document.createElement('div');
+            item.className = 'ex-background-task';
+            const title = document.createElement('strong');
+            title.textContent = label(task.type);
+            const copy = document.createElement('small');
+            copy.textContent = task.error || task.message || task.status;
+            const bar = document.createElement('span');
+            bar.className = 'ex-background-task__bar';
+            const fill = document.createElement('i');
+            fill.style.width = `${Math.max(0, Math.min(100, Number(task.progress) || 0))}%`;
+            bar.append(fill);
+            item.append(title, copy, bar);
+            if (task.download_url) {
+                const link = document.createElement('a');
+                link.href = task.download_url;
+                link.textContent = 'Download result';
+                item.append(link);
+            }
+            list.append(item);
+        });
+    };
+    const refresh = async () => {
+        try {
+            const response = await fetch('/api/v1/background-tasks?per_page=10', { credentials: 'same-origin', headers: headers() });
+            if (!response.ok) return;
+            const payload = await response.json();
+            render(Array.isArray(payload.data) ? payload.data : []);
+        } catch {
+            /* The task panel is optional; keep the workspace usable offline. */
+        }
+    };
+    refresh();
+    setInterval(refresh, 5000);
+};
+
 document.addEventListener('DOMContentLoaded', () => {
+
+initBackgroundTasks();
 
 const restoreSidebar = () => {
     try {
