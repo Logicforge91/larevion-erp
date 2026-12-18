@@ -59,7 +59,7 @@ import { debounce } from './api-client.js';
                     });
                     document.querySelector('[data-record-count]').textContent = `${items.length} ${items.length === 1 ? 'record' : 'records'}`;
                     document.querySelector('[data-listing-empty]').hidden = items.length !== 0;
-                    document.querySelector('[data-page-info]').textContent = items.length ? `Showing ${(state.page - 1) * pageSize + 1}â€“${Math.min(state.page * pageSize, items.length)} of ${items.length}` : 'Showing 0 of 0';
+                    document.querySelector('[data-page-info]').textContent = items.length ? `Showing ${(state.page - 1) * pageSize + 1}–${Math.min(state.page * pageSize, items.length)} of ${items.length}` : 'Showing 0 of 0';
                     document.querySelector('[data-page-prev]').disabled = state.page === 1;
                     document.querySelector('[data-page-next]').disabled = state.page === totalPages;
                     document.querySelectorAll('[data-page-button]').forEach((button) => button.classList.toggle('is-current', Number(button.dataset.pageButton) === state.page));

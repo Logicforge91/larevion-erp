@@ -72,7 +72,7 @@ import { debounce } from './api-client.js';
                     panel.setAttribute('aria-hidden', index === current ? 'false' : 'true');
                 });
                 const label = steps[current]?.querySelector('strong')?.textContent || '';
-                if (status) status.textContent = `Step ${current + 1} of ${steps.length} Â· ${label} information`;
+                if (status) status.textContent = `Step ${current + 1} of ${steps.length} · ${label} information`;
                 if (back) back.disabled = current === 0;
                 if (next) {
                     const isFinalStep = current === steps.length - 1;

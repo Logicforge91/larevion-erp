@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\GlobalSearchController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -38,6 +39,7 @@ Route::post('/account/security/sessions/revoke', [AccountController::class, 'rev
 Route::post('/account/security/sessions/revoke-others', [AccountController::class, 'revokeOtherSessions'])->middleware('auth')->name('account.sessions.revoke-others');
 Route::post('/account/email/resend-verification', [AccountController::class, 'resendVerification'])->middleware('auth')->name('account.verification.resend');
 Route::get('/account/workspaces', [AccountController::class, 'workspaces'])->middleware('auth')->name('account.workspaces');
+Route::get('/search', GlobalSearchController::class)->middleware('auth')->name('global.search');
 Route::get('/account/notifications', [AccountController::class, 'notifications'])->middleware('auth')->name('account.notifications');
 Route::post('/account/notifications/read-all', [AccountController::class, 'markAllNotificationsRead'])->middleware('auth')->name('account.notifications.read-all');
 Route::post('/account/notifications/{id}/read', [AccountController::class, 'markNotificationRead'])->middleware('auth')->name('account.notifications.read');

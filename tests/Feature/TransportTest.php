@@ -13,11 +13,13 @@ use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\TransportDriver;
 use App\Models\TransportRoute;
+use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleMaintenance;
 use App\Services\TransportService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 /**
@@ -37,7 +39,7 @@ class TransportTest extends TestCase
 
     private School $otherSchool;
 
-    private \App\Models\User $manager;
+    private User $manager;
 
     private Student $student;
 
@@ -96,9 +98,9 @@ class TransportTest extends TestCase
         $this->otherSchoolStudent = $this->student(3, $this->otherSchool, 'Ravi Khan');
     }
 
-    private function userFor(string $role, string $email, ?School $school = null): \App\Models\User
+    private function userFor(string $role, string $email, ?School $school = null): User
     {
-        $user = \App\Models\User::forceCreate([
+        $user = User::forceCreate([
             'name' => ucfirst(str_replace('_', ' ', $role)).' User',
             'email' => $email,
             'password' => 'password',
@@ -345,6 +347,50 @@ class TransportTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_transport_reads_and_mutations_are_isolated_to_the_active_school(): void
+    {
+        $localVehicle = $this->vehicle();
+        $foreignVehicle = Vehicle::forceCreate([
+            'school_id' => $this->otherSchool->id,
+            'registration_number' => 'OTHER-READ-1',
+            'status' => Vehicle::STATUS_ACTIVE,
+            'is_active' => true,
+        ]);
+        $foreignRoute = TransportRoute::forceCreate([
+            'school_id' => $this->otherSchool->id,
+            'name' => 'Foreign Route',
+            'code' => 'FOREIGN-1',
+            'status' => TransportRoute::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAs($this->manager)
+            ->getJson('/api/v1/transport/vehicles')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.registration_number', $localVehicle->registration_number)
+            ->assertJsonMissing(['registration_number' => $foreignVehicle->registration_number]);
+
+        $this->actingAs($this->manager)
+            ->getJson('/api/v1/transport/routes/'.$foreignRoute->id.'/stops')
+            ->assertNotFound();
+
+        $this->actingAs($this->manager)
+            ->patchJson('/api/v1/transport/vehicles/'.$foreignVehicle->id, [
+                'registration_number' => 'SHOULD-NOT-UPDATE',
+            ])
+            ->assertNotFound();
+
+        $this->actingAs($this->manager)
+            ->deleteJson('/api/v1/transport/vehicles/'.$foreignVehicle->id)
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('vehicles', [
+            'id' => $foreignVehicle->id,
+            'school_id' => $this->otherSchool->id,
+            'registration_number' => 'OTHER-READ-1',
+        ]);
+    }
+
     public function test_maintenance_completion_returns_vehicle_to_active_and_dashboard_counts(): void
     {
         $vehicle = $this->vehicle(['status' => Vehicle::STATUS_MAINTENANCE]);
@@ -435,7 +481,7 @@ class TransportTest extends TestCase
                 'student_id' => $this->student->id,
                 'transport_route_id' => $route->id,
             ]);
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+        } catch (HttpException $e) {
             $rejected = $e->getStatusCode() === 422;
         }
         $this->assertTrue($rejected, 'Duplicate active allocation was not rejected with 422.');

@@ -80,11 +80,14 @@ $contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? n
     <span class="ex-topbar__spacer"></span>
 
     @if($showSearch)
-        <label class="ex-search">
-            <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
-            <input type="search" data-ex-search placeholder="{{ $searchHint }}" aria-label="Search workspace modules" autocomplete="off">
-            <kbd>⌘K</kbd>
-        </label>
+        <div class="ex-global-search" data-global-search>
+            <label class="ex-search">
+                <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+                <input type="search" data-ex-search data-global-search-input data-global-search-url="{{ route('global.search', [], false) }}" placeholder="{{ $searchHint }}" aria-label="Search workspace modules and records" aria-controls="ex-global-search-results" aria-expanded="false" autocomplete="off">
+                <kbd>⌘K</kbd>
+            </label>
+            <div class="ex-global-search__results" id="ex-global-search-results" data-global-search-results role="listbox" aria-label="Search results" hidden></div>
+        </div>
     @endif
 
     @if(!empty($quickActions))
@@ -132,6 +135,10 @@ $contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? n
             @if ($feedCount === 0)
                 <div class="ex-menu-empty">Nothing needs attention right now.<br>New alerts will appear here.</div>
             @endif
+            <a class="ex-menu-item ex-menu-item--footer" href="{{ route('account.notifications', [], false) }}" role="menuitem">
+                <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-bell"/></svg></span>
+                <span class="ex-menu-item__copy"><strong>View notification center</strong><small>Review and mark alerts as read</small></span>
+            </a>
         </div>
     </div>
 
