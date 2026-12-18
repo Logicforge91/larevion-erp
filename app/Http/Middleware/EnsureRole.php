@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Scopes\TenantScope;
+use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -19,6 +20,10 @@ class EnsureRole
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         $user = $request->user();
+        if ($user && app(PermissionService::class)->hasPlatformAccess($user)) {
+            return $next($request);
+        }
+
         $hasLegacyRole = $user && in_array($user->role, $roles, true);
         $tenantId = app(TenantContext::class)->id();
         $hasAssignedRole = $user && $tenantId && DB::table('user_roles')

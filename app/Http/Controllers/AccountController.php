@@ -21,11 +21,8 @@ use App\Http\Requests\Account\SwitchTenantRequest;
 use App\Http\Requests\Account\UpdatePasswordRequest;
 use App\Http\Requests\Account\UpdatePreferencesRequest;
 use App\Http\Requests\Account\UpdateProfileRequest;
-use App\Http\Requests\Account\UpdateSchoolSetupRequest;
 use App\Http\Requests\Account\VerifyOtpRequest;
 use App\Http\Requests\Account\VerifyRecoveryCodeRequest;
-use App\Models\AcademicYear;
-use App\Models\Branch;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
 use App\Models\SubscriptionInvoice;
@@ -39,6 +36,8 @@ use App\Services\PasswordResetService;
 use App\Services\PermissionService;
 use App\Services\SchoolOnboardingService;
 use App\Services\SubscriptionService;
+use App\Support\DashboardShell;
+use App\Support\PortalNavigation;
 use App\Support\TenantContext;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
@@ -51,6 +50,11 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AccountController extends Controller
 {
+    public function __construct(
+        private readonly DashboardShell $shell,
+        private readonly PortalNavigation $portalNavigation,
+    ) {}
+
     public function loginForm(Request $request, ?string $module = null): View
     {
         $routeModule = $module ?? $request->route('module');
@@ -258,13 +262,12 @@ class AccountController extends Controller
 
     public function profile(Request $request): View
     {
-        return view('account.profile', ['user' => $request->user()]);
+        return $this->accountView($request, 'account.profile');
     }
 
     public function security(Request $request, SessionTokenService $sessions): View
     {
-        return view('account.security', [
-            'user' => $request->user(),
+        return $this->accountView($request, 'account.security', [
             'accessSessions' => $sessions->forUser($request->user()),
         ]);
     }
@@ -339,7 +342,7 @@ class AccountController extends Controller
             ->orderBy('tenant_id')
             ->get();
 
-        return view('account.workspaces', [
+        return $this->accountView($request, 'account.workspaces', [
             'memberships' => $memberships,
             'currentTenant' => app(TenantContext::class)->get(),
         ]);
@@ -349,7 +352,7 @@ class AccountController extends Controller
     {
         $user = $request->user();
 
-        return view('account.notifications', [
+        return $this->accountView($request, 'account.notifications', [
             'notifications' => $user->notifications()->latest()->paginate(20),
             'unreadCount' => $user->unreadNotifications()->count(),
         ]);
@@ -378,7 +381,7 @@ class AccountController extends Controller
             'email_notifications' => true,
         ], $request->user()->preferences ?? []);
 
-        return view('account.preferences', ['preferences' => $preferences]);
+        return $this->accountView($request, 'account.preferences', ['preferences' => $preferences]);
     }
 
     public function updatePreferences(UpdatePreferencesRequest $request): RedirectResponse
@@ -396,53 +399,11 @@ class AccountController extends Controller
         return back()->with('status', 'Preferences updated successfully.');
     }
 
-    public function schoolSetup(Request $request): View
-    {
-        abort_unless(in_array($request->user()->role, ['school_owner', 'school_admin', 'super_admin'], true), 403, 'School setup is available to school owners and administrators.');
-
-        $school = $this->schoolForUser($request->user());
-        abort_unless($school, 404, 'No school workspace is assigned to this account.');
-
-        $checklist = [
-            'School profile details' => filled($school->email) && filled($school->phone) && filled($school->address),
-            'Campus or branch created' => Branch::withoutGlobalScope(TenantScope::class)->where('school_id', $school->id)->exists(),
-            'Academic year configured' => AcademicYear::withoutGlobalScope(TenantScope::class)->where('school_id', $school->id)->exists(),
-            'Team members added' => TenantMembership::withoutGlobalScope(TenantScope::class)->where('tenant_id', $school->tenant_id)->count() > 1,
-            'Subscription started' => $school->tenant_id !== null && app(SubscriptionService::class)->current(Tenant::query()->findOrFail($school->tenant_id)) !== null,
-        ];
-
-        return view('account.school-setup', [
-            'school' => $school,
-            'checklist' => $checklist,
-        ]);
-    }
-
-    public function updateSchoolSetup(UpdateSchoolSetupRequest $request): RedirectResponse
-    {
-        abort_unless(in_array($request->user()->role, ['school_owner', 'school_admin', 'super_admin'], true), 403, 'School setup is available to school owners and administrators.');
-
-        $data = $request->validated();
-
-        $school = $this->schoolForUser($request->user());
-        abort_unless($school, 404, 'No school workspace is assigned to this account.');
-
-        $school->forceFill([
-            'name' => $data['name'],
-            'email' => $data['email'] ?? null,
-            'phone' => $data['phone'] ?? null,
-            'address' => $data['address'] ?? null,
-            'timezone' => $data['timezone'] ?? $school->timezone,
-            'currency' => $data['currency'] ?? $school->currency,
-        ])->save();
-
-        return back()->with('status', 'School setup updated successfully.');
-    }
-
     public function subscription(Request $request, SubscriptionService $subscriptions, TenantResolutionService $tenants): View
     {
         $tenant = $this->tenantForUser($request->user(), $tenants);
 
-        return view('account.subscription', [
+        return $this->accountView($request, 'account.subscription', [
             'plans' => $subscriptions->plans(),
             'current' => $tenant ? $subscriptions->current($tenant) : null,
             'invoices' => $tenant ? SubscriptionInvoice::query()
@@ -451,6 +412,60 @@ class AccountController extends Controller
                 ->limit(10)
                 ->get() : collect(),
             'canManage' => $tenant !== null && $this->canManageSubscription($request->user(), $tenant),
+        ]);
+    }
+
+    /** @param array<string, mixed> $data */
+    private function accountView(Request $request, string $view, array $data = []): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $workspaceKey = WorkspaceRegistry::edunexaKeyForRole($user->role) ?? ($user->role === 'vendor' ? 'vendor' : null);
+        $workspace = WorkspaceRegistry::edunexaWorkspace($workspaceKey)
+            ?? (is_string($workspaceKey) ? (WorkspaceRegistry::all()[$workspaceKey] ?? null) : null)
+            ?? WorkspaceRegistry::edunexaWorkspace('platform');
+        $groups = [];
+        $nav = [];
+        $quickActions = [];
+
+        if ($workspaceKey === 'platform') {
+            try {
+                $groups = $this->portalNavigation->groups('platform_menu', $request);
+            } catch (\Throwable) {
+                $groups = [];
+            }
+        } elseif (is_array($workspace)) {
+            [$nav, $quickActions] = WorkspaceRegistry::navigation($workspace, $request);
+        }
+
+        $accountShell = [
+            'workspace' => $workspace,
+            'workspaceKey' => $workspaceKey,
+            'groups' => $groups,
+            'nav' => $nav,
+            'quickActions' => $quickActions,
+            'activeKey' => $request->routeIs('account.profile', 'account.security', 'account.notifications', 'account.preferences', 'account.workspaces', 'account.subscription')
+                ? 'profile-security'
+                : null,
+            'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'School ERP', 'icon' => 'school'],
+            'userRoleLabel' => $workspace['short'] ?? 'Account',
+            'showLogout' => true,
+            'ariaLabel' => ($workspace['label'] ?? 'Workspace').' navigation',
+            'breadcrumbs' => [
+                ['label' => 'EduNexa', 'href' => WorkspaceRegistry::dashboardUrlForUser($user)],
+                ['label' => $workspace['label'] ?? 'Workspace', 'href' => WorkspaceRegistry::dashboardUrlForUser($user)],
+                ['label' => 'Account'],
+            ],
+        ];
+        if ($workspaceKey === 'platform') {
+            $accountShell['school'] = null;
+            $accountShell['resolveSchool'] = false;
+        }
+
+        return view($view, [
+            'shell' => DashboardShell::flatten($this->shell->build($request, $accountShell)),
+            'user' => $user,
+            ...$data,
         ]);
     }
 

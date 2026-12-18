@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\AuthorizationService;
 use App\Services\PermissionService;
 use App\Support\RoutePermissions;
 use Closure;
@@ -19,6 +20,18 @@ class EnsureModulePermission
     {
         $user = $request->user();
         abort_unless($user, 401);
+
+        $authorization = app(AuthorizationService::class);
+        if ($request->routeIs('super-admin.module') && $authorization->isPlatformModuleRequest($request)) {
+            $module = (string) $request->route('module');
+            $required = $authorization->platformModulePermissions($module, $request);
+            abort_if($required === [], 403, 'No platform module policy configured.');
+            foreach ($required as $permission) {
+                abort_unless($authorization->allowsPlatform($user, $permission), 403, 'Permission denied.');
+            }
+
+            return $next($request);
+        }
 
         // Platform users reach school modules through the unified
         // /{module} dispatcher (and bypass via allowsAnyScope below);

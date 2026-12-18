@@ -188,53 +188,6 @@ class SchoolOnboardingTest extends TestCase
         $this->assertNotNull(DB::table('user_invitations')->where('email', 'newteacher@example.test')->value('accepted_at'));
     }
 
-    public function test_school_setup_page_updates_school_profile_and_restricts_roles(): void
-    {
-        $this->actingAs($this->owner)
-            ->get(route('account.school-setup'))
-            ->assertOk()
-            ->assertSee('School setup')
-            ->assertSee('Campus or branch created');
-
-        $this->actingAs($this->owner)
-            ->patch(route('account.school-setup.update'), [
-                'name' => 'Greenwood Renamed',
-                'email' => 'office@greenwood.example.test',
-                'phone' => '7777777777',
-                'address' => '44 Oak Street',
-                'timezone' => 'Asia/Kolkata',
-                'currency' => 'INR',
-            ])
-            ->assertRedirect()
-            ->assertSessionHas('status');
-
-        $this->assertDatabaseHas('schools', [
-            'id' => $this->school->id,
-            'name' => 'Greenwood Renamed',
-            'email' => 'office@greenwood.example.test',
-            'phone' => '7777777777',
-        ]);
-
-        $teacher = User::forceCreate([
-            'name' => 'Tom Teacher',
-            'email' => 'tom@example.test',
-            'password' => 'password',
-            'role' => 'teacher',
-            'school_id' => $this->school->id,
-            'is_active' => true,
-        ]);
-        TenantMembership::forceCreate([
-            'tenant_id' => $this->tenant->id,
-            'user_id' => $teacher->id,
-            'role' => 'teacher',
-            'status' => 'active',
-        ]);
-
-        $this->actingAs($teacher)
-            ->get(route('account.school-setup'))
-            ->assertForbidden();
-    }
-
     public function test_subscription_checkout_page_creates_subscription(): void
     {
         $this->actingAs($this->owner)

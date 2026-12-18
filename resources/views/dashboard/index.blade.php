@@ -8,9 +8,15 @@
         'orange' => '#9A6700', 'amber' => '#9A6700', 'purple' => '#5B4DB8',
         'red' => '#B42318', 'cyan' => '#0E7490', 'pink' => '#BE3455',
     ];
+    $isPlatformWorkspace = $workspaceKey === 'platform';
     $moduleItems = collect($nav)->reject(fn ($item) => ($item['route'] ?? null) === 'dashboard')->values();
     $chartData = $payload['trend'] ?? ($payload['schoolsByStatus'] ?? []);
     $chartMax = collect($chartData)->max(fn ($point) => (float) ($point['rate'] ?? $point['count'] ?? 0)) ?: 1;
+    $dashboardConfig = $dashboardConfig ?? ['layout' => 'balanced', 'kpis' => [], 'charts' => [], 'widgets' => []];
+    $dashboardFilters = $dashboardFilters ?? ['date_from' => null, 'date_to' => null, 'school_id' => null, 'branch_id' => null, 'role' => null];
+    $selectedKpis = $dashboardConfig['kpis'] ?? [];
+    $selectedWidgets = $dashboardConfig['widgets'] ?? [];
+    $selectedCharts = $dashboardConfig['charts'] ?? [];
 @endphp
 @section('content')
 @if ($dashboardScreen ?? false)
@@ -451,15 +457,19 @@
     <section class="ex-hero ex-hero--role" style="--ex-accent: {{ $roleUx['accent'] ?? $workspace['accent'] ?? '#174B80' }}; --ex-accent2: {{ $roleUx['accent2'] ?? '#0E827B' }}" aria-labelledby="ex-page-title" data-cc-widget="hero-{{ $workspaceKey }}">
         <span class="ex-hero__eyebrow">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $roleUx['icon'] ?? $workspace['icon'] }}"/></svg>
-            {{ $workspace['label'] }} workspace · {{ $roleUx['focusLabel'] ?? 'Today' }}
+            {{ $isPlatformWorkspace ? ($roleUx['short'] ?? 'Platform Admin') : $workspace['label'] }} workspace · {{ $roleUx['focusLabel'] ?? 'Today' }}
         </span>
         <h1 id="ex-page-title">{{ $greeting }}, {{ explode(' ', $user->name)[0] }}</h1>
         <p class="ex-hero__line">{{ $roleUx['heroLine'] ?: $workspace['tagline'] }}</p>
         @if (! empty($workspace['scope']))<p class="ex-hero__scope"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-shield"/></svg>{{ $workspace['scope'] }}</p>@endif
         <div class="ex-hero__chips">
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-school"/></svg>{{ $workspaceKey === 'platform' && ! ($payload['scope']['scoped'] ?? false) ? 'All schools' : ($school->exists ? $school->name : 'All schools') }}</span>
-            <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-branch"/></svg>{{ $branchName }}</span>
-            <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>{{ $academicYearName }}</span>
+            @if ($isPlatformWorkspace)
+                <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>Platform-wide queues</span>
+            @else
+                <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-branch"/></svg>{{ $branchName }}</span>
+                <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>{{ $academicYearName }}</span>
+            @endif
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg>{{ now()->format('l, d M Y') }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>Verified access</span>
         </div>
@@ -483,12 +493,65 @@
         </div>
     </section>
 
-    @if (! empty($quickActions))
+    @if ($canCustomizeDashboard ?? false)
+        <details class="dashboard-config-panel" data-dashboard-config>
+            <summary><span><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-settings"/></svg> Configure dashboard</span><small>Choose cards, charts, widgets, layout and filters</small></summary>
+            <form method="POST" action="{{ route('dashboard.configuration.update', [], false) }}" class="dashboard-config-form">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="workspace" value="{{ $workspaceKey }}">
+                <div class="dashboard-config-grid">
+                    <fieldset>
+                        <legend>Layout</legend>
+                        @foreach ($dashboardCatalog['layouts'] as $layoutKey => $layoutLabel)
+                            <label><input type="radio" name="layout" value="{{ $layoutKey }}" @checked(($dashboardConfig['layout'] ?? 'balanced') === $layoutKey)> {{ $layoutLabel }}</label>
+                        @endforeach
+                    </fieldset>
+                    <fieldset>
+                        <legend>KPI cards</legend>
+                        @foreach ($dashboardCatalog['kpis'] as $item)
+                            <label><input type="checkbox" name="kpis[]" value="{{ $item['id'] }}" @checked(in_array($item['id'], $selectedKpis, true))> {{ $item['label'] }}</label>
+                        @endforeach
+                    </fieldset>
+                    <fieldset>
+                        <legend>Charts</legend>
+                        @foreach ($dashboardCatalog['charts'] as $item)
+                            <label><input type="checkbox" name="charts[]" value="{{ $item['id'] }}" @checked(in_array($item['id'], $selectedCharts, true))> {{ $item['label'] }}</label>
+                        @endforeach
+                    </fieldset>
+                    <fieldset>
+                        <legend>Widgets</legend>
+                        @foreach ($dashboardCatalog['widgets'] as $item)
+                            <label><input type="checkbox" name="widgets[]" value="{{ $item['id'] }}" @checked(in_array($item['id'], $selectedWidgets, true))> {{ $item['label'] }}</label>
+                        @endforeach
+                    </fieldset>
+                </div>
+                <fieldset class="dashboard-filter-fieldset">
+                    <legend>Dashboard filters</legend>
+                    <div class="dashboard-filter-grid">
+                        <label><span>From</span><input type="date" name="filters[date_from]" value="{{ $dashboardFilters['date_from'] }}"></label>
+                        <label><span>To</span><input type="date" name="filters[date_to]" value="{{ $dashboardFilters['date_to'] }}"></label>
+                        <label><span>School</span><select name="filters[school_id]"><option value="">All schools</option>@foreach ($schoolOptions as $option)<option value="{{ $option['id'] }}" @selected((int) ($dashboardFilters['school_id'] ?? 0) === (int) $option['id'])>{{ $option['name'] }}</option>@endforeach</select></label>
+                        <label><span>Branch</span><select name="filters[branch_id]"><option value="">All branches</option>@foreach ($dashboardBranchOptions as $option)<option value="{{ $option->id }}" @selected((int) ($dashboardFilters['branch_id'] ?? 0) === (int) $option->id)>{{ $option->name }}</option>@endforeach</select></label>
+                        <label><span>Role</span><select name="filters[role]"><option value="">All roles</option>@foreach (['school_owner' => 'School owner', 'school_admin' => 'School admin', 'principal' => 'Principal', 'teacher' => 'Teacher', 'accountant' => 'Accountant', 'hr' => 'HR', 'librarian' => 'Librarian', 'transport_manager' => 'Transport manager', 'student' => 'Student', 'parent' => 'Parent'] as $roleKey => $roleLabel)<option value="{{ $roleKey }}" @selected(($dashboardFilters['role'] ?? null) === $roleKey)>{{ $roleLabel }}</option>@endforeach</select></label>
+                    </div>
+                    <small>Filters are validated against your workspace scope before dashboard queries run.</small>
+                </fieldset>
+                <div class="dashboard-config-actions"><button class="btn btn-primary" type="submit">Save dashboard</button><a class="btn btn-quiet" href="{{ \App\Support\WorkspaceRegistry::dashboardUrl($workspaceKey) }}">Reset view</a></div>
+            </form>
+        </details>
+    @endif
+
+    @if (session('status'))
+        <div class="dashboard-config-status" role="status">{{ session('status') }}</div>
+    @endif
+
+    @if (in_array('quick-actions', $selectedWidgets, true) && ! empty($quickActions))
         <section class="ex-quick-actions" aria-labelledby="ex-quick-title" data-cc-widget="quick-actions-{{ $workspaceKey }}">
             <div class="ex-section__head ex-quick-actions__head">
                 <div>
-                    <h2 id="ex-quick-title">{{ $roleUx['createLabel'] ?? 'Quick' }} actions</h2>
-                    <p>Fastest way into your most-used {{ $workspace['label'] }} tasks.</p>
+                    <h2 id="ex-quick-title">{{ $isPlatformWorkspace ? 'Admin' : ($roleUx['createLabel'] ?? 'Quick') }} actions</h2>
+                    <p>Fastest way into your most-used {{ $isPlatformWorkspace ? 'platform' : $workspace['label'] }} tasks.</p>
                 </div>
             </div>
             <div class="ex-quick-actions__grid">
@@ -513,7 +576,7 @@
                 <p><strong>School scope:</strong> headline metrics below cover <strong>{{ $payload['scope']['schoolName'] }}</strong> only. Platform queues (approvals, renewals, tickets) stay platform-wide.</p>
                 <a class="ex-section__link" href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">View all schools</a>
             @else
-                <p><strong>Platform scope:</strong> showing every school on EduNexa. Use the school switcher in the top bar to scope this dashboard to a single school.</p>
+                <p><strong>Platform-wide view:</strong> reporting across every school on EduNexa. Use the school selector in the top bar to focus this dashboard on one school.</p>
             @endif
         </div>
     @endif
@@ -528,6 +591,7 @@
         </x-ui.alert>
     @endif
 
+    @if (in_array('recents', $selectedWidgets, true))
     <section class="ex-recents" data-cc-recents hidden aria-labelledby="ex-recents-title">
         <div class="ex-section__head">
             <div>
@@ -537,6 +601,7 @@
         </div>
         <div class="ex-recents__list" data-cc-recents-list></div>
     </section>
+    @endif
 
     {{-- Key metrics (live, scoped data — never placeholders) --}}
     <section aria-label="Key metrics" data-cc-widget="metrics-{{ $workspaceKey }}">
@@ -546,35 +611,30 @@
                 <p>Live numbers for your {{ $workspace['label'] }} workspace.</p>
             </div>
         </div>
-        <div class="ex-kpis">
-            @forelse ($metrics as $metric)
-                <x-ui.kpi
-                    :icon="$metric['icon'] ?? 'grid'"
-                    :value="$metric['value'] ?? '—'"
-                    :label="$metric['label']"
-                    :hint="$metric['hint'] ?? null"
-                    :tone="$metric['tone'] ?? 'blue'"
-                    :detail-id="$metric['detailId'] ?? null"
-                    :animate="true"
-                />
-            @empty
-                <x-ui.kpi
-                    icon="grid"
-                    value="—"
-                    label="No metrics yet"
-                    hint="Metrics appear as soon as records exist in this workspace."
-                    tone="blue"
-                />
-            @endforelse
+        <div class="ex-kpis ex-kpis--{{ $dashboardConfig['layout'] ?? 'balanced' }}">
+            @foreach ($metrics as $metric)
+                @if (in_array($metric['detailId'] ?? '', $selectedKpis, true))
+                    <x-ui.kpi
+                        :icon="$metric['icon'] ?? 'grid'"
+                        :value="$metric['value'] ?? '—'"
+                        :label="$metric['label']"
+                        :hint="$metric['hint'] ?? null"
+                        :tone="$metric['tone'] ?? 'blue'"
+                        :detail-id="$metric['detailId'] ?? null"
+                        :animate="true"
+                    />
+                @endif
+            @endforeach
         </div>
     </section>
 
     {{-- Module workspace --}}
+    @if (in_array('modules', $selectedWidgets, true))
     <section class="ex-section" aria-labelledby="ex-modules-title">
         <div class="ex-section__head">
             <div>
-                <h2 id="ex-modules-title">Module workspace</h2>
-                <p>Every enabled module for the {{ $workspace['label'] }} role. Access is checked again on each screen.</p>
+                <h2 id="ex-modules-title">{{ $isPlatformWorkspace ? 'Admin modules' : 'Module workspace' }}</h2>
+                <p>{{ $isPlatformWorkspace ? 'Your approved platform control surface, organized for fast operational access.' : 'Every enabled module for the '.$workspace['label'].' role. Access is checked again on each screen.' }}</p>
             </div>
             @if ($primaryItem)
                 <a class="ex-section__link" href="{{ $primaryItem['href'] }}">Open primary module <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
@@ -593,13 +653,15 @@
             @endforeach
         </div>
     </section>
+    @endif
 
-    {{-- All 11 workspaces --}}
+    {{-- Other workspaces are useful to school roles, but distract from the platform command view. --}}
+    @if (! $isPlatformWorkspace && in_array('workspaces', $selectedWidgets, true))
     <section class="ex-section" aria-labelledby="ex-workspaces-title">
         <div class="ex-section__head">
             <div>
-                <h2 id="ex-workspaces-title">All 11 EduNexa workspaces</h2>
-                <p>One product, eleven permission-aware roles. Your current workspace is highlighted; others open their secure sign-in.</p>
+                <h2 id="ex-workspaces-title">All {{ count($workspaces) }} EduNexa workspaces</h2>
+                <p>Permission-aware roles across one product. Your current workspace is highlighted; others open their secure sign-in.</p>
             </div>
         </div>
         <div class="ex-workspaces">
@@ -618,10 +680,13 @@
             @endforeach
         </div>
     </section>
+    @endif
 
     {{-- Role work panels + activity --}}
+    @if (in_array('operational', $selectedWidgets, true) || in_array('activity', $selectedWidgets, true) || in_array('primary-chart', $selectedCharts, true))
     <section class="ex-section">
         <div class="ex-grid-2">
+            @if (in_array('operational', $selectedWidgets, true))
             <div>
                 <x-ui.card>
                     <x-slot name="header">
@@ -857,8 +922,10 @@
                 </x-ui.card>
             </div>
 
+            @endif
+
             <div>
-                @if (! empty($chartData))
+                @if (in_array('primary-chart', $selectedCharts, true) && ! empty($chartData))
                     <x-ui.card class="mb-4">
                         <x-slot name="header">
                             <h3>{{ $workspaceKey === 'platform' ? 'Schools by status' : 'Attendance trend' }}</h3>
@@ -879,6 +946,7 @@
                     </x-ui.card>
                 @endif
 
+                @if (in_array('activity', $selectedWidgets, true))
                 <x-ui.card>
                     <x-slot name="header">
                         <h3>Recent activity</h3>
@@ -904,8 +972,10 @@
                         </x-ui.list>
                     </x-slot>
                 </x-ui.card>
+                @endif
             </div>
         </div>
     </section>
+@endif
 @endif
 @endsection

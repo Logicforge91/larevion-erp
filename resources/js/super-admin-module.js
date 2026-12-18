@@ -15,6 +15,10 @@
                     return;
                 }
 
+                if (modals.some((modal) => modal.classList.contains('is-open'))) {
+                    document.body.classList.add('modal-open');
+                }
+
                 const closeModal = (modal) => {
                     modal?.classList.remove('is-open');
                     modal?.setAttribute('aria-hidden', 'true');

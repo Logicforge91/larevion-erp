@@ -199,6 +199,43 @@ class UnifiedDashboardTest extends TestCase
             ->assertSee('Platform', false);
     }
 
+    public function test_admin_can_save_dashboard_layout_widgets_and_filters(): void
+    {
+        $admin = $this->userFor('super_admin');
+
+        $this->actingAs($admin)
+            ->patch(route('dashboard.configuration.update'), [
+                'workspace' => 'platform',
+                'layout' => 'compact',
+                'kpis' => ['metric-schools', 'metric-tickets'],
+                'charts' => ['primary-chart'],
+                'widgets' => ['activity', 'modules'],
+                'filters' => [
+                    'date_from' => '2026-01-01',
+                    'date_to' => '2026-12-31',
+                    'school_id' => $this->school->id,
+                    'role' => 'teacher',
+                ],
+            ])
+            ->assertRedirect('/dashboard?workspace=platform&date_from=2026-01-01&date_to=2026-12-31&school_id='.$this->school->id.'&role=teacher');
+
+        $this->assertSame('compact', data_get($admin->refresh()->preferences, 'dashboards.platform.layout'));
+        $this->assertSame(['metric-schools', 'metric-tickets'], data_get($admin->preferences, 'dashboards.platform.kpis'));
+        $this->assertSame('teacher', data_get($admin->preferences, 'dashboards.platform.filters.role'));
+    }
+
+    public function test_non_administrator_cannot_save_another_dashboard_configuration(): void
+    {
+        $teacher = $this->userFor('teacher');
+
+        $this->actingAs($teacher)
+            ->patch(route('dashboard.configuration.update'), [
+                'workspace' => 'teacher',
+                'layout' => 'compact',
+            ])
+            ->assertForbidden();
+    }
+
     public function test_single_auth_module_renders_and_deprecated_role_logins_are_removed(): void
     {
         $this->get('/login')

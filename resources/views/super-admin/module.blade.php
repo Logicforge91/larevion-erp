@@ -7,7 +7,7 @@
 @section('content')
 <div class="main-panel">
             <div class="management-content" id="main-content" tabindex="-1">
-                <x-ui.breadcrumb :items="['Super Admin' => \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser(), $page['eyebrow'] => null, $page['title'] => null]" />
+                <x-ui.breadcrumb :items="['Platform Admin' => \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser(), $page['eyebrow'] => null, $page['title'] => null]" />
                 <section class="management-heading"><div><p class="eyebrow">{{ $page['eyebrow'] }}</p><h1>{{ $page['title'] }}</h1><p>{{ $page['description'] }}</p>@if (! empty($schoolScopeName))<p><span class="ex-status ex-status--blue">School scope: {{ $schoolScopeName }}</span> <a class="ex-section__link" href="{{ route('super-admin.module', ['module' => $module]) }}">Clear scope</a></p>@endif</div>@if($page['action'])@if($module === 'tenants')<button class="ui-button ui-button--primary" type="button" data-modal-open="tenant-create-modal">{{ $page['action'] }}</button>@elseif($module === 'plans')<button class="ui-button ui-button--primary" type="button" data-modal-open="plan-create-modal">{{ $page['action'] }}</button>@elseif($module === 'branches')<button class="ui-button ui-button--primary" type="button" data-modal-open="branch-create" data-branch-create-open>{{ $page['action'] }}</button>@elseif($module === 'school-details')<button class="ui-button ui-button--primary" type="button" data-modal-open="school-edit-modal">{{ $page['action'] }}</button>@elseif($module === 'coupons')<button class="ui-button ui-button--primary" type="button" data-modal-open="coupon-create-modal">{{ $page['action'] }}</button>@elseif($module === 'categories')<button class="ui-button ui-button--primary" type="button" data-modal-open="category-create-modal">{{ $page['action'] }}</button>@elseif($module === 'commissions')<button class="ui-button ui-button--primary" type="button" data-modal-open="commission-create-modal">{{ $page['action'] }}</button>@elseif($module === 'users')<button class="ui-button ui-button--primary" type="button" data-modal-open="user-create-modal">{{ $page['action'] }}</button>@elseif($module === 'vendors')<a class="ui-button ui-button--primary" href="{{ route('register', ['module' => 'vendor'], false) }}">{{ $page['action'] }}</a>@elseif(str_starts_with($page['action'], 'Export'))<a class="ui-button ui-button--primary" href="#module-export">{{ $page['action'] }}</a>@endif @endif</section>
                 @include('super-admin.partials.feedback')
 
@@ -40,6 +40,8 @@
                             @endforelse
                         </tbody></table></div>
                     </section>
+                @elseif (in_array($module, ['reports', 'system-settings'], true))
+                    @include('super-admin.partials.platform-admin-panel')
                 @elseif ($module === 'settings')
                     <section class="operations-stat-grid" aria-label="Platform health summary">
                         @foreach ($settingsMetrics as $metric)
@@ -66,44 +68,6 @@
                                 </tbody>
                             </table>
                         </div>
-                    </section>
-                    <section class="module-card super-admin-listing">
-                        <div class="module-card__heading">
-                            <div><h2>Feature catalogue</h2><p>These platform modules can be assigned to subscription plans and tenant workspaces.</p></div>
-                            <div class="heading-actions"><a class="ui-button ui-button--outline" href="{{ route('super-admin.module', ['module' => 'plans']) }}">Manage plans</a><a class="ui-button ui-button--outline" href="{{ route('super-admin.module', ['module' => 'tenants']) }}">Manage workspaces</a></div>
-                        </div>
-                        <div class="super-admin-table-wrap">
-                            <table class="data-table super-admin-table">
-                                <thead><tr><th>Module</th><th>Description</th><th>Workspace adoption</th><th>Status</th></tr></thead>
-                                <tbody>
-                                    @forelse ($featureFlags as $featureFlag)
-                                        <tr>
-                                            <td><strong>{{ $featureFlag->label }}</strong><small>{{ $featureFlag->key }}</small></td>
-                                            <td>{{ $featureFlag->description ?: 'No description provided.' }}</td>
-                                            <td>{{ number_format($featureFlag->enabled_tenants_count) }} active workspaces</td>
-                                            <td><x-ui.badge :status="$featureFlag->is_active ? 'active' : 'inactive'">{{ $featureFlag->is_active ? 'Available' : 'Disabled' }}</x-ui.badge></td>
-                                        </tr>
-                                    @empty
-                                        <tr><td colspan="4"><div class="listing-empty"><strong>No feature flags configured</strong><span>Run the platform feature configuration before assigning modules to plans.</span></div></td></tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-                    <section class="module-card">
-                        <div class="module-card__heading"><div><h2>Website content</h2><p>Public homepage, marketing pages and platform-owner copy. List and card fields are JSON — keep the brackets and quotes valid.</p></div><x-ui.badge status="active">Live</x-ui.badge></div>
-                        @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
-                        @if ($errors->any())<x-ui.error-summary class="vendor-error-notice" />@endif
-                        <form method="POST" action="{{ route('super-admin.site-content.update') }}" class="listing-create-form">
-                            @csrf
-                            @method('PATCH')
-                            <div class="module-form-grid">
-                                @foreach ($siteContentFields as $field)
-                                    <label class="module-form-field">{{ $field['label'] }}<small>{{ $field['key'] }}@if ($field['is_json']) · JSON @endif</small><textarea name="values[{{ $field['key'] }}]" rows="{{ $field['is_json'] ? 5 : 2 }}" maxlength="20000">{{ old('values.'.$field['key'], $field['value']) }}</textarea></label>
-                                @endforeach
-                            </div>
-                            <div class="module-form-actions"><button class="ui-button ui-button--primary" type="submit">Save website content</button></div>
-                        </form>
                     </section>
                     <section class="module-card">
                         <div class="module-card__heading"><div><h2>Administration shortcuts</h2><p>Jump directly to the platform areas that change operational state.</p></div></div>
@@ -135,10 +99,37 @@
                                 <div><button class="btn btn-outline" id="module-export" type="button" data-module-export>Export this page</button></div>
                             </form>
                             <p class="text-sm text-[var(--ui-muted)]">{{ $moduleRows->total() }} matching subscriptions</p>
+                        @elseif ($module === 'audit-logs')
+                            <form class="super-admin-listing__toolbar audit-log-filters" method="GET" action="{{ route('super-admin.module', ['module' => 'audit-logs']) }}">
+                                <label class="listing-search"><svg class="ui-icon"><use href="#icon-search"/></svg><input type="search" name="action" value="{{ $auditFilters['action'] ?? '' }}" placeholder="Search actions" aria-label="Search audit actions"></label>
+                                <label>User<select name="user_id"><option value="">All users</option>@foreach ($auditUsers as $auditUser)<option value="{{ $auditUser->id }}" @selected((string) ($auditFilters['user_id'] ?? '') === (string) $auditUser->id)>{{ $auditUser->name }} · {{ $auditUser->email }}</option>@endforeach</select></label>
+                                <label>Tenant<select name="tenant_id"><option value="">All tenants</option>@foreach ($auditTenants as $auditTenant)<option value="{{ $auditTenant->id }}" @selected((string) ($auditFilters['tenant_id'] ?? '') === (string) $auditTenant->id)>{{ $auditTenant->name }}</option>@endforeach</select></label>
+                                <label>Module<select name="module"><option value="">All modules</option>@foreach ($auditModules as $auditModule)<option value="{{ $auditModule }}" @selected(($auditFilters['module'] ?? '') === $auditModule)>{{ str_replace('-', ' ', ucfirst($auditModule)) }}</option>@endforeach</select></label>
+                                <label>From<input type="date" name="date_from" value="{{ $auditFilters['date_from'] ?? '' }}"></label>
+                                <label>To<input type="date" name="date_to" value="{{ $auditFilters['date_to'] ?? '' }}"></label>
+                                <button class="ui-button ui-button--primary" type="submit">Apply filters</button><a class="ui-button ui-button--outline" href="{{ route('super-admin.module', ['module' => 'audit-logs']) }}">Clear</a>
+                            </form>
+                            <p class="text-sm text-[var(--ui-muted)]">{{ number_format($moduleRows->total()) }} matching activities · role changes, user changes, school updates, payments, approvals and deletions</p>
                         @else
                         <div class="super-admin-listing__toolbar"><label class="listing-search"><svg class="ui-icon"><use href="#icon-search"/></svg><input type="search" placeholder="Search {{ strtolower($page['title']) }}" value="{{ request('search') }}" data-module-search aria-label="Search {{ $page['title'] }}"><kbd>/</kbd></label><select data-module-status aria-label="Filter by status"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="pending">Pending</option><option value="paid">Paid</option><option value="open">Open</option><option value="closed">Closed</option><option value="suspended">Suspended</option></select><button id="module-export" class="ui-button ui-button--outline" type="button" data-module-export><svg class="ui-icon"><use href="#icon-download"/></svg>Export CSV</button></div>
                             <div class="super-admin-listing__meta"><strong data-module-count>{{ $moduleRows->count() }} records</strong><span>Search and status filters apply to the live records below.</span></div>
                         @endif
+                        @if ($module === 'audit-logs')
+                            <div class="ui-timeline audit-activity-timeline">
+                                @forelse ($moduleRows as $row)
+                                    <article class="ui-timeline__item audit-activity-timeline__item">
+                                        <span class="audit-activity-timeline__marker" aria-hidden="true"></span>
+                                        <div class="audit-activity-timeline__content">
+                                            <div class="audit-activity-timeline__heading"><strong>{{ ucwords(str_replace(['.', '_'], [' · ', ' '], $row->action)) }}</strong><time datetime="{{ $row->created_at?->toIso8601String() }}">{{ $row->created_at?->format('d M Y, H:i') ?: '—' }}</time></div>
+                                            <p>{{ $row->user?->name ?: 'System' }} changed {{ class_basename($row->entity_type ?: 'the platform') }}{{ $row->entity_id ? ' #'.$row->entity_id : '' }} in {{ str_replace('-', ' ', $row->module ?: 'system') }}.</p>
+                                            <small>{{ $row->tenant?->name ?: 'Platform' }} · {{ $row->school?->name ?: 'All schools' }}@if ($row->ip_address) · {{ $row->ip_address }}@endif</small>
+                                        </div>
+                                    </article>
+                                @empty
+                                    <div class="listing-empty"><strong>No activity recorded</strong><span>Role changes, user changes, school updates, payments, approvals and deletions will appear here.</span></div>
+                                @endforelse
+                            </div>
+                        @else
                         <div class="super-admin-table-wrap"><table class="data-table super-admin-table"><thead><tr>
                             @if ($module === 'plans')<th>Plan</th><th>Pricing</th><th>Features</th><th>Schools</th><th>Status</th><th>Actions</th>
                             @elseif ($module === 'subscriptions')<th>School</th><th>Plan</th><th>Renewal</th><th>Status</th><th>Actions</th>
@@ -147,7 +138,6 @@
                             @elseif ($module === 'vendors')<th>Vendor</th><th>Products</th><th>Assignments</th><th>Status</th><th>Actions</th>
                             @elseif ($module === 'commissions')<th>Rule</th><th>Scope</th><th>Rate</th><th>Status</th><th>Actions</th>
                             @elseif ($module === 'support-tickets')<th>Ticket</th><th>Requester</th><th>Priority</th><th>Status</th><th>Actions</th>
-                            @elseif ($module === 'audit-logs')<th>Action</th><th>User</th><th>Entity</th><th>Timestamp</th><th>Actions</th>
                             @elseif ($module === 'users')<th>User</th><th>Role</th><th>School</th><th>Status</th><th>Actions</th>
                             @elseif ($module === 'coupons')<th>Code</th><th>Discount</th><th>Redemptions</th><th>Status</th><th>Actions</th>
                             @elseif ($module === 'categories')<th>Category</th><th>Vendor</th><th>Products</th><th>Status</th><th>Actions</th>
@@ -215,7 +205,6 @@
                                     @elseif ($module === 'vendors')<td><strong>{{ $row->business_name }}</strong><small>{{ $row->email }}</small></td><td>{{ $row->products_count }}</td><td>{{ $row->school_assignments_count }}</td><td><x-ui.badge :status="$row->status">{{ ucfirst($row->status) }}</x-ui.badge></td><td><span class="muted-text">Profile managed in vendor portal</span></td>
                                     @elseif ($module === 'commissions')<td><strong>{{ $row->name }}</strong><small>Priority {{ $row->priority }}</small></td><td>{{ $row->vendor?->business_name ?: 'All vendors' }}{{ $row->category ? ' · '.$row->category : '' }}</td><td>{{ $row->rate }}%</td><td><x-ui.badge :status="$row->status">{{ ucfirst($row->status) }}</x-ui.badge></td><td><details><summary class="operations-row-button">Edit</summary><form class="module-form" method="POST" action="{{ route('super-admin.commissions.update', ['id' => $row->id]) }}">@csrf @method('PATCH')<label>Name<input type="text" name="name" value="{{ $row->name }}" required></label><label>Vendor<select name="vendor_id"><option value="">All vendors</option>@foreach($vendorOptions as $vendorOption)<option value="{{ $vendorOption->id }}" @selected($row->vendor_id === $vendorOption->id)>{{ $vendorOption->business_name }}</option>@endforeach</select></label><label>Category<input type="text" name="category" value="{{ $row->category }}"></label><label>Rate<input type="number" name="rate" value="{{ $row->rate }}" min="0" max="100" step="0.01" required></label><label>Priority<input type="number" name="priority" value="{{ $row->priority }}" min="0" required></label><label>Status<select name="status"><option value="active" @selected($row->status === 'active')>Active</option><option value="inactive" @selected($row->status === 'inactive')>Inactive</option></select></label><button class="ui-button ui-button--primary" type="submit">Save rule</button></form><form method="POST" action="{{ route('super-admin.commissions.destroy', ['id' => $row->id]) }}" data-confirm="Delete {{ $row->name }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete rule</button></form></details></td>
                                     @elseif ($module === 'support-tickets')<td><strong>#{{ $row->id }} · {{ $row->subject }}</strong><small>{{ $row->tenant?->name ?: 'Platform' }}</small></td><td>{{ $row->requester?->name ?: '—' }}</td><td><x-ui.badge :status="$row->priority">{{ ucfirst($row->priority) }}</x-ui.badge></td><td><x-ui.badge :status="$row->status">{{ str_replace('_', ' ', ucfirst($row->status)) }}</x-ui.badge></td><td><span class="muted-text">Open support workspace</span></td>
-                                    @elseif ($module === 'audit-logs')<td><strong>{{ $row->action }}</strong><small>{{ class_basename($row->entity_type ?: 'Platform') }} #{{ $row->entity_id ?: '—' }}</small></td><td>{{ $row->user?->name ?: 'System' }}</td><td>{{ $row->school?->name ?: 'Platform' }}</td><td>{{ $row->created_at?->format('d M Y, H:i') ?: '—' }}</td><td><span class="muted-text">Immutable</span></td>
                                     @elseif ($module === 'users')<td><strong>{{ $row->name }}</strong><small>{{ $row->email }}</small></td><td>{{ ucfirst(str_replace('_', ' ', $row->role ?: 'user')) }}</td><td>{{ $row->school?->name ?: 'Platform' }}</td><td><x-ui.badge :status="$row->is_active ? 'active' : 'inactive'">{{ $row->is_active ? 'Active' : 'Inactive' }}</x-ui.badge></td><td><form method="POST" action="{{ route('super-admin.users.status', ['id' => $row->id]) }}" data-confirm="{{ $row->is_active ? 'Deactivate' : 'Activate' }} {{ $row->name }}?">@csrf @method('PATCH')<input type="hidden" name="is_active" value="{{ $row->is_active ? 0 : 1 }}"><button class="operations-row-button {{ $row->is_active ? 'operations-row-button--danger' : '' }}" type="submit">{{ $row->is_active ? 'Deactivate' : 'Activate' }}</button></form></td>
                                     @elseif ($module === 'coupons')<td><strong>{{ $row->code }}</strong><small>{{ $row->discount_type }}</small></td><td>{{ $row->discount_type === 'percent' ? $row->discount_amount.'%' : number_format($row->discount_amount / 100, 2) }}</td><td>{{ $row->redemptions }}{{ $row->max_redemptions ? ' / '.$row->max_redemptions : '' }}</td><td><x-ui.badge :status="$row->is_active ? 'active' : 'inactive'">{{ $row->is_active ? 'Active' : 'Inactive' }}</x-ui.badge></td><td><details><summary class="operations-row-button">Edit</summary><form class="module-form" method="POST" action="{{ route('super-admin.coupons.update', ['id' => $row->id]) }}">@csrf @method('PATCH')<label>Code<input type="text" name="code" value="{{ $row->code }}" required></label><label>Type<select name="discount_type"><option value="percent" @selected($row->discount_type === 'percent')>Percent</option><option value="fixed" @selected($row->discount_type === 'fixed')>Fixed</option></select></label><label>Amount<input type="number" name="discount_amount" value="{{ $row->discount_amount }}" min="1" required></label><label>Max redemptions<input type="number" name="max_redemptions" value="{{ $row->max_redemptions }}" min="1"></label><input type="hidden" name="is_active" value="{{ $row->is_active ? 1 : 0 }}"><button class="ui-button ui-button--primary" type="submit">Save coupon</button></form><form method="POST" action="{{ route('super-admin.coupons.destroy', ['id' => $row->id]) }}" data-confirm="Delete {{ $row->code }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete coupon</button></form></details></td>
                                     @elseif ($module === 'categories')<td><strong>{{ $row->name }}</strong><small>{{ $row->slug }}</small></td><td>{{ $row->vendor?->business_name ?: 'All vendors' }}</td><td>{{ $row->products_count }}</td><td><x-ui.badge :status="$row->status">{{ ucfirst($row->status) }}</x-ui.badge></td><td><details><summary class="operations-row-button">Edit</summary><form class="module-form" method="POST" action="{{ route('super-admin.categories.update', ['id' => $row->id]) }}">@csrf @method('PATCH')<label>Name<input type="text" name="name" value="{{ $row->name }}" required></label><label>Slug<input type="text" name="slug" value="{{ $row->slug }}"></label><label>Vendor<select name="vendor_id"><option value="">All vendors</option>@foreach($vendorOptions as $vendorOption)<option value="{{ $vendorOption->id }}" @selected($row->vendor_id === $vendorOption->id)>{{ $vendorOption->business_name }}</option>@endforeach</select></label><label>Status<select name="status"><option value="active" @selected($row->status === 'active')>Active</option><option value="inactive" @selected($row->status === 'inactive')>Inactive</option></select></label><textarea name="description">{{ $row->description }}</textarea><button class="ui-button ui-button--primary" type="submit">Save category</button></form><form method="POST" action="{{ route('super-admin.categories.destroy', ['id' => $row->id]) }}" data-confirm="Delete {{ $row->name }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete category</button></form></details></td>
@@ -232,7 +221,8 @@
                                 <tr><td colspan="{{ $module === 'plans' ? 6 : 5 }}"><x-ui.empty-state title="No records available" :description="$module === 'subscriptions' ? 'Try another search or change the status filter.' : 'Records will appear after this platform module is configured.'" /></td></tr>
                             @endforelse
                         </tbody></table></div>
-                        @if ($module === 'subscriptions')
+                        @endif
+                        @if ($module === 'subscriptions' || $module === 'audit-logs')
                             <div class="mt-3">{{ $moduleRows->links('pagination::bootstrap-5') }}</div>
                         @endif
                     </section>
@@ -372,7 +362,7 @@
                             <x-ui.input label="Full name" name="name" value="{{ old('name') }}" required/>
                             <x-ui.input label="Email" name="email" type="email" value="{{ old('email') }}" required/>
                             <label class="module-form-field">Role<select name="role" required data-user-role><option value="">Select role</option>@foreach(\App\Support\WorkspaceRegistry::invitationWorkspaces() as $roleDefinition)<option value="{{ $roleDefinition['role'] }}" @selected(old('role') === $roleDefinition['role'])>{{ $roleDefinition['label'] ?? ucfirst(str_replace('_', ' ', $roleDefinition['role'])) }}</option>@endforeach</select></label>
-                            <label class="module-form-field">School workspace<select name="school_id" required data-user-school><option value="">Select school</option>@foreach($schoolOptions as $schoolOption)<option value="{{ $schoolOption->id }}" @selected((string) old('school_id') === (string) $schoolOption->id)>{{ $schoolOption->name }} ({{ $schoolOption->slug }})</option>@endforeach</select><small data-user-school-help>Required for school roles. Super Admin accounts remain platform-scoped.</small></label>
+                            <label class="module-form-field">School workspace<select name="school_id" required data-user-school><option value="">Select school</option>@foreach($schoolOptions as $schoolOption)<option value="{{ $schoolOption->id }}" @selected((string) old('school_id') === (string) $schoolOption->id)>{{ $schoolOption->name }} ({{ $schoolOption->slug }})</option>@endforeach</select><small data-user-school-help>Required for school roles. Platform Admin accounts remain platform-scoped.</small></label>
                             <x-ui.input label="Password" name="password" type="password" required/>
                             <x-ui.input label="Confirm password" name="password_confirmation" type="password" required/>
                         </div>

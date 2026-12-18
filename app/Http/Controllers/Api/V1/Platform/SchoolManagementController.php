@@ -8,6 +8,7 @@ use App\Models\School;
 use App\Models\SchoolDocument;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
+use App\Services\AuthorizationService;
 use App\Services\PermissionService;
 use App\Services\PlatformAuditService;
 use App\Services\SchoolApprovalService;
@@ -23,6 +24,15 @@ class SchoolManagementController extends Controller
 {
     public function platformSchools(Request $request): JsonResponse
     {
+        $data = $request->validate([
+            'status' => ['sometimes', 'nullable', Rule::in(['active', 'pending', 'inactive', 'approved', 'rejected', 'suspended'])],
+            'branch' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'plan' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'sort' => ['sometimes', 'nullable', Rule::in(['name', 'students', 'status', 'updated'])],
+            'direction' => ['sometimes', 'nullable', Rule::in(['asc', 'desc'])],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
         $query = School::withoutGlobalScope(TenantScope::class)
             ->with([
                 'contacts' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class),
@@ -33,15 +43,38 @@ class SchoolManagementController extends Controller
                 'students' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class),
                 'documents' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class),
             ]);
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status')->toString());
-        }
-        if ($request->filled('search')) {
-            $search = $request->string('search')->trim()->toString();
-            $query->where(fn ($schools) => $schools->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%')->orWhere('slug', 'like', '%'.$search.'%'));
-        }
+        $query->when($data['status'] ?? null, fn ($schools, string $status) => $schools->where('status', $status))
+            ->when($data['branch'] ?? null, fn ($schools, string $branch) => $schools->whereHas('branches', fn ($branches) => $branches
+                ->withoutGlobalScope(TenantScope::class)
+                ->where('name', $branch)))
+            ->when($data['plan'] ?? null, fn ($schools, string $plan) => $schools->whereHas('subscriptions', fn ($subscriptions) => $subscriptions
+                ->withoutGlobalScope(TenantScope::class)
+                ->whereHas('plan', fn ($plans) => $plans->where('name', $plan))))
+            ->when($data['search'] ?? null, function ($schools, string $search): void {
+                $pattern = '%'.trim($search).'%';
+                $schools->where(function ($searchQuery) use ($pattern): void {
+                    $searchQuery->whereLike('name', $pattern)
+                        ->orWhereLike('email', $pattern)
+                        ->orWhereLike('slug', $pattern)
+                        ->orWhereHas('branches', fn ($branches) => $branches
+                            ->withoutGlobalScope(TenantScope::class)
+                            ->whereLike('name', $pattern))
+                        ->orWhereHas('subscriptions', fn ($subscriptions) => $subscriptions
+                            ->withoutGlobalScope(TenantScope::class)
+                            ->whereHas('plan', fn ($plans) => $plans->whereLike('name', $pattern)));
+                });
+            });
 
-        return response()->json($query->latest()->paginate(min(max($request->integer('per_page', 25), 1), 100)));
+        $direction = $data['direction'] ?? 'desc';
+        $sort = $data['sort'] ?? 'updated';
+        match ($sort) {
+            'students' => $query->orderBy('students_count', $direction),
+            'status' => $query->orderBy('status', $direction),
+            'name' => $query->orderBy('name', $direction),
+            default => $query->orderBy('updated_at', $direction),
+        };
+
+        return response()->json($query->paginate($data['per_page'] ?? 25));
     }
 
     public function register(Request $request, SchoolOnboardingService $onboarding, PlatformAuditService $audit): JsonResponse
@@ -141,7 +174,8 @@ class SchoolManagementController extends Controller
             $audit->record($request, 'platform.school.updated', $school, ['fields' => array_keys($data)]);
         }
         if ($status) {
-            abort_unless(app(PermissionService::class)->hasPlatformAccess($request->user()), 403, 'Only platform admins can change school status.');
+            $statusPermission = $status === 'active' ? 'platform.schools.activate' : 'platform.schools.suspend';
+            abort_unless(app(AuthorizationService::class)->allowsPlatform($request->user(), $statusPermission), 403, 'Permission denied.');
             $school = $approvals->changeStatus($school, $status);
             $audit->record($request, 'platform.school.status_changed', $school, ['status' => $status]);
         }
@@ -218,7 +252,13 @@ class SchoolManagementController extends Controller
 
     private function authorizeSchool(User $user, School $school, string $permission, PermissionService $permissions, TenantContext $context): void
     {
-        if (app(PermissionService::class)->hasPlatformAccess($user)) {
+        $authorization = app(AuthorizationService::class);
+        if ($authorization->hasPlatformAccess($user)) {
+            $platformPermission = str_contains($permission, 'schools view')
+                ? 'platform.schools.view'
+                : 'platform.schools.edit';
+            abort_unless($authorization->allowsPlatform($user, $platformPermission), 403, 'Permission denied.');
+
             return;
         }
         $activeTenantId = $context->id() ?? $user->school?->tenant_id;

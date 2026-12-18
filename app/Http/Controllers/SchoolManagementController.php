@@ -2,16 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Branch;
-use App\Models\School;
-use App\Models\Scopes\TenantScope;
-use App\Models\Subscription;
+use App\Services\Platform\SchoolDirectoryService;
+use App\Services\TablePreferenceService;
 use App\Support\DashboardShell;
 use App\Support\PortalNavigation;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class SchoolManagementController extends Controller
@@ -19,6 +19,8 @@ class SchoolManagementController extends Controller
     public function __construct(
         private readonly DashboardShell $shell,
         private readonly PortalNavigation $portalNavigation,
+        private readonly SchoolDirectoryService $directory,
+        private readonly TablePreferenceService $tablePreferences,
     ) {}
 
     public function index(Request $request): View|RedirectResponse
@@ -36,68 +38,32 @@ class SchoolManagementController extends Controller
                 ->with('open_school_create', true);
         }
 
-        $schools = [];
+        $schools = new LengthAwarePaginator([], 0, 25);
         $branchOptions = [];
+        $planOptions = [];
+        $filters = $this->directory->filters($request);
 
         try {
-            $schools = School::withoutGlobalScope(TenantScope::class)
-                ->with(['branches' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)->select(['id', 'school_id', 'name'])])
-                ->withCount([
-                    'students' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
-                    'users' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
-                ])
-                ->latest('id')
-                ->get();
-            $plans = Subscription::withoutGlobalScope(TenantScope::class)
-                ->with('plan:id,name')
-                ->whereIn('school_id', $schools->modelKeys())
-                ->latest('id')
-                ->get()
-                ->unique('school_id')
-                ->keyBy('school_id');
-            $schools = $schools
-                ->map(fn (School $school): array => [
-                    'delete_reason' => $school->tenant_id
-                        ? 'This school has a provisioned workspace. Set its status to inactive or suspended instead.'
-                        : ((int) $school->students_count > 0
-                            ? 'This school has students. Archive or deactivate it instead.'
-                            : ((int) $school->users_count > 0
-                                ? 'This school has users. Archive or deactivate it instead.'
-                                : null)),
-                    'id' => $school->id,
-                    'name' => $school->name,
-                    'email' => $school->email,
-                    'phone' => $school->phone,
-                    'address' => $school->address,
-                    'branch' => $school->branches->pluck('name')->join(', ') ?: '—',
-                    'students' => number_format((int) $school->students_count),
-                    'plan' => $plans->get($school->id)?->plan?->name ?: '—',
-                    'status' => $school->status ?: 'inactive',
-                    'updated' => optional($school->updated_at)->format('d M Y, H:i') ?: '—',
-                    'updated_timestamp' => $school->updated_at?->getTimestamp() ?? 0,
-                ])
-                ->map(fn (array $school): array => [...$school, 'can_delete' => $school['delete_reason'] === null])
-                ->values()
-                ->all();
-            $branchOptions = Branch::withoutGlobalScope(TenantScope::class)->orderBy('name')->pluck('name')->all();
+            $directory = $this->directory->data($request);
+            $schools = $directory['schools'];
+            $branchOptions = $directory['branchOptions'];
+            $planOptions = $directory['planOptions'];
         } catch (Throwable) {
             // The directory renders an empty state until the database is available.
         }
 
-        $statusLabels = [
-            'active' => 'Active',
-            'pending' => 'Pending',
-            'inactive' => 'Inactive',
-            'approved' => 'Approved',
-            'rejected' => 'Rejected',
-            'suspended' => 'Suspended',
-        ];
-        $schoolCount = count($schools);
-        $planOptions = collect($schools)->pluck('plan')->filter(fn (string $plan): bool => $plan !== '—')->unique()->sort()->values()->all();
+        $statusLabels = SchoolDirectoryService::STATUS_LABELS;
+        $schoolCount = $schools->total();
         $branchCount = count($branchOptions);
         $recordLabel = $schoolCount === 1 ? 'record' : 'records';
         $schoolLabel = $schoolCount === 1 ? 'school' : 'schools';
         $branchLabel = $branchCount === 1 ? 'branch' : 'branches';
+        $savedViews = $this->tablePreferences->savedViews($request->user(), 'schools-directory');
+        $visibleColumns = $this->tablePreferences->columns($request->user(), 'schools-directory');
+        $exportUrl = route('super-admin.schools.export', [
+            'workspace' => 'platform',
+            ...array_filter($filters, fn (mixed $value): bool => $value !== null && $value !== ''),
+        ]);
 
         $sidebarGroups = $this->portalNavigation->groups('platform_menu', $request);
 
@@ -127,7 +93,31 @@ class SchoolManagementController extends Controller
                 'recordLabel',
                 'schoolLabel',
                 'branchLabel',
+                'filters',
+                'savedViews',
+                'visibleColumns',
+                'exportUrl',
             ),
         ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $filters = $this->directory->filters($request);
+        $fileName = 'schools-'.now()->format('Y-m-d-His').'.csv';
+
+        return response()->streamDownload(function () use ($filters): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['School', 'Branch', 'Students', 'Plan', 'Status', 'Last updated']);
+
+            $this->directory->query($filters)->chunk(500, function ($schools) use ($output): void {
+                foreach ($schools as $school) {
+                    $row = $this->directory->present($school);
+                    fputcsv($output, [$row['name'], $row['branch'], $row['students'], $row['plan'], $row['status'], $row['updated']]);
+                }
+            });
+
+            fclose($output);
+        }, $fileName, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

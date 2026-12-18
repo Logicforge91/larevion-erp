@@ -25,6 +25,7 @@
 @import "./components/finance.css";
 @import "./components/is.css";
 @import "./components/metric.css";
+@import "./components/dashboard-config.css";
 @import "./components/attendance.css";
 @import "./components/admission.css";
 @import "./components/section.css";

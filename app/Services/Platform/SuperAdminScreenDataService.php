@@ -3,7 +3,6 @@
 namespace App\Services\Platform;
 
 use App\Models\AttendanceNotificationLog;
-use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\CommissionRule;
 use App\Models\FeatureFlag;
@@ -27,8 +26,8 @@ use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Models\VendorSettlement;
 use App\Repositories\TenantRepository;
+use App\Services\AuditActivityService;
 use App\Services\PermissionService;
-use App\Services\SiteContentService;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +44,7 @@ class SuperAdminScreenDataService
         private readonly SchoolWorkspace $workspace,
         private readonly TenantRepository $tenants,
         private readonly PermissionService $permissionService,
-        private readonly SiteContentService $siteContentService,
+        private readonly AuditActivityService $activities,
     ) {}
 
     /**
@@ -67,7 +66,6 @@ class SuperAdminScreenDataService
             'featureFlags' => collect(),
             'settingsMetrics' => [],
             'settingsOverview' => [],
-            'siteContentFields' => [],
         ];
 
         return match ($module) {
@@ -92,6 +90,7 @@ class SuperAdminScreenDataService
             'refunds' => array_merge($defaults, $this->refundsData()),
             'roles', 'permissions', 'roles-permissions' => array_merge($defaults, $this->accessControlData($module, $request)),
             'notifications' => array_merge($defaults, $this->notificationsData()),
+            'reports', 'system-settings' => array_merge($defaults, $this->settingsData()),
             'settings' => array_merge($defaults, $this->settingsData()),
             default => $defaults,
         };
@@ -263,21 +262,21 @@ class SuperAdminScreenDataService
      */
     private function auditLogsData(Request $request): array
     {
-        $search = trim((string) $request->query('search', ''));
-        $moduleRows = AuditLog::withoutGlobalScopes()->with([
-            'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
-            'user' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
-        ])->when($search !== '', fn ($query) => $query->where(function ($auditQuery) use ($search): void {
-            $pattern = '%'.$search.'%';
-            $auditQuery->whereLike('action', $pattern)
-                ->orWhereLike('entity_type', $pattern)
-                ->orWhereLike('ip_address', $pattern)
-                ->orWhereLike('entity_id', $pattern)
-                ->orWhereHas('user', fn ($userQuery) => $userQuery->withoutGlobalScope(TenantScope::class)->whereLike('name', $pattern)->orWhereLike('email', $pattern))
-                ->orWhereHas('school', fn ($schoolQuery) => $schoolQuery->withoutGlobalScope(TenantScope::class)->whereLike('name', $pattern));
-        }))->latest()->limit(100)->get();
+        $auditFilters = $request->validate([
+            'action' => ['nullable', 'string', 'max:100'],
+            'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
+            'tenant_id' => ['nullable', 'integer', Rule::exists('tenants', 'id')],
+            'module' => ['nullable', Rule::in($this->activities->modules())],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
+        $auditFilters['action'] = trim((string) ($auditFilters['action'] ?? '')) ?: null;
+        $moduleRows = $this->activities->paginate($auditFilters, 50);
+        $auditUsers = User::withoutGlobalScopes()->orderBy('name')->limit(250)->get(['id', 'name', 'email']);
+        $auditTenants = Tenant::query()->orderBy('name')->limit(250)->get(['id', 'name']);
+        $auditModules = $this->activities->modules();
 
-        return compact('moduleRows');
+        return compact('moduleRows', 'auditFilters', 'auditUsers', 'auditTenants', 'auditModules');
     }
 
     /**
@@ -287,8 +286,10 @@ class SuperAdminScreenDataService
     {
         $school = $this->workspace->current();
         $search = trim((string) $request->query('search', ''));
+        $role = $request->query('role');
         $moduleRows = User::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
             ->when($request->filled('school_id') && $school->exists, fn ($query) => $query->where('school_id', $school->getKey()))
+            ->when(in_array($role, ['school_owner'], true), fn ($query) => $query->where('role', $role))
             ->when($search !== '', fn ($query) => $query->where(fn ($userQuery) => $userQuery
                 ->whereLike('name', '%'.$search.'%')
                 ->orWhereLike('email', '%'.$search.'%')
@@ -381,8 +382,16 @@ class SuperAdminScreenDataService
     private function accessControlData(string $module, Request $request): array
     {
         abort_unless($this->permissionService->hasPlatformAccess($request->user()), 403);
-        $moduleRows = Role::withoutGlobalScope(TenantScope::class)->with('tenant')->orderBy('name')->get();
-        $permissions = Permission::query()->orderBy('module')->orderBy('name')->get();
+        $moduleRows = Role::withoutGlobalScope(TenantScope::class)
+            ->with(['tenant', 'permissions'])
+            ->orderBy('name')
+            ->get();
+        $permissionQuery = Permission::query()
+            ->withCount(['roles' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
+            ->orderBy('module')
+            ->orderBy('name');
+        $permissions = (clone $permissionQuery)->get();
+        $permissionRows = $permissionQuery->paginate(15)->withQueryString();
         $accessTenants = Tenant::query()->orderBy('name')->get(['id', 'name']);
         $editRole = $moduleRows->find($request->integer('edit_role'));
         $editRole?->load('permissions');
@@ -397,7 +406,7 @@ class SuperAdminScreenDataService
         $editPermission = $permissions->find($request->integer('edit_permission'));
         $accessSection = $module === 'roles-permissions' ? 'roles' : $module;
 
-        return compact('moduleRows', 'permissions', 'accessTenants', 'editRole', 'editPermission', 'endpoints', 'endpoint', 'endpointPermissions', 'menuOptions', 'assignedMenus', 'accessSection');
+        return compact('moduleRows', 'permissions', 'permissionRows', 'accessTenants', 'editRole', 'editPermission', 'endpoints', 'endpoint', 'endpointPermissions', 'menuOptions', 'assignedMenus', 'accessSection');
     }
 
     /**
@@ -415,19 +424,10 @@ class SuperAdminScreenDataService
      */
     private function settingsData(): array
     {
-        $featureFlags = FeatureFlag::query()
-            ->withCount(['tenantFeatures as enabled_tenants_count' => fn ($query) => $query
-                ->withoutGlobalScope(TenantScope::class)
-                ->where('enabled', true)])
-            ->orderByDesc('is_active')
-            ->orderBy('sort_order')
-            ->orderBy('label')
-            ->get(['key', 'label', 'description', 'module', 'is_active']);
         $settingsMetrics = [
             ['label' => 'Active workspaces', 'value' => Tenant::query()->where('status', 'active')->count(), 'detail' => 'Tenant access currently enabled'],
             ['label' => 'Schools in directory', 'value' => School::withoutGlobalScope(TenantScope::class)->count(), 'detail' => 'Platform school records'],
             ['label' => 'Active users', 'value' => User::withoutGlobalScope(TenantScope::class)->where('is_active', true)->count(), 'detail' => 'Accounts allowed to sign in'],
-            ['label' => 'Enabled modules', 'value' => $featureFlags->where('is_active', true)->count(), 'detail' => 'Available to tenant plans'],
         ];
         $settingsOverview = [
             ['label' => 'Application', 'value' => (string) config('app.name', 'EduNexa'), 'detail' => 'Configured application name'],
@@ -437,8 +437,7 @@ class SuperAdminScreenDataService
             ['label' => 'Cache', 'value' => strtoupper((string) config('cache.default', 'file')), 'detail' => 'Application cache store'],
             ['label' => 'Session', 'value' => strtoupper((string) config('session.driver', 'file')), 'detail' => 'Authenticated session store'],
         ];
-        $siteContentFields = $this->siteContentService->editableFields();
 
-        return compact('featureFlags', 'settingsMetrics', 'settingsOverview', 'siteContentFields');
+        return compact('settingsMetrics', 'settingsOverview');
     }
 }
