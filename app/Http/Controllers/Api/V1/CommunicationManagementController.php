@@ -196,7 +196,7 @@ class CommunicationManagementController extends Controller
         $school = $this->school($request, $context);
 
         $query = NotificationDeliveryLog::query()
-            ->withoutGlobalScopes()
+            ->where('tenant_id', $context->id())
             ->where('school_id', $school->getKey())
             ->with('user')
             ->latest();

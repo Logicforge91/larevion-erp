@@ -790,7 +790,7 @@ class ScreenRowsService
                 'status' => ucfirst($delivery->status),
             ]);
         $notificationDeliveries = NotificationDeliveryLog::query()
-            ->withoutGlobalScopes()
+            ->where('tenant_id', $school->tenant_id)
             ->where('school_id', $school->getKey())
             ->with('user')
             ->latest()

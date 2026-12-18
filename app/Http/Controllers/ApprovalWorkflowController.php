@@ -49,7 +49,7 @@ class ApprovalWorkflowController extends Controller
             'action' => ['required', Rule::in($workflows->actions())],
             'comment' => ['nullable', 'string', 'max:4000'],
         ]);
-        $approvalRequest = ApprovalRequest::withoutGlobalScopes()->findOrFail($approvalRequest);
+        $approvalRequest = ApprovalRequest::query()->findOrFail($approvalRequest);
         abort_unless($request->user()->can('update', $approvalRequest), 403, 'You are not authorized to act on this approval request.');
         $updated = $workflows->act($approvalRequest, $request->user(), $data['action'], $data['comment'] ?? null);
 
@@ -62,7 +62,7 @@ class ApprovalWorkflowController extends Controller
 
     public function resubmit(Request $request, int $approvalRequest, ApprovalWorkflowService $workflows): JsonResponse|RedirectResponse
     {
-        $approvalRequest = ApprovalRequest::withoutGlobalScopes()->findOrFail($approvalRequest);
+        $approvalRequest = ApprovalRequest::query()->findOrFail($approvalRequest);
         abort_unless($request->user()->can('create', ApprovalRequest::class), 403, 'You do not have permission to resubmit approval requests.');
         $updated = $workflows->resubmit($approvalRequest, $request->user());
 

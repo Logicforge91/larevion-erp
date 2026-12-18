@@ -6,6 +6,7 @@ namespace App\Models;
 use App\Models\Scopes\TenantScope;
 use App\Notifications\PasswordResetNotification;
 use App\Notifications\VerifyEmailNotification;
+use App\Support\TenantContext;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,7 +16,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -78,6 +81,22 @@ class User extends Authenticatable implements MustVerifyEmail
     public function notificationDeliveryLogs(): HasMany
     {
         return $this->hasMany(NotificationDeliveryLog::class);
+    }
+
+    /**
+     * Return only notifications belonging to the active tenant.
+     *
+     * The relation also supplies the tenant when a notification is created,
+     * including notifications sent through Laravel's database channel.
+     * Tenant-less notifications are visible only when no tenant is active.
+     *
+     * @return MorphMany<DatabaseNotification, $this>
+     */
+    public function notifications(): MorphMany
+    {
+        return $this->morphMany(DatabaseNotification::class, 'notifiable')
+            ->withAttributes(['tenant_id' => app(TenantContext::class)->id()])
+            ->latest();
     }
 
     public function roleAssignments(): HasMany

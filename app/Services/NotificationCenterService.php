@@ -131,6 +131,9 @@ class NotificationCenterService
         $message = trim((string) ($payload['message'] ?? ''));
         $subject = filled($payload['subject'] ?? null) ? trim((string) $payload['subject']) : $title;
         $tenantId = $this->tenantId($tenant) ?? $school?->tenant_id;
+        if ($school && $tenantId !== null) {
+            abort_unless((int) $school->tenant_id === $tenantId, 403, 'The notification school is outside the active workspace.');
+        }
         $now = now();
         $logs = collect();
         $notificationId = null;
@@ -153,6 +156,7 @@ class NotificationCenterService
                 $notification = $recipient->notifications()->create([
                     'id' => (string) Str::uuid(),
                     'type' => 'notification_center',
+                    'tenant_id' => $tenantId,
                     'data' => [
                         'title' => $title,
                         'message' => $message,
@@ -207,7 +211,7 @@ class NotificationCenterService
         });
 
         $logs->filter(fn (NotificationDeliveryLog $log): bool => $log->channel !== 'in_app')
-            ->each(fn (NotificationDeliveryLog $log): mixed => SendNotificationDeliveryJob::dispatch($log->getKey())->afterCommit());
+            ->each(fn (NotificationDeliveryLog $log): mixed => SendNotificationDeliveryJob::dispatch($log->getKey(), $tenantId)->afterCommit());
 
         return $logs;
     }
@@ -225,7 +229,13 @@ class NotificationCenterService
 
     private function tenantId(?Tenant $tenant): ?int
     {
-        return $tenant?->getKey() ?? $this->tenantContext->id();
+        $tenantId = $tenant?->getKey() ?? $this->tenantContext->id();
+        $activeTenantId = $this->tenantContext->id();
+        if ($activeTenantId !== null && $tenantId !== null) {
+            abort_unless($tenantId === $activeTenantId, 403, 'The notification tenant is outside the active workspace.');
+        }
+
+        return $tenantId;
     }
 
     private function recipientAddress(User $recipient, string $channel): ?string

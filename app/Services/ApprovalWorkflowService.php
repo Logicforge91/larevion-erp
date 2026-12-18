@@ -101,6 +101,7 @@ class ApprovalWorkflowService
             $alreadyPending = ApprovalRequest::withoutGlobalScopes()
                 ->where('subject_type', $subject->getMorphClass())
                 ->where('subject_id', $subject->getKey())
+                ->where('tenant_id', $tenantId)
                 ->whereIn('status', ['pending', 'returned'])
                 ->lockForUpdate()
                 ->exists();
@@ -147,10 +148,15 @@ class ApprovalWorkflowService
         if (! in_array($action, self::ACTIONS, true)) {
             throw ValidationException::withMessages(['action' => 'This approval action is not supported.']);
         }
+        $this->assertRequestTenantAccess($approvalRequest, $actor);
 
         $updated = DB::transaction(function () use ($approvalRequest, $actor, $action, $comment): ApprovalRequest {
             /** @var ApprovalRequest $locked */
-            $locked = ApprovalRequest::withoutGlobalScopes()->lockForUpdate()->findOrFail($approvalRequest->getKey());
+            $lockedQuery = ApprovalRequest::withoutGlobalScopes()->lockForUpdate()->whereKey($approvalRequest->getKey());
+            if (! $this->permissions->hasPlatformAccess($actor)) {
+                $lockedQuery->where('tenant_id', $this->tenants->tenantIdForUser($actor));
+            }
+            $locked = $lockedQuery->firstOrFail();
             $locked->load(['currentStage', 'workflow', 'requester', 'subject']);
 
             if ($locked->status !== 'pending' || ! $locked->currentStage) {
@@ -226,9 +232,15 @@ class ApprovalWorkflowService
 
     public function resubmit(ApprovalRequest $approvalRequest, User $requester): ApprovalRequest
     {
+        $this->assertRequestTenantAccess($approvalRequest, $requester);
+
         $updated = DB::transaction(function () use ($approvalRequest, $requester): ApprovalRequest {
             /** @var ApprovalRequest $locked */
-            $locked = ApprovalRequest::withoutGlobalScopes()->lockForUpdate()->findOrFail($approvalRequest->getKey());
+            $lockedQuery = ApprovalRequest::withoutGlobalScopes()->lockForUpdate()->whereKey($approvalRequest->getKey());
+            if (! $this->permissions->hasPlatformAccess($requester)) {
+                $lockedQuery->where('tenant_id', $this->tenants->tenantIdForUser($requester));
+            }
+            $locked = $lockedQuery->firstOrFail();
             abort_unless($locked->status === 'returned', 422, 'Only returned approval requests can be resubmitted.');
             abort_unless((int) $locked->requested_by === (int) $requester->getKey(), 403, 'Only the requester can resubmit this approval request.');
             abort_unless($locked->current_stage_id !== null, 422, 'This request has no workflow stage to resume.');
@@ -283,12 +295,9 @@ class ApprovalWorkflowService
         $query = ApprovalRequest::withoutGlobalScopes()->with(['workflow', 'currentStage', 'requester', 'subject'])->where('status', 'pending');
         if (! $this->permissions->hasPlatformAccess($user)) {
             $tenantId = $this->tenants->tenantIdForUser($user);
-            $query->where(function (Builder $scope) use ($user, $tenantId): void {
+            $query->where('tenant_id', $tenantId ?? 0)->where(function (Builder $scope) use ($user): void {
                 $scope->where('requested_by', $user->getKey())
                     ->orWhere('school_id', $user->school_id);
-                if ($tenantId !== null) {
-                    $scope->orWhere('tenant_id', $tenantId);
-                }
             });
         }
 
@@ -380,6 +389,19 @@ class ApprovalWorkflowService
         abort_unless($tenantId !== null && $requesterTenantId === $tenantId, 403, 'This approval subject is outside your workspace.');
         if ($schoolId !== null && $requester->school_id !== null) {
             abort_unless((int) $requester->school_id === $schoolId, 403, 'This approval subject is outside your school scope.');
+        }
+    }
+
+    private function assertRequestTenantAccess(ApprovalRequest $approvalRequest, User $actor): void
+    {
+        if ($this->permissions->hasPlatformAccess($actor)) {
+            return;
+        }
+
+        $tenantId = $this->tenants->tenantIdForUser($actor);
+        abort_unless($tenantId !== null && (int) $approvalRequest->tenant_id === $tenantId, 404, 'Approval request not found.');
+        if ($approvalRequest->school_id !== null && $actor->school_id !== null) {
+            abort_unless((int) $approvalRequest->school_id === (int) $actor->school_id, 404, 'Approval request not found.');
         }
     }
 

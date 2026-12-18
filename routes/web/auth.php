@@ -40,12 +40,12 @@ Route::post('/account/security/sessions/revoke-others', [AccountController::clas
 Route::post('/account/email/resend-verification', [AccountController::class, 'resendVerification'])->middleware('auth')->name('account.verification.resend');
 Route::get('/account/workspaces', [AccountController::class, 'workspaces'])->middleware('auth')->name('account.workspaces');
 Route::get('/search', GlobalSearchController::class)->middleware('auth')->name('global.search');
-Route::get('/account/notifications', [AccountController::class, 'notifications'])->middleware('auth')->name('account.notifications');
-Route::post('/account/notifications/read-all', [AccountController::class, 'markAllNotificationsRead'])->middleware('auth')->name('account.notifications.read-all');
-Route::post('/account/notifications/{id}/read', [AccountController::class, 'markNotificationRead'])->middleware('auth')->name('account.notifications.read');
-Route::post('/account/notifications/{id}/unread', [AccountController::class, 'markNotificationUnread'])->middleware('auth')->name('account.notifications.unread');
-Route::get('/account/preferences', [AccountController::class, 'preferences'])->middleware('auth')->name('account.preferences');
-Route::patch('/account/preferences', [AccountController::class, 'updatePreferences'])->middleware('auth')->name('account.preferences.update');
+Route::get('/account/notifications', [AccountController::class, 'notifications'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('account.notifications');
+Route::post('/account/notifications/read-all', [AccountController::class, 'markAllNotificationsRead'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('account.notifications.read-all');
+Route::post('/account/notifications/{id}/read', [AccountController::class, 'markNotificationRead'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('account.notifications.read');
+Route::post('/account/notifications/{id}/unread', [AccountController::class, 'markNotificationUnread'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('account.notifications.unread');
+Route::get('/account/preferences', [AccountController::class, 'preferences'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('account.preferences');
+Route::patch('/account/preferences', [AccountController::class, 'updatePreferences'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('account.preferences.update');
 Route::get('/account/subscription', [AccountController::class, 'subscription'])->middleware('auth')->name('account.subscription');
 Route::post('/account/subscription', [AccountController::class, 'subscribe'])->middleware('auth')->name('account.subscription.store');
 

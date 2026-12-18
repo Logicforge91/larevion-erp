@@ -89,11 +89,14 @@ class NotificationCenterController extends Controller
     public function deliveryLogs(Request $request, TenantContext $context): JsonResponse
     {
         $query = NotificationDeliveryLog::query()
-            ->withoutGlobalScopes()
             ->where('user_id', $request->user()->getKey())
             ->latest();
-        if ($context->id() !== null) {
-            $query->where('tenant_id', $context->id());
+        if ($context->id() === null) {
+            $query = NotificationDeliveryLog::query()
+                ->withoutGlobalScopes()
+                ->whereNull('tenant_id')
+                ->where('user_id', $request->user()->getKey())
+                ->latest();
         }
         if ($request->filled('channel')) {
             $query->where('channel', $request->string('channel')->toString());

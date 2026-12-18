@@ -42,6 +42,7 @@ use App\Support\DashboardShell;
 use App\Support\PortalNavigation;
 use App\Support\TenantContext;
 use App\Support\WorkspaceRegistry;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
@@ -366,14 +367,24 @@ class AccountController extends Controller
             'notifications' => $notifications->paginate(20)->withQueryString(),
             'unreadCount' => $user->unreadNotifications()->count(),
             'notificationStatus' => $status,
-            'deliveryLogs' => NotificationDeliveryLog::query()
-                ->withoutGlobalScopes()
-                ->where('user_id', $user->getKey())
-                ->when(app(TenantContext::class)->id(), fn ($query, $tenantId) => $query->where('tenant_id', $tenantId))
-                ->latest()
-                ->limit(12)
-                ->get(),
+            'deliveryLogs' => $this->notificationDeliveryLogs($user),
         ]);
+    }
+
+    /**
+     * @return Collection<int, NotificationDeliveryLog>
+     */
+    private function notificationDeliveryLogs(User $user): Collection
+    {
+        $query = NotificationDeliveryLog::query()->where('user_id', $user->getKey());
+        if (app(TenantContext::class)->id() === null) {
+            $query = NotificationDeliveryLog::query()
+                ->withoutGlobalScopes()
+                ->whereNull('tenant_id')
+                ->where('user_id', $user->getKey());
+        }
+
+        return $query->latest()->limit(12)->get();
     }
 
     public function markNotificationRead(Request $request, string $id): RedirectResponse
