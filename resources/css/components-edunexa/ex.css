@@ -2917,6 +2917,17 @@ body.ex-sidebar-collapsed .ex-main {
   flex: 0 0 auto; color: var(--ex-role-accent, var(--ui-primary));
 }
 
+.ex-side-context--platform {
+  border-color: rgba(129, 161, 207, 0.28);
+  background: linear-gradient(145deg, rgba(23, 75, 128, 0.3), rgba(91, 77, 184, 0.16));
+  color: #dce8f8;
+}
+
+.ex-side-context--platform span:first-child {
+  color: #fff;
+  font-weight: 800;
+}
+
 .ex-side-hints {
   display: flex;
   flex-wrap: wrap;
@@ -2970,6 +2981,65 @@ body.ex-sidebar-collapsed .ex-main {
 
 .ex-quick-actions {
   margin-top: 22px;
+}
+
+.ex-role-platform .ex-sidebar {
+  background:
+    radial-gradient(430px 320px at -10% 0%, rgba(46, 132, 179, 0.32), transparent 62%),
+    radial-gradient(380px 280px at 115% 12%, rgba(91, 77, 184, 0.28), transparent 62%),
+    linear-gradient(180deg, #102d4d 0%, #0d2338 54%, #091a2c 100%);
+}
+
+.ex-role-platform .ex-ws-button {
+  border-color: rgba(144, 183, 229, 0.26);
+  background: linear-gradient(135deg, rgba(54, 118, 178, 0.3), rgba(91, 77, 184, 0.18));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ex-role-platform .ex-nav__label {
+  color: #8faaca;
+}
+
+.ex-role-platform .ex-nav__count {
+  background: rgba(111, 157, 210, 0.15);
+  color: #b7ccea;
+}
+
+.ex-role-platform .ex-nav-link.is-active {
+  background: linear-gradient(90deg, rgba(46, 132, 179, 0.36), rgba(91, 77, 184, 0.24));
+  box-shadow: inset 3px 0 0 #72c5e8, 0 8px 20px rgba(23, 75, 128, 0.2);
+}
+
+.ex-role-platform .ex-nav-link.is-active .ex-nav-link__icon {
+  background: #2e84b3;
+}
+
+.ex-role-platform .ex-nav-filter {
+  border-color: rgba(144, 183, 229, 0.22);
+  background: rgba(4, 19, 34, 0.25);
+}
+
+.ex-role-platform .ex-role-pill {
+  border-color: rgba(23, 75, 128, 0.28);
+  background: linear-gradient(135deg, rgba(23, 75, 128, 0.12), rgba(91, 77, 184, 0.1));
+}
+
+.ex-role-platform .ex-hero--role {
+  background:
+    radial-gradient(620px 300px at 92% -30%, rgba(91, 77, 184, 0.5), transparent 65%),
+    radial-gradient(520px 300px at 7% 125%, rgba(36, 125, 175, 0.52), transparent 62%),
+    linear-gradient(120deg, #173f70 0%, #24558e 53%, #314a99 100%);
+  box-shadow: 0 24px 48px rgba(23, 75, 128, 0.24);
+}
+
+.ex-role-platform .ex-scope-banner {
+  border-left-color: #2e84b3;
+  background: linear-gradient(90deg, rgba(46, 132, 179, 0.07), var(--ui-surface));
+}
+
+.ex-role-platform .ex-module-primary {
+  border-color: rgba(23, 75, 128, 0.42);
+  box-shadow: 0 12px 26px rgba(23, 75, 128, 0.1);
 }
 
 .ex-quick-actions__grid {

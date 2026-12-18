@@ -90,7 +90,7 @@
     };
 @endphp
 
-<aside class="ex-sidebar" id="{{ $id }}" style="--ex-role-accent: {{ $roleUx['accent'] ?? $workspace['accent'] ?? '#174B80' }}; --ex-role-accent2: {{ $roleUx['accent2'] ?? '#0E827B' }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">
+<aside class="ex-sidebar{{ $workspaceKey === 'platform' ? ' ex-sidebar--platform' : '' }}" id="{{ $id }}" style="--ex-role-accent: {{ $roleUx['accent'] ?? $workspace['accent'] ?? '#174B80' }}; --ex-role-accent2: {{ $roleUx['accent2'] ?? '#0E827B' }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">
     <a class="ex-brand" href="{{ $brandHref }}" aria-label="{{ $brandName.$brandAccent }} home">
         <img class="ex-brand-mark" src="{{ asset('favicon.svg') }}" alt="" width="38" height="38">
         <span class="ex-brand-copy">
@@ -142,7 +142,7 @@
 
     <label class="ex-nav-filter">
         <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-search"/></svg>
-        <input type="search" data-ex-nav-filter placeholder="{{ $roleUx['searchHint'] ?? 'Filter modules…' }}" aria-label="Filter navigation modules" autocomplete="off">
+        <input type="search" data-ex-nav-filter placeholder="{{ $workspaceKey === 'platform' ? 'Filter admin modules…' : ($roleUx['searchHint'] ?? 'Filter modules…') }}" aria-label="Filter navigation modules" autocomplete="off">
         <kbd aria-hidden="true">/</kbd>
     </label>
 
@@ -192,7 +192,12 @@
         @endforeach
     </nav>
 
-    @if (! empty($schoolName) || ! empty($branchName) || ! empty($academicYearName))
+    @if ($workspaceKey === 'platform')
+        <div class="ex-side-context ex-side-context--platform" aria-label="Platform scope">
+            <span><svg class="icon icon-xs" aria-hidden="true"><use href="#icon-shield"/></svg>Platform-wide access</span>
+            <span><svg class="icon icon-xs" aria-hidden="true"><use href="#icon-school"/></svg>{{ $schoolName ?: 'All schools' }}</span>
+        </div>
+    @elseif (! empty($schoolName) || ! empty($branchName) || ! empty($academicYearName))
         <div class="ex-side-context" aria-label="Current school context">
             @if (! empty($schoolName))<span><svg class="icon icon-xs" aria-hidden="true"><use href="#icon-school"/></svg>{{ $schoolName }}</span>@endif
             @if (! empty($branchName))<span><svg class="icon icon-xs" aria-hidden="true"><use href="#icon-branch"/></svg>{{ $branchName }}</span>@endif

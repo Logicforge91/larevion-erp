@@ -98,48 +98,23 @@ class WorkspaceMenuSeeder extends Seeder
         return [
             'super_admin' => [
                 'nav' => [
-                    // Dashboard & Insights
-                    ['label' => 'Dashboard', 'icon' => 'grid', 'route' => 'dashboard', 'params' => ['workspace' => 'platform'], 'sort_order' => 1, 'section' => 'Dashboard & Insights', 'permission' => 'platform.schools.view'],
-                    ['label' => 'Platform Analytics', 'icon' => 'chart', 'route' => 'super-admin.module', 'params' => ['module' => 'analytics'], 'sort_order' => 2, 'section' => 'Dashboard & Insights', 'permission' => 'platform.analytics.view'],
-                    ['label' => 'System Health', 'icon' => 'heart', 'route' => 'super-admin.module', 'params' => ['module' => 'health'], 'sort_order' => 3, 'section' => 'Dashboard & Insights', 'permission' => 'platform.health.view'],
-
-                    // School Lifecycle
-                    ['label' => 'School Directory', 'icon' => 'school', 'route' => 'website.schools', 'primary' => true, 'sort_order' => 10, 'section' => 'School Lifecycle', 'permission' => 'platform.schools.view'],
-                    ['label' => 'School Approvals', 'icon' => 'check', 'route' => 'super-admin.module', 'params' => ['module' => 'school-approvals'], 'sort_order' => 11, 'section' => 'School Lifecycle', 'permission' => 'platform.schools.manage'],
-                    ['label' => 'Onboard School', 'icon' => 'plus', 'route' => 'super-admin.module', 'params' => ['module' => 'create-school'], 'sort_order' => 12, 'section' => 'School Lifecycle', 'permission' => 'platform.schools.manage'],
-                    ['label' => 'Branches', 'icon' => 'branch', 'route' => 'super-admin.module', 'params' => ['module' => 'branches'], 'sort_order' => 13, 'section' => 'School Lifecycle', 'permission' => 'platform.branches.view'],
-
-                    // Subscription & Billing
-                    ['label' => 'Plans & Pricing', 'icon' => 'tag', 'route' => 'super-admin.module', 'params' => ['module' => 'plans'], 'sort_order' => 20, 'section' => 'Subscription & Billing', 'permission' => 'platform.plans.view'],
-                    ['label' => 'Subscriptions', 'icon' => 'chart', 'route' => 'super-admin.module', 'params' => ['module' => 'subscriptions'], 'sort_order' => 21, 'section' => 'Subscription & Billing', 'permission' => 'platform.subscriptions.view'],
-                    ['label' => 'Invoices', 'icon' => 'report', 'route' => 'super-admin.module', 'params' => ['module' => 'invoices'], 'sort_order' => 22, 'section' => 'Subscription & Billing', 'permission' => 'platform.invoices.view'],
-                    ['label' => 'Transactions', 'icon' => 'calculator', 'route' => 'super-admin.module', 'params' => ['module' => 'transactions'], 'sort_order' => 23, 'section' => 'Subscription & Billing', 'permission' => 'platform.transactions.view'],
-                    ['label' => 'Coupons', 'icon' => 'tag', 'route' => 'super-admin.module', 'params' => ['module' => 'coupons'], 'sort_order' => 24, 'section' => 'Subscription & Billing', 'permission' => 'platform.coupons.view'],
-
-                    // Marketplace & Vendors
-                    ['label' => 'Vendor Directory', 'icon' => 'store', 'route' => 'super-admin.module', 'params' => ['module' => 'vendors'], 'sort_order' => 30, 'section' => 'Marketplace & Vendors', 'permission' => 'platform.vendors.view'],
-                    ['label' => 'Vendor Approvals', 'icon' => 'check', 'route' => 'super-admin.module', 'params' => ['module' => 'vendor-approvals'], 'sort_order' => 31, 'section' => 'Marketplace & Vendors', 'permission' => 'platform.vendor_approvals.view'],
-                    ['label' => 'Product Approvals', 'icon' => 'shield', 'route' => 'super-admin.module', 'params' => ['module' => 'product-approvals'], 'sort_order' => 32, 'section' => 'Marketplace & Vendors', 'permission' => 'platform.product_approvals.view'],
-                    ['label' => 'Categories', 'icon' => 'store', 'route' => 'super-admin.module', 'params' => ['module' => 'categories'], 'sort_order' => 33, 'section' => 'Marketplace & Vendors', 'permission' => 'platform.categories.view'],
-                    ['label' => 'Commissions', 'icon' => 'calculator', 'route' => 'super-admin.module', 'params' => ['module' => 'commissions'], 'sort_order' => 34, 'section' => 'Marketplace & Vendors', 'permission' => 'platform.commissions.view'],
-                    ['label' => 'Settlements', 'icon' => 'report', 'route' => 'super-admin.module', 'params' => ['module' => 'settlements'], 'sort_order' => 35, 'section' => 'Marketplace & Vendors', 'permission' => 'platform.settlements.view'],
-                    ['label' => 'Products', 'icon' => 'marketplace', 'route' => 'super-admin.module', 'params' => ['module' => 'products'], 'sort_order' => 36, 'section' => 'Marketplace & Vendors', 'permission' => 'platform.products.view'],
-                    ['label' => 'Orders', 'icon' => 'report', 'route' => 'super-admin.module', 'params' => ['module' => 'orders'], 'sort_order' => 37, 'section' => 'Marketplace & Vendors', 'permission' => 'platform.orders.view'],
-                    ['label' => 'Returns & Refunds', 'icon' => 'arrow', 'route' => 'super-admin.module', 'params' => ['module' => 'returns'], 'sort_order' => 38, 'section' => 'Marketplace & Vendors', 'permission' => 'platform.returns.view'],
-
-                    // Identity & Access
-                    ['label' => 'Users', 'icon' => 'users', 'route' => 'super-admin.module', 'params' => ['module' => 'users'], 'sort_order' => 40, 'section' => 'Identity & Access', 'permission' => 'platform.users.view'],
-                    ['label' => 'Roles', 'icon' => 'users', 'route' => 'super-admin.module', 'params' => ['module' => 'roles'], 'sort_order' => 41, 'section' => 'Identity & Access', 'permission' => 'platform.roles.view', 'item_key' => 'roles'],
-                    ['label' => 'Permissions', 'icon' => 'shield', 'route' => 'super-admin.module', 'params' => ['module' => 'permissions'], 'sort_order' => 42, 'section' => 'Identity & Access', 'permission' => 'platform.permissions.view', 'item_key' => 'permissions'],
-                    ['label' => 'Access Policies', 'icon' => 'key', 'route' => 'super-admin.module', 'params' => ['module' => 'roles-permissions'], 'sort_order' => 43, 'section' => 'Identity & Access', 'permission' => 'platform.roles.view'],
-
-                    // Platform Operations
-                    ['label' => 'Tenant Workspaces', 'icon' => 'branch', 'route' => 'super-admin.module', 'params' => ['module' => 'tenants'], 'sort_order' => 50, 'section' => 'Platform Operations', 'permission' => 'platform.tenants.view'],
-                    ['label' => 'Feature Flags', 'icon' => 'flag', 'route' => 'super-admin.module', 'params' => ['module' => 'features'], 'sort_order' => 51, 'section' => 'Platform Operations', 'permission' => 'platform.features.view'],
-                    ['label' => 'Audit Logs', 'icon' => 'report', 'route' => 'super-admin.module', 'params' => ['module' => 'audit-logs'], 'sort_order' => 52, 'section' => 'Platform Operations', 'permission' => 'platform.audit_logs.view'],
-                    ['label' => 'Support Tickets', 'icon' => 'question', 'route' => 'super-admin.module', 'params' => ['module' => 'support-tickets'], 'sort_order' => 53, 'section' => 'Platform Operations', 'permission' => 'platform.support_tickets.view'],
-                    ['label' => 'Notifications', 'icon' => 'bell', 'route' => 'super-admin.module', 'params' => ['module' => 'notifications'], 'sort_order' => 54, 'section' => 'Platform Operations', 'permission' => 'platform.notifications.view'],
-                    ['label' => 'Platform Settings', 'icon' => 'settings', 'route' => 'super-admin.module', 'params' => ['module' => 'settings'], 'sort_order' => 55, 'section' => 'Platform Operations', 'permission' => 'platform.settings.view'],
+                    ['label' => 'Dashboard', 'icon' => 'grid', 'route' => 'dashboard', 'params' => ['workspace' => 'platform'], 'sort_order' => 1, 'section' => 'Platform Overview', 'permission' => 'platform.analytics.view'],
+                    ['label' => 'Schools', 'icon' => 'school', 'route' => 'website.schools', 'params' => ['workspace' => 'platform'], 'primary' => true, 'sort_order' => 2, 'section' => 'Platform Overview', 'permission' => 'platform.schools.view'],
+                    ['label' => 'School Owners', 'icon' => 'users', 'route' => 'super-admin.module', 'params' => ['module' => 'users', 'role' => 'school_owner'], 'sort_order' => 3, 'section' => 'Platform Overview', 'permission' => 'platform.school_owners.manage'],
+                    ['label' => 'Subscription Plans', 'icon' => 'tag', 'route' => 'super-admin.module', 'params' => ['module' => 'plans'], 'sort_order' => 4, 'section' => 'Subscriptions & Billing', 'permission' => 'platform.plans.view'],
+                    ['label' => 'Subscriptions', 'icon' => 'chart', 'route' => 'super-admin.module', 'params' => ['module' => 'subscriptions'], 'sort_order' => 5, 'section' => 'Subscriptions & Billing', 'permission' => 'platform.subscriptions.view'],
+                    ['label' => 'Platform Billing', 'icon' => 'calculator', 'route' => 'super-admin.module', 'params' => ['module' => 'invoices'], 'sort_order' => 6, 'section' => 'Subscriptions & Billing', 'permission' => 'platform.billing.view'],
+                    ['label' => 'Vendor Management', 'icon' => 'store', 'route' => 'super-admin.module', 'params' => ['module' => 'vendors'], 'sort_order' => 7, 'section' => 'Commerce', 'permission' => 'platform.vendors.view'],
+                    ['label' => 'Marketplace', 'icon' => 'marketplace', 'route' => 'super-admin.module', 'params' => ['module' => 'products'], 'sort_order' => 8, 'section' => 'Commerce', 'permission' => 'platform.marketplace.manage'],
+                    ['label' => 'Roles & Permissions', 'icon' => 'shield', 'route' => 'super-admin.module', 'params' => ['module' => 'roles-permissions'], 'sort_order' => 9, 'section' => 'Administration', 'permission' => 'platform.roles.manage'],
+                    ['label' => 'Feature Management', 'icon' => 'grid', 'route' => 'super-admin.module', 'params' => ['module' => 'settings'], 'sort_order' => 10, 'section' => 'Administration', 'permission' => 'platform.features.view'],
+                    ['label' => 'Website & CMS', 'icon' => 'home', 'route' => 'super-admin.module', 'params' => ['module' => 'settings'], 'sort_order' => 11, 'section' => 'Administration', 'permission' => 'platform.website_cms.manage'],
+                    ['label' => 'Support Tickets', 'icon' => 'question', 'route' => 'super-admin.module', 'params' => ['module' => 'support-tickets'], 'sort_order' => 12, 'section' => 'Administration', 'permission' => 'platform.support_tickets.view'],
+                    ['label' => 'Notifications', 'icon' => 'bell', 'route' => 'super-admin.module', 'params' => ['module' => 'notifications'], 'sort_order' => 13, 'section' => 'Administration', 'permission' => 'platform.notifications.view'],
+                    ['label' => 'Reports & Analytics', 'icon' => 'chart', 'route' => 'dashboard', 'params' => ['workspace' => 'platform'], 'sort_order' => 14, 'section' => 'Insights & Security', 'permission' => 'platform.reports_analytics.view'],
+                    ['label' => 'Audit Logs', 'icon' => 'report', 'route' => 'super-admin.module', 'params' => ['module' => 'audit-logs'], 'sort_order' => 15, 'section' => 'Insights & Security', 'permission' => 'platform.audit_logs.view'],
+                    ['label' => 'System Settings', 'icon' => 'settings', 'route' => 'super-admin.module', 'params' => ['module' => 'settings'], 'sort_order' => 16, 'section' => 'Insights & Security', 'permission' => 'platform.system_settings.manage'],
+                    ['label' => 'Profile & Security', 'icon' => 'shield', 'route' => 'account.profile', 'sort_order' => 17, 'section' => 'Insights & Security', 'permission' => 'platform.profile_security.manage'],
                 ],
                 'quick_actions' => [
                     ['label' => 'Onboard School', 'icon' => 'plus', 'route' => 'super-admin.module', 'params' => ['module' => 'create-school'], 'sort_order' => 1, 'permission' => 'platform.schools.manage'],

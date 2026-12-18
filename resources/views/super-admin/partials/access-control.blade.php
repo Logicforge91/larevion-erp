@@ -27,7 +27,7 @@
         @endif
         <label>Description<textarea name="description" maxlength="2000">{{ $editRole?->description }}</textarea></label>
         @if ($editRole?->slug === 'super_admin')
-            <p>Super admins have full platform access.</p>
+            <p>Platform admins have full platform access.</p>
         @else
             @foreach ($permissions->groupBy('module') as $moduleName => $items)
                 <fieldset><legend>{{ str($moduleName)->headline() }}</legend>
@@ -40,7 +40,7 @@
         <button class="ui-button ui-button--primary">{{ $editRole ? 'Save role' : 'Create role' }}</button>
     </form>
     @if ($menuOptions->isNotEmpty())
-        @foreach (['nav' => 'Sidebar menu', 'quick_actions' => 'Quick actions', 'platform_menu' => 'Super admin sidebar', 'vendor' => 'Vendor sidebar', 'marketplace' => 'Marketplace sidebar'] as $placement => $heading)
+        @foreach (['nav' => 'Sidebar menu', 'quick_actions' => 'Quick actions', 'platform_menu' => 'Platform Admin sidebar', 'vendor' => 'Vendor sidebar', 'marketplace' => 'Marketplace sidebar'] as $placement => $heading)
             @continue(($placement === 'platform_menu' && $editRole->slug !== 'super_admin') || ($placement === 'vendor' && $editRole->slug !== 'vendor') || (in_array($placement, ['nav', 'quick_actions']) && !in_array($editRole->slug, array_column(config('edunexa.workspaces'), 'role'))))
             <form class="module-form" method="POST" action="{{ route('super-admin.roles.menus', $editRole->id) }}">
                 @csrf @method('PATCH')

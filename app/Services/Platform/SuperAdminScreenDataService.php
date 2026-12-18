@@ -287,8 +287,10 @@ class SuperAdminScreenDataService
     {
         $school = $this->workspace->current();
         $search = trim((string) $request->query('search', ''));
+        $role = $request->query('role');
         $moduleRows = User::withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
             ->when($request->filled('school_id') && $school->exists, fn ($query) => $query->where('school_id', $school->getKey()))
+            ->when(in_array($role, ['school_owner'], true), fn ($query) => $query->where('role', $role))
             ->when($search !== '', fn ($query) => $query->where(fn ($userQuery) => $userQuery
                 ->whereLike('name', '%'.$search.'%')
                 ->orWhereLike('email', '%'.$search.'%')

@@ -59,7 +59,7 @@
                     $headerInitials = collect(explode(' ', $headerName))->filter()->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') ?: 'A';
                 @endphp
                 <span class="admin-profile-menu__avatar">{{ $headerInitials }}</span>
-                <span class="admin-profile-menu__copy"><strong>{{ $headerName }}</strong><small>Super Admin</small></span>
+                <span class="admin-profile-menu__copy"><strong>{{ $headerName }}</strong><small>Platform Admin</small></span>
                 <svg class="ui-icon icon-sm" aria-hidden="true"><use href="#icon-chevron"/></svg>
             </summary>
             <div class="admin-profile-menu__panel">

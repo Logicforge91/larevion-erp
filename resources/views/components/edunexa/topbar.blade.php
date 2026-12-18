@@ -35,7 +35,10 @@ $breadcrumbs = $breadcrumbs ?? [];
 $roleUx = $roleUx ?? [];
 $createLabel = $roleUx['createLabel'] ?? 'Create';
 $searchHint = $roleUx['searchHint'] ?? 'Search modules…';
-$contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? null, $academicYearName ?? null]));
+$isPlatform = ($workspace['key'] ?? null) === 'platform' || ($roleUx['key'] ?? null) === 'platform';
+$contextParts = $isPlatform
+    ? [$schoolName ?: 'All schools']
+    : array_values(array_filter([$schoolName ?? null, $branchName ?? null, $academicYearName ?? null]));
 ?>
 
 <header class="ex-topbar">

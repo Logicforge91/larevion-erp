@@ -8,6 +8,7 @@
         'orange' => '#9A6700', 'amber' => '#9A6700', 'purple' => '#5B4DB8',
         'red' => '#B42318', 'cyan' => '#0E7490', 'pink' => '#BE3455',
     ];
+    $isPlatformWorkspace = $workspaceKey === 'platform';
     $moduleItems = collect($nav)->reject(fn ($item) => ($item['route'] ?? null) === 'dashboard')->values();
     $chartData = $payload['trend'] ?? ($payload['schoolsByStatus'] ?? []);
     $chartMax = collect($chartData)->max(fn ($point) => (float) ($point['rate'] ?? $point['count'] ?? 0)) ?: 1;
@@ -451,15 +452,19 @@
     <section class="ex-hero ex-hero--role" style="--ex-accent: {{ $roleUx['accent'] ?? $workspace['accent'] ?? '#174B80' }}; --ex-accent2: {{ $roleUx['accent2'] ?? '#0E827B' }}" aria-labelledby="ex-page-title" data-cc-widget="hero-{{ $workspaceKey }}">
         <span class="ex-hero__eyebrow">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $roleUx['icon'] ?? $workspace['icon'] }}"/></svg>
-            {{ $workspace['label'] }} workspace · {{ $roleUx['focusLabel'] ?? 'Today' }}
+            {{ $isPlatformWorkspace ? ($roleUx['short'] ?? 'Platform Admin') : $workspace['label'] }} workspace · {{ $roleUx['focusLabel'] ?? 'Today' }}
         </span>
         <h1 id="ex-page-title">{{ $greeting }}, {{ explode(' ', $user->name)[0] }}</h1>
         <p class="ex-hero__line">{{ $roleUx['heroLine'] ?: $workspace['tagline'] }}</p>
         @if (! empty($workspace['scope']))<p class="ex-hero__scope"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-shield"/></svg>{{ $workspace['scope'] }}</p>@endif
         <div class="ex-hero__chips">
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-school"/></svg>{{ $workspaceKey === 'platform' && ! ($payload['scope']['scoped'] ?? false) ? 'All schools' : ($school->exists ? $school->name : 'All schools') }}</span>
-            <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-branch"/></svg>{{ $branchName }}</span>
-            <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>{{ $academicYearName }}</span>
+            @if ($isPlatformWorkspace)
+                <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>Platform-wide queues</span>
+            @else
+                <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-branch"/></svg>{{ $branchName }}</span>
+                <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>{{ $academicYearName }}</span>
+            @endif
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg>{{ now()->format('l, d M Y') }}</span>
             <span class="ex-chip"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>Verified access</span>
         </div>
@@ -487,8 +492,8 @@
         <section class="ex-quick-actions" aria-labelledby="ex-quick-title" data-cc-widget="quick-actions-{{ $workspaceKey }}">
             <div class="ex-section__head ex-quick-actions__head">
                 <div>
-                    <h2 id="ex-quick-title">{{ $roleUx['createLabel'] ?? 'Quick' }} actions</h2>
-                    <p>Fastest way into your most-used {{ $workspace['label'] }} tasks.</p>
+                    <h2 id="ex-quick-title">{{ $isPlatformWorkspace ? 'Admin' : ($roleUx['createLabel'] ?? 'Quick') }} actions</h2>
+                    <p>Fastest way into your most-used {{ $isPlatformWorkspace ? 'platform' : $workspace['label'] }} tasks.</p>
                 </div>
             </div>
             <div class="ex-quick-actions__grid">
@@ -513,7 +518,7 @@
                 <p><strong>School scope:</strong> headline metrics below cover <strong>{{ $payload['scope']['schoolName'] }}</strong> only. Platform queues (approvals, renewals, tickets) stay platform-wide.</p>
                 <a class="ex-section__link" href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">View all schools</a>
             @else
-                <p><strong>Platform scope:</strong> showing every school on EduNexa. Use the school switcher in the top bar to scope this dashboard to a single school.</p>
+                <p><strong>Platform-wide view:</strong> reporting across every school on EduNexa. Use the school selector in the top bar to focus this dashboard on one school.</p>
             @endif
         </div>
     @endif
@@ -573,8 +578,8 @@
     <section class="ex-section" aria-labelledby="ex-modules-title">
         <div class="ex-section__head">
             <div>
-                <h2 id="ex-modules-title">Module workspace</h2>
-                <p>Every enabled module for the {{ $workspace['label'] }} role. Access is checked again on each screen.</p>
+                <h2 id="ex-modules-title">{{ $isPlatformWorkspace ? 'Admin modules' : 'Module workspace' }}</h2>
+                <p>{{ $isPlatformWorkspace ? 'Your approved platform control surface, organized for fast operational access.' : 'Every enabled module for the '.$workspace['label'].' role. Access is checked again on each screen.' }}</p>
             </div>
             @if ($primaryItem)
                 <a class="ex-section__link" href="{{ $primaryItem['href'] }}">Open primary module <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
@@ -594,12 +599,13 @@
         </div>
     </section>
 
-    {{-- All 11 workspaces --}}
+    {{-- Other workspaces are useful to school roles, but distract from the platform command view. --}}
+    @if (! $isPlatformWorkspace)
     <section class="ex-section" aria-labelledby="ex-workspaces-title">
         <div class="ex-section__head">
             <div>
-                <h2 id="ex-workspaces-title">All 11 EduNexa workspaces</h2>
-                <p>One product, eleven permission-aware roles. Your current workspace is highlighted; others open their secure sign-in.</p>
+                <h2 id="ex-workspaces-title">All {{ count($workspaces) }} EduNexa workspaces</h2>
+                <p>Permission-aware roles across one product. Your current workspace is highlighted; others open their secure sign-in.</p>
             </div>
         </div>
         <div class="ex-workspaces">
@@ -618,6 +624,7 @@
             @endforeach
         </div>
     </section>
+    @endif
 
     {{-- Role work panels + activity --}}
     <section class="ex-section">
