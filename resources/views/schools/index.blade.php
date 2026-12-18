@@ -4,10 +4,6 @@
 
 @section('module-class', 'management-page super-admin-portal schools-directory-page')
 
-@section('topbar')
-    @include('super-admin.partials.header')
-@endsection
-
 @section('content')
         @php
             $createSchoolErrors = $errors->getBag('createSchool');
@@ -53,7 +49,7 @@
                             <button class="ui-button ui-button--outline" type="button" data-filter-toggle><svg class="ui-icon" aria-hidden="true"><use href="#icon-filter"/></svg><span>Advanced filters</span></button>
                             <label class="ui-button ui-button--outline listing-upload-button">
                                 <svg class="ui-icon" aria-hidden="true"><use href="#icon-upload"/></svg><span>Import</span>
-                                <input type="file" accept=".csv,.txt" data-import-input>
+                                <input type="file" accept=".csv,.txt" aria-label="Import schools CSV" data-import-input>
                             </label>
                             <button class="ui-button ui-button--outline" type="button" data-export><svg class="ui-icon" aria-hidden="true"><use href="#icon-download"/></svg><span>Export</span></button>
                             <div class="listing-menu-wrap">

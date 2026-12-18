@@ -4,11 +4,11 @@
     'retryLabel' => null,
 ])
 
-<div {{ $attributes->merge(['class' => 'ui-error-state', 'role' => 'alert']) }}>
+<div {{ $attributes->merge(['class' => 'ui-state ui-state--error ui-error-state', 'role' => 'alert', 'data-ui-state' => 'error']) }}>
     <strong>{{ $title }}</strong>
     <p>{{ $message }}</p>
     @if ($retryLabel)
-        <button class="ui-button ui-button--outline" type="button" data-cc-retry>{{ $retryLabel }}</button>
+        <button class="ui-button ui-button--outline" type="button" data-ui-retry data-cc-retry>{{ $retryLabel }}</button>
     @elseif ($slot->isNotEmpty())
         {{ $slot }}
     @endif
