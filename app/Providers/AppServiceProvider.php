@@ -2,10 +2,17 @@
 
 namespace App\Providers;
 
+use App\Models\RouteStop;
 use App\Models\Student;
+use App\Models\StudentTransportAllocation;
 use App\Models\Tenant;
+use App\Models\TransportDriver;
+use App\Models\TransportRoute;
+use App\Models\Vehicle;
+use App\Models\VehicleMaintenance;
 use App\Policies\StudentPolicy;
 use App\Policies\TenantPolicy;
+use App\Policies\TransportPolicy;
 use App\Services\ConfigurationService;
 use App\Services\SuperAdminService;
 use App\Support\WorkspaceRegistry;
@@ -27,6 +34,9 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(Student::class, StudentPolicy::class);
+        foreach ([Vehicle::class, TransportDriver::class, TransportRoute::class, RouteStop::class, StudentTransportAllocation::class, VehicleMaintenance::class] as $model) {
+            Gate::policy($model, TransportPolicy::class);
+        }
 
         Gate::before(function ($user, string $ability): ?bool {
             if ($user !== null && app(SuperAdminService::class)->isSuperAdmin($user)) {

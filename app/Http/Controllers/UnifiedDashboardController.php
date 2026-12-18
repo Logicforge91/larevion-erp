@@ -331,7 +331,7 @@ class UnifiedDashboardController extends Controller
     private function platformPayload(School $school): array
     {
         $payload = $this->roleDashboards->platformDashboard();
-        $schoolCount = $activeSchools = $studentCount = $pendingApprovals = $activeVendors = 0;
+        $schoolCount = $activeSchools = $pendingApprovals = $activeVendors = $activeSubscriptions = 0;
         $recentSchools = collect();
         $scoped = request()->filled('school_id') && $school->exists;
         $scopedStudents = $scopedStaff = $scopedBranchesActive = $scopedBranchesTotal = 0;
@@ -345,7 +345,6 @@ class UnifiedDashboardController extends Controller
                 ->first();
             $schoolCount = (int) ($counts->total ?? 0);
             $activeSchools = (int) ($counts->active ?? 0);
-            $studentCount = Student::withoutGlobalScope(TenantScope::class)->whereNotNull('school_id')->count();
             $pendingApprovals = SchoolApproval::withoutGlobalScope(TenantScope::class)
                 ->whereIn('status', ['pending', 'submitted', 'under_review'])->count();
             $activeVendors = Vendor::query()->where('status', 'active')->count();
@@ -373,6 +372,8 @@ class UnifiedDashboardController extends Controller
                 // payment-health queues, plus subscription mix by plan.
                 $newSchools30d = School::withoutGlobalScope(TenantScope::class)
                     ->where('created_at', '>=', now()->subDays(30))->count();
+                $activeSubscriptions = Subscription::withoutGlobalScope(TenantScope::class)
+                    ->whereIn('status', ['active', 'trialing'])->count();
                 $trialCount = Subscription::withoutGlobalScope(TenantScope::class)->where('status', 'trialing')->count();
                 $pastDueCount = Subscription::withoutGlobalScope(TenantScope::class)->where('status', 'past_due')->count();
                 $mrrByCurrency = DB::table('subscriptions')
@@ -424,12 +425,12 @@ class UnifiedDashboardController extends Controller
             ['icon' => 'branch', 'tone' => 'green', 'value' => number_format($scopedBranchesActive), 'label' => 'Active branches', 'hint' => $scopedBranchesTotal.' branches total in this school', 'detailId' => 'metric-branches'],
             ['icon' => 'school', 'tone' => 'orange', 'value' => Str::headline((string) ($school->status ?: 'active')), 'label' => 'School status', 'hint' => $pendingApprovals.' platform approvals still pending', 'detailId' => 'metric-status'],
         ] : [
-            ['icon' => 'school', 'tone' => 'blue', 'value' => number_format($schoolCount), 'label' => 'Schools', 'hint' => $activeSchools.' active on the platform'.($newSchools30d ? ' · +'.$newSchools30d.' new (30d)' : ''), 'detailId' => 'metric-schools'],
-            ['icon' => 'student', 'tone' => 'green', 'value' => number_format($studentCount), 'label' => 'Students', 'hint' => 'Across all schools', 'detailId' => 'metric-students'],
-            ['icon' => 'check', 'tone' => 'orange', 'value' => number_format($pendingApprovals), 'label' => 'Approvals pending', 'hint' => 'School onboarding reviews', 'detailId' => 'metric-approvals'],
-            ['icon' => 'warning', 'tone' => 'red', 'value' => number_format($expiring), 'label' => 'Renewals due', 'hint' => $tickets.' open support tickets', 'detailId' => 'metric-renewals'],
-            ['icon' => 'calculator', 'tone' => 'green', 'value' => $mrrFormatted, 'label' => 'Monthly recurring revenue', 'hint' => number_format($trialCount).' trials running · '.number_format($pastDueCount).' past due', 'detailId' => 'metric-mrr'],
-            ['icon' => 'clock', 'tone' => 'purple', 'value' => number_format($trialCount), 'label' => 'Active trials', 'hint' => 'Convert before trials end', 'detailId' => 'metric-trials'],
+            ['icon' => 'school', 'tone' => 'blue', 'value' => number_format($schoolCount), 'label' => 'Total schools', 'hint' => $activeSchools.' active on the platform'.($newSchools30d ? ' · +'.$newSchools30d.' new (30d)' : ''), 'detailId' => 'metric-schools'],
+            ['icon' => 'store', 'tone' => 'purple', 'value' => number_format($activeVendors), 'label' => 'Active vendors', 'hint' => 'Approved vendors on the marketplace', 'detailId' => 'metric-vendors'],
+            ['icon' => 'chart', 'tone' => 'teal', 'value' => number_format($activeSubscriptions), 'label' => 'Subscriptions', 'hint' => number_format($trialCount).' trials running · '.number_format($pastDueCount).' past due', 'detailId' => 'metric-subscriptions'],
+            ['icon' => 'calculator', 'tone' => 'green', 'value' => $mrrFormatted, 'label' => 'Revenue', 'hint' => 'Monthly recurring revenue · '.$mrrCurrency, 'detailId' => 'metric-mrr'],
+            ['icon' => 'check', 'tone' => 'orange', 'value' => number_format($pendingApprovals), 'label' => 'Pending approvals', 'hint' => 'School onboarding reviews', 'detailId' => 'metric-approvals'],
+            ['icon' => 'question', 'tone' => 'red', 'value' => number_format($tickets), 'label' => 'Support tickets', 'hint' => 'Open platform support tickets', 'detailId' => 'metric-tickets'],
         ];
         if ($scoped) {
             $payload['schoolsByStatus'] = [[
@@ -446,6 +447,8 @@ class UnifiedDashboardController extends Controller
             'newSchools30d' => $newSchools30d,
             'mrrFormatted' => $mrrFormatted,
             'mrrCurrency' => $mrrCurrency,
+            'activeVendors' => $activeVendors,
+            'activeSubscriptions' => $activeSubscriptions,
             'trials' => $trialCount,
             'pastDue' => $pastDueCount,
         ];
@@ -460,6 +463,8 @@ class UnifiedDashboardController extends Controller
         $payload['platformStats'] = [
             'activeSchools' => $activeSchools,
             'totalSchools' => $schoolCount,
+            'activeVendors' => $activeVendors,
+            'activeSubscriptions' => $activeSubscriptions,
             'openTickets' => $tickets,
             'expiringSoon' => $expiring,
             'scoped' => $scoped,

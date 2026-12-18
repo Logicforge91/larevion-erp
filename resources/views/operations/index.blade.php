@@ -133,9 +133,23 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 @endif
 
         @break
-@case('academics', 'admissions', 'attendance', 'documents', 'examinations', 'finance', 'guardians', 'health', 'hostel', 'hr', 'inventory', 'library', 'payroll', 'timetable', 'transport')
+@case('academics')
+@case('admissions')
+@case('attendance')
+@case('documents')
+@case('examinations')
+@case('finance')
+@case('guardians')
+@case('health')
+@case('hostel')
+@case('hr')
+@case('inventory')
+@case('library')
+@case('payroll')
+@case('timetable')
+@case('transport')
     @php
-        $moduleConfig = \App\Support\OperationsRegistry::config()[$module] ?? null;
+        $moduleConfig = \App\Support\OperationsRegistry::moduleConfig($module);
         $screenConfig = $moduleConfig['screens'][$screen] ?? ['title' => ucfirst($screen), 'kind' => 'list'];
         $genericCrud = !isset($moduleConfig['screens'][$screen]);
         $screenKind = $screenConfig['kind'] ?? 'list';
@@ -319,6 +333,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                     </section>
                 @endif
 
+            @endif
+
         @elseif ($genericCrud)
             <section class="module-card operations-form-card" id="create-workspace-record">
     <div class="module-card__heading">
@@ -499,11 +515,19 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @else
             <section class="module-card operations-list-card" data-operations-list>
                 <div class="operations-toolbar"><label class="operations-search"><svg class="icon icon-sm"><use href="#icon-search"/></svg><input type="search" placeholder="Search {{ strtolower($screenConfig['title']) }}" data-operations-search aria-label="Search {{ $screenConfig['title'] }}"><kbd>/</kbd></label><div class="operations-toolbar-actions"><select data-operations-status aria-label="Filter by status"><option value="">All statuses</option>@foreach($rowStatusOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select><button class="ui-button ui-button--outline" type="button" data-operations-filter aria-expanded="false">Filters</button><button class="ui-button ui-button--quiet" type="button" data-operations-reset hidden>Clear</button><button class="ui-button ui-button--outline" type="button" data-operations-export><svg class="icon icon-sm"><use href="#icon-download"/></svg>Export</button><button class="ui-button ui-button--outline" type="button" data-operations-columns aria-expanded="false"><svg class="icon icon-sm"><use href="#icon-settings"/></svg>Columns</button></div></div>
+                @if ($module === 'transport' && $screen === 'vehicles')
+                    <form class="operations-inline-form" method="POST" action="{{ route('school-admin.transport.vehicles.store') }}">
+                        @csrf
+                        <label class="operations-field"><span>Registration number</span><input name="registration_number" maxlength="30" required></label>
+                        <button class="ui-button ui-button--primary" type="submit">Add vehicle</button>
+                    </form>
+                @endif
                 <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Live school data · filters and exports respect this view</span><span data-operations-selection>0 selected</span></div>
                 <div class="operations-table-wrap"><table class="data-table operations-table" data-operations-table><thead><tr><th><input type="checkbox" data-operations-select-all aria-label="Select all records"></th>@foreach ($columns as $column)<th data-operations-column="{{ $column['key'] }}">{{ $column['label'] }}</th>@endforeach<th>Actions</th></tr></thead><tbody>@forelse ($rows as $row)<tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ strtolower(implode(' ', array_map(function ($value) { return (string) $value; }, $row))) }}" data-status="{{ strtolower($row['status'] ?? '') }}"><td><input type="checkbox" data-operations-select aria-label="Select record"></td>@foreach ($columns as $column)<td data-operations-column="{{ $column['key'] }}">{{ $row[$column['key']] ?? '—' }}</td>@endforeach<td>@if($module === 'hr' && $screen === 'employee-list' && !empty($row['id']))@if($row['can_disable'] ?? false)<form method="POST" action="{{ route('school-admin.users.status', ['user' => $row['id']]) }}" class="operations-row-actions">@csrf @method('PATCH')<input type="hidden" name="is_active" value="{{ $row['status'] === 'Disabled' ? 1 : 0 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Disabled' ? 'Enable login' : 'Disable login' }}</button></form>@else<span class="operations-row-button">Current account</span>@endif @else<div class="operations-row-actions"><button class="operations-row-button" type="button" data-operations-view>View</button></div>@endif</td></tr> @empty <tr><td colspan="{{ count($columns) + 2 }}">No records found.</td></tr> @endforelse</tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records found</strong><span>Live records will appear here after data is added.</span></div></div>
                 <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count">{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">‹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">›</button></div></div>
             </section>
         @endif
+    @endif
     </div>
 </div>
 @endswitch
