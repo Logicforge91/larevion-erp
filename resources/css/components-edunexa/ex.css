@@ -139,131 +139,6 @@
   }
 }
 
-.ex-workspace-switcher {
-  position: relative; margin-bottom: 16px;
-}
-
-.ex-ws-button {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 11px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #e6eef8;
-  cursor: pointer;
-  text-align: left;
-  transition: background 160ms ease, border-color 160ms ease;
-}
-
-.ex-ws-button:hover {
-  background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.18);
-}
-
-.ex-ws-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 10px;
-  background: linear-gradient(140deg, var(--ex-accent, #174b80), color-mix(in srgb, var(--ex-accent, #174b80) 55%, #0e827b));
-  color: #fff;
-}
-
-.ex-ws-icon svg {
-  width: 18px; height: 18px;
-}
-
-.ex-ws-copy {
-  display: grid; min-width: 0; flex: 1; gap: 1px;
-}
-
-.ex-ws-copy small {
-  color: #7e97b3;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.ex-ws-copy strong {
-  overflow: hidden;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ex-ws-menu {
-  position: absolute;
-  z-index: 80;
-  top: calc(100% + 8px);
-  left: 0;
-  width: 300px;
-  max-width: calc(100vw - 32px);
-  max-height: 62vh;
-  overflow-y: auto;
-  padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  background: #101f31;
-  box-shadow: 0 28px 60px rgba(2, 10, 20, 0.5);
-}
-
-.ex-ws-menu[hidden] {
-  display: none;
-}
-
-.ex-ws-menu__head {
-  padding: 8px 10px 10px;
-  color: #7e97b3;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.ex-ws-option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 9px 10px;
-  border-radius: 11px;
-  color: #c7d5e6;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.ex-ws-option:hover {
-  background: rgba(255, 255, 255, 0.07); color: #fff;
-}
-
-.ex-ws-option.is-current {
-  background: rgba(14, 130, 123, 0.18); color: #fff;
-}
-
-.ex-ws-option.is-locked {
-  opacity: 0.62; cursor: not-allowed;
-}
-
-.ex-ws-option__copy {
-  display: grid; min-width: 0; flex: 1;
-}
-
-.ex-ws-option__copy small {
-  color: #7e97b3; font-size: 11px; font-weight: 500;
-}
-
-.ex-ws-lock {
-  color: #7e97b3; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-}
-
 .ex-nav {
   min-height: 0;
   flex: 1;
@@ -382,68 +257,13 @@
 }
 
 .ex-nav-link mark,
-.ex-nav-link--child mark,
-.ex-ws-option mark {
+.ex-nav-link--child mark {
   background: rgba(45, 212, 191, 0.35);
   color: #54d6c9;
   border-radius: 2px;
   padding: 0 2px;
   font-weight: 800;
   font-style: normal;
-}
-
-.ex-side-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 9px 10px;
-  border-radius: 12px;
-}
-
-.ex-side-user:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.ex-side-user__link {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  color: inherit;
-}
-
-.ex-side-user__copy {
-  display: grid; min-width: 0; flex: 1;
-}
-
-.ex-side-user__copy strong {
-  overflow: hidden;
-  color: #fff;
-  font-size: 12.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ex-side-user__copy span {
-  color: #7e97b3; font-size: 11px;
-}
-
-.ex-side-user__logout {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #8fa6bf;
-  cursor: pointer;
-}
-
-.ex-side-user__logout:hover {
-  background: rgba(255, 255, 255, 0.1); color: #fff;
 }
 
 .ex-scrim {
@@ -464,24 +284,19 @@ body.ex-sidebar-collapsed .ex-brand {
 }
 
 body.ex-sidebar-collapsed .ex-brand-copy,
-body.ex-sidebar-collapsed .ex-ws-copy,
-body.ex-sidebar-collapsed .ex-ws-button > svg,
 body.ex-sidebar-collapsed .ex-nav__label,
-body.ex-sidebar-collapsed .ex-nav-link span,
-body.ex-sidebar-collapsed .ex-side-user__copy {
+body.ex-sidebar-collapsed .ex-nav-link__label,
+body.ex-sidebar-collapsed .ex-nav-link__badge,
+body.ex-sidebar-collapsed .ex-nav-link__key {
   display: none;
 }
 
-body.ex-sidebar-collapsed .ex-nav-link__badge {
+body.ex-sidebar-collapsed .ex-nav-link--parent > svg:last-child {
   display: none;
 }
 
 body.ex-sidebar-collapsed .ex-collapse {
   right: 0;
-}
-
-body.ex-sidebar-collapsed .ex-ws-button {
-  justify-content: center; padding: 10px 6px;
 }
 
 body.ex-sidebar-collapsed .ex-nav-link {
@@ -492,8 +307,15 @@ body.ex-sidebar-collapsed .ex-nav-link:hover {
   transform: none;
 }
 
-body.ex-sidebar-collapsed .ex-side-user {
-  justify-content: center; padding-right: 4px; padding-left: 4px;
+body.ex-sidebar-collapsed .ex-shell--neo .ex-brand {
+  padding-bottom: 58px;
+}
+
+body.ex-sidebar-collapsed .ex-shell--neo .ex-collapse {
+  top: 64px;
+  right: 17px;
+  width: 44px;
+  height: 32px;
 }
 
 .ex-shortcuts-panel {
@@ -2799,41 +2621,6 @@ body.ex-sidebar-collapsed .ex-main {
   text-overflow: ellipsis;
 }
 
-.ex-nav-filter {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 4px 14px 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--ui-line);
-  border-radius: 11px;
-  background: var(--ui-surface-soft);
-  color: var(--ui-muted);
-}
-
-.ex-nav-filter input {
-  min-width: 0;
-  flex: 1;
-  border: 0;
-  background: transparent;
-  color: var(--ui-ink);
-  font: inherit;
-  font-size: 12.5px;
-  outline: none;
-}
-
-.ex-nav-filter kbd {
-  padding: 1px 6px;
-  border: 1px solid var(--ui-line-strong);
-  border-bottom-width: 2px;
-  border-radius: 6px;
-  background: var(--ui-surface);
-  color: var(--ui-muted);
-  font-family: var(--ui-mono);
-  font-size: 10px;
-  font-weight: 700;
-}
-
 .ex-sidebar .ex-nav-link__icon {
   display: grid;
   width: 30px;
@@ -2875,80 +2662,6 @@ body.ex-sidebar-collapsed .ex-main {
   letter-spacing: .02em;
 }
 
-.ex-nav__count {
-  margin-left: auto;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--ui-surface-soft);
-  color: var(--ui-muted);
-  font-size: 10.5px;
-  font-weight: 800;
-}
-
-.ex-ws-tagline {
-  display: block;
-  overflow: hidden;
-  max-width: 150px;
-  color: var(--ui-muted) !important;
-  font-size: 10.5px !important;
-  font-weight: 500 !important;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ex-side-context {
-  display: grid;
-  gap: 5px;
-  margin: 10px 14px 0;
-  padding: 10px 12px;
-  border: 1px solid var(--ui-line);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--ex-role-accent, var(--ui-primary)) 6%, var(--ui-surface-soft));
-  color: var(--ui-ink-soft);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.ex-side-context span {
-  display: flex; align-items: center; gap: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-.ex-side-context svg {
-  flex: 0 0 auto; color: var(--ex-role-accent, var(--ui-primary));
-}
-
-.ex-side-hints {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 12px;
-  margin: 10px 16px 0;
-  color: var(--ui-muted);
-  font-size: 10.5px;
-  font-weight: 600;
-}
-
-.ex-side-hints kbd {
-  padding: 0 5px;
-  border: 1px solid var(--ui-line-strong);
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  background: var(--ui-surface);
-  font-family: var(--ui-mono);
-  font-size: 9.5px;
-  font-weight: 700;
-}
-
-.ex-side-user__role {
-  display: inline-block;
-  width: fit-content;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ex-role-accent, var(--ui-primary)) 12%, var(--ui-surface));
-  color: var(--ex-role-accent, var(--ui-primary));
-  font-size: 10px;
-  font-weight: 800;
-}
-
 .ex-hero--role {
   background:
   radial-gradient(560px 260px at 88% -30%, color-mix(in srgb, var(--ex-accent2, var(--ui-teal)) 42%, transparent), transparent 65%),
@@ -2988,12 +2701,7 @@ body.ex-sidebar-collapsed .ex-main {
   }
 }
 
-body.ex-sidebar-collapsed .ex-nav-filter,
-body.ex-sidebar-collapsed .ex-side-context,
-body.ex-sidebar-collapsed .ex-side-hints,
-body.ex-sidebar-collapsed .ex-nav__count,
-body.ex-sidebar-collapsed .ex-nav-link__key,
-body.ex-sidebar-collapsed .ex-ws-tagline {
+body.ex-sidebar-collapsed .ex-nav-link__key {
   display: none !important;
 }
 
@@ -3108,4 +2816,1545 @@ body.ex-sidebar-collapsed .ex-ws-tagline {
   .ex-role-pill {
     display: none;
   }
+}
+
+/* Neo control plane: a lighter 2026 layout for multi-vendor school ERP. */
+.ex-shell--neo {
+  --ex-sidebar-w: 272px;
+  --ex-sidebar-w-collapsed: 78px;
+  --ex-header-h: 70px;
+  background:
+    radial-gradient(900px 500px at 100% -10%, rgba(92, 118, 190, 0.08), transparent 66%),
+    #f4f7fb;
+}
+
+.ex-shell--neo .ex-sidebar--neo {
+  width: var(--ex-sidebar-w);
+  padding: 18px 12px 14px;
+  border-right: 1px solid rgba(180, 215, 232, 0.14);
+  background: linear-gradient(180deg, #102f4d 0%, #0b2238 56%, #081c2e 100%);
+  box-shadow: 12px 0 34px rgba(8, 28, 46, 0.18);
+  color: #b9cddd;
+}
+
+.ex-shell--neo .ex-brand {
+  padding: 0 8px 16px;
+}
+
+.ex-shell--neo .ex-brand-mark {
+  background: linear-gradient(145deg, #143c65 0%, #246e92 58%, #0e827b 100%);
+  box-shadow: 0 12px 24px rgba(23, 75, 128, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.ex-shell--neo .ex-brand-copy strong {
+  color: #f5fbff;
+}
+
+.ex-shell--neo .ex-brand-copy strong em {
+  color: #68e0d1;
+}
+
+.ex-shell--neo .ex-brand-copy > span:not(.ex-brand-meta) {
+  color: #9eb5c9;
+}
+
+.ex-shell--neo .ex-brand-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #8ca8bd;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.ex-shell--neo .ex-brand-meta i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #0e9e91;
+  box-shadow: 0 0 0 3px rgba(14, 158, 145, 0.1);
+}
+
+.ex-shell--neo .ex-collapse,
+.ex-shell--neo .ex-sidebar-close {
+  border-color: rgba(180, 215, 232, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #c9dceb;
+  box-shadow: 0 4px 12px rgba(2, 15, 27, 0.16);
+}
+
+.ex-shell--neo .ex-collapse:hover,
+.ex-shell--neo .ex-sidebar-close:hover {
+  border-color: rgba(104, 224, 209, 0.58);
+  background: rgba(104, 224, 209, 0.14);
+  color: #ffffff;
+}
+
+.ex-shell--neo .ex-nav__label {
+  padding-right: 8px;
+  padding-left: 8px;
+  color: #7f9bb2;
+}
+
+.ex-shell--neo .ex-nav__label--clickable:hover {
+  color: #eaf7fb;
+}
+
+.ex-shell--neo .ex-nav__label--clickable svg {
+  color: #7393ab;
+}
+
+.ex-shell--neo .ex-nav-link {
+  min-height: 42px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  color: #b7c9d9;
+}
+
+.ex-shell--neo .ex-nav-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.ex-shell--neo .ex-sidebar .ex-nav-link__icon {
+  width: 30px;
+  height: 30px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #8eafc4;
+}
+
+.ex-shell--neo .ex-sidebar .ex-nav-link:hover .ex-nav-link__icon,
+.ex-shell--neo .ex-sidebar .ex-nav-link.is-active .ex-nav-link__icon {
+  background: linear-gradient(145deg, #1c7591, #0e9b8e);
+  color: #fff;
+}
+
+.ex-shell--neo .ex-sidebar .ex-nav-link.is-active {
+  background: linear-gradient(90deg, rgba(37, 120, 151, 0.34), rgba(25, 82, 111, 0.46));
+  box-shadow: inset 3px 0 0 #68e0d1, 0 5px 14px rgba(2, 15, 27, 0.16);
+  color: #ffffff;
+}
+
+.ex-shell--neo .ex-nav-link.is-active .ex-nav-link__label {
+  font-weight: 800;
+}
+
+.ex-shell--neo .ex-nav-link__badge,
+.ex-shell--neo .ex-nav-link__key {
+  background: rgba(104, 224, 209, 0.16);
+  color: #78e8da;
+}
+
+.ex-shell--neo .ex-main {
+  margin-left: var(--ex-sidebar-w);
+}
+
+.ex-shell--neo .ex-topbar--neo {
+  gap: 18px;
+  top: 12px;
+  height: var(--ex-header-h);
+  margin: 0 18px;
+  padding: 0 18px 0 22px;
+  border: 1px solid #e2eaf2;
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 30px rgba(27, 57, 90, 0.08);
+}
+
+.ex-shell--neo .ex-topbar__start,
+.ex-shell--neo .ex-topbar__controls,
+.ex-shell--neo .ex-topbar__identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ex-shell--neo .ex-topbar__start {
+  gap: 14px;
+}
+
+.ex-shell--neo .ex-topbar__identity {
+  display: grid;
+  gap: 3px;
+}
+
+.ex-shell--neo .ex-topbar__eyebrow {
+  overflow: hidden;
+  color: #8798aa;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  line-height: 1;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ex-shell--neo .ex-topbar__controls {
+  flex: 1;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.ex-shell--neo .ex-crumbs strong {
+  color: #1f3b57;
+}
+
+.ex-shell--neo .ex-crumbs__link {
+  color: #6d8197;
+}
+
+.ex-shell--neo .ex-role-pill--neo {
+  border-color: #cadceb;
+  background: #f2f7fc;
+  color: #1f4f7a;
+}
+
+.ex-shell--neo .ex-shell-switchers {
+  gap: 6px;
+}
+
+.ex-shell--neo .ex-switcher-control {
+  border-color: #dfe8f1;
+  background: #fbfdff;
+}
+
+.ex-shell--neo .ex-switcher-label {
+  color: #8293a7;
+}
+
+.ex-shell--neo .ex-tenant-switcher select,
+.ex-shell--neo .ex-school-switcher select {
+  color: #35516d;
+}
+
+.ex-shell--neo .ex-search {
+  border-color: #dfe8f1;
+  background: #f8fbfd;
+}
+
+.ex-shell--neo .ex-search:focus-within {
+  border-color: color-mix(in srgb, var(--ex-role-accent, #174b80) 55%, #dfe8f1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ex-role-accent, #174b80) 11%, transparent);
+}
+
+.ex-shell--neo .ex-create-btn {
+  background: linear-gradient(135deg, #173f68, #167b77);
+  box-shadow: 0 8px 16px rgba(23, 75, 128, 0.18);
+}
+
+.ex-shell--neo .ex-icon-btn {
+  color: #61758b;
+}
+
+.ex-shell--neo .ex-icon-btn:hover {
+  border-color: #dfe8f1;
+  background: #f6f9fc;
+  color: #174b80;
+}
+
+.ex-shell--neo .ex-user-btn:hover {
+  border-color: #dfe8f1;
+  background: #f6f9fc;
+}
+
+.ex-shell--neo .ex-user-btn__copy strong {
+  color: #29435e;
+}
+
+.ex-shell--neo .ex-user-btn__copy span {
+  color: #8192a6;
+}
+
+.ex-shell--neo .ex-content {
+  width: min(100%, 1520px);
+  min-width: 0;
+  padding: 24px 30px 80px;
+}
+
+.ex-shell--neo .ex-hero--role {
+  min-height: 0;
+  padding: 26px 30px;
+  overflow: hidden;
+  border: 1px solid #dce7f0;
+  background:
+    radial-gradient(500px 240px at 100% 0%, color-mix(in srgb, var(--ex-role-accent, #174b80) 11%, transparent), transparent 70%),
+    linear-gradient(135deg, #fff 0%, #fbfdff 58%, #f1f7fb 100%);
+  color: #183752;
+  box-shadow: 0 18px 42px rgba(29, 63, 96, 0.08);
+}
+
+.ex-shell--neo .ex-hero--role::after {
+  right: -95px;
+  bottom: -145px;
+  border-color: color-mix(in srgb, var(--ex-role-accent, #174b80) 10%, transparent);
+  box-shadow: 0 0 0 34px color-mix(in srgb, var(--ex-role-accent, #174b80) 5%, transparent), 0 0 0 68px color-mix(in srgb, var(--ex-role-accent, #174b80) 3%, transparent);
+}
+
+.ex-shell--neo .ex-hero--role .ex-hero__eyebrow {
+  border-color: color-mix(in srgb, var(--ex-role-accent, #174b80) 20%, #dce7f0);
+  background: color-mix(in srgb, var(--ex-role-accent, #174b80) 7%, #fff);
+  color: var(--ex-role-accent, #174b80);
+}
+
+.ex-shell--neo .ex-hero--role h1 {
+  margin-top: 11px;
+  margin-bottom: 4px;
+  color: #142f4a;
+}
+
+.ex-shell--neo .ex-hero--role p,
+.ex-shell--neo .ex-hero--role .ex-hero__line,
+.ex-shell--neo .ex-hero--role .ex-hero__scope {
+  color: #62778d;
+}
+
+.ex-shell--neo .ex-hero--role .ex-hero__scope {
+  margin-top: 4px;
+  opacity: 1;
+}
+
+.ex-shell--neo .ex-hero--role .ex-hero__chips {
+  margin-top: 14px;
+}
+
+.ex-shell--neo .ex-hero--role .ex-chip {
+  border-color: #d9e4ed;
+  background: rgba(255, 255, 255, 0.84);
+  color: #47627c;
+}
+
+.ex-shell--neo .ex-hero--role .ex-chip svg {
+  color: var(--ex-role-accent, #174b80);
+}
+
+.ex-shell--neo .ex-hero--role .ex-btn-light {
+  background: linear-gradient(135deg, #173f68, #1a6f82);
+  color: #fff;
+  box-shadow: 0 10px 20px rgba(23, 75, 128, 0.18);
+}
+
+.ex-shell--neo .ex-hero--role .ex-hero__actions {
+  margin-top: 16px;
+}
+
+.ex-shell--neo .ex-hero--role .ex-btn-ghostlight {
+  border-color: #d4e1eb;
+  background: rgba(255, 255, 255, 0.8);
+  color: #2b4b68;
+}
+
+.ex-shell--neo .ex-hero--role .ex-btn-ghostlight:hover {
+  background: #fff;
+}
+
+.ex-shell--neo .ex-scope-banner {
+  border-color: #dce7f0;
+  background: #fff;
+  box-shadow: 0 6px 16px rgba(31, 62, 93, 0.035);
+}
+
+/* Shared inner-page rhythm for the 2026 dashboard shell. */
+.ex-shell--neo .account-content,
+.ex-shell--neo .super-admin-module-page .management-content,
+.ex-shell--neo .schools-directory-page .management-content {
+  width: min(100%, 1520px);
+  padding: 10px 0 72px;
+}
+
+.ex-shell--neo .super-admin-module-page .management-heading,
+.ex-shell--neo .schools-directory-page .management-heading {
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.ex-shell--neo .super-admin-module-page .management-heading h1,
+.ex-shell--neo .schools-directory-page .management-heading h1 {
+  color: #142f4a;
+  font-size: clamp(26px, 3vw, 36px);
+  letter-spacing: -0.045em;
+}
+
+.ex-shell--neo .super-admin-module-page .management-heading > div > p:last-child,
+.ex-shell--neo .schools-directory-page .management-heading > div > p:last-child {
+  max-width: 760px;
+}
+
+.ex-shell--neo .super-admin-module-page .module-card > h2,
+.ex-shell--neo .super-admin-module-page .module-card > h3 {
+  margin: 0;
+  padding: 20px 22px 0;
+  color: #142f4a;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.ex-shell--neo .super-admin-module-page .module-card > form:not(.module-form) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid #e5edf3;
+}
+
+.ex-shell--neo .super-admin-module-page .module-card > form:not(.module-form) label {
+  display: grid;
+  gap: 7px;
+  color: #4d657b;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ex-shell--neo .super-admin-module-page .module-card > form:not(.module-form) select {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #d5e2eb;
+  border-radius: 10px;
+  background: #fbfdff;
+  color: #1e3d59;
+}
+
+.ex-shell--neo .super-admin-module-page .module-card > form:not(.module-form) + .module-form {
+  border-top: 0;
+}
+
+.ex-shell--neo .access-crud-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr);
+  align-items: start;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.ex-shell--neo .access-role-layout {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.ex-shell--neo .access-permission-stack {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.ex-shell--neo .access-crud-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ex-shell--neo .access-crud-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 22px 18px;
+  border-bottom: 1px solid #e5edf3;
+}
+
+.ex-shell--neo .access-crud-card__header-actions {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 210px;
+}
+
+.ex-shell--neo .access-crud-card__header-actions--pagination {
+  align-items: center;
+  min-width: 0;
+}
+
+.ex-shell--neo .access-crud-card__header-actions--pagination .ex-pagination {
+  gap: 8px;
+  padding: 0;
+}
+
+.ex-shell--neo .access-crud-card__header-actions--pagination .ex-pagination__controls {
+  gap: 4px;
+}
+
+.ex-shell--neo .access-role-modal-dialog {
+  width: min(100%, 920px);
+}
+
+.ex-shell--neo .access-role-modal-dialog .ui-modal__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 270px) auto;
+  align-items: start;
+}
+
+.ex-shell--neo .access-role-modal-dialog .ui-modal__header > div:first-child {
+  min-width: 0;
+}
+
+.ex-shell--neo .access-role-modal-dialog .ui-modal__header h2 {
+  margin: 5px 0 0;
+  color: #142f4a;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+
+.ex-shell--neo .access-role-modal-dialog .ui-modal__header p:not(.eyebrow) {
+  max-width: 520px;
+  margin: 5px 0 0;
+  color: #70859a;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.ex-shell--neo .access-role-modal-dialog .access-crud-card__header-actions {
+  min-width: 0;
+}
+
+.ex-shell--neo .access-role-modal__form {
+  max-height: calc(100vh - 250px);
+  overflow-y: auto;
+}
+
+.ex-shell--neo .access-permission-modal-dialog {
+  width: min(100%, 620px);
+}
+
+.ex-shell--neo .access-permission-modal-dialog .ui-modal__header h2 {
+  margin: 5px 0 0;
+  color: #142f4a;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+
+.ex-shell--neo .access-permission-modal-dialog .ui-modal__header p:not(.eyebrow) {
+  max-width: 450px;
+  margin: 5px 0 0;
+  color: #70859a;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.ex-shell--neo .access-permission-modal__form {
+  max-height: calc(100vh - 250px);
+  overflow-y: auto;
+}
+
+.ex-shell--neo .access-endpoint-modal-dialog {
+  width: min(100%, 920px);
+}
+
+.ex-shell--neo .access-endpoint-modal-dialog .ui-modal__header h2 {
+  margin: 5px 0 0;
+  color: #142f4a;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+
+.ex-shell--neo .access-endpoint-modal-dialog .ui-modal__header p:not(.eyebrow) {
+  max-width: 560px;
+  margin: 5px 0 0;
+  color: #70859a;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.ex-shell--neo .access-endpoint-current {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 14px 22px;
+  border-top: 1px solid #e5edf3;
+  background: #f8fbfd;
+  color: #70859a;
+  font-size: 11px;
+}
+
+.ex-shell--neo .access-endpoint-current strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #1d3e5b;
+  font-size: 12px;
+}
+
+.ex-shell--neo .access-endpoint-current span:last-child {
+  margin-left: auto;
+  color: #0e827b;
+  font-weight: 800;
+}
+
+.ex-shell--neo .access-role-selector {
+  min-width: 210px;
+  margin: 0;
+}
+
+.ex-shell--neo .access-role-selector .access-field {
+  gap: 6px;
+}
+
+.ex-shell--neo .access-role-selector select {
+  min-height: 39px;
+  padding: 7px 10px;
+  border-color: #b9d9df;
+  background: #f4fbfc;
+  color: #174b68;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ex-shell--neo .access-crud-card__header h2 {
+  margin: 0;
+  color: #142f4a;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+
+.ex-shell--neo .access-crud-card__header p {
+  max-width: 620px;
+  margin: 5px 0 0;
+  color: #70859a;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.ex-shell--neo .access-crud-card__eyebrow {
+  margin: 0 0 5px !important;
+  color: #0e827b !important;
+  font-size: 10px !important;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  line-height: 1.2 !important;
+  text-transform: uppercase;
+}
+
+.ex-shell--neo .access-crud-card .super-admin-table-wrap {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.ex-shell--neo .access-crud-table {
+  min-width: 680px;
+}
+
+.ex-shell--neo .access-crud-table th {
+  background: #f6f9fc;
+  color: #70859a;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ex-shell--neo .access-crud-table td {
+  color: #536c83;
+  vertical-align: middle;
+}
+
+.ex-shell--neo .access-crud-table td strong {
+  display: block;
+  color: #1d3e5b;
+}
+
+.ex-shell--neo .access-crud-table td small {
+  display: block;
+  max-width: 260px;
+  margin-top: 4px;
+  overflow: hidden;
+  color: #8497a8;
+  font-size: 11px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-shell--neo .access-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.ex-shell--neo .access-status--system {
+  background: #eaf1f7;
+  color: #496b86;
+}
+
+.ex-shell--neo .access-status--custom {
+  background: #e6f5f1;
+  color: #0d786d;
+}
+
+.ex-shell--neo .access-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.ex-shell--neo .access-row-actions form {
+  margin: 0;
+}
+
+.ex-shell--neo .access-row-action {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  border: 1px solid #d5e2eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #295b7d;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.ex-shell--neo .access-row-action:hover {
+  border-color: #9fc9d0;
+  background: #f0faf9;
+  color: #0d766f;
+}
+
+.ex-shell--neo .access-row-action--danger {
+  border-color: #f1d1d1;
+  color: #b24949;
+}
+
+.ex-shell--neo .access-row-action--danger:hover {
+  background: #fff6f6;
+  color: #9d3030;
+}
+
+.ex-shell--neo .access-crud-form {
+  display: grid;
+  gap: 17px;
+  padding: 22px;
+}
+
+.ex-shell--neo .access-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ex-shell--neo .access-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: #49647b;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ex-shell--neo .access-field input,
+.ex-shell--neo .access-field select,
+.ex-shell--neo .access-field textarea,
+.ex-shell--neo .access-navigation-form select,
+.ex-shell--neo .access-endpoint-editor select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d5e2eb;
+  border-radius: 10px;
+  background: #fbfdff;
+  color: #1d3e5b;
+  font: inherit;
+  font-weight: 500;
+}
+
+.ex-shell--neo .access-field input,
+.ex-shell--neo .access-field select {
+  min-height: 43px;
+  padding: 9px 12px;
+}
+
+.ex-shell--neo .access-field textarea {
+  min-height: 88px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.ex-shell--neo .access-field input:focus,
+.ex-shell--neo .access-field select:focus,
+.ex-shell--neo .access-field textarea:focus,
+.ex-shell--neo .access-navigation-form select:focus,
+.ex-shell--neo .access-endpoint-editor select:focus {
+  border-color: #58aaa7;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(14, 130, 123, 0.1);
+}
+
+.ex-shell--neo .access-field small {
+  color: #8a9bad;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.ex-shell--neo .access-field--static {
+  align-content: center;
+  min-height: 43px;
+  padding: 8px 12px;
+  border: 1px solid #e1eaf1;
+  border-radius: 10px;
+  background: #f7fafc;
+}
+
+.ex-shell--neo .access-field--static strong {
+  color: #1d3e5b;
+  font-size: 13px;
+}
+
+.ex-shell--neo .access-permission-fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 15px;
+  border: 1px solid #e1eaf1;
+  border-radius: 13px;
+  background: #f8fbfd;
+}
+
+.ex-shell--neo .access-permission-fieldset legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 6px;
+  color: #1d3e5b;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ex-shell--neo .access-permission-fieldset__meta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e4f5f3;
+  color: #0e827b;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.ex-shell--neo .access-permission-fieldset > p {
+  margin: -4px 0 0;
+  color: #8093a5;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ex-shell--neo .access-permission-group {
+  display: grid;
+  gap: 8px;
+}
+
+.ex-shell--neo .access-permission-group__heading,
+.ex-shell--neo .access-navigation-form__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #315b76;
+  font-size: 11px;
+}
+
+.ex-shell--neo .access-permission-group__heading span,
+.ex-shell--neo .access-navigation-form__heading span {
+  color: #8a9bad;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.ex-shell--neo .access-permission-grid {
+  display: grid;
+  max-height: 360px;
+  grid-template-columns: 1fr;
+  gap: 7px;
+  overflow: auto;
+  padding-right: 3px;
+}
+
+.ex-shell--neo .access-permission-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid #e0eaf1;
+  border-radius: 9px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.ex-shell--neo .access-permission-option:hover {
+  border-color: #a9d4d2;
+  background: #f3fbfa;
+}
+
+.ex-shell--neo .access-permission-option input {
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: #0e827b;
+}
+
+.ex-shell--neo .access-permission-option span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ex-shell--neo .access-permission-option strong {
+  overflow: hidden;
+  color: #315b76;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-shell--neo .access-permission-option small {
+  overflow: hidden;
+  color: #8a9bad;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-shell--neo .access-callout {
+  display: grid;
+  gap: 4px;
+  padding: 13px 14px;
+  border: 1px solid #cbe5e4;
+  border-radius: 11px;
+  background: #f0faf9;
+  color: #276a6a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.ex-shell--neo .access-callout span {
+  color: #5d8187;
+  font-weight: 600;
+}
+
+.ex-shell--neo .access-crud-form__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.ex-shell--neo .access-crud-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.ex-shell--neo .access-danger-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 22px 22px;
+  padding: 13px 14px;
+  border: 1px solid #f0d9d9;
+  border-radius: 11px;
+  background: #fff8f8;
+}
+
+.ex-shell--neo .access-danger-zone > div {
+  display: grid;
+  gap: 3px;
+}
+
+.ex-shell--neo .access-danger-zone strong {
+  color: #944343;
+  font-size: 12px;
+}
+
+.ex-shell--neo .access-danger-zone span {
+  color: #a77a7a;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.ex-shell--neo .access-inline-link {
+  color: #0e827b;
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.ex-shell--neo .access-inline-link:hover {
+  color: #174b80;
+  text-decoration: underline;
+}
+
+.ex-shell--neo .access-navigation-card,
+.ex-shell--neo .access-endpoint-card {
+  margin-bottom: 18px;
+}
+
+.ex-shell--neo .access-navigation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 18px 22px 22px;
+}
+
+.ex-shell--neo .access-navigation-form {
+  display: grid;
+  align-content: start;
+  gap: 11px;
+  padding: 14px;
+  border: 1px solid #e1eaf1;
+  border-radius: 12px;
+  background: #f8fbfd;
+}
+
+.ex-shell--neo .access-navigation-form select,
+.ex-shell--neo .access-endpoint-editor select {
+  min-height: 150px;
+  padding: 8px;
+  font-size: 11px;
+}
+
+.ex-shell--neo .access-navigation-form option,
+.ex-shell--neo .access-endpoint-editor option {
+  padding: 6px 7px;
+}
+
+.ex-shell--neo .access-code {
+  display: inline-flex;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #f0f5f8;
+  color: #42677f;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+}
+
+.ex-shell--neo .access-endpoint-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid #e5edf3;
+}
+
+.ex-shell--neo .access-endpoint-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 360px) auto;
+  align-items: end;
+  gap: 14px;
+  padding: 18px 22px 22px;
+}
+
+.ex-shell--neo .access-endpoint-editor__heading {
+  display: grid;
+  gap: 5px;
+}
+
+.ex-shell--neo .access-endpoint-editor__heading strong {
+  color: #1d3e5b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ex-shell--neo .access-endpoint-editor__heading span {
+  color: #8294a7;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.ex-shell--neo .account-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: #8a9bad;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ex-shell--neo .account-breadcrumbs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #39708b;
+  text-decoration: none;
+}
+
+.ex-shell--neo .account-breadcrumbs a:hover {
+  color: #174b80;
+}
+
+.ex-shell--neo .account-layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 230px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.ex-shell--neo .account-nav,
+.ex-shell--neo .account-card {
+  min-width: 0;
+  border: 1px solid #dce7f0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(31, 62, 93, 0.06);
+}
+
+.ex-shell--neo .account-nav {
+  position: sticky;
+  top: 96px;
+  padding: 12px;
+}
+
+.ex-shell--neo .account-nav__intro {
+  display: grid;
+  gap: 4px;
+  padding: 8px 9px 14px;
+  border-bottom: 1px solid #e8eff4;
+}
+
+.ex-shell--neo .account-nav__eyebrow {
+  color: #7e93a7;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.ex-shell--neo .account-nav__intro strong {
+  overflow: hidden;
+  color: #1b3b58;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-shell--neo .account-nav__intro small {
+  overflow: hidden;
+  color: #8294a7;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-shell--neo .account-nav nav {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+}
+
+.ex-shell--neo .account-nav__link {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  color: #60778d;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.ex-shell--neo .account-nav__link:hover {
+  background: #f1f7fb;
+  color: #174b80;
+  transform: translateX(2px);
+}
+
+.ex-shell--neo .account-nav__link.is-active {
+  background: linear-gradient(100deg, #e4f3f4, #edf5fb);
+  color: #174b80;
+  box-shadow: inset 3px 0 0 #0e827b;
+}
+
+.ex-shell--neo .account-nav__icon {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  background: #f0f5f8;
+  color: #7390a5;
+}
+
+.ex-shell--neo .account-nav__link.is-active .account-nav__icon {
+  background: #d7efee;
+  color: #0e827b;
+}
+
+.ex-shell--neo .account-card {
+  padding: 26px;
+}
+
+.ex-shell--neo .account-card h2 {
+  margin: 0 0 7px;
+  color: #142f4a;
+  font-size: clamp(23px, 2.2vw, 31px);
+  letter-spacing: -0.045em;
+}
+
+.ex-shell--neo .account-card h3 {
+  margin: 28px 0 10px;
+  color: #1f405d;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.ex-shell--neo .account-card > p {
+  color: #637a90;
+  line-height: 1.65;
+}
+
+.ex-shell--neo .account-card .en-field {
+  max-width: 760px;
+  margin-top: 16px;
+}
+
+.ex-shell--neo .account-card .en-input {
+  min-height: 46px;
+  border-color: #d5e2eb;
+  background: #fbfdff;
+}
+
+.ex-shell--neo .account-card .en-submit {
+  width: auto;
+  min-width: 150px;
+  margin-top: 8px;
+  padding: 0 20px;
+}
+
+.ex-shell--neo .account-card .en-alert {
+  margin-top: 18px;
+}
+
+.ex-shell--neo .account-card .en-foot {
+  text-align: left;
+}
+
+.ex-shell--neo .account-card > ul {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+  color: #536c83;
+  line-height: 1.6;
+}
+
+.ex-shell--neo .account-card .account-checklist,
+.ex-shell--neo .account-card .account-session-list {
+  padding: 0;
+  list-style: none;
+}
+
+.ex-shell--neo .account-checklist {
+  display: grid;
+  gap: 8px;
+}
+
+.ex-shell--neo .account-checklist li,
+.ex-shell--neo .account-session-list li {
+  padding: 11px 13px;
+  border: 1px solid #e1eaf1;
+  border-radius: 11px;
+  background: #f8fbfd;
+  color: #536c83;
+  font-size: 13px;
+}
+
+.ex-shell--neo .account-session-list {
+  display: grid;
+  gap: 8px;
+}
+
+.ex-shell--neo .account-session-list form {
+  display: inline;
+}
+
+.ex-shell--neo .account-plan-card {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid #e0eaf1;
+  border-radius: 14px;
+  background: #f8fbfd;
+}
+
+.ex-shell--neo .account-plan-card > strong {
+  color: #1c3e5a;
+  font-size: 16px;
+}
+
+.ex-shell--neo .account-plan-card > p {
+  margin: 0;
+  color: #637a90;
+  line-height: 1.55;
+}
+
+.ex-shell--neo .account-plan-card form {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid #e1eaf1;
+}
+
+.ex-shell--neo .account-list-item {
+  display: block;
+  margin-top: 12px;
+  padding: 15px 16px;
+  border: 1px solid #e0eaf1;
+  border-radius: 14px;
+  background: #f8fbfd;
+  color: #536c83;
+  line-height: 1.6;
+}
+
+.ex-shell--neo .account-list-item strong {
+  color: #1c3e5a;
+}
+
+.ex-shell--neo .account-list-item .en-submit {
+  min-height: 38px;
+  margin-top: 10px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .ex-shell--neo .account-content,
+  .ex-shell--neo .super-admin-module-page .management-content,
+  .ex-shell--neo .schools-directory-page .management-content {
+    padding: 4px 0 54px;
+  }
+
+  .ex-shell--neo .account-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .ex-shell--neo .account-nav {
+    position: static;
+  }
+
+  .ex-shell--neo .account-nav nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ex-shell--neo .account-card {
+    padding: 20px 16px;
+    border-radius: 16px;
+  }
+
+  .ex-shell--neo .super-admin-module-page .module-card > form:not(.module-form) {
+    grid-template-columns: 1fr;
+  }
+
+  .ex-shell--neo .access-crud-grid,
+  .ex-shell--neo .access-navigation-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ex-shell--neo .access-crud-card__header {
+    flex-wrap: wrap;
+    padding: 18px 16px 15px;
+  }
+
+  .ex-shell--neo .access-crud-card__header-actions,
+  .ex-shell--neo .access-role-selector {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ex-shell--neo .access-crud-card__header-actions {
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+
+  .ex-shell--neo .access-role-modal-dialog .ui-modal__header {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .ex-shell--neo .access-role-modal-dialog .ui-modal__header > div:first-child {
+    flex: 1 1 calc(100% - 48px);
+  }
+
+  .ex-shell--neo .access-role-modal-dialog .access-crud-card__header-actions {
+    align-items: stretch;
+    width: calc(100% - 48px);
+  }
+
+  .ex-shell--neo .access-role-selector select {
+    width: 100%;
+  }
+
+  .ex-shell--neo .access-crud-form,
+  .ex-shell--neo .access-navigation-grid {
+    padding: 16px;
+  }
+
+  .ex-shell--neo .access-form-grid,
+  .ex-shell--neo .access-endpoint-picker,
+  .ex-shell--neo .access-endpoint-editor {
+    grid-template-columns: 1fr;
+  }
+
+  .ex-shell--neo .access-danger-zone {
+    align-items: flex-start;
+    flex-direction: column;
+    margin: 0 16px 16px;
+  }
+
+  .ex-shell--neo .access-crud-form__footer,
+  .ex-shell--neo .access-crud-form__actions {
+    width: 100%;
+  }
+
+  .ex-shell--neo .access-crud-form__actions {
+    justify-content: stretch;
+  }
+
+  .ex-shell--neo .access-crud-form__actions .ui-button {
+    flex: 1;
+  }
+
+  .ex-shell--neo .access-endpoint-picker,
+  .ex-shell--neo .access-endpoint-editor {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .ex-shell--neo .access-endpoint-current {
+    align-items: flex-start;
+    flex-direction: column;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .ex-shell--neo .access-endpoint-current span:last-child {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 1240px) {
+  .ex-shell--neo .ex-topbar--neo {
+    margin-right: 12px;
+    margin-left: 12px;
+  }
+
+  .ex-shell--neo .ex-content {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+
+  .ex-shell--neo .ex-topbar__controls {
+    gap: 6px;
+  }
+
+  .ex-shell--neo .ex-switcher-label {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .ex-shell--neo .ex-main,
+  body.ex-sidebar-collapsed .ex-shell--neo .ex-main {
+    margin-left: 0;
+  }
+
+  .ex-shell--neo .ex-topbar--neo {
+    top: 8px;
+  }
+
+  .ex-shell--neo .ex-topbar__eyebrow,
+  .ex-shell--neo .ex-role-pill--neo {
+    display: none;
+  }
+
+  .ex-shell--neo .ex-content {
+    padding-top: 22px;
+  }
+}
+
+@media (max-width: 720px) {
+  .ex-shell--neo .ex-topbar--neo {
+    top: 6px;
+    height: 62px;
+    margin-right: 8px;
+    margin-left: 8px;
+    padding: 0 9px;
+    border-radius: 15px;
+  }
+
+  .ex-shell--neo .ex-content {
+    padding: 22px 16px 68px;
+  }
+
+  .ex-shell--neo .ex-hero--role {
+    border-radius: 17px;
+    padding: 22px 20px;
+  }
+
+  .ex-shell--neo .ex-shell-switchers {
+    display: none;
+  }
+
+  .ex-shell--neo .ex-topbar__controls {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ex-shell--neo .ex-search {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .ex-shell--neo .ex-create-btn {
+    width: 42px;
+    padding-right: 0;
+    padding-left: 0;
+    justify-content: center;
+  }
+
+  .ex-shell--neo .ex-create-btn span,
+  .ex-shell--neo .ex-user-btn__copy {
+    display: none;
+  }
+
+  .ex-shell--neo .ex-topbar__display-btn,
+  .ex-shell--neo .ex-topbar__shortcuts-btn {
+    display: none;
+  }
+
+  .ex-shell--neo .ex-user-btn {
+    width: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .ex-shell--neo .ex-user-btn > .icon {
+    display: none;
+  }
+}
+
+body.ex-sidebar-collapsed .ex-shell--neo .ex-sidebar {
+  width: var(--ex-sidebar-w-collapsed);
 }

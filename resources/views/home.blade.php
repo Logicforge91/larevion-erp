@@ -17,7 +17,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="{{ asset('og-image.png') }}">
     <title>{{ config('app.name', 'EduNexa') }} · School ERP — One connected school platform</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    @include('partials.favicon')
     <script>document.documentElement.classList.add('js');</script>
     @include('partials.head-fonts')
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560;1,9..144,650&display=swap" rel="stylesheet">

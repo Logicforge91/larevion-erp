@@ -276,22 +276,6 @@ if (searchInput) {
     }, 120));
 }
 
-/* Sidebar filter mirrors the topbar search; typing in either filters both. */
-const navFilterInput = document.querySelector('[data-ex-nav-filter]');
-if (navFilterInput) {
-    navFilterInput.addEventListener('input', () => {
-        if (searchInput && searchInput.value !== navFilterInput.value) {
-            searchInput.value = navFilterInput.value;
-            searchInput.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-    });
-    searchInput?.addEventListener('input', () => {
-        if (navFilterInput.value !== searchInput.value) {
-            navFilterInput.value = searchInput.value;
-        }
-    });
-}
-
 /* Section collapse/expand in sidebar. State is keyed by the section label
    (data-section-key), not its position, so menus stay correct when a role's
    groups are reordered or differ between workspaces. The section holding
@@ -410,7 +394,7 @@ document.addEventListener('keydown', (event) => {
     }
 
     if (event.key === '/') {
-        const search = document.querySelector('[data-ex-search]') ?? document.querySelector('[data-ex-nav-filter]');
+        const search = document.querySelector('[data-ex-search]');
         if (search) {
             event.preventDefault();
             search.focus();
@@ -556,7 +540,7 @@ const recordRecent = (label, href, group = 'Workspace') => {
 };
 
 document.addEventListener('click', (event) => {
-    const link = event.target.closest('[data-ex-nav-link], .ex-ws-option');
+    const link = event.target.closest('[data-ex-nav-link]');
     if (!link) return;
     const section = link.closest('.ex-nav__section');
     const group = section?.querySelector('.ex-nav__label')?.textContent?.trim() || 'Workspace';
@@ -600,9 +584,6 @@ const collectPaletteItems = () => {
         items.push({ label: clean, href, group });
     };
 
-    document.querySelectorAll('.ex-ws-option[href]').forEach((link) => {
-        push(link.textContent, link.getAttribute('href'), 'Workspaces');
-    });
     document.querySelectorAll('[data-ex-nav-link][href]').forEach((link) => {
         push(link.textContent, link.getAttribute('href'), paletteGroupFor(link));
     });

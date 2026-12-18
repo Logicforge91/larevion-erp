@@ -48,21 +48,3 @@ class StoreMessageRequest extends FormRequest
         return null;
     }
 }
-
-class ScheduleMessageRequest extends FormRequest
-{
-    public function authorize(): bool
-    {
-        return $this->user() !== null;
-    }
-
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
-    {
-        return [
-            'scheduled_at' => ['required', 'date'],
-        ];
-    }
-}

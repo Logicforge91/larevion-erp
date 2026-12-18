@@ -45,8 +45,6 @@ Route::post('/account/notifications/read-all', [AccountController::class, 'markA
 Route::post('/account/notifications/{id}/read', [AccountController::class, 'markNotificationRead'])->middleware('auth')->name('account.notifications.read');
 Route::get('/account/preferences', [AccountController::class, 'preferences'])->middleware('auth')->name('account.preferences');
 Route::patch('/account/preferences', [AccountController::class, 'updatePreferences'])->middleware('auth')->name('account.preferences.update');
-Route::get('/account/school-setup', [AccountController::class, 'schoolSetup'])->middleware('auth')->name('account.school-setup');
-Route::patch('/account/school-setup', [AccountController::class, 'updateSchoolSetup'])->middleware('auth')->name('account.school-setup.update');
 Route::get('/account/subscription', [AccountController::class, 'subscription'])->middleware('auth')->name('account.subscription');
 Route::post('/account/subscription', [AccountController::class, 'subscribe'])->middleware('auth')->name('account.subscription.store');
 

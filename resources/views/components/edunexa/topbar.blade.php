@@ -35,15 +35,24 @@ $breadcrumbs = $breadcrumbs ?? [];
 $roleUx = $roleUx ?? [];
 $createLabel = $roleUx['createLabel'] ?? 'Create';
 $searchHint = $roleUx['searchHint'] ?? 'Search modules…';
-$contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? null, $academicYearName ?? null]));
+$isPlatform = ($workspace['key'] ?? null) === 'platform' || ($roleUx['key'] ?? null) === 'platform';
+$workspaceHome = \App\Support\WorkspaceRegistry::dashboardUrl(
+    ($workspace['key'] ?? null) ?: (($workspace['role'] ?? null) === 'vendor' ? 'vendor' : null),
+);
+$contextParts = $isPlatform
+    ? [$schoolName ?: 'All schools']
+    : array_values(array_filter([$schoolName ?? null, $branchName ?? null, $academicYearName ?? null]));
 ?>
 
-<header class="ex-topbar">
-    <button class="ex-mobile-toggle" type="button" data-ex-mobile-toggle aria-expanded="false" aria-controls="appSidebar" aria-label="Open navigation">
-        <svg class="icon" aria-hidden="true"><use href="#icon-menu"/></svg>
-    </button>
+<header class="ex-topbar ex-topbar--neo">
+    <div class="ex-topbar__start">
+        <button class="ex-mobile-toggle" type="button" data-ex-mobile-toggle aria-expanded="false" aria-controls="appSidebar" aria-label="Open navigation">
+            <svg class="icon" aria-hidden="true"><use href="#icon-menu"/></svg>
+        </button>
 
-    <nav class="ex-crumbs" aria-label="Breadcrumb">
+        <div class="ex-topbar__identity">
+            <span class="ex-topbar__eyebrow">Multi-tenant operations</span>
+            <nav class="ex-crumbs" aria-label="Breadcrumb">
         @if(count($breadcrumbs) > 0)
             @foreach($breadcrumbs as $index => $crumb)
                 @if($index > 0)
@@ -60,10 +69,14 @@ $contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? n
             <svg class="icon" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
             <strong aria-current="page">{{ $workspace['label'] ?? 'Dashboard' }}</strong>
         @endif
-    </nav>
+            </nav>
+        </div>
+    </div>
+
+    <div class="ex-topbar__controls">
 
     @if (! empty($roleUx['label']))
-        <span class="ex-role-pill" title="{{ $roleUx['label'] }} workspace{{ $contextParts ? ' · '.implode(' · ', $contextParts) : '' }}">
+        <span class="ex-role-pill ex-role-pill--neo" title="{{ $roleUx['label'] }} workspace{{ $contextParts ? ' · '.implode(' · ', $contextParts) : '' }}">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-{{ $roleUx['icon'] ?? 'grid' }}"/></svg>
             <span>{{ $roleUx['short'] ?? $roleUx['label'] }}</span>
             @if ($contextParts)<small>{{ $contextParts[0] }}</small>@endif
@@ -76,8 +89,6 @@ $contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? n
         :school-options="$schoolOptions"
         :selected-school-id="$selectedSchoolId"
     />
-
-    <span class="ex-topbar__spacer"></span>
 
     @if($showSearch)
         <div class="ex-global-search" data-global-search>
@@ -143,7 +154,7 @@ $contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? n
     </div>
 
     <div class="ex-menu" data-ex-menu>
-        <button class="ex-icon-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Display preferences" title="Display preferences">
+        <button class="ex-icon-btn ex-topbar__display-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Display preferences" title="Display preferences">
             <svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg>
         </button>
         <div class="ex-menu-panel ex-display-panel" data-ex-menu-panel role="menu" hidden>
@@ -179,7 +190,7 @@ $contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? n
         </button>
     @endif
 
-    <button class="ex-icon-btn" type="button" data-cc-shortcuts-trigger aria-label="Keyboard shortcuts (Shift+?)" title="Keyboard shortcuts (Shift+?)">
+    <button class="ex-icon-btn ex-topbar__shortcuts-btn" type="button" data-cc-shortcuts-trigger aria-label="Keyboard shortcuts (Shift+?)" title="Keyboard shortcuts (Shift+?)">
         <svg class="icon" aria-hidden="true"><use href="#icon-question"/></svg>
     </button>
 
@@ -195,11 +206,11 @@ $contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? n
             </button>
             <div class="ex-menu-panel" data-ex-menu-panel role="menu" hidden>
                 <div class="ex-menu-panel__head">{{ $user->name }} <span>{{ $workspace['label'] }}</span></div>
-                <a class="ex-menu-item" href="{{ route($workspace['home_route'] ?? 'dashboard', [], false) }}" role="menuitem">
+                <a class="ex-menu-item" href="{{ $workspaceHome }}" role="menuitem">
                     <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-student"/></svg></span>
                     <span class="ex-menu-item__copy"><strong>My workspace</strong><small>Open {{ $workspace['label'] }} home</small></span>
                 </a>
-                <a class="ex-menu-item" href="{{ route('password.request', [], false) }}" role="menuitem">
+                <a class="ex-menu-item" href="{{ route('account.security', [], false) }}" role="menuitem">
                     <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></span>
                     <span class="ex-menu-item__copy"><strong>Account security</strong><small>Password &amp; sign-in help</small></span>
                 </a>
@@ -213,4 +224,5 @@ $contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? n
             </div>
         </div>
     @endif
+    </div>
 </header>

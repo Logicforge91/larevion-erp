@@ -1,8 +1,8 @@
-@extends('layouts.auth')
+@extends('account.layout')
 
 @section('title', 'Notifications')
 
-@section('content')
+@section('account-content')
     <h2>Notifications</h2>
     <p>{{ $unreadCount }} unread</p>
 
@@ -20,7 +20,7 @@
     @endif
 
     @forelse ($notifications as $notification)
-        <p>
+        <article class="account-list-item">
             <strong>{{ $notification->data['title'] ?? $notification->type }}</strong>
             @unless ($notification->read_at)
                 · unread
@@ -35,7 +35,7 @@
                     <button class="en-submit" type="submit"><span>Mark as read</span></button>
                 </form>
             @endunless
-        </p>
+        </article>
     @empty
         <div class="en-alert" role="status">
             <span>No notifications yet.</span>

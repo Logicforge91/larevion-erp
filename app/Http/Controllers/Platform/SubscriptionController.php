@@ -7,6 +7,7 @@ use App\Http\Requests\Platform\ChangeSubscriptionPlanRequest;
 use App\Models\Scopes\TenantScope;
 use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
+use App\Services\AuthorizationService;
 use App\Services\PlatformAuditService;
 use App\Services\SubscriptionService;
 use Illuminate\Http\RedirectResponse;
@@ -16,6 +17,7 @@ class SubscriptionController extends Controller
 {
     public function changePlan(ChangeSubscriptionPlanRequest $request, int $id, SubscriptionService $subscriptions, PlatformAuditService $audit): RedirectResponse
     {
+        abort_unless(app(AuthorizationService::class)->allowsPlatform($request->user(), 'platform.subscriptions.manage'), 403, 'Permission denied.');
         $subscription = Subscription::withoutGlobalScope(TenantScope::class)->findOrFail($id);
         $data = $request->validated();
 
@@ -32,6 +34,7 @@ class SubscriptionController extends Controller
 
     public function cancel(Request $request, int $id, SubscriptionService $subscriptions, PlatformAuditService $audit): RedirectResponse
     {
+        abort_unless(app(AuthorizationService::class)->allowsPlatform($request->user(), 'platform.subscriptions.cancel'), 403, 'Permission denied.');
         $subscription = Subscription::withoutGlobalScope(TenantScope::class)->findOrFail($id);
         $subscription = $subscriptions->cancel($subscription);
         $audit->record($request, 'platform.subscription.cancel_scheduled', $subscription);

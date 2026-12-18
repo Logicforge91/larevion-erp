@@ -1,5 +1,89 @@
 /* listing components. */
 
+.advanced-table-form {
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.advanced-table-form .listing-toolbar {
+  border-bottom: 0;
+}
+
+.advanced-table-form .advanced-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 0 18px 14px;
+}
+
+.advanced-table-form .advanced-filters[hidden] {
+  display: none;
+}
+
+.advanced-table-form .listing-filter {
+  display: grid;
+  min-width: 150px;
+  gap: 5px;
+}
+
+.advanced-table-form .listing-filter label,
+.table-saved-views label {
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.advanced-table-form .listing-filter select,
+.table-saved-views select {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+  font-size: 12px;
+}
+
+.table-saved-views {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.table-saved-views .ui-button {
+  min-height: 38px;
+}
+
+.listing-columns-menu {
+  z-index: 5;
+}
+
+.listing-columns-menu label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 0;
+  color: var(--ui-ink-soft);
+  font-size: 12px;
+}
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+
+.sort-button:hover {
+  color: var(--ui-primary);
+}
+
 .listing-empty strong,
 .operations-empty strong,
 .vendor-empty strong,

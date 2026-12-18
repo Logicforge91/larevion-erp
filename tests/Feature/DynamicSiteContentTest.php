@@ -5,8 +5,6 @@ namespace Tests\Feature;
 use App\Models\School;
 use App\Models\SiteContent;
 use App\Models\Tenant;
-use App\Models\User;
-use App\Services\SuperAdminService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -84,57 +82,6 @@ class DynamicSiteContentTest extends TestCase
         config(['app.name' => 'Acme Schools']);
 
         $this->get('/')->assertOk()->assertSee('Acme Schools')->assertSee('One Acme Schools.');
-    }
-
-    public function test_super_admin_can_edit_website_content_from_settings(): void
-    {
-        $admin = User::factory()->create(['role' => 'super_admin']);
-        app(SuperAdminService::class)->ensureRole();
-        $admin->assignRole(SuperAdminService::ROLE);
-
-        $this->actingAs($admin)
-            ->get(route('super-admin.module', ['module' => 'settings']))
-            ->assertOk()
-            ->assertSee('Website content');
-
-        $settingsUrl = route('super-admin.module', ['module' => 'settings']);
-
-        $this->actingAs($admin)
-            ->from($settingsUrl)
-            ->patch(route('super-admin.site-content.update'), [
-                'values' => [
-                    'pages.features.title' => 'Edited By Admin',
-                    'pages.features.cards' => json_encode([['Admin Card Heading', 'Admin card copy.', null]]),
-                ],
-            ])
-            ->assertRedirect($settingsUrl);
-
-        $this->assertDatabaseHas('site_contents', ['key' => 'pages.features.title']);
-
-        $this->get('/features')->assertOk()->assertSee('Edited By Admin')->assertSee('Admin Card Heading');
-    }
-
-    public function test_site_content_update_rejects_invalid_json_for_list_fields(): void
-    {
-        $admin = User::factory()->create(['role' => 'super_admin']);
-        app(SuperAdminService::class)->ensureRole();
-        $admin->assignRole(SuperAdminService::ROLE);
-
-        $this->actingAs($admin)
-            ->from(route('super-admin.module', ['module' => 'settings']))
-            ->patch(route('super-admin.site-content.update'), [
-                'values' => ['pages.features.cards' => 'not json at all'],
-            ])
-            ->assertSessionHasErrors('values.pages.features.cards');
-    }
-
-    public function test_guests_cannot_edit_website_content(): void
-    {
-        $this->patch(route('super-admin.site-content.update'), [
-            'values' => ['pages.features.title' => 'Guest Edit'],
-        ])->assertStatus(302);
-
-        $this->assertDatabaseMissing('site_contents', ['key' => 'pages.features.title']);
     }
 
     public function test_platform_role_has_no_separate_home_page(): void

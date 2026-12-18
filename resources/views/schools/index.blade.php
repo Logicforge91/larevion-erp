@@ -25,7 +25,7 @@
                     id="schools-directory-title"
                     title="Schools & branches"
                     description="Manage school records, branches, and subscription access."
-                    help="Use search and the advanced filters to narrow the directory. Saved views can be stored from any filter bar and are kept on this device. Select a school row to open its profile, branches and subscription."
+                    help="Search and filter the full server-side directory, save reusable views, choose visible columns, export the matching result set, or apply a bulk action to selected rows."
                 >
                     <x-slot name="actions">
                         <x-ui.button icon="plus" data-open-create>Add school</x-ui.button>
@@ -39,66 +39,82 @@
                         </div>
                     </div>
 
-                    <div class="listing-toolbar">
-                        <label class="listing-search" for="school-search">
-                            <svg class="ui-icon" aria-hidden="true"><use href="#icon-search"/></svg>
-                            <input id="school-search" type="search" value="{{ request('search') }}" placeholder="Search schools, branches or plans" autocomplete="off" data-listing-search>
-                            <kbd>/</kbd>
-                        </label>
-                        <div class="listing-toolbar-actions">
-                            <button class="ui-button ui-button--outline" type="button" data-filter-toggle><svg class="ui-icon" aria-hidden="true"><use href="#icon-filter"/></svg><span>Advanced filters</span></button>
-                            <label class="ui-button ui-button--outline listing-upload-button">
-                                <svg class="ui-icon" aria-hidden="true"><use href="#icon-upload"/></svg><span>Import</span>
-                                <input type="file" accept=".csv,.txt" aria-label="Import schools CSV" data-import-input>
+                    <form class="advanced-table-form" method="GET" action="{{ route('website.schools', ['workspace' => 'platform']) }}" data-server-table-form>
+                        <div class="listing-toolbar">
+                            <label class="listing-search" for="school-search">
+                                <svg class="ui-icon" aria-hidden="true"><use href="#icon-search"/></svg>
+                                <input id="school-search" type="search" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Search schools, branches or plans" autocomplete="off" data-listing-search>
+                                <kbd>/</kbd>
                             </label>
-                            <button class="ui-button ui-button--outline" type="button" data-export><svg class="ui-icon" aria-hidden="true"><use href="#icon-download"/></svg><span>Export</span></button>
-                            <div class="listing-menu-wrap">
-                                <button class="ui-button ui-button--outline" type="button" data-columns-toggle aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"/></svg><span>Columns</span></button>
-                                <div class="listing-menu listing-columns-menu" data-columns-menu hidden>
-                                    <strong>Visible columns</strong>
-                                    @foreach (['name' => 'School', 'branch' => 'Branch', 'students' => 'Students', 'plan' => 'Plan', 'status' => 'Status', 'updated' => 'Last updated'] as $column => $label)
-                                        <label><input type="checkbox" value="{{ $column }}" checked data-column-toggle> <span>{{ $label }}</span></label>
-                                    @endforeach
+                            <div class="listing-toolbar-actions">
+                                <button class="ui-button ui-button--outline" type="button" data-filter-toggle aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-filter"/></svg><span>Advanced filters</span></button>
+                                <label class="ui-button ui-button--outline listing-upload-button">
+                                    <svg class="ui-icon" aria-hidden="true"><use href="#icon-upload"/></svg><span>Import</span>
+                                    <input type="file" accept=".csv,.txt" aria-label="Import schools CSV" data-import-input>
+                                </label>
+                                <a class="ui-button ui-button--outline" href="{{ $exportUrl }}" data-export><svg class="ui-icon" aria-hidden="true"><use href="#icon-download"/></svg><span>Export CSV</span></a>
+                                <div class="listing-menu-wrap">
+                                    <button class="ui-button ui-button--outline" type="button" data-columns-toggle aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"/></svg><span>Columns</span></button>
+                                    <div class="listing-menu listing-columns-menu" data-columns-menu hidden>
+                                        <strong>Visible columns</strong>
+                                        @foreach (['name' => 'School', 'branch' => 'Branch', 'students' => 'Students', 'plan' => 'Plan', 'status' => 'Status', 'updated' => 'Last updated'] as $column => $label)
+                                            <label><input type="checkbox" value="{{ $column }}" @checked(in_array($column, $visibleColumns, true)) data-column-toggle> <span>{{ $label }}</span></label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                <div class="listing-menu-wrap table-saved-views">
+                                    <label class="sr-only" for="saved-school-view">Saved views</label>
+                                    <select id="saved-school-view" data-saved-view aria-label="Saved table views">
+                                        <option value="">Saved views</option>
+                                        @foreach ($savedViews as $savedView)
+                                            <option value="{{ $savedView['key'] }}" data-state="{{ json_encode($savedView['state']) }}">{{ $savedView['name'] }}</option>
+                                        @endforeach
+                                    </select>
+                                    <button class="ui-button ui-button--quiet" type="button" data-save-view>Save view</button>
                                 </div>
                             </div>
-                            <div class="listing-view-toggle" aria-label="Choose listing view" data-view-toggle data-view="table">
-                                <button type="button" class="is-active" data-view-target="table" aria-label="Table view" aria-pressed="true"><svg class="ui-icon" aria-hidden="true"><use href="#icon-list"/></svg></button>
-                                <button type="button" data-view-target="grid" aria-label="Grid view" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-grid"/></svg></button>
-                            </div>
                         </div>
-                    </div>
 
-                    <div class="advanced-filters" data-advanced-filters hidden>
-                        <div class="listing-filter">
-                            <label for="filter-status">Status</label>
-                            <select id="filter-status" data-filter-status>
-                                <option value="">All statuses</option>
-                                @foreach ($statusLabels as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
-                            </select>
-                        </div>
-                        <div class="listing-filter">
-                            <label for="filter-branch">Branch</label>
-                            <select id="filter-branch" data-filter-branch>
-                                <option value="">All branches</option>
-                                @foreach ($branchOptions as $branch)<option value="{{ $branch }}">{{ $branch }}</option>@endforeach
-                            </select>
-                        </div>
-                        <div class="listing-filter">
-                                <label for="filter-plan">Subscription</label>
-                                <select id="filter-plan" data-filter-plan>
-                                    <option value="">All plans</option>
-                                    @foreach ($planOptions as $planOption)<option value="{{ $planOption }}">{{ $planOption }}</option>@endforeach
-                                    <option value="—">Not configured</option>
+                        <div class="advanced-filters" data-advanced-filters @if (!array_filter([$filters['status'] ?? null, $filters['branch'] ?? null, $filters['plan'] ?? null])) hidden @endif>
+                            <div class="listing-filter">
+                                <label for="filter-status">Status</label>
+                                <select id="filter-status" name="status" data-filter-status>
+                                    <option value="">All statuses</option>
+                                    @foreach ($statusLabels as $value => $label)<option value="{{ $value }}" @selected(($filters['status'] ?? '') === $value)>{{ $label }}</option>@endforeach
                                 </select>
+                            </div>
+                            <div class="listing-filter">
+                                <label for="filter-branch">Branch</label>
+                                <select id="filter-branch" name="branch" data-filter-branch>
+                                    <option value="">All branches</option>
+                                    @foreach ($branchOptions as $branch)<option value="{{ $branch }}" @selected(($filters['branch'] ?? '') === $branch)>{{ $branch }}</option>@endforeach
+                                </select>
+                            </div>
+                            <div class="listing-filter">
+                                <label for="filter-plan">Subscription</label>
+                                <select id="filter-plan" name="plan" data-filter-plan>
+                                    <option value="">All plans</option>
+                                    @foreach ($planOptions as $planOption)<option value="{{ $planOption }}" @selected(($filters['plan'] ?? '') === $planOption)>{{ $planOption }}</option>@endforeach
+                                    <option value="—" @selected(($filters['plan'] ?? '') === '—')>Not configured</option>
+                                </select>
+                            </div>
+                            <div class="listing-filter">
+                                <label for="filter-per-page">Rows</label>
+                                <select id="filter-per-page" name="per_page">
+                                    @foreach ([10, 25, 50, 100] as $perPage)<option value="{{ $perPage }}" @selected((int) ($filters['per_page'] ?? 25) === $perPage)>{{ $perPage }} per page</option>@endforeach
+                                </select>
+                            </div>
+                            <button class="listing-reset" type="button" data-filter-reset>Reset filters</button>
                         </div>
-                        <button class="listing-reset" type="button" data-filter-reset>Reset filters</button>
-                    </div>
+                        <input type="hidden" name="sort" value="{{ $filters['sort'] ?? 'name' }}" data-sort-field>
+                        <input type="hidden" name="direction" value="{{ $filters['direction'] ?? 'asc' }}" data-direction-field>
+                    </form>
 
                     <div class="listing-meta">
-                        <div><strong data-record-count>{{ $schoolCount }} {{ $recordLabel }}</strong><span data-selection-count hidden>0 selected</span></div>
+                        <div><strong data-record-count>{{ number_format($schoolCount) }} matching {{ $recordLabel }}</strong><span data-selection-count hidden>0 selected</span></div>
                         <div class="listing-meta-actions">
                             <label class="bulk-action-select" data-bulk-controls hidden><span class="sr-only">Bulk action</span><select data-bulk-action><option value="">Bulk actions</option><option value="archive">Archive selected</option><option value="activate">Activate selected</option><option value="delete">Delete selected</option></select><button class="ui-button ui-button--outline" type="button" data-bulk-apply>Apply</button></label>
-                            <span class="listing-hint">{{ $schoolCount }} {{ $schoolLabel }} across {{ $branchCount }} {{ $branchLabel }}</span>
+                            <span class="listing-hint">{{ number_format($schoolCount) }} {{ $schoolLabel }} across {{ $branchCount }} {{ $branchLabel }}</span>
                         </div>
                     </div>
 
@@ -107,12 +123,12 @@
                             <thead>
                                 <tr>
                                     <th class="listing-check-cell"><input type="checkbox" aria-label="Select all visible schools" data-select-all></th>
-                                    <th class="column-name"><button type="button" class="sort-button" data-sort="name">School <span>↕</span></button></th>
-                                    <th class="column-branch"><button type="button" class="sort-button" data-sort="branch">Branch <span>↕</span></button></th>
-                                    <th class="column-students"><button type="button" class="sort-button" data-sort="students">Students <span>↕</span></button></th>
-                                    <th class="column-plan"><button type="button" class="sort-button" data-sort="plan">Plan <span>↕</span></button></th>
-                                    <th class="column-status"><button type="button" class="sort-button" data-sort="status">Status <span>↕</span></button></th>
-                                    <th class="column-updated"><button type="button" class="sort-button" data-sort="updated">Last updated <span>↕</span></button></th>
+                                    <th class="column-name" @if(!in_array('name', $visibleColumns, true)) hidden @endif><button type="button" class="sort-button" data-sort="name" aria-label="Sort by school">School <span>{{ ($filters['sort'] ?? 'name') === 'name' ? (($filters['direction'] ?? 'asc') === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+                                    <th class="column-branch" @if(!in_array('branch', $visibleColumns, true)) hidden @endif><span class="sort-button">Branch</span></th>
+                                    <th class="column-students" @if(!in_array('students', $visibleColumns, true)) hidden @endif><button type="button" class="sort-button" data-sort="students" aria-label="Sort by students">Students <span>{{ ($filters['sort'] ?? '') === 'students' ? (($filters['direction'] ?? 'asc') === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+                                    <th class="column-plan" @if(!in_array('plan', $visibleColumns, true)) hidden @endif><button type="button" class="sort-button" data-sort="plan" aria-label="Sort by plan">Plan <span>{{ ($filters['sort'] ?? '') === 'plan' ? (($filters['direction'] ?? 'asc') === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+                                    <th class="column-status" @if(!in_array('status', $visibleColumns, true)) hidden @endif><button type="button" class="sort-button" data-sort="status" aria-label="Sort by status">Status <span>{{ ($filters['sort'] ?? '') === 'status' ? (($filters['direction'] ?? 'asc') === 'asc' ? '↑' : '↓') : '↕' }}</span></th>
+                                    <th class="column-updated" @if(!in_array('updated', $visibleColumns, true)) hidden @endif><button type="button" class="sort-button" data-sort="updated" aria-label="Sort by last updated">Last updated <span>{{ ($filters['sort'] ?? '') === 'updated' ? (($filters['direction'] ?? 'asc') === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
                                     <th><span class="sr-only">Actions</span></th>
                                 </tr>
                             </thead>
@@ -121,18 +137,20 @@
                                     @php($schoolStatusLabel = $statusLabels[$school['status']] ?? ucfirst(str_replace('_', ' ', $school['status'])))
                                     <tr data-listing-row data-id="{{ $school['id'] }}" data-name="{{ $school['name'] }}" data-email="{{ $school['email'] ?? '' }}" data-phone="{{ $school['phone'] ?? '' }}" data-address="{{ $school['address'] ?? '' }}" data-branch="{{ $school['branch'] }}" data-plan="{{ $school['plan'] }}" data-status="{{ $school['status'] }}" data-updated="{{ $school['updated_timestamp'] }}" data-students="{{ $school['students'] }}" data-search="{{ strtolower($school['name'].' '.$school['branch'].' '.$school['plan'].' '.$schoolStatusLabel) }}">
                                         <td class="listing-check-cell"><input type="checkbox" aria-label="Select {{ $school['name'] }}" data-row-select></td>
-                                        <td class="column-name"><div class="listing-school-cell"><span class="school-avatar">{{ strtoupper(substr($school['name'], 0, 1)) }}</span><span><strong>{{ $school['name'] }}</strong><small>School #{{ str_pad($school['id'], 3, '0', STR_PAD_LEFT) }}</small></span></div></td>
-                                        <td class="column-branch">{{ $school['branch'] }}</td>
-                                        <td class="column-students">{{ $school['students'] }}</td>
-                                        <td class="column-plan"><span class="plan-label">{{ $school['plan'] }}</span></td>
-                                        <td class="column-status"><x-ui.badge :status="$school['status']">{{ $schoolStatusLabel }}</x-ui.badge></td>
-                                        <td class="column-updated"><span class="muted-text">{{ $school['updated'] }}</span></td>
+                                        <td class="column-name" @if(!in_array('name', $visibleColumns, true)) hidden @endif><div class="listing-school-cell"><span class="school-avatar">{{ strtoupper(substr($school['name'], 0, 1)) }}</span><span><strong>{{ $school['name'] }}</strong><small>School #{{ str_pad($school['id'], 3, '0', STR_PAD_LEFT) }}</small></span></div></td>
+                                        <td class="column-branch" @if(!in_array('branch', $visibleColumns, true)) hidden @endif>{{ $school['branch'] }}</td>
+                                        <td class="column-students" @if(!in_array('students', $visibleColumns, true)) hidden @endif>{{ $school['students'] }}</td>
+                                        <td class="column-plan" @if(!in_array('plan', $visibleColumns, true)) hidden @endif><span class="plan-label">{{ $school['plan'] }}</span></td>
+                                        <td class="column-status" @if(!in_array('status', $visibleColumns, true)) hidden @endif><x-ui.badge :status="$school['status']">{{ $schoolStatusLabel }}</x-ui.badge></td>
+                                        <td class="column-updated" @if(!in_array('updated', $visibleColumns, true)) hidden @endif><span class="muted-text">{{ $school['updated'] }}</span></td>
                                         <td><div class="listing-row-actions"><a class="listing-action" href="{{ route('super-admin.module', ['module' => 'school-details', 'school_id' => $school['id']]) }}" aria-label="View {{ $school['name'] }}">View</a><button class="listing-action" type="button" data-row-edit aria-label="Edit {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-edit"/></svg></button>@if ($school['can_delete'])<button class="listing-action listing-action--danger" type="button" data-delete-record aria-label="Delete {{ $school['name'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button>@else<button class="listing-action listing-action--danger" type="button" disabled title="{{ $school['delete_reason'] }}" aria-label="Delete unavailable: {{ $school['delete_reason'] }}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button>@endif</div></td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
-                        <div class="listing-empty" data-listing-empty hidden><strong>No schools found</strong><span>Try a different search or reset your filters.</span><button class="listing-reset" type="button" data-filter-reset>Reset filters</button></div>
+                        @if ($schools->isEmpty())
+                            <div class="listing-empty"><strong>No schools found</strong><span>Try a different search or reset your filters.</span><button class="listing-reset" type="button" data-filter-reset>Reset filters</button></div>
+                        @endif
                     </div>
 
                     <div class="listing-grid-view" data-grid-view hidden>
@@ -148,8 +166,7 @@
                     </div>
 
                     <div class="listing-pagination" aria-label="Pagination">
-                        <span data-page-info>{{ $schoolCount ? 'Showing 1–'.min(4, $schoolCount).' of '.$schoolCount : 'Showing 0 of 0' }}</span>
-                        <div><button class="listing-page-button" type="button" data-page-prev disabled>← Previous</button><button class="listing-page-button is-current" type="button" data-page-button="1">1</button><button class="listing-page-button" type="button" data-page-button="2" @if($schoolCount <= 4) hidden @endif>2</button><button class="listing-page-button" type="button" data-page-next @if($schoolCount <= 4) disabled @endif>Next →</button></div>
+                        <x-ui.pagination :paginator="$schools" :show-first-last="false" />
                     </div>
                 </section>
             </div>
@@ -220,6 +237,6 @@
 @push('scripts')
         @include('super-admin.partials.scripts')
 
-        <script>window.__schoolsConfig = { search: @js(request('search', '')), csrf: @js(csrf_token()), baseUrl: @js(url('/schools')), bulkUrl: @js(route('super-admin.schools.bulk')) };</script>
+        <script>window.__schoolsConfig = { csrf: @js(csrf_token()), baseUrl: @js(url('/schools')), exportUrl: @js($exportUrl), bulkUrl: @js(route('super-admin.schools.bulk')), savedViewUrl: @js(route('tables.saved-filters.store', ['table' => 'schools-directory'])), visibleColumns: @js($visibleColumns) };</script>
 @vite('resources/js/schools.js')
 @endpush
