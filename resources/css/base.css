@@ -156,6 +156,55 @@ kbd {
   outline-offset: 2px;
 }
 
+/* Shared accessibility primitives. Keep keyboard focus unmistakable across
+   the legacy modules as well as the newer EduNexa shell. */
+.sr-only,
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #0b5ea8;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--ui-surface, #fff);
+}
+
+:where(input, select, textarea, button, a):focus:not(:focus-visible) {
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+    box-shadow: none;
+  }
+
+  :where(button, input, select, textarea):disabled {
+    forced-color-adjust: none;
+    color: GrayText;
+    border-color: GrayText;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :where(input, select, textarea) {
+    border-width: 2px;
+  }
+
+  :where(button, a):focus-visible {
+    outline-width: 4px;
+  }
+}
+
 img,
 video {
   max-width: 100%;
@@ -181,6 +230,11 @@ video {
 }
 
 @keyframes ui-skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+@keyframes ui-progress-indeterminate {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(290%); }
+}
 
 @keyframes site-header-pulse {
     70% { box-shadow: 0 0 0 9px transparent; }

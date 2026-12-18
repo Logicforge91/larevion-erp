@@ -4,6 +4,7 @@
     'variant' => 'default',
     'fullWidth' => false,
     'animated' => true,
+    'label' => 'Sections',
 ])
 
 <?php
@@ -28,7 +29,7 @@ $activeTab = $active ?? ($tabs[0]['key'] ?? null);
 ?>
 
 <div {{ $attributes }}>
-    <div class="ex-tabs__list" role="tablist">
+    <div class="ex-tabs__list" role="tablist" aria-label="{{ $label }}">
         @foreach($tabs as $tab)
             @php
                 $isActive = $tab['key'] === $activeTab;

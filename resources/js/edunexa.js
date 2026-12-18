@@ -27,11 +27,68 @@ const initBackgroundTasks = () => {
     const summary = root?.querySelector('[data-background-task-summary]');
     if (!root || !list || !badge || !summary) return;
 
+    let hasLoaded = false;
+
     const headers = () => {
         const token = document.querySelector('meta[name="api-token"]')?.content;
         return token ? { Accept: 'application/json', Authorization: `Bearer ${token}` } : { Accept: 'application/json' };
     };
     const label = (type) => String(type || 'Background operation').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const renderState = (type, title, message, onRetry = null) => {
+        list.replaceChildren();
+        const state = document.createElement('div');
+        state.className = type === 'error'
+            ? 'ui-state ui-state--error ui-error-state'
+            : type === 'loading'
+                ? 'ui-state ui-state--loading ui-loading-state'
+                : 'ui-state ui-state--empty ui-empty-state';
+        state.dataset.uiState = type;
+        state.setAttribute('role', type === 'error' ? 'alert' : 'status');
+        state.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+
+        if (type === 'loading') {
+            state.setAttribute('aria-busy', 'true');
+            state.setAttribute('aria-label', title);
+            const srOnly = document.createElement('span');
+            srOnly.className = 'sr-only';
+            srOnly.textContent = `${title}…`;
+            const copy = document.createElement('p');
+            copy.className = 'ui-loading-state__message';
+            copy.textContent = message;
+            state.append(srOnly, copy);
+            [88, 68].forEach((width, index) => {
+                const skeleton = document.createElement('span');
+                skeleton.className = 'ui-skeleton';
+                skeleton.style.height = index === 0 ? '18px' : '14px';
+                skeleton.style.width = `${width}%`;
+                skeleton.setAttribute('aria-hidden', 'true');
+                state.append(skeleton);
+            });
+        } else {
+            const icon = document.createElement('span');
+            icon.className = type === 'error' ? 'ui-error-state__icon' : 'ui-empty-state__icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.innerHTML = `<svg class="icon"><use href="#icon-${type === 'error' ? 'alert-circle' : 'chart'}"></use></svg>`;
+            const heading = document.createElement('strong');
+            heading.textContent = title;
+            const copy = document.createElement('p');
+            copy.textContent = message;
+            state.append(icon, heading, copy);
+            if (onRetry) {
+                const retry = document.createElement('button');
+                retry.className = 'ui-button ui-button--outline ui-button--sm';
+                retry.type = 'button';
+                retry.textContent = 'Try again';
+                retry.dataset.uiRetry = '';
+                retry.dataset.uiRetryMode = 'event';
+                retry.dataset.uiRetryTarget = 'background-tasks';
+                retry.addEventListener('click', onRetry, { once: true });
+                state.append(retry);
+            }
+        }
+
+        list.append(state);
+    };
     const render = (tasks) => {
         const active = tasks.filter((task) => ['queued', 'running'].includes(task.status));
         badge.textContent = String(active.length);
@@ -39,10 +96,7 @@ const initBackgroundTasks = () => {
         summary.textContent = active.length ? `${active.length} active` : 'No active work';
         list.replaceChildren();
         if (tasks.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'ex-menu-empty';
-            empty.textContent = 'No background tasks yet.';
-            list.append(empty);
+            renderState('empty', 'No background tasks', 'Queued imports, exports, reports, and notifications will appear here.');
             return;
         }
         tasks.slice(0, 8).forEach((task) => {
@@ -52,12 +106,32 @@ const initBackgroundTasks = () => {
             title.textContent = label(task.type);
             const copy = document.createElement('small');
             copy.textContent = task.error || task.message || task.status;
-            const bar = document.createElement('span');
-            bar.className = 'ex-background-task__bar';
+            const percentage = Math.max(0, Math.min(100, Number(task.progress) || 0));
+            const progress = document.createElement('div');
+            progress.className = 'ui-progress ui-progress--sm';
+            progress.dataset.uiProgress = 'true';
+            const progressHeader = document.createElement('div');
+            progressHeader.className = 'ui-progress__header';
+            const progressLabel = document.createElement('span');
+            progressLabel.className = 'ui-progress__label';
+            progressLabel.textContent = 'Progress';
+            const progressValue = document.createElement('span');
+            progressValue.className = 'ui-progress__value';
+            progressValue.textContent = `${percentage}%`;
+            progressHeader.append(progressLabel, progressValue);
+            const track = document.createElement('div');
+            track.className = 'ui-progress__track';
+            track.setAttribute('role', 'progressbar');
+            track.setAttribute('aria-label', `${label(task.type)} progress`);
+            track.setAttribute('aria-valuemin', '0');
+            track.setAttribute('aria-valuemax', '100');
+            track.setAttribute('aria-valuenow', String(percentage));
             const fill = document.createElement('i');
-            fill.style.width = `${Math.max(0, Math.min(100, Number(task.progress) || 0))}%`;
-            bar.append(fill);
-            item.append(title, copy, bar);
+            fill.className = 'ui-progress__fill';
+            fill.style.width = `${percentage}%`;
+            track.append(fill);
+            progress.append(progressHeader, track);
+            item.append(title, copy, progress);
             if (task.download_url) {
                 const link = document.createElement('a');
                 link.href = task.download_url;
@@ -67,18 +141,21 @@ const initBackgroundTasks = () => {
             list.append(item);
         });
     };
-    const refresh = async () => {
+    const refresh = async (showLoading = !hasLoaded) => {
+        if (showLoading) renderState('loading', 'Loading background tasks', 'Checking queued work…');
         try {
             const response = await fetch('/api/v1/background-tasks?per_page=10', { credentials: 'same-origin', headers: headers() });
-            if (!response.ok) return;
+            if (!response.ok) throw new Error('The background task service is unavailable.');
             const payload = await response.json();
             render(Array.isArray(payload.data) ? payload.data : []);
-        } catch {
-            /* The task panel is optional; keep the workspace usable offline. */
+            hasLoaded = true;
+        } catch (error) {
+            renderState('error', 'Unable to load tasks', error.message || 'Check your connection and try again.', () => refresh(true));
+            summary.textContent = 'Unavailable';
         }
     };
-    refresh();
-    setInterval(refresh, 5000);
+    refresh(true);
+    setInterval(() => refresh(), 5000);
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -133,6 +210,8 @@ const syncMobileSidebar = () => {
     // An off-canvas sidebar is still in the tab order / accessibility tree
     // unless made inert while closed on small screens.
     sidebar?.toggleAttribute('inert', mobile && !open);
+    sidebar?.setAttribute('aria-hidden', String(mobile && !open));
+    document.body.classList.toggle('ex-scroll-lock', mobile && open);
     mobileToggle?.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
     mobileToggle?.setAttribute('aria-expanded', String(open));
 };
@@ -159,6 +238,36 @@ document.querySelector('[data-ex-mobile-toggle]')?.addEventListener('click', () 
 document.querySelector('[data-ex-scrim]')?.addEventListener('click', () => closeMobile(true));
 document.querySelector('[data-ex-sidebar-close]')?.addEventListener('click', () => closeMobile(true));
 
+sidebar?.querySelectorAll('a[href]').forEach((link) => link.addEventListener('click', () => {
+    if (window.innerWidth <= 1024) closeMobile();
+}));
+
+let touchStart = null;
+document.addEventListener('touchstart', (event) => {
+    if (window.innerWidth > 1024 || event.touches.length !== 1) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('input, textarea, select, [class*="table-wrap"], [class*="table-wrapper"], .ui-modal__dialog, .ui-drawer')) return;
+    touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+}, { passive: true });
+document.addEventListener('touchend', (event) => {
+    if (!touchStart || window.innerWidth > 1024 || event.changedTouches.length !== 1) return;
+    const touch = event.changedTouches[0];
+    const deltaX = touch.clientX - touchStart.x;
+    const deltaY = touch.clientY - touchStart.y;
+    const startedAtEdge = touchStart.x <= 28;
+    touchStart = null;
+
+    if (Math.abs(deltaX) < 56 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) return;
+    const open = document.body.classList.contains('ex-mobile-open');
+    if (open && deltaX < 0) {
+        closeMobile(true);
+    } else if (!open && startedAtEdge && deltaX > 0) {
+        document.body.classList.add('ex-mobile-open');
+        syncMobileSidebar();
+        sidebar?.querySelector('.ex-sidebar-close')?.focus();
+    }
+}, { passive: true });
+
 window.matchMedia('(max-width: 1024px)').addEventListener('change', () => {
     if (window.innerWidth > 1024) {
         document.body.classList.remove('ex-mobile-open');
@@ -172,21 +281,30 @@ const menus = [...document.querySelectorAll('[data-ex-menu]')];
 const closeMenus = (except = null) => {
     menus.forEach((menu) => {
         if (menu !== except) {
-            menu.querySelector('[data-ex-menu-panel]')?.setAttribute('hidden', '');
+            const panel = menu.querySelector('[data-ex-menu-panel]');
+            panel?.setAttribute('hidden', '');
+            panel?.setAttribute('aria-hidden', 'true');
+            panel?.setAttribute('inert', '');
             menu.querySelector('[data-ex-menu-toggle]')?.setAttribute('aria-expanded', 'false');
         }
     });
 };
 
-menus.forEach((menu) => {
+menus.forEach((menu, index) => {
     const toggle = menu.querySelector('[data-ex-menu-toggle]');
     const panel = menu.querySelector('[data-ex-menu-panel]');
     if (!toggle || !panel) return;
+    panel.id ||= `ex-menu-panel-${index}`;
+    toggle.setAttribute('aria-controls', panel.id);
+    panel.setAttribute('aria-hidden', String(panel.hasAttribute('hidden')));
+    panel.toggleAttribute('inert', panel.hasAttribute('hidden'));
     toggle.addEventListener('click', (event) => {
         event.stopPropagation();
         const willOpen = panel.hasAttribute('hidden');
         closeMenus(menu);
         panel.toggleAttribute('hidden', !willOpen);
+        panel.setAttribute('aria-hidden', String(!willOpen));
+        panel.toggleAttribute('inert', !willOpen);
         toggle.setAttribute('aria-expanded', String(willOpen));
     });
     panel.addEventListener('click', (event) => event.stopPropagation());
@@ -199,6 +317,8 @@ menus.forEach((menu) => {
         if (event.key === 'Escape') {
             event.stopPropagation();
             panel.setAttribute('hidden', '');
+            panel.setAttribute('aria-hidden', 'true');
+            panel.setAttribute('inert', '');
             toggle.setAttribute('aria-expanded', 'false');
             toggle.focus();
         } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -216,10 +336,21 @@ menus.forEach((menu) => {
         }
     });
     toggle.addEventListener('keydown', (event) => {
-        if (event.key !== 'ArrowDown' || !panel.hasAttribute('hidden')) return;
+        if (!['ArrowDown', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return;
+        if (event.key === 'ArrowLeft' && !panel.hasAttribute('hidden')) {
+            event.preventDefault();
+            panel.setAttribute('hidden', '');
+            panel.setAttribute('aria-hidden', 'true');
+            panel.setAttribute('inert', '');
+            toggle.setAttribute('aria-expanded', 'false');
+            return;
+        }
+        if (!['ArrowDown', 'ArrowRight'].includes(event.key) || !panel.hasAttribute('hidden')) return;
         event.preventDefault();
         closeMenus(menu);
         panel.removeAttribute('hidden');
+        panel.setAttribute('aria-hidden', 'false');
+        panel.removeAttribute('inert');
         toggle.setAttribute('aria-expanded', 'true');
         panel.querySelector('a[href], button:not([disabled])')?.focus();
     });
@@ -476,18 +607,40 @@ document.querySelectorAll('[data-cc-open-palette]').forEach((button) => {
 
 /* Keyboard shortcuts help panel (Shift+? or Ctrl+Shift+?) */
 const shortcutsPanel = document.querySelector('[data-cc-shortcuts-panel]');
+let shortcutsPreviousFocus = null;
 const openShortcuts = () => {
     if (shortcutsPanel) {
+        shortcutsPreviousFocus = document.activeElement;
         shortcutsPanel.removeAttribute('hidden');
+        shortcutsPanel.setAttribute('aria-hidden', 'false');
+        shortcutsPanel.removeAttribute('inert');
         shortcutsPanel.querySelector('[data-cc-shortcuts-close]')?.focus();
     }
 };
 const closeShortcuts = (restoreFocus = false) => {
     if (shortcutsPanel) {
         shortcutsPanel.setAttribute('hidden', '');
-        if (restoreFocus) document.body.focus();
+        shortcutsPanel.setAttribute('aria-hidden', 'true');
+        shortcutsPanel.setAttribute('inert', '');
+        if (restoreFocus) shortcutsPreviousFocus?.focus?.();
     }
 };
+
+shortcutsPanel?.querySelector('[role="dialog"]')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const dialog = event.currentTarget;
+    const focusable = [...dialog.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')];
+    const first = focusable.at(0);
+    const last = focusable.at(-1);
+    if (!first || !last) return;
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+});
 
 document.addEventListener('keydown', (event) => {
     // Shift+? or Ctrl+Shift+? to open shortcuts
@@ -837,6 +990,9 @@ function openCommandPalette() {
     paletteActive = 0;
     palettePreviousFocus = document.activeElement;
     palette.hidden = false;
+    palette.setAttribute('aria-hidden', 'false');
+    palette.removeAttribute('inert');
+    document.body.classList.add('modal-open');
     paletteInput.value = '';
     renderPalette('');
     setPaletteActive(0, false);
@@ -848,6 +1004,9 @@ const closeCommandPalette = () => {
     paletteRequestController?.abort();
     paletteRequestToken += 1;
     palette.hidden = true;
+    palette.setAttribute('aria-hidden', 'true');
+    palette.setAttribute('inert', '');
+    document.body.classList.remove('modal-open');
     palettePreviousFocus?.focus?.();
 };
 
@@ -896,6 +1055,8 @@ const openDrawer = (id, trigger) => {
     if (!drawer) return;
     drawerTrigger = trigger || document.activeElement;
     drawer.hidden = false;
+    drawer.setAttribute('aria-hidden', 'false');
+    drawer.removeAttribute('inert');
     if (backdrop) backdrop.hidden = false;
     requestAnimationFrame(() => drawer.classList.add('is-open'));
     drawer.querySelector('[data-cc-drawer-close]')?.focus();
@@ -904,6 +1065,8 @@ const openDrawer = (id, trigger) => {
 const closeDrawer = (drawer) => {
     if (!drawer || drawer.hidden) return;
     drawer.classList.remove('is-open');
+    drawer.setAttribute('aria-hidden', 'true');
+    drawer.setAttribute('inert', '');
     const backdrop = document.querySelector(`[data-cc-drawer-backdrop="${drawer.id}"]`);
     const finish = () => {
         drawer.hidden = true;
@@ -925,6 +1088,22 @@ document.querySelectorAll('[data-cc-drawer-close]').forEach((button) => {
 });
 document.querySelectorAll('[data-cc-drawer-backdrop]').forEach((backdrop) => {
     backdrop.addEventListener('click', () => closeDrawer(document.getElementById(backdrop.dataset.ccDrawerBackdrop)));
+});
+document.querySelectorAll('[data-cc-drawer]').forEach((drawer) => {
+    drawer.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        const focusable = [...drawer.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+        const first = focusable.at(0);
+        const last = focusable.at(-1);
+        if (!first || !last) return;
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    });
 });
 document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;

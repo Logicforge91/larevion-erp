@@ -88,7 +88,7 @@ document.getElementById('leave-request').addEventListener('submit', async functi
             if (!submissionsPanel) return;
             const submissions = assignment.submissions || [];
             if (!submissions.length) {
-                submissionsPanel.innerHTML = '<div class="portal-empty-state"><strong>No submissions yet</strong><span>Student submissions will appear here after they submit their work.</span></div>';
+                submissionsPanel.innerHTML = '<div class="ui-state ui-state--empty ui-empty-state" role="status" aria-live="polite" data-ui-state="empty"><span class="ui-empty-state__icon" aria-hidden="true"><svg class="icon"><use href="#icon-inbox"/></svg></span><strong>No submissions yet</strong><p>Student submissions will appear here after they submit their work.</p></div>';
                 return;
             }
             submissionsPanel.innerHTML = submissions.map((submission) => {
@@ -125,14 +125,15 @@ document.getElementById('leave-request').addEventListener('submit', async functi
             if (!reviewPanel || !submissionsPanel) return;
             reviewPanel.hidden = false;
             reviewTitle.textContent = title || 'Assignment submissions';
-            submissionsPanel.innerHTML = '<div class="portal-empty-state"><strong>Loading submissions…</strong></div>';
+            submissionsPanel.innerHTML = '<div class="ui-state ui-state--loading ui-loading-state ui-loading-state--card" role="status" aria-live="polite" aria-busy="true" aria-label="Loading submissions" data-ui-state="loading"><span class="sr-only">Loading submissions…</span><p class="ui-loading-state__message">Loading submissions…</p><span class="ui-skeleton" style="height:22px;width:92%" aria-hidden="true"></span><span class="ui-skeleton" style="height:16px;width:78%" aria-hidden="true"></span><span class="ui-skeleton" style="height:16px;width:64%" aria-hidden="true"></span></div>';
             try {
                 const response = await fetch('/api/v1/assignments/' + assignmentId, { credentials: 'same-origin', headers: apiHeaders() });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.message || 'Unable to load submissions.');
                 renderSubmissions(result.data || {});
             } catch (error) {
-                submissionsPanel.innerHTML = `<div class="portal-empty-state"><strong>${escapeHtml(error.message)}</strong></div>`;
+                submissionsPanel.innerHTML = `<div class="ui-state ui-state--error ui-error-state" role="alert" aria-live="assertive" data-ui-state="error"><span class="ui-error-state__icon" aria-hidden="true"><svg class="icon"><use href="#icon-alert-circle"/></svg></span><strong>Unable to load submissions</strong><p>${escapeHtml(error.message)}</p><button class="ui-button ui-button--outline ui-button--sm" type="button" data-ui-retry data-ui-retry-mode="event" data-ui-retry-target="teacher-homework-submissions">Try again</button></div>`;
+                submissionsPanel.querySelector('[data-ui-retry]')?.addEventListener('click', () => openReview(assignmentId, title), { once: true });
             }
         };
         document.querySelectorAll('[data-teacher-review-assignment]').forEach((button) => button.addEventListener('click', () => openReview(button.dataset.teacherReviewAssignment, button.dataset.teacherReviewTitle)));
