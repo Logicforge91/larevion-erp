@@ -179,6 +179,55 @@
   gap: 8px;
 }
 
+.audit-activity-timeline {
+  padding: 20px 22px 4px;
+}
+
+.audit-activity-timeline__item {
+  grid-template-columns: 18px 1fr;
+  gap: 14px;
+}
+
+.audit-activity-timeline__marker {
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  margin: 7px 0 0 6px;
+  border: 2px solid var(--ui-primary);
+  border-radius: 50%;
+  background: var(--ui-surface);
+}
+
+.audit-activity-timeline__content {
+  min-width: 0;
+  padding: 0 0 17px;
+}
+
+.audit-activity-timeline__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.audit-activity-timeline__heading strong {
+  color: var(--ui-ink);
+  font-size: 14px;
+}
+
+.audit-activity-timeline__heading time,
+.audit-activity-timeline__content small {
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.audit-activity-timeline__content p {
+  margin: 3px 0 2px;
+  color: var(--ui-ink-soft);
+  font-size: 13px;
+}
+
 .module-select,
 .finance-filter-card select,
 .finance-filter-card input,

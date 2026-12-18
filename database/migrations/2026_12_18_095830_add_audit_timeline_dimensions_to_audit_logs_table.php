@@ -1,0 +1,79 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('audit_logs', function (Blueprint $table): void {
+            $table->foreignId('tenant_id')->nullable()->after('id')->constrained()->nullOnDelete();
+            $table->string('module', 50)->nullable()->after('user_id');
+            $table->index(['user_id', 'created_at']);
+            $table->index(['module', 'created_at']);
+            $table->index(['tenant_id', 'created_at']);
+        });
+
+        $moduleForAction = static function (string $action): string {
+            $parts = explode('.', strtolower($action));
+            $subject = $parts[0] ?? 'system';
+            if ($subject === 'platform') {
+                $subject = $parts[1] ?? 'system';
+            }
+
+            return match ($subject) {
+                'admission', 'admissions', 'admission_application' => 'admissions',
+                'approval', 'approvals' => 'approvals',
+                'academic', 'academics' => 'academics',
+                'attendance' => 'attendance',
+                'communication', 'communications' => 'communications',
+                'event', 'events' => 'events',
+                'examination', 'examinations' => 'examinations',
+                'fee_invoice', 'fee_discount', 'fee_adjustment', 'finance', 'scholarship' => 'finance',
+                'front_office' => 'front-office',
+                'health' => 'health',
+                'inventory' => 'inventory',
+                'payroll' => 'payroll',
+                'fee_payment', 'payment', 'payments', 'refund', 'reconciliation', 'subscription_payment' => 'payments',
+                'role', 'roles' => 'roles',
+                'school', 'school_document', 'branch' => 'schools',
+                'subscription', 'subscriptions', 'subscription_invoice', 'subscription_plan', 'subscription_coupon', 'invoice', 'transaction' => 'subscriptions',
+                'student' => 'students',
+                'teacher' => 'teachers',
+                'tenant', 'tenants' => 'tenants',
+                'user', 'users' => 'users',
+                'vendor' => 'vendors',
+                'support_ticket' => 'support',
+                'commission_rule', 'product_category' => 'marketplace',
+                default => 'system',
+            };
+        };
+
+        DB::table('audit_logs')->orderBy('id')->chunkById(500, function ($logs) use ($moduleForAction): void {
+            foreach ($logs as $log) {
+                $tenantId = $log->school_id
+                    ? DB::table('schools')->where('id', $log->school_id)->value('tenant_id')
+                    : null;
+                DB::table('audit_logs')->where('id', $log->id)->update([
+                    'tenant_id' => $tenantId,
+                    'module' => $moduleForAction($log->action),
+                ]);
+            }
+        });
+
+    }
+
+    public function down(): void
+    {
+        Schema::table('audit_logs', function (Blueprint $table): void {
+            $table->dropForeign(['tenant_id']);
+            $table->dropIndex(['user_id', 'created_at']);
+            $table->dropIndex(['module', 'created_at']);
+            $table->dropIndex(['tenant_id', 'created_at']);
+            $table->dropColumn(['tenant_id', 'module']);
+        });
+    }
+};

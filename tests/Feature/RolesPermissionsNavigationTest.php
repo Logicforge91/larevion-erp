@@ -76,12 +76,12 @@ class RolesPermissionsNavigationTest extends TestCase
 
         $this->assertNotNull($roles);
         $this->assertSame('Roles', $roles->label);
-        $this->assertSame(['module' => 'roles'], json_decode($roles->params, true));
+        $this->assertSame(['module' => 'roles', 'workspace' => 'platform'], json_decode($roles->params, true));
         $this->assertSame('roles.view', Permission::whereKey($roles->permission_id)->value('name'));
 
         $this->assertNotNull($permissions);
         $this->assertSame('Permissions', $permissions->label);
-        $this->assertSame(['module' => 'permissions'], json_decode($permissions->params, true));
+        $this->assertSame(['module' => 'permissions', 'workspace' => 'platform'], json_decode($permissions->params, true));
         $this->assertSame('permissions.view', Permission::whereKey($permissions->permission_id)->value('name'));
 
         $this->assertDatabaseMissing('workspace_menu_items', ['label' => 'Roles & permissions']);

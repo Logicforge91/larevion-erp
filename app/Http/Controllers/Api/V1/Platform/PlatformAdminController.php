@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
-use App\Models\AuditLog;
 use App\Models\CommissionRule;
 use App\Models\PlatformTransaction;
 use App\Models\School;
@@ -15,6 +14,7 @@ use App\Models\SubscriptionPayment;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
 use App\Models\Vendor;
+use App\Services\AuditActivityService;
 use App\Services\AuthorizationService;
 use App\Services\PlatformAuditService;
 use App\Services\SchoolApprovalService;
@@ -300,18 +300,21 @@ class PlatformAdminController extends Controller
         ])]);
     }
 
-    public function auditLogs(Request $request): JsonResponse
+    public function auditLogs(Request $request, AuditActivityService $activities): JsonResponse
     {
-        $data = $request->validate(['action' => ['sometimes', 'nullable', 'string', 'max:100'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
-        $query = AuditLog::withoutGlobalScopes()->with([
-            'school' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class)->select(['id', 'name']),
-            'user' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class)->select(['id', 'name', 'email']),
-        ])->latest();
-        if (! empty($data['action'])) {
-            $query->where('action', 'like', '%'.$data['action'].'%');
-        }
+        $data = $request->validate([
+            'action' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
+            'tenant_id' => ['sometimes', 'nullable', 'integer', 'exists:tenants,id'],
+            'module' => ['sometimes', 'nullable', Rule::in($activities->modules())],
+            'date_from' => ['sometimes', 'nullable', 'date'],
+            'date_to' => ['sometimes', 'nullable', 'date', 'after_or_equal:date_from'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+        $perPage = (int) ($data['per_page'] ?? 50);
+        unset($data['per_page']);
 
-        return response()->json($query->paginate($data['per_page'] ?? 50));
+        return response()->json($activities->paginate($data, $perPage));
     }
 
     public function suspendSchool(Request $request, int $id, SchoolApprovalService $approvals, PlatformAuditService $audit): JsonResponse

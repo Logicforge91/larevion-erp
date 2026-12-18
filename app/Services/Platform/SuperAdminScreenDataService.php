@@ -3,7 +3,6 @@
 namespace App\Services\Platform;
 
 use App\Models\AttendanceNotificationLog;
-use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\CommissionRule;
 use App\Models\FeatureFlag;
@@ -27,6 +26,7 @@ use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Models\VendorSettlement;
 use App\Repositories\TenantRepository;
+use App\Services\AuditActivityService;
 use App\Services\PermissionService;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\Request;
@@ -44,6 +44,7 @@ class SuperAdminScreenDataService
         private readonly SchoolWorkspace $workspace,
         private readonly TenantRepository $tenants,
         private readonly PermissionService $permissionService,
+        private readonly AuditActivityService $activities,
     ) {}
 
     /**
@@ -261,21 +262,21 @@ class SuperAdminScreenDataService
      */
     private function auditLogsData(Request $request): array
     {
-        $search = trim((string) $request->query('search', ''));
-        $moduleRows = AuditLog::withoutGlobalScopes()->with([
-            'school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
-            'user' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
-        ])->when($search !== '', fn ($query) => $query->where(function ($auditQuery) use ($search): void {
-            $pattern = '%'.$search.'%';
-            $auditQuery->whereLike('action', $pattern)
-                ->orWhereLike('entity_type', $pattern)
-                ->orWhereLike('ip_address', $pattern)
-                ->orWhereLike('entity_id', $pattern)
-                ->orWhereHas('user', fn ($userQuery) => $userQuery->withoutGlobalScope(TenantScope::class)->whereLike('name', $pattern)->orWhereLike('email', $pattern))
-                ->orWhereHas('school', fn ($schoolQuery) => $schoolQuery->withoutGlobalScope(TenantScope::class)->whereLike('name', $pattern));
-        }))->latest()->limit(100)->get();
+        $auditFilters = $request->validate([
+            'action' => ['nullable', 'string', 'max:100'],
+            'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
+            'tenant_id' => ['nullable', 'integer', Rule::exists('tenants', 'id')],
+            'module' => ['nullable', Rule::in($this->activities->modules())],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
+        $auditFilters['action'] = trim((string) ($auditFilters['action'] ?? '')) ?: null;
+        $moduleRows = $this->activities->paginate($auditFilters, 50);
+        $auditUsers = User::withoutGlobalScopes()->orderBy('name')->limit(250)->get(['id', 'name', 'email']);
+        $auditTenants = Tenant::query()->orderBy('name')->limit(250)->get(['id', 'name']);
+        $auditModules = $this->activities->modules();
 
-        return compact('moduleRows');
+        return compact('moduleRows', 'auditFilters', 'auditUsers', 'auditTenants', 'auditModules');
     }
 
     /**
@@ -381,8 +382,15 @@ class SuperAdminScreenDataService
     private function accessControlData(string $module, Request $request): array
     {
         abort_unless($this->permissionService->hasPlatformAccess($request->user()), 403);
-        $moduleRows = Role::withoutGlobalScope(TenantScope::class)->with('tenant')->orderBy('name')->get();
-        $permissions = Permission::query()->orderBy('module')->orderBy('name')->get();
+        $moduleRows = Role::withoutGlobalScope(TenantScope::class)
+            ->with(['tenant', 'permissions'])
+            ->orderBy('name')
+            ->get();
+        $permissions = Permission::query()
+            ->withCount(['roles' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])
+            ->orderBy('module')
+            ->orderBy('name')
+            ->get();
         $accessTenants = Tenant::query()->orderBy('name')->get(['id', 'name']);
         $editRole = $moduleRows->find($request->integer('edit_role'));
         $editRole?->load('permissions');
