@@ -55,8 +55,6 @@ class PermissionSeeder extends Seeder
             ['name' => 'platform.settings.manage', 'module' => 'platform', 'action' => 'settings.manage', 'description' => 'Manage feature flags, website content.'],
             ['name' => 'platform.analytics.view', 'module' => 'platform', 'action' => 'analytics.view', 'description' => 'View platform analytics dashboard.'],
             ['name' => 'platform.health.view', 'module' => 'platform', 'action' => 'health.view', 'description' => 'View system health monitoring.'],
-            ['name' => 'platform.features.view', 'module' => 'platform', 'action' => 'features.view', 'description' => 'View feature flags.'],
-            ['name' => 'platform.features.manage', 'module' => 'platform', 'action' => 'features.manage', 'description' => 'Manage feature flags and plan assignments.'],
 
             // Platform Admin sidebar actions
             ['name' => 'platform.dashboard.view', 'module' => 'platform', 'action' => 'dashboard.view', 'description' => 'View the platform administration dashboard.'],
@@ -84,9 +82,6 @@ class PermissionSeeder extends Seeder
             ['name' => 'platform.marketplace.manage', 'module' => 'platform', 'action' => 'marketplace.manage', 'description' => 'Manage marketplace categories and listings.'],
             ['name' => 'platform.marketplace.categories.manage', 'module' => 'platform', 'action' => 'marketplace.categories.manage', 'description' => 'Manage marketplace categories.'],
             ['name' => 'platform.marketplace.listings.manage', 'module' => 'platform', 'action' => 'marketplace.listings.manage', 'description' => 'Manage marketplace listings.'],
-            ['name' => 'platform.features.enable', 'module' => 'platform', 'action' => 'features.enable', 'description' => 'Enable platform modules.'],
-            ['name' => 'platform.features.disable', 'module' => 'platform', 'action' => 'features.disable', 'description' => 'Disable platform modules.'],
-            ['name' => 'platform.website_cms.manage', 'module' => 'platform', 'action' => 'website_cms.manage', 'description' => 'Manage pages, banners and website content.'],
             ['name' => 'platform.support_tickets.assign', 'module' => 'platform', 'action' => 'support_tickets.assign', 'description' => 'Assign support tickets.'],
             ['name' => 'platform.support_tickets.respond', 'module' => 'platform', 'action' => 'support_tickets.respond', 'description' => 'Respond to support tickets.'],
             ['name' => 'platform.support_tickets.resolve', 'module' => 'platform', 'action' => 'support_tickets.resolve', 'description' => 'Resolve support tickets.'],

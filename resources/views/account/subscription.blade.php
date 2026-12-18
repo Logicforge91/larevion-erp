@@ -1,8 +1,8 @@
-@extends('layouts.auth')
+@extends('account.layout')
 
 @section('title', 'Subscription & billing')
 
-@section('content')
+@section('account-content')
     <h2>Subscription &amp; billing</h2>
 
     @if (session('status'))
@@ -34,7 +34,7 @@
 
     <h3>Plans</h3>
     @forelse ($plans as $plan)
-        <div>
+        <article class="account-plan-card">
             <strong>{{ $plan->name }}</strong>
             <p>{{ $plan->description }}</p>
             <p>{{ $plan->currency }} {{ number_format($plan->monthly_price / 100, 2) }}/month · {{ $plan->currency }} {{ number_format($plan->annual_price / 100, 2) }}/year</p>
@@ -59,7 +59,7 @@
                     <button class="en-submit" type="submit"><span data-en-submit-label>Checkout with {{ $plan->name }}</span></button>
                 </form>
             @endif
-        </div>
+        </article>
     @empty
         <div class="en-alert" role="status"><span>No plans are available right now.</span></div>
     @endforelse

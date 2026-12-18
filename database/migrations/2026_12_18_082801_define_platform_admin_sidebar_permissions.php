@@ -38,11 +38,9 @@ return new class extends Migration
         'platform.marketplace.manage' => 'Manage marketplace categories and listings.',
         'platform.marketplace.categories.manage' => 'Manage marketplace categories.',
         'platform.marketplace.listings.manage' => 'Manage marketplace listings.',
+        'roles.view' => 'View roles and their permission assignments.',
+        'permissions.view' => 'View the permission catalogue and endpoint mappings.',
         'platform.roles.manage' => 'Manage platform roles and permissions.',
-        'platform.features.view' => 'View platform feature modules.',
-        'platform.features.enable' => 'Enable platform modules.',
-        'platform.features.disable' => 'Disable platform modules.',
-        'platform.website_cms.manage' => 'Manage pages, banners and website content.',
         'platform.support_tickets.assign' => 'Assign support tickets.',
         'platform.support_tickets.respond' => 'Respond to support tickets.',
         'platform.support_tickets.resolve' => 'Resolve support tickets.',
@@ -70,14 +68,13 @@ return new class extends Migration
             ['key' => 'platform-billing', 'label' => 'Platform Billing', 'icon' => 'calculator', 'route' => 'super-admin.module', 'params' => ['module' => 'invoices'], 'section' => 'Subscriptions & Billing', 'permission' => 'platform.billing.view'],
             ['key' => 'vendor-management', 'label' => 'Vendor Management', 'icon' => 'store', 'route' => 'super-admin.module', 'params' => ['module' => 'vendors'], 'section' => 'Commerce', 'permission' => 'platform.vendors.view'],
             ['key' => 'marketplace', 'label' => 'Marketplace', 'icon' => 'marketplace', 'route' => 'super-admin.module', 'params' => ['module' => 'products'], 'section' => 'Commerce', 'permission' => 'platform.marketplace.manage'],
-            ['key' => 'platform-roles-permissions', 'label' => 'Roles & Permissions', 'icon' => 'shield', 'route' => 'super-admin.module', 'params' => ['module' => 'roles-permissions'], 'section' => 'Administration', 'permission' => 'platform.roles.manage'],
-            ['key' => 'feature-management', 'label' => 'Feature Management', 'icon' => 'grid', 'route' => 'super-admin.module', 'params' => ['module' => 'settings'], 'section' => 'Administration', 'permission' => 'platform.features.view'],
-            ['key' => 'website-cms', 'label' => 'Website & CMS', 'icon' => 'home', 'route' => 'super-admin.module', 'params' => ['module' => 'settings'], 'section' => 'Administration', 'permission' => 'platform.website_cms.manage'],
+            ['key' => 'roles', 'label' => 'Roles', 'icon' => 'users', 'route' => 'super-admin.module', 'params' => ['module' => 'roles', 'workspace' => 'platform'], 'section' => 'Administration', 'permission' => 'roles.view'],
+            ['key' => 'permissions', 'label' => 'Permissions', 'icon' => 'shield', 'route' => 'super-admin.module', 'params' => ['module' => 'permissions', 'workspace' => 'platform'], 'section' => 'Administration', 'permission' => 'permissions.view'],
             ['key' => 'support-tickets', 'label' => 'Support Tickets', 'icon' => 'question', 'route' => 'super-admin.module', 'params' => ['module' => 'support-tickets'], 'section' => 'Administration', 'permission' => 'platform.support_tickets.view'],
             ['key' => 'notifications', 'label' => 'Notifications', 'icon' => 'bell', 'route' => 'super-admin.module', 'params' => ['module' => 'notifications'], 'section' => 'Administration', 'permission' => 'platform.notifications.view'],
-            ['key' => 'reports-analytics', 'label' => 'Reports & Analytics', 'icon' => 'chart', 'route' => 'dashboard', 'params' => ['workspace' => 'platform'], 'section' => 'Insights & Security', 'permission' => 'platform.reports_analytics.view'],
+            ['key' => 'reports-analytics', 'label' => 'Reports & Analytics', 'icon' => 'chart', 'route' => 'super-admin.module', 'params' => ['module' => 'reports', 'workspace' => 'platform'], 'section' => 'Insights & Security', 'permission' => 'platform.reports_analytics.view'],
             ['key' => 'audit-logs', 'label' => 'Audit Logs', 'icon' => 'report', 'route' => 'super-admin.module', 'params' => ['module' => 'audit-logs'], 'section' => 'Insights & Security', 'permission' => 'platform.audit_logs.view'],
-            ['key' => 'settings', 'label' => 'System Settings', 'icon' => 'settings', 'route' => 'super-admin.module', 'params' => ['module' => 'settings'], 'section' => 'Insights & Security', 'permission' => 'platform.system_settings.manage'],
+            ['key' => 'settings', 'label' => 'System Settings', 'icon' => 'settings', 'route' => 'super-admin.module', 'params' => ['module' => 'system-settings', 'workspace' => 'platform'], 'section' => 'Insights & Security', 'permission' => 'platform.system_settings.manage'],
             ['key' => 'profile-security', 'label' => 'Profile & Security', 'icon' => 'shield', 'route' => 'account.profile', 'params' => [], 'section' => 'Insights & Security', 'permission' => 'platform.profile_security.manage'],
         ];
     }
@@ -144,7 +141,7 @@ return new class extends Migration
     private function syncPlatformMenu(int $roleId, array $permissionIds): void
     {
         $items = $this->menuItems();
-        $activeKeys = [...array_column($items, 'key'), 'roles', 'permissions'];
+        $activeKeys = array_column($items, 'key');
 
         DB::table('workspace_menu_items')
             ->where('portal', 'platform_menu')

@@ -1,8 +1,8 @@
-@extends('layouts.auth')
+@extends('account.layout')
 
 @section('title', 'Select workspace')
 
-@section('content')
+@section('account-content')
     <h2>Select workspace</h2>
     <p>Choose the school workspace you want to work in.</p>
 
@@ -13,7 +13,7 @@
     @endif
 
     @forelse ($memberships as $membership)
-        <form method="POST" action="{{ route('dashboard.tenant.switch', [], false) }}">
+        <form class="account-list-item" method="POST" action="{{ route('dashboard.tenant.switch', [], false) }}">
             @csrf
             <input type="hidden" name="tenant_id" value="{{ $membership->tenant_id }}">
             <p>

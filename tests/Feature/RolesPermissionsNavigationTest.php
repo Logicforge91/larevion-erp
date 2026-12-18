@@ -86,6 +86,8 @@ class RolesPermissionsNavigationTest extends TestCase
 
         $this->assertDatabaseMissing('workspace_menu_items', ['label' => 'Roles & permissions']);
         $this->assertDatabaseMissing('workspace_menu_items', ['item_key' => 'roles-permissions']);
+        $this->assertDatabaseMissing('workspace_menu_items', ['portal' => 'platform_menu', 'label' => 'Roles & Permissions']);
+        $this->assertDatabaseMissing('workspace_menu_items', ['portal' => 'platform_menu', 'item_key' => 'platform-roles-permissions']);
     }
 
     public function test_menu_visibility_follows_the_authenticated_users_permissions(): void

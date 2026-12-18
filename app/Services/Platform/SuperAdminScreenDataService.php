@@ -28,7 +28,6 @@ use App\Models\VendorProduct;
 use App\Models\VendorSettlement;
 use App\Repositories\TenantRepository;
 use App\Services\PermissionService;
-use App\Services\SiteContentService;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +44,6 @@ class SuperAdminScreenDataService
         private readonly SchoolWorkspace $workspace,
         private readonly TenantRepository $tenants,
         private readonly PermissionService $permissionService,
-        private readonly SiteContentService $siteContentService,
     ) {}
 
     /**
@@ -67,7 +65,6 @@ class SuperAdminScreenDataService
             'featureFlags' => collect(),
             'settingsMetrics' => [],
             'settingsOverview' => [],
-            'siteContentFields' => [],
         ];
 
         return match ($module) {
@@ -92,6 +89,7 @@ class SuperAdminScreenDataService
             'refunds' => array_merge($defaults, $this->refundsData()),
             'roles', 'permissions', 'roles-permissions' => array_merge($defaults, $this->accessControlData($module, $request)),
             'notifications' => array_merge($defaults, $this->notificationsData()),
+            'reports', 'system-settings' => array_merge($defaults, $this->settingsData()),
             'settings' => array_merge($defaults, $this->settingsData()),
             default => $defaults,
         };
@@ -417,19 +415,10 @@ class SuperAdminScreenDataService
      */
     private function settingsData(): array
     {
-        $featureFlags = FeatureFlag::query()
-            ->withCount(['tenantFeatures as enabled_tenants_count' => fn ($query) => $query
-                ->withoutGlobalScope(TenantScope::class)
-                ->where('enabled', true)])
-            ->orderByDesc('is_active')
-            ->orderBy('sort_order')
-            ->orderBy('label')
-            ->get(['key', 'label', 'description', 'module', 'is_active']);
         $settingsMetrics = [
             ['label' => 'Active workspaces', 'value' => Tenant::query()->where('status', 'active')->count(), 'detail' => 'Tenant access currently enabled'],
             ['label' => 'Schools in directory', 'value' => School::withoutGlobalScope(TenantScope::class)->count(), 'detail' => 'Platform school records'],
             ['label' => 'Active users', 'value' => User::withoutGlobalScope(TenantScope::class)->where('is_active', true)->count(), 'detail' => 'Accounts allowed to sign in'],
-            ['label' => 'Enabled modules', 'value' => $featureFlags->where('is_active', true)->count(), 'detail' => 'Available to tenant plans'],
         ];
         $settingsOverview = [
             ['label' => 'Application', 'value' => (string) config('app.name', 'EduNexa'), 'detail' => 'Configured application name'],
@@ -439,8 +428,7 @@ class SuperAdminScreenDataService
             ['label' => 'Cache', 'value' => strtoupper((string) config('cache.default', 'file')), 'detail' => 'Application cache store'],
             ['label' => 'Session', 'value' => strtoupper((string) config('session.driver', 'file')), 'detail' => 'Authenticated session store'],
         ];
-        $siteContentFields = $this->siteContentService->editableFields();
 
-        return compact('featureFlags', 'settingsMetrics', 'settingsOverview', 'siteContentFields');
+        return compact('settingsMetrics', 'settingsOverview');
     }
 }

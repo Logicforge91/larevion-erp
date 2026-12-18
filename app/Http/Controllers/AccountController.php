@@ -39,6 +39,8 @@ use App\Services\PasswordResetService;
 use App\Services\PermissionService;
 use App\Services\SchoolOnboardingService;
 use App\Services\SubscriptionService;
+use App\Support\DashboardShell;
+use App\Support\PortalNavigation;
 use App\Support\TenantContext;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
@@ -51,6 +53,11 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AccountController extends Controller
 {
+    public function __construct(
+        private readonly DashboardShell $shell,
+        private readonly PortalNavigation $portalNavigation,
+    ) {}
+
     public function loginForm(Request $request, ?string $module = null): View
     {
         $routeModule = $module ?? $request->route('module');
@@ -258,13 +265,12 @@ class AccountController extends Controller
 
     public function profile(Request $request): View
     {
-        return view('account.profile', ['user' => $request->user()]);
+        return $this->accountView($request, 'account.profile');
     }
 
     public function security(Request $request, SessionTokenService $sessions): View
     {
-        return view('account.security', [
-            'user' => $request->user(),
+        return $this->accountView($request, 'account.security', [
             'accessSessions' => $sessions->forUser($request->user()),
         ]);
     }
@@ -339,7 +345,7 @@ class AccountController extends Controller
             ->orderBy('tenant_id')
             ->get();
 
-        return view('account.workspaces', [
+        return $this->accountView($request, 'account.workspaces', [
             'memberships' => $memberships,
             'currentTenant' => app(TenantContext::class)->get(),
         ]);
@@ -349,7 +355,7 @@ class AccountController extends Controller
     {
         $user = $request->user();
 
-        return view('account.notifications', [
+        return $this->accountView($request, 'account.notifications', [
             'notifications' => $user->notifications()->latest()->paginate(20),
             'unreadCount' => $user->unreadNotifications()->count(),
         ]);
@@ -378,7 +384,7 @@ class AccountController extends Controller
             'email_notifications' => true,
         ], $request->user()->preferences ?? []);
 
-        return view('account.preferences', ['preferences' => $preferences]);
+        return $this->accountView($request, 'account.preferences', ['preferences' => $preferences]);
     }
 
     public function updatePreferences(UpdatePreferencesRequest $request): RedirectResponse
@@ -411,7 +417,7 @@ class AccountController extends Controller
             'Subscription started' => $school->tenant_id !== null && app(SubscriptionService::class)->current(Tenant::query()->findOrFail($school->tenant_id)) !== null,
         ];
 
-        return view('account.school-setup', [
+        return $this->accountView($request, 'account.school-setup', [
             'school' => $school,
             'checklist' => $checklist,
         ]);
@@ -442,7 +448,7 @@ class AccountController extends Controller
     {
         $tenant = $this->tenantForUser($request->user(), $tenants);
 
-        return view('account.subscription', [
+        return $this->accountView($request, 'account.subscription', [
             'plans' => $subscriptions->plans(),
             'current' => $tenant ? $subscriptions->current($tenant) : null,
             'invoices' => $tenant ? SubscriptionInvoice::query()
@@ -451,6 +457,60 @@ class AccountController extends Controller
                 ->limit(10)
                 ->get() : collect(),
             'canManage' => $tenant !== null && $this->canManageSubscription($request->user(), $tenant),
+        ]);
+    }
+
+    /** @param array<string, mixed> $data */
+    private function accountView(Request $request, string $view, array $data = []): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $workspaceKey = WorkspaceRegistry::edunexaKeyForRole($user->role) ?? ($user->role === 'vendor' ? 'vendor' : null);
+        $workspace = WorkspaceRegistry::edunexaWorkspace($workspaceKey)
+            ?? (is_string($workspaceKey) ? (WorkspaceRegistry::all()[$workspaceKey] ?? null) : null)
+            ?? WorkspaceRegistry::edunexaWorkspace('platform');
+        $groups = [];
+        $nav = [];
+        $quickActions = [];
+
+        if ($workspaceKey === 'platform') {
+            try {
+                $groups = $this->portalNavigation->groups('platform_menu', $request);
+            } catch (\Throwable) {
+                $groups = [];
+            }
+        } elseif (is_array($workspace)) {
+            [$nav, $quickActions] = WorkspaceRegistry::navigation($workspace, $request);
+        }
+
+        $accountShell = [
+            'workspace' => $workspace,
+            'workspaceKey' => $workspaceKey,
+            'groups' => $groups,
+            'nav' => $nav,
+            'quickActions' => $quickActions,
+            'activeKey' => $request->routeIs('account.profile', 'account.security', 'account.notifications', 'account.preferences', 'account.workspaces', 'account.school-setup', 'account.subscription')
+                ? 'profile-security'
+                : null,
+            'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'School ERP', 'icon' => 'school'],
+            'userRoleLabel' => $workspace['short'] ?? 'Account',
+            'showLogout' => true,
+            'ariaLabel' => ($workspace['label'] ?? 'Workspace').' navigation',
+            'breadcrumbs' => [
+                ['label' => 'EduNexa', 'href' => WorkspaceRegistry::dashboardUrlForUser($user)],
+                ['label' => $workspace['label'] ?? 'Workspace', 'href' => WorkspaceRegistry::dashboardUrlForUser($user)],
+                ['label' => 'Account'],
+            ],
+        ];
+        if ($workspaceKey === 'platform') {
+            $accountShell['school'] = null;
+            $accountShell['resolveSchool'] = false;
+        }
+
+        return view($view, [
+            'shell' => DashboardShell::flatten($this->shell->build($request, $accountShell)),
+            'user' => $user,
+            ...$data,
         ]);
     }
 

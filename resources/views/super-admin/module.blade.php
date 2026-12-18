@@ -40,6 +40,8 @@
                             @endforelse
                         </tbody></table></div>
                     </section>
+                @elseif (in_array($module, ['reports', 'system-settings'], true))
+                    @include('super-admin.partials.platform-admin-panel')
                 @elseif ($module === 'settings')
                     <section class="operations-stat-grid" aria-label="Platform health summary">
                         @foreach ($settingsMetrics as $metric)
@@ -66,44 +68,6 @@
                                 </tbody>
                             </table>
                         </div>
-                    </section>
-                    <section class="module-card super-admin-listing">
-                        <div class="module-card__heading">
-                            <div><h2>Feature catalogue</h2><p>These platform modules can be assigned to subscription plans and tenant workspaces.</p></div>
-                            <div class="heading-actions"><a class="ui-button ui-button--outline" href="{{ route('super-admin.module', ['module' => 'plans']) }}">Manage plans</a><a class="ui-button ui-button--outline" href="{{ route('super-admin.module', ['module' => 'tenants']) }}">Manage workspaces</a></div>
-                        </div>
-                        <div class="super-admin-table-wrap">
-                            <table class="data-table super-admin-table">
-                                <thead><tr><th>Module</th><th>Description</th><th>Workspace adoption</th><th>Status</th></tr></thead>
-                                <tbody>
-                                    @forelse ($featureFlags as $featureFlag)
-                                        <tr>
-                                            <td><strong>{{ $featureFlag->label }}</strong><small>{{ $featureFlag->key }}</small></td>
-                                            <td>{{ $featureFlag->description ?: 'No description provided.' }}</td>
-                                            <td>{{ number_format($featureFlag->enabled_tenants_count) }} active workspaces</td>
-                                            <td><x-ui.badge :status="$featureFlag->is_active ? 'active' : 'inactive'">{{ $featureFlag->is_active ? 'Available' : 'Disabled' }}</x-ui.badge></td>
-                                        </tr>
-                                    @empty
-                                        <tr><td colspan="4"><div class="listing-empty"><strong>No feature flags configured</strong><span>Run the platform feature configuration before assigning modules to plans.</span></div></td></tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-                    <section class="module-card">
-                        <div class="module-card__heading"><div><h2>Website content</h2><p>Public homepage, marketing pages and platform-owner copy. List and card fields are JSON — keep the brackets and quotes valid.</p></div><x-ui.badge status="active">Live</x-ui.badge></div>
-                        @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
-                        @if ($errors->any())<x-ui.error-summary class="vendor-error-notice" />@endif
-                        <form method="POST" action="{{ route('super-admin.site-content.update') }}" class="listing-create-form">
-                            @csrf
-                            @method('PATCH')
-                            <div class="module-form-grid">
-                                @foreach ($siteContentFields as $field)
-                                    <label class="module-form-field">{{ $field['label'] }}<small>{{ $field['key'] }}@if ($field['is_json']) · JSON @endif</small><textarea name="values[{{ $field['key'] }}]" rows="{{ $field['is_json'] ? 5 : 2 }}" maxlength="20000">{{ old('values.'.$field['key'], $field['value']) }}</textarea></label>
-                                @endforeach
-                            </div>
-                            <div class="module-form-actions"><button class="ui-button ui-button--primary" type="submit">Save website content</button></div>
-                        </form>
                     </section>
                     <section class="module-card">
                         <div class="module-card__heading"><div><h2>Administration shortcuts</h2><p>Jump directly to the platform areas that change operational state.</p></div></div>

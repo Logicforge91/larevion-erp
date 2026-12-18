@@ -6,7 +6,6 @@ use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\CommissionRule;
-use App\Models\FeatureFlag;
 use App\Models\PlatformTransaction;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
@@ -19,7 +18,6 @@ use App\Models\Vendor;
 use App\Services\PlatformAuditService;
 use App\Services\SchoolApprovalService;
 use App\Services\SubscriptionService;
-use App\Services\TenantService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -187,69 +185,6 @@ class PlatformAdminController extends Controller
         $audit->record($request, 'platform.vendor.status_changed', $vendor, ['status' => $vendor->status]);
 
         return response()->json(['data' => $vendor->refresh()]);
-    }
-
-    public function featureFlags(Request $request): JsonResponse
-    {
-        return $this->paginatedQuery(
-            FeatureFlag::query(),
-            $request,
-            ['boolean' => ['is_active'], 'exact' => ['module'], 'search' => ['label', 'key'], 'sortable' => ['sort_order', 'label'], 'default_sort' => 'sort_order'],
-            null,
-            $this->lookupPerPage($request),
-        );
-    }
-
-    public function storeFeatureFlag(Request $request, PlatformAuditService $audit): JsonResponse
-    {
-        $data = $request->validate([
-            'key' => ['required', 'string', 'max:100', 'alpha_dash', Rule::unique('feature_flags', 'key')],
-            'label' => ['required', 'string', 'max:150'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'module' => ['nullable', 'string', 'max:80'],
-            'is_active' => ['sometimes', 'boolean'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-            'metadata' => ['sometimes', 'array'],
-        ]);
-        $flag = FeatureFlag::query()->create($data);
-        $audit->record($request, 'platform.feature_flag.created', $flag);
-
-        return response()->json(['data' => $flag], 201);
-    }
-
-    public function updateFeatureFlag(Request $request, int $id, PlatformAuditService $audit): JsonResponse
-    {
-        $flag = FeatureFlag::query()->findOrFail($id);
-        $data = $request->validate([
-            'key' => ['sometimes', 'string', 'max:100', 'alpha_dash', Rule::unique('feature_flags', 'key')->ignore($flag->id)],
-            'label' => ['sometimes', 'string', 'max:150'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
-            'module' => ['sometimes', 'nullable', 'string', 'max:80'],
-            'is_active' => ['sometimes', 'boolean'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-            'metadata' => ['sometimes', 'array'],
-        ]);
-        $flag->update($data);
-        $audit->record($request, 'platform.feature_flag.updated', $flag);
-
-        return response()->json(['data' => $flag->refresh()]);
-    }
-
-    public function updateTenantFeatures(Request $request, int $tenant, TenantService $tenants, PlatformAuditService $audit): JsonResponse
-    {
-        $tenantRecord = Tenant::query()->findOrFail($tenant);
-        $data = $request->validate([
-            'features' => ['required', 'array', 'max:100'],
-            'features.*.feature' => ['required', 'string', 'max:100'],
-            'features.*.enabled' => ['required', 'boolean'],
-        ]);
-        $keys = collect($data['features'])->pluck('feature')->unique();
-        $knownKeys = FeatureFlag::query()->whereIn('key', $keys)->where('is_active', true)->pluck('key');
-        abort_unless($keys->diff($knownKeys)->isEmpty(), 422, 'Every feature must be an active platform feature flag.');
-        $tenantRecord = $tenants->update($tenantRecord, ['features' => $data['features']]);
-        $audit->record($request, 'platform.tenant.features_updated', $tenantRecord, ['features' => $data['features']]);
-
-        return response()->json(['data' => $tenantRecord->load(['features' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])]);
     }
 
     public function commissionRules(Request $request): JsonResponse

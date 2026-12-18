@@ -39,10 +39,9 @@ class PlatformAdminSidebarTest extends TestCase
         'platform.marketplace.manage',
         'platform.marketplace.categories.manage',
         'platform.marketplace.listings.manage',
+        'roles.view',
+        'permissions.view',
         'platform.roles.manage',
-        'platform.features.enable',
-        'platform.features.disable',
-        'platform.website_cms.manage',
         'platform.support_tickets.assign',
         'platform.support_tickets.respond',
         'platform.support_tickets.resolve',
@@ -65,9 +64,8 @@ class PlatformAdminSidebarTest extends TestCase
         'Platform Billing' => 'platform.billing.view',
         'Vendor Management' => 'platform.vendors.view',
         'Marketplace' => 'platform.marketplace.manage',
-        'Roles & Permissions' => 'platform.roles.manage',
-        'Feature Management' => 'platform.features.view',
-        'Website & CMS' => 'platform.website_cms.manage',
+        'Roles' => 'roles.view',
+        'Permissions' => 'permissions.view',
         'Support Tickets' => 'platform.support_tickets.view',
         'Notifications' => 'platform.notifications.view',
         'Reports & Analytics' => 'platform.reports_analytics.view',
@@ -105,6 +103,40 @@ class PlatformAdminSidebarTest extends TestCase
                 'menu_item_id' => $item->id,
                 'placement' => 'platform_menu',
             ]);
+        }
+
+        $this->assertDatabaseMissing('workspace_menu_items', [
+            'portal' => 'platform_menu',
+            'label' => 'Feature Management',
+        ]);
+        $this->assertDatabaseMissing('workspace_menu_items', [
+            'portal' => 'platform_menu',
+            'label' => 'Website & CMS',
+        ]);
+    }
+
+    public function test_platform_admin_sidebar_destinations_are_unique(): void
+    {
+        $expectedModules = [
+            'Reports & Analytics' => 'reports',
+            'System Settings' => 'system-settings',
+        ];
+
+        $items = DB::table('workspace_menu_items')
+            ->where('portal', 'platform_menu')
+            ->whereIn('label', array_keys($expectedModules))
+            ->get(['label', 'route', 'params'])
+            ->keyBy('label');
+
+        $this->assertCount(count($expectedModules), $items);
+
+        foreach ($expectedModules as $label => $module) {
+            $item = $items->get($label);
+            $params = json_decode((string) $item->params, true);
+
+            $this->assertSame('super-admin.module', $item->route);
+            $this->assertSame($module, $params['module'] ?? null);
+            $this->assertSame('platform', $params['workspace'] ?? null);
         }
     }
 

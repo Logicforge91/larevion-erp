@@ -1,8 +1,8 @@
-@extends('layouts.auth')
+@extends('account.layout')
 
 @section('title', 'School setup')
 
-@section('content')
+@section('account-content')
     <h2>School setup</h2>
     <p>{{ $school->name }} · {{ $school->slug }}</p>
 
@@ -16,7 +16,7 @@
     @endif
 
     <h3>Getting started</h3>
-    <ul>
+    <ul class="account-checklist">
         @foreach ($checklist as $item => $completed)
             <li>{{ $item }} — {{ $completed ? 'done' : 'pending' }}</li>
         @endforeach

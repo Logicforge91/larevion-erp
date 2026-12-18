@@ -1,8 +1,8 @@
-@extends('layouts.auth')
+@extends('account.layout')
 
 @section('title', 'My profile')
 
-@section('content')
+@section('account-content')
     <h2>My profile</h2>
     <p>{{ $user->name }} · {{ $user->role }}@if ($user->school) · {{ $user->school->name }}@endif</p>
 

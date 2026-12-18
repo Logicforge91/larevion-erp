@@ -41,7 +41,7 @@ class SuperAdminController extends Controller
         return [
             'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
             'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
-            'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'audit-logs', 'notifications', 'settings',
+            'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'notifications', 'audit-logs', 'reports', 'system-settings', 'settings',
         ];
     }
 
@@ -586,7 +586,9 @@ class SuperAdminController extends Controller
             'support-tickets' => ['eyebrow' => 'Administration', 'title' => 'Support tickets', 'description' => 'Review school and vendor requests with status and priority context.', 'action' => null],
             'audit-logs' => ['eyebrow' => 'Administration', 'title' => 'Audit logs', 'description' => 'Trace platform changes by user, tenant, action and timestamp.', 'action' => 'Export audit log'],
             'notifications' => ['eyebrow' => 'Administration', 'title' => 'Notifications', 'description' => 'Review platform delivery logs and notification status.', 'action' => null],
-            'settings' => ['eyebrow' => 'Administration', 'title' => 'Global settings', 'description' => 'Platform-wide configuration is managed through deployment configuration and tenant settings. Website content below is editable and applies to the public pages immediately.', 'action' => null],
+            'reports' => ['eyebrow' => 'Insights & Security', 'title' => 'Reports & analytics', 'description' => 'Monitor the operating health of schools, workspaces, users and enabled modules.', 'action' => 'Export report'],
+            'system-settings' => ['eyebrow' => 'Insights & Security', 'title' => 'System settings', 'description' => 'Review safe runtime configuration and platform health without exposing deployment secrets.', 'action' => null],
+            'settings' => ['eyebrow' => 'Administration', 'title' => 'Global settings', 'description' => 'Platform-wide configuration is managed through deployment configuration and tenant settings.', 'action' => null],
         ];
 
         abort_unless(isset($pages[$module]), 404);

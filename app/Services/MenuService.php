@@ -328,12 +328,15 @@ class MenuService
             $item['href'] = route($item['route'], $hrefParams, false);
             $item['isActive'] = $request->routeIs($item['route']);
             if ($item['isActive']) {
-                foreach ($params as $key => $value) {
+                foreach ($hrefParams as $key => $value) {
                     $actual = $request->route($key);
+                    if ($actual === null) {
+                        // Menu filters such as workspace and role are query
+                        // parameters, while module is a route segment.
+                        $actual = $request->query($key);
+                    }
                     if ($actual === null && $key === 'workspace') {
-                        // Workspace is a query parameter, not a route
-                        // segment (legacy /dashboard/{workspace} aside).
-                        $actual = $request->query('workspace');
+                        $actual = $workspaceKey;
                     }
                     if ($actual !== $value) {
                         $item['isActive'] = false;

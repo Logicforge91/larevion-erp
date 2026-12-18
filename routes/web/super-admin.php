@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Platform\AccessControlController;
-use App\Http\Controllers\Platform\SiteContentController;
 use App\Http\Controllers\Platform\SubscriptionController;
 use App\Http\Controllers\Platform\SubscriptionPlanController;
 use App\Http\Controllers\SuperAdminController;
@@ -96,7 +95,6 @@ Route::middleware(['auth', 'platform.access'])->group(function (): void {
     Route::post('/tenants/{tenant}/domains/{domain}/verify', [TenantDirectoryController::class, 'verifyDomain'])->whereNumber(['tenant', 'domain'])->name('super-admin.tenants.domains.verify');
     Route::post('/tenants/{tenant}/activate', [TenantDirectoryController::class, 'activate'])->name('super-admin.tenants.activate');
     Route::post('/tenants/{tenant}/suspend', [TenantDirectoryController::class, 'suspend'])->name('super-admin.tenants.suspend');
-    Route::patch('/site-content', [SiteContentController::class, 'update'])->name('super-admin.site-content.update');
 });
 
 // GET /{module} (name: super-admin.module) is registered once in

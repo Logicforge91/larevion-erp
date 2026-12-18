@@ -71,7 +71,7 @@
     <a class="ex-skip" href="#ex-main-content">Skip to main content</a>
     @include('school-admin.partials.icons')
 
-    <div class="ex-shell" style="--ex-role-accent: {{ $roleUx['accent'] }}; --ex-role-accent2: {{ $roleUx['accent2'] }}">
+    <div class="ex-shell ex-shell--neo" style="--ex-role-accent: {{ $roleUx['accent'] }}; --ex-role-accent2: {{ $roleUx['accent2'] }}">
         {{-- ================= Sidebar (single app-sidebar for every portal) ================= --}}
         <x-app-sidebar
             :brand-name="$brand['name'] ?? 'Edu'"
