@@ -89,10 +89,10 @@ return [
         //     'email' => env('DEMO_HR_EMAIL', 'hr.demo@larevion.test'),
         //     'password' => env('DEMO_HR_PASSWORD', 'HrDemo@12345'),
         // ],
-        // 'vendor' => [
-        //     'email' => env('DEMO_VENDOR_EMAIL', 'vendor.demo@larevion.test'),
-        //     'password' => env('DEMO_VENDOR_PASSWORD', 'Vendor@12345'),
-        // ],
+        'vendor' => [
+            'email' => env('DEMO_VENDOR_EMAIL', 'vendor.demo@larevion.test'),
+            'password' => env('DEMO_VENDOR_PASSWORD', 'Vendor@12345'),
+        ],
         // 'librarian' => [
         //     'email' => env('DEMO_LIBRARIAN_EMAIL', 'librarian.demo@larevion.test'),
         //     'password' => env('DEMO_LIBRARIAN_PASSWORD', 'Librarian@12345'),

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>{{ $status }} · {{ $title }}</title>
+    @include('partials.favicon')
     <style>
         body { margin: 0; display: grid; place-items: center; min-height: 100vh; font: 1rem/1.5 system-ui, sans-serif; color: #18243a; background: #f4f6fa; }
         main { box-sizing: border-box; width: min(34rem, calc(100% - 2rem)); padding: clamp(1.25rem, 5vw, 2.5rem); background: white; border: 1px solid #dbe2ed; border-radius: 1rem; }

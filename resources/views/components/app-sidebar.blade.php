@@ -92,11 +92,7 @@
 
 <aside class="ex-sidebar" id="{{ $id }}" style="--ex-role-accent: {{ $roleUx['accent'] ?? $workspace['accent'] ?? '#174B80' }}; --ex-role-accent2: {{ $roleUx['accent2'] ?? '#0E827B' }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">
     <a class="ex-brand" href="{{ $brandHref }}" aria-label="{{ $brandName.$brandAccent }} home">
-        @if ($brandIcon)
-            <span class="ex-brand-mark" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $brandIcon }}"/></svg></span>
-        @else
-            <span class="ex-brand-mark" aria-hidden="true">{{ $brandMark }}</span>
-        @endif
+        <img class="ex-brand-mark" src="{{ asset('favicon.svg') }}" alt="" width="38" height="38">
         <span class="ex-brand-copy">
             <strong>{{ $brandName }}@if ($brandAccent)<em>{{ $brandAccent }}</em>@endif</strong>
             @if ($brandDescriptor)<span>{{ $brandDescriptor }}</span>@endif
