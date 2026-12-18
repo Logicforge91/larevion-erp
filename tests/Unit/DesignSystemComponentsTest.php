@@ -146,4 +146,35 @@ class DesignSystemComponentsTest extends TestCase
         $this->assertStringContainsString('data-ui-retry-target="records-panel"', $html);
         $this->assertStringContainsString('data-ui-retry-loading-label="Loading records…"', $html);
     }
+
+    public function test_dialogs_are_hidden_from_assistive_technology_until_opened(): void
+    {
+        $modal = Blade::render('<x-ui.modal title="Confirm changes">Body</x-ui.modal>');
+        $palette = Blade::render('<x-ui.command-palette />');
+
+        $this->assertStringContainsString('aria-hidden="true"', $modal);
+        $this->assertStringContainsString('inert', $modal);
+        $this->assertStringContainsString('aria-label="Close Confirm changes"', $modal);
+        $this->assertStringContainsString('aria-hidden="true"', $palette);
+        $this->assertStringContainsString('inert', $palette);
+    }
+
+    public function test_data_tables_expose_table_header_and_sorting_semantics(): void
+    {
+        $html = Blade::render(<<<'BLADE'
+            <x-ui.table
+                :columns="[['key' => 'name', 'label' => 'Name', 'sortable' => true]]"
+                :data="[['id' => 7, 'name' => 'Asha Rao']]"
+                sortable="true"
+                sortColumn="name"
+                sortDirection="desc"
+                checkboxes="true"
+            />
+        BLADE);
+
+        $this->assertStringContainsString('<th scope="col"', $html);
+        $this->assertStringContainsString('aria-sort="descending"', $html);
+        $this->assertStringContainsString('aria-label="Select row 7"', $html);
+        $this->assertStringNotContainsString('role="grid"', $html);
+    }
 }

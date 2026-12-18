@@ -13,12 +13,14 @@ export function initGlobalSearch() {
     if (!searchInput || !resultsRoot) return;
 
     let controller;
+    let activeResultIndex = -1;
 
     const close = () => {
         resultsRoot.hidden = true;
         searchInput.setAttribute('aria-expanded', 'false');
         searchInput.removeAttribute('aria-busy');
         searchInput.removeAttribute('aria-activedescendant');
+        activeResultIndex = -1;
     };
 
     const createStateIcon = (iconName, className) => {
@@ -31,6 +33,8 @@ export function initGlobalSearch() {
 
     const showMessage = (kind, title, message, onRetry = null) => {
         resultsRoot.replaceChildren();
+        activeResultIndex = -1;
+        searchInput.removeAttribute('aria-activedescendant');
         const state = document.createElement('div');
         state.dataset.uiState = kind;
 
@@ -95,16 +99,20 @@ export function initGlobalSearch() {
 
     const render = (results) => {
         resultsRoot.replaceChildren();
+        activeResultIndex = -1;
+        searchInput.removeAttribute('aria-activedescendant');
         if (!results.length) {
             showMessage('empty', 'No matching records', 'Try a different name, module, or school.');
             return;
         }
 
-        results.forEach((result) => {
+        results.forEach((result, index) => {
             const link = document.createElement('a');
             link.className = 'ex-global-search__result';
+            link.id = `global-search-result-${index}`;
             link.href = result.href;
             link.setAttribute('role', 'option');
+            link.setAttribute('aria-selected', 'false');
             link.tabIndex = -1;
 
             const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -122,6 +130,13 @@ export function initGlobalSearch() {
             subtitle.textContent = `${result.type || 'Record'} · ${result.subtitle || ''}`;
             copy.append(title, subtitle);
             link.append(icon, copy);
+            link.addEventListener('focus', () => {
+                activeResultIndex = [...resultsRoot.querySelectorAll('[role="option"]')].indexOf(link);
+                searchInput.setAttribute('aria-activedescendant', link.id || '');
+                [...resultsRoot.querySelectorAll('[role="option"]')].forEach((option) => {
+                    option.setAttribute('aria-selected', String(option === link));
+                });
+            });
             link.addEventListener('keydown', (event) => {
                 const options = [...resultsRoot.querySelectorAll('[role="option"]')];
                 const index = options.indexOf(link);
@@ -132,7 +147,9 @@ export function initGlobalSearch() {
                 } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                     event.preventDefault();
                     const offset = event.key === 'ArrowDown' ? 1 : -1;
-                    options[(index + offset + options.length) % options.length]?.focus();
+                    const nextIndex = (index + offset + options.length) % options.length;
+                    activeResultIndex = nextIndex;
+                    options[nextIndex]?.focus();
                 }
             });
             resultsRoot.append(link);
@@ -177,7 +194,19 @@ export function initGlobalSearch() {
             close();
         } else if (event.key === 'ArrowDown' && options.length > 0) {
             event.preventDefault();
-            options[0].focus();
+            const nextIndex = activeResultIndex < 0 ? 0 : (activeResultIndex + 1) % options.length;
+            activeResultIndex = nextIndex;
+            searchInput.setAttribute('aria-activedescendant', options[nextIndex].id || '');
+            options.forEach((option, index) => option.setAttribute('aria-selected', String(index === nextIndex)));
+        } else if (event.key === 'ArrowUp' && options.length > 0) {
+            event.preventDefault();
+            const nextIndex = activeResultIndex < 0 ? options.length - 1 : (activeResultIndex - 1 + options.length) % options.length;
+            activeResultIndex = nextIndex;
+            searchInput.setAttribute('aria-activedescendant', options[nextIndex].id || '');
+            options.forEach((option, index) => option.setAttribute('aria-selected', String(index === nextIndex)));
+        } else if (event.key === 'Enter' && activeResultIndex >= 0 && options[activeResultIndex]) {
+            event.preventDefault();
+            options[activeResultIndex].click();
         }
     });
     document.addEventListener('click', (event) => {

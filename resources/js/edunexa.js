@@ -210,6 +210,8 @@ const syncMobileSidebar = () => {
     // An off-canvas sidebar is still in the tab order / accessibility tree
     // unless made inert while closed on small screens.
     sidebar?.toggleAttribute('inert', mobile && !open);
+    sidebar?.setAttribute('aria-hidden', String(mobile && !open));
+    document.body.classList.toggle('ex-scroll-lock', mobile && open);
     mobileToggle?.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
     mobileToggle?.setAttribute('aria-expanded', String(open));
 };
@@ -236,6 +238,36 @@ document.querySelector('[data-ex-mobile-toggle]')?.addEventListener('click', () 
 document.querySelector('[data-ex-scrim]')?.addEventListener('click', () => closeMobile(true));
 document.querySelector('[data-ex-sidebar-close]')?.addEventListener('click', () => closeMobile(true));
 
+sidebar?.querySelectorAll('a[href]').forEach((link) => link.addEventListener('click', () => {
+    if (window.innerWidth <= 1024) closeMobile();
+}));
+
+let touchStart = null;
+document.addEventListener('touchstart', (event) => {
+    if (window.innerWidth > 1024 || event.touches.length !== 1) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('input, textarea, select, [class*="table-wrap"], [class*="table-wrapper"], .ui-modal__dialog, .ui-drawer')) return;
+    touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+}, { passive: true });
+document.addEventListener('touchend', (event) => {
+    if (!touchStart || window.innerWidth > 1024 || event.changedTouches.length !== 1) return;
+    const touch = event.changedTouches[0];
+    const deltaX = touch.clientX - touchStart.x;
+    const deltaY = touch.clientY - touchStart.y;
+    const startedAtEdge = touchStart.x <= 28;
+    touchStart = null;
+
+    if (Math.abs(deltaX) < 56 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) return;
+    const open = document.body.classList.contains('ex-mobile-open');
+    if (open && deltaX < 0) {
+        closeMobile(true);
+    } else if (!open && startedAtEdge && deltaX > 0) {
+        document.body.classList.add('ex-mobile-open');
+        syncMobileSidebar();
+        sidebar?.querySelector('.ex-sidebar-close')?.focus();
+    }
+}, { passive: true });
+
 window.matchMedia('(max-width: 1024px)').addEventListener('change', () => {
     if (window.innerWidth > 1024) {
         document.body.classList.remove('ex-mobile-open');
@@ -249,21 +281,30 @@ const menus = [...document.querySelectorAll('[data-ex-menu]')];
 const closeMenus = (except = null) => {
     menus.forEach((menu) => {
         if (menu !== except) {
-            menu.querySelector('[data-ex-menu-panel]')?.setAttribute('hidden', '');
+            const panel = menu.querySelector('[data-ex-menu-panel]');
+            panel?.setAttribute('hidden', '');
+            panel?.setAttribute('aria-hidden', 'true');
+            panel?.setAttribute('inert', '');
             menu.querySelector('[data-ex-menu-toggle]')?.setAttribute('aria-expanded', 'false');
         }
     });
 };
 
-menus.forEach((menu) => {
+menus.forEach((menu, index) => {
     const toggle = menu.querySelector('[data-ex-menu-toggle]');
     const panel = menu.querySelector('[data-ex-menu-panel]');
     if (!toggle || !panel) return;
+    panel.id ||= `ex-menu-panel-${index}`;
+    toggle.setAttribute('aria-controls', panel.id);
+    panel.setAttribute('aria-hidden', String(panel.hasAttribute('hidden')));
+    panel.toggleAttribute('inert', panel.hasAttribute('hidden'));
     toggle.addEventListener('click', (event) => {
         event.stopPropagation();
         const willOpen = panel.hasAttribute('hidden');
         closeMenus(menu);
         panel.toggleAttribute('hidden', !willOpen);
+        panel.setAttribute('aria-hidden', String(!willOpen));
+        panel.toggleAttribute('inert', !willOpen);
         toggle.setAttribute('aria-expanded', String(willOpen));
     });
     panel.addEventListener('click', (event) => event.stopPropagation());
@@ -276,6 +317,8 @@ menus.forEach((menu) => {
         if (event.key === 'Escape') {
             event.stopPropagation();
             panel.setAttribute('hidden', '');
+            panel.setAttribute('aria-hidden', 'true');
+            panel.setAttribute('inert', '');
             toggle.setAttribute('aria-expanded', 'false');
             toggle.focus();
         } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -293,10 +336,21 @@ menus.forEach((menu) => {
         }
     });
     toggle.addEventListener('keydown', (event) => {
-        if (event.key !== 'ArrowDown' || !panel.hasAttribute('hidden')) return;
+        if (!['ArrowDown', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return;
+        if (event.key === 'ArrowLeft' && !panel.hasAttribute('hidden')) {
+            event.preventDefault();
+            panel.setAttribute('hidden', '');
+            panel.setAttribute('aria-hidden', 'true');
+            panel.setAttribute('inert', '');
+            toggle.setAttribute('aria-expanded', 'false');
+            return;
+        }
+        if (!['ArrowDown', 'ArrowRight'].includes(event.key) || !panel.hasAttribute('hidden')) return;
         event.preventDefault();
         closeMenus(menu);
         panel.removeAttribute('hidden');
+        panel.setAttribute('aria-hidden', 'false');
+        panel.removeAttribute('inert');
         toggle.setAttribute('aria-expanded', 'true');
         panel.querySelector('a[href], button:not([disabled])')?.focus();
     });
@@ -553,18 +607,40 @@ document.querySelectorAll('[data-cc-open-palette]').forEach((button) => {
 
 /* Keyboard shortcuts help panel (Shift+? or Ctrl+Shift+?) */
 const shortcutsPanel = document.querySelector('[data-cc-shortcuts-panel]');
+let shortcutsPreviousFocus = null;
 const openShortcuts = () => {
     if (shortcutsPanel) {
+        shortcutsPreviousFocus = document.activeElement;
         shortcutsPanel.removeAttribute('hidden');
+        shortcutsPanel.setAttribute('aria-hidden', 'false');
+        shortcutsPanel.removeAttribute('inert');
         shortcutsPanel.querySelector('[data-cc-shortcuts-close]')?.focus();
     }
 };
 const closeShortcuts = (restoreFocus = false) => {
     if (shortcutsPanel) {
         shortcutsPanel.setAttribute('hidden', '');
-        if (restoreFocus) document.body.focus();
+        shortcutsPanel.setAttribute('aria-hidden', 'true');
+        shortcutsPanel.setAttribute('inert', '');
+        if (restoreFocus) shortcutsPreviousFocus?.focus?.();
     }
 };
+
+shortcutsPanel?.querySelector('[role="dialog"]')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const dialog = event.currentTarget;
+    const focusable = [...dialog.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')];
+    const first = focusable.at(0);
+    const last = focusable.at(-1);
+    if (!first || !last) return;
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+});
 
 document.addEventListener('keydown', (event) => {
     // Shift+? or Ctrl+Shift+? to open shortcuts
@@ -914,6 +990,9 @@ function openCommandPalette() {
     paletteActive = 0;
     palettePreviousFocus = document.activeElement;
     palette.hidden = false;
+    palette.setAttribute('aria-hidden', 'false');
+    palette.removeAttribute('inert');
+    document.body.classList.add('modal-open');
     paletteInput.value = '';
     renderPalette('');
     setPaletteActive(0, false);
@@ -925,6 +1004,9 @@ const closeCommandPalette = () => {
     paletteRequestController?.abort();
     paletteRequestToken += 1;
     palette.hidden = true;
+    palette.setAttribute('aria-hidden', 'true');
+    palette.setAttribute('inert', '');
+    document.body.classList.remove('modal-open');
     palettePreviousFocus?.focus?.();
 };
 
@@ -973,6 +1055,8 @@ const openDrawer = (id, trigger) => {
     if (!drawer) return;
     drawerTrigger = trigger || document.activeElement;
     drawer.hidden = false;
+    drawer.setAttribute('aria-hidden', 'false');
+    drawer.removeAttribute('inert');
     if (backdrop) backdrop.hidden = false;
     requestAnimationFrame(() => drawer.classList.add('is-open'));
     drawer.querySelector('[data-cc-drawer-close]')?.focus();
@@ -981,6 +1065,8 @@ const openDrawer = (id, trigger) => {
 const closeDrawer = (drawer) => {
     if (!drawer || drawer.hidden) return;
     drawer.classList.remove('is-open');
+    drawer.setAttribute('aria-hidden', 'true');
+    drawer.setAttribute('inert', '');
     const backdrop = document.querySelector(`[data-cc-drawer-backdrop="${drawer.id}"]`);
     const finish = () => {
         drawer.hidden = true;
@@ -1002,6 +1088,22 @@ document.querySelectorAll('[data-cc-drawer-close]').forEach((button) => {
 });
 document.querySelectorAll('[data-cc-drawer-backdrop]').forEach((backdrop) => {
     backdrop.addEventListener('click', () => closeDrawer(document.getElementById(backdrop.dataset.ccDrawerBackdrop)));
+});
+document.querySelectorAll('[data-cc-drawer]').forEach((drawer) => {
+    drawer.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        const focusable = [...drawer.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+        const first = focusable.at(0);
+        const last = focusable.at(-1);
+        if (!first || !last) return;
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    });
 });
 document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;

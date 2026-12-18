@@ -81,7 +81,7 @@ $attributes = $attributes->except(['class', 'id', 'name', 'value', 'disabled', '
     </div>
 
     @if($hint || $error)
-        <div id="{{ $id }}-help" class="ex-field__help" role="alert">
+        <div id="{{ $id }}-help" class="ex-field__help" @if($error) role="alert" aria-live="assertive" @endif>
             @if($error)
                 <span class="ex-field__error">{{ $error }}</span>
             @elseif($hint)

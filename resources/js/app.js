@@ -183,6 +183,77 @@ const feedback = createFeedbackLayer();
 window.EdunexaUI = feedback;
 window.EdunexaApi = { get: apiGet, request: apiRequest, invalidate: invalidateApiCache, debounce };
 
+const humanizeControlName = (value) => String(value || '')
+    .replace(/\[\]$/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const initAccessibilityEnhancements = () => {
+    document.querySelectorAll('input, select, textarea').forEach((control) => {
+        if (control.type === 'hidden' || control.hasAttribute('aria-label') || control.hasAttribute('aria-labelledby') || control.labels?.length) {
+            return;
+        }
+
+        const filterName = control.dataset.admissionFilter || control.dataset.academicFilter || control.dataset.attendanceFilter;
+        const label = control.type === 'search' || control.hasAttribute('data-admission-search') || control.hasAttribute('data-academic-search') || control.hasAttribute('data-attendance-search')
+            ? 'Search'
+            : filterName
+                ? `Filter by ${humanizeControlName(filterName).toLowerCase()}`
+                : control.type === 'file'
+                    ? `Upload ${humanizeControlName(control.name) || 'file'}`
+                    : humanizeControlName(control.name) || 'Form field';
+
+        control.setAttribute('aria-label', label);
+    });
+
+    document.querySelectorAll('svg').forEach((icon) => {
+        if (!icon.hasAttribute('aria-hidden') && !icon.hasAttribute('aria-label') && !icon.hasAttribute('role') && !icon.querySelector('title')) {
+            icon.setAttribute('aria-hidden', 'true');
+        }
+    });
+
+    document.querySelectorAll('button, a').forEach((control) => {
+        if (control.textContent?.trim() || control.hasAttribute('aria-label') || control.hasAttribute('aria-labelledby')) return;
+        const fallbackLabel = control.dataset.label || control.getAttribute('title') || (control.hasAttribute('data-ui-retry') ? 'Retry' : null);
+        if (fallbackLabel) control.setAttribute('aria-label', fallbackLabel);
+    });
+
+    document.querySelectorAll('table').forEach((table) => {
+        table.querySelectorAll('thead th').forEach((header) => {
+            if (!header.hasAttribute('scope')) header.setAttribute('scope', 'col');
+        });
+        table.querySelectorAll('tbody tr > th').forEach((header) => {
+            if (!header.hasAttribute('scope')) header.setAttribute('scope', 'row');
+        });
+
+        const wrapper = table.closest('[class*="table-wrap"], .table-responsive');
+        if (!wrapper || wrapper.hasAttribute('aria-label') || wrapper.hasAttribute('aria-labelledby')) return;
+
+        const heading = wrapper.closest('section, article, .module-card, .ui-card')?.querySelector('h1, h2, h3, h4');
+        wrapper.setAttribute('role', 'region');
+        wrapper.setAttribute('tabindex', '0');
+        wrapper.setAttribute('aria-label', heading?.textContent?.trim() ? `${heading.textContent.trim()} table` : 'Data table');
+    });
+
+    document.addEventListener('invalid', (event) => {
+        const control = event.target;
+        if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
+            control.setAttribute('aria-invalid', 'true');
+        }
+    }, true);
+
+    document.addEventListener('input', (event) => {
+        const control = event.target;
+        if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
+            if (control.validity.valid) control.removeAttribute('aria-invalid');
+        }
+    });
+};
+
+initAccessibilityEnhancements();
+
 document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) {
         return;
