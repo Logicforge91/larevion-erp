@@ -1225,3 +1225,21 @@ document.querySelectorAll('[data-cc-bulk-scope]').forEach((scope) => {
         });
     });
 });
+
+/* ---- School branding: update the settings preview before saving ---- */
+document.querySelectorAll('[data-branding-form]').forEach((form) => {
+    const preview = form.closest('[data-settings-center]')?.querySelector('[data-branding-preview]');
+    if (!preview) return;
+
+    const sync = () => {
+        ['primary', 'secondary'].forEach((name) => {
+            const value = form.querySelector(`[data-branding-color="${name}"]`)?.value;
+            if (!value) return;
+            preview.style.setProperty(`--branding-preview-${name}`, value);
+            preview.querySelector(`[data-branding-swatch="${name}"]`)?.style.setProperty('background-color', value);
+        });
+    };
+
+    form.querySelectorAll('[data-branding-color]').forEach((input) => input.addEventListener('input', sync));
+    sync();
+});

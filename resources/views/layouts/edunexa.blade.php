@@ -46,6 +46,8 @@
     $shellSchoolName = $shellData['school'] instanceof \App\Models\School && $shellData['school']->exists ? $shellData['school']->name : null;
     $shellBranchName = $shellData['branchName'] ?? $branchName ?? null;
     $shellAcademicYearName = $shellData['academicYearName'] ?? $academicYearName ?? null;
+    $schoolBranding = is_array($shellData['schoolBranding'] ?? null) ? $shellData['schoolBranding'] : [];
+    $schoolBrandingLogo = filled($schoolBranding['logoPath'] ?? null) ? asset($schoolBranding['logoPath']) : null;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -53,7 +55,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#174B80">
+    <meta name="theme-color" content="{{ $schoolBranding['primary'] ?? '#174B80' }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="api-token" content="{{ session('api_token') }}">
     @include('partials.favicon')
@@ -61,7 +63,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    @include('partials.workspace-theme')
+    @include('partials.workspace-theme', ['schoolBranding' => $schoolBranding])
     @if ($hasViteAssets)
         @vite(['resources/css/app.css', 'resources/css/edunexa.css', 'resources/js/app.js', 'resources/js/edunexa.js'])
     @endif
@@ -71,13 +73,14 @@
     <a class="ex-skip" href="#ex-main-content">Skip to main content</a>
     @include('school-admin.partials.icons')
 
-    <div class="ex-shell ex-shell--neo" style="--ex-role-accent: {{ $roleUx['accent'] }}; --ex-role-accent2: {{ $roleUx['accent2'] }}">
+    <div class="ex-shell ex-shell--neo" style="--ex-role-accent: {{ $schoolBranding['primary'] ?? $roleUx['accent'] }}; --ex-role-accent2: {{ $schoolBranding['secondary'] ?? $roleUx['accent2'] }}">
         {{-- ================= Sidebar (single app-sidebar for every portal) ================= --}}
         <x-app-sidebar
             :brand-name="$brand['name'] ?? 'Edu'"
             :brand-accent="$brand['accent'] ?? 'Nexa'"
             :brand-descriptor="$brand['descriptor'] ?? 'School ERP'"
             :brand-icon="$brand['icon'] ?? null"
+            :brand-logo="$schoolBrandingLogo"
             :brand-href="$brand['href'] ?? null"
             :workspace="$workspace"
             :workspace-key="$workspaceKey"

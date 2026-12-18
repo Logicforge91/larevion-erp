@@ -187,6 +187,14 @@ $contextParts = $isPlatform
                 </span>
             </div>
             <div class="ex-display-panel__row">
+                <span><strong>Theme</strong><small>Choose light, dark, or follow your device</small></span>
+                <span class="ex-display-toggle" role="group" aria-label="Colour theme">
+                    <button type="button" data-theme-mode="light" aria-pressed="false">Light</button>
+                    <button type="button" data-theme-mode="dark" aria-pressed="false">Dark</button>
+                    <button type="button" data-theme-mode="system" aria-pressed="false">System</button>
+                </span>
+            </div>
+            <div class="ex-display-panel__row">
                 <span><strong>Personal layout</strong><small>Recently used destinations and saved views</small></span>
                 <button class="ui-button ui-button--quiet ui-button--sm" type="button" data-cc-reset-layout>Reset</button>
             </div>

@@ -5,6 +5,7 @@
     'brandDescriptor' => 'School ERP',
     'brandMark' => null,
     'brandIcon' => null,
+    'brandLogo' => null,
     'brandHref' => null,
     'workspace' => null,
     'workspaceKey' => null,
@@ -92,7 +93,11 @@
 
 <aside class="ex-sidebar ex-sidebar--neo" id="{{ $id }}" style="--ex-role-accent: {{ $roleUx['accent'] ?? $workspace['accent'] ?? '#174B80' }}; --ex-role-accent2: {{ $roleUx['accent2'] ?? '#0E827B' }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">
     <a class="ex-brand" href="{{ $brandHref }}" aria-label="{{ $brandName.$brandAccent }} home">
-        <img class="ex-brand-mark" src="{{ asset('favicon.svg') }}" alt="" width="38" height="38">
+        @if ($brandLogo)
+            <img class="ex-brand-mark ex-brand-mark--school" src="{{ $brandLogo }}" alt="" width="38" height="38" decoding="async">
+        @else
+            <img class="ex-brand-mark" src="{{ asset('favicon.svg') }}" alt="" width="38" height="38">
+        @endif
         <span class="ex-brand-copy">
             <strong>{{ $brandName }}@if ($brandAccent)<em>{{ $brandAccent }}</em>@endif</strong>
             @if ($brandDescriptor)<span>{{ $brandDescriptor }}</span>@endif

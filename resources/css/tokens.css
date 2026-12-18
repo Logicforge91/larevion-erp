@@ -9,6 +9,9 @@
 }
 
 :root {
+    color-scheme: light;
+    --school-primary: #174B80;
+    --school-secondary: #0B7168;
     --ui-ink: #17243B;
     --ui-ink-soft: #3d4c63;
     --ui-muted: #5d6f88;
@@ -19,13 +22,13 @@
     --ui-canvas: #F1F5F9;
     --ui-sidebar: #0d2338;
     --ui-sidebar-soft: #16324f;
-    --ui-primary: #174B80;
-    --ui-primary-dark: #0f3a66;
-    --ui-primary-soft: #e3edf7;
-    --ui-teal: #0B7168;
-    --ui-teal-soft: #ddf2f0;
-    --ui-blue: #174B80;
-    --ui-blue-soft: #e3edf7;
+    --ui-primary: var(--school-primary);
+    --ui-primary-dark: color-mix(in srgb, var(--ui-primary) 82%, black);
+    --ui-primary-soft: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-surface));
+    --ui-teal: var(--school-secondary);
+    --ui-teal-soft: color-mix(in srgb, var(--ui-teal) 14%, var(--ui-surface));
+    --ui-blue: var(--ui-primary);
+    --ui-blue-soft: var(--ui-primary-soft);
     --ui-orange: #9A6700;
     --ui-orange-soft: #fbf0d7;
     --ui-red: #B42318;
@@ -86,6 +89,42 @@
     --ui-row-pad-y: 10px;
     --ui-row-pad-x: 12px;
     --ui-header-h: 64px;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --ui-ink: #e8eef6;
+    --ui-ink-soft: #b3c0d4;
+    --ui-muted: #8296b3;
+    --ui-line: #22374f;
+    --ui-line-strong: #2e4a68;
+    --ui-surface: #122334;
+    --ui-surface-soft: #182c42;
+    --ui-canvas: #0a1622;
+    --ui-sidebar: #081826;
+    --ui-sidebar-soft: #0f2438;
+    --ui-primary: color-mix(in srgb, var(--school-primary) 58%, white);
+    --ui-primary-dark: color-mix(in srgb, var(--school-primary) 44%, white);
+    --ui-primary-soft: color-mix(in srgb, var(--school-primary) 24%, #122334);
+    --ui-teal: color-mix(in srgb, var(--school-secondary) 68%, white);
+    --ui-teal-soft: color-mix(in srgb, var(--school-secondary) 26%, #122334);
+    --ui-blue: var(--ui-primary);
+    --ui-blue-soft: var(--ui-primary-soft);
+    --ui-orange: #f2b13d;
+    --ui-orange-soft: #49311f;
+    --ui-red: #f87171;
+    --ui-red-soft: #482330;
+    --ui-green: #4ade80;
+    --ui-green-soft: #153e31;
+    --ui-purple: #b3a6ff;
+    --ui-purple-soft: #31265e;
+    --ui-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.2);
+    --ui-shadow-md: 0 18px 50px rgba(0, 0, 0, 0.28);
+    --ui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 40%, transparent);
 }
 
 :root {
