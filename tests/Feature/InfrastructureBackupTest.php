@@ -17,6 +17,10 @@ class InfrastructureBackupTest extends TestCase
     {
         parent::setUp();
 
+        if (! extension_loaded('pdo_sqlite')) {
+            $this->markTestSkipped('SQLite-specific backup coverage requires the pdo_sqlite extension; the application test suite uses MySQL.');
+        }
+
         Storage::fake('local');
         config([
             'backup.disk' => 'local',

@@ -219,7 +219,7 @@ document.querySelectorAll('[data-transport-stop-form]').forEach(function (f) { v
                 if (typeof recordDialog.showModal === 'function' && !recordDialog.open) recordDialog.showModal();
                 recordDialog.querySelector('[data-record-close]')?.focus();
             } else {
-                toast(rows.map((entry) => `${entry.label}: ${entry.value}`).join(' Â· ') || 'No record details available.');
+                toast(rows.map((entry) => `${entry.label}: ${entry.value}`).join(' · ') || 'No record details available.');
             }
         };
         document.querySelectorAll('[data-operations-view]').forEach((button) => button.addEventListener('click', () => openRecord(button.closest('[data-operations-row]'))));

@@ -47,7 +47,7 @@ import { debounce } from './api-client.js';
         };
 
         const openPaymentModal = (button) => {
-            const modal = createModal(`Record payment Â· ${button.dataset.invoice}`, '<form class="finance-form" data-finance-payment-form><p class="modal-copy" data-finance-payment-copy></p><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Receipt number<input name="receipt_number" type="text" required></label><label>Payment method<select name="payment_method" required><option value="cash">Cash</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="online">Online</option><option value="upi">UPI</option></select></label><label>Reference<input name="reference" type="text" maxlength="120" placeholder="Optional transaction reference"></label><p class="form-error" data-finance-form-error hidden></p><div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-finance-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">Record payment</button></div></form>');
+            const modal = createModal(`Record payment · ${button.dataset.invoice}`, '<form class="finance-form" data-finance-payment-form><p class="modal-copy" data-finance-payment-copy></p><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Receipt number<input name="receipt_number" type="text" required></label><label>Payment method<select name="payment_method" required><option value="cash">Cash</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="online">Online</option><option value="upi">UPI</option></select></label><label>Reference<input name="reference" type="text" maxlength="120" placeholder="Optional transaction reference"></label><p class="form-error" data-finance-form-error hidden></p><div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-finance-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">Record payment</button></div></form>');
             const form = modal.querySelector('[data-finance-payment-form]');
             modal.querySelector('[data-finance-payment-copy]').textContent = `${button.dataset.student} has an outstanding balance of ${button.dataset.balance}. The payment will be recorded against this invoice and audited.`;
             const amount = form.querySelector('[name="amount"]');
@@ -113,7 +113,7 @@ import { debounce } from './api-client.js';
             try {
                 const invoice = await apiRequest(`/fee-invoices/${button.dataset.invoiceId}`);
                 const details = modal.querySelector('[data-finance-invoice-state]');
-                details.textContent = `${invoice.student?.name ?? 'Student'}\nDue ${invoice.due_date ?? 'â€”'}\nTotal ${invoice.total} Â· Paid ${invoice.amount_paid} Â· Outstanding ${invoice.outstanding}\nStatus ${invoice.status_label}`;
+                details.textContent = `${invoice.student?.name ?? 'Student'}\nDue ${invoice.due_date ?? 'â€”'}\nTotal ${invoice.total} · Paid ${invoice.amount_paid} · Outstanding ${invoice.outstanding}\nStatus ${invoice.status_label}`;
             } catch (requestError) {
                 modal.querySelector('[data-finance-invoice-state]').textContent = requestError.message;
             }
