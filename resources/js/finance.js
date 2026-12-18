@@ -46,6 +46,47 @@ import { debounce } from './api-client.js';
             return modal;
         };
 
+        const setButtonLoading = (button, label) => {
+            const originalLabel = button.textContent;
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+            button.replaceChildren();
+            const spinner = document.createElement('span');
+            spinner.className = 'ui-spinner';
+            spinner.setAttribute('aria-hidden', 'true');
+            const labelNode = document.createElement('span');
+            labelNode.textContent = label;
+            button.append(spinner, labelNode);
+
+            return () => {
+                button.disabled = false;
+                button.removeAttribute('aria-busy');
+                button.textContent = originalLabel;
+            };
+        };
+
+        const renderInvoiceLoading = (state) => {
+            state.className = 'ui-state ui-state--loading ui-loading-state ui-loading-state--card';
+            state.setAttribute('role', 'status');
+            state.setAttribute('aria-live', 'polite');
+            state.setAttribute('aria-busy', 'true');
+            state.setAttribute('aria-label', 'Loading invoice details');
+            state.setAttribute('data-ui-state', 'loading');
+            state.innerHTML = '<span class="sr-only">Loading invoice details…</span><p class="ui-loading-state__message">Loading invoice details…</p><span class="ui-skeleton" style="height:22px;width:92%" aria-hidden="true"></span><span class="ui-skeleton" style="height:16px;width:78%" aria-hidden="true"></span><span class="ui-skeleton" style="height:16px;width:64%" aria-hidden="true"></span>';
+        };
+
+        const renderInvoiceError = (state, errorMessage, onRetry) => {
+            state.className = 'ui-state ui-state--error ui-error-state';
+            state.setAttribute('role', 'alert');
+            state.setAttribute('aria-live', 'assertive');
+            state.removeAttribute('aria-busy');
+            state.removeAttribute('aria-label');
+            state.setAttribute('data-ui-state', 'error');
+            state.innerHTML = '<span class="ui-error-state__icon" aria-hidden="true"><svg class="icon"><use href="#icon-alert-circle"></use></svg></span><strong>Unable to load invoice</strong><p data-finance-invoice-error></p><button class="ui-button ui-button--outline ui-button--sm" type="button" data-ui-retry data-ui-retry-mode="event" data-ui-retry-target="finance-invoice">Try again</button>';
+            state.querySelector('[data-finance-invoice-error]').textContent = errorMessage;
+            state.querySelector('[data-ui-retry]')?.addEventListener('click', onRetry, { once: true });
+        };
+
         const openPaymentModal = (button) => {
             const modal = createModal(`Record payment · ${button.dataset.invoice}`, '<form class="finance-form" data-finance-payment-form><p class="modal-copy" data-finance-payment-copy></p><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Receipt number<input name="receipt_number" type="text" required></label><label>Payment method<select name="payment_method" required><option value="cash">Cash</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="online">Online</option><option value="upi">UPI</option></select></label><label>Reference<input name="reference" type="text" maxlength="120" placeholder="Optional transaction reference"></label><p class="form-error" data-finance-form-error hidden></p><div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-finance-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">Record payment</button></div></form>');
             const form = modal.querySelector('[data-finance-payment-form]');
@@ -59,7 +100,7 @@ import { debounce } from './api-client.js';
                 event.preventDefault();
                 const submit = form.querySelector('button[type="submit"]');
                 const error = form.querySelector('[data-finance-form-error]');
-                submit.disabled = true;
+                const restoreSubmit = setButtonLoading(submit, 'Recording…');
                 error.hidden = true;
                 try {
                     await apiRequest(`/fee-invoices/${button.dataset.invoiceId}/payments`, { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
@@ -69,7 +110,7 @@ import { debounce } from './api-client.js';
                 } catch (requestError) {
                     error.textContent = requestError.message;
                     error.hidden = false;
-                    submit.disabled = false;
+                    restoreSubmit();
                 }
             });
         };
@@ -90,7 +131,7 @@ import { debounce } from './api-client.js';
             event.preventDefault();
             const submit = categoryForm.querySelector('button[type="submit"]');
             const error = categoryForm.querySelector('[data-finance-form-error]');
-            submit.disabled = true;
+            const restoreSubmit = setButtonLoading(submit, 'Saving…');
             error.hidden = true;
             try {
                 const values = Object.fromEntries(new FormData(categoryForm));
@@ -100,7 +141,7 @@ import { debounce } from './api-client.js';
             } catch (requestError) {
                 error.textContent = requestError.message;
                 error.hidden = false;
-                submit.disabled = false;
+                restoreSubmit();
             }
         });
         document.querySelector('[data-finance-scroll-category]')?.addEventListener('click', () => {
@@ -109,14 +150,26 @@ import { debounce } from './api-client.js';
         });
 
         document.querySelectorAll('[data-finance-view-invoice]').forEach((button) => button.addEventListener('click', async () => {
-            const modal = createModal(`Invoice ${button.dataset.invoice}`, '<p class="modal-copy" data-finance-invoice-state>Loading invoice details…</p>');
-            try {
-                const invoice = await apiRequest(`/fee-invoices/${button.dataset.invoiceId}`);
+            const modal = createModal(`Invoice ${button.dataset.invoice}`, '<div class="ui-state ui-state--loading ui-loading-state ui-loading-state--card" role="status" aria-live="polite" aria-busy="true" aria-label="Loading invoice details" data-ui-state="loading" data-finance-invoice-state><span class="sr-only">Loading invoice details…</span><p class="ui-loading-state__message">Loading invoice details…</p><span class="ui-skeleton" style="height:22px;width:92%" aria-hidden="true"></span><span class="ui-skeleton" style="height:16px;width:78%" aria-hidden="true"></span><span class="ui-skeleton" style="height:16px;width:64%" aria-hidden="true"></span></div>');
+            const loadInvoice = async () => {
                 const details = modal.querySelector('[data-finance-invoice-state]');
-                details.textContent = `${invoice.student?.name ?? 'Student'}\nDue ${invoice.due_date ?? '—'}\nTotal ${invoice.total} · Paid ${invoice.amount_paid} · Outstanding ${invoice.outstanding}\nStatus ${invoice.status_label}`;
-            } catch (requestError) {
-                modal.querySelector('[data-finance-invoice-state]').textContent = requestError.message;
-            }
+                if (!details) return;
+                renderInvoiceLoading(details);
+                try {
+                    const invoice = await apiRequest(`/fee-invoices/${button.dataset.invoiceId}`);
+                    details.className = 'modal-copy';
+                    details.removeAttribute('role');
+                    details.removeAttribute('aria-live');
+                    details.removeAttribute('aria-busy');
+                    details.removeAttribute('aria-label');
+                    details.removeAttribute('data-ui-state');
+                    details.textContent = `${invoice.student?.name ?? 'Student'}\nDue ${invoice.due_date ?? '—'}\nTotal ${invoice.total} · Paid ${invoice.amount_paid} · Outstanding ${invoice.outstanding}\nStatus ${invoice.status_label}`;
+                } catch (requestError) {
+                    renderInvoiceError(details, requestError.message, loadInvoice);
+                }
+            };
+
+            await loadInvoice();
         }));
 
         const search = document.querySelector('[data-finance-search]');

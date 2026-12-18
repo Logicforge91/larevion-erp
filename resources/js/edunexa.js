@@ -27,11 +27,68 @@ const initBackgroundTasks = () => {
     const summary = root?.querySelector('[data-background-task-summary]');
     if (!root || !list || !badge || !summary) return;
 
+    let hasLoaded = false;
+
     const headers = () => {
         const token = document.querySelector('meta[name="api-token"]')?.content;
         return token ? { Accept: 'application/json', Authorization: `Bearer ${token}` } : { Accept: 'application/json' };
     };
     const label = (type) => String(type || 'Background operation').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const renderState = (type, title, message, onRetry = null) => {
+        list.replaceChildren();
+        const state = document.createElement('div');
+        state.className = type === 'error'
+            ? 'ui-state ui-state--error ui-error-state'
+            : type === 'loading'
+                ? 'ui-state ui-state--loading ui-loading-state'
+                : 'ui-state ui-state--empty ui-empty-state';
+        state.dataset.uiState = type;
+        state.setAttribute('role', type === 'error' ? 'alert' : 'status');
+        state.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+
+        if (type === 'loading') {
+            state.setAttribute('aria-busy', 'true');
+            state.setAttribute('aria-label', title);
+            const srOnly = document.createElement('span');
+            srOnly.className = 'sr-only';
+            srOnly.textContent = `${title}…`;
+            const copy = document.createElement('p');
+            copy.className = 'ui-loading-state__message';
+            copy.textContent = message;
+            state.append(srOnly, copy);
+            [88, 68].forEach((width, index) => {
+                const skeleton = document.createElement('span');
+                skeleton.className = 'ui-skeleton';
+                skeleton.style.height = index === 0 ? '18px' : '14px';
+                skeleton.style.width = `${width}%`;
+                skeleton.setAttribute('aria-hidden', 'true');
+                state.append(skeleton);
+            });
+        } else {
+            const icon = document.createElement('span');
+            icon.className = type === 'error' ? 'ui-error-state__icon' : 'ui-empty-state__icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.innerHTML = `<svg class="icon"><use href="#icon-${type === 'error' ? 'alert-circle' : 'chart'}"></use></svg>`;
+            const heading = document.createElement('strong');
+            heading.textContent = title;
+            const copy = document.createElement('p');
+            copy.textContent = message;
+            state.append(icon, heading, copy);
+            if (onRetry) {
+                const retry = document.createElement('button');
+                retry.className = 'ui-button ui-button--outline ui-button--sm';
+                retry.type = 'button';
+                retry.textContent = 'Try again';
+                retry.dataset.uiRetry = '';
+                retry.dataset.uiRetryMode = 'event';
+                retry.dataset.uiRetryTarget = 'background-tasks';
+                retry.addEventListener('click', onRetry, { once: true });
+                state.append(retry);
+            }
+        }
+
+        list.append(state);
+    };
     const render = (tasks) => {
         const active = tasks.filter((task) => ['queued', 'running'].includes(task.status));
         badge.textContent = String(active.length);
@@ -39,10 +96,7 @@ const initBackgroundTasks = () => {
         summary.textContent = active.length ? `${active.length} active` : 'No active work';
         list.replaceChildren();
         if (tasks.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'ex-menu-empty';
-            empty.textContent = 'No background tasks yet.';
-            list.append(empty);
+            renderState('empty', 'No background tasks', 'Queued imports, exports, reports, and notifications will appear here.');
             return;
         }
         tasks.slice(0, 8).forEach((task) => {
@@ -52,12 +106,32 @@ const initBackgroundTasks = () => {
             title.textContent = label(task.type);
             const copy = document.createElement('small');
             copy.textContent = task.error || task.message || task.status;
-            const bar = document.createElement('span');
-            bar.className = 'ex-background-task__bar';
+            const percentage = Math.max(0, Math.min(100, Number(task.progress) || 0));
+            const progress = document.createElement('div');
+            progress.className = 'ui-progress ui-progress--sm';
+            progress.dataset.uiProgress = 'true';
+            const progressHeader = document.createElement('div');
+            progressHeader.className = 'ui-progress__header';
+            const progressLabel = document.createElement('span');
+            progressLabel.className = 'ui-progress__label';
+            progressLabel.textContent = 'Progress';
+            const progressValue = document.createElement('span');
+            progressValue.className = 'ui-progress__value';
+            progressValue.textContent = `${percentage}%`;
+            progressHeader.append(progressLabel, progressValue);
+            const track = document.createElement('div');
+            track.className = 'ui-progress__track';
+            track.setAttribute('role', 'progressbar');
+            track.setAttribute('aria-label', `${label(task.type)} progress`);
+            track.setAttribute('aria-valuemin', '0');
+            track.setAttribute('aria-valuemax', '100');
+            track.setAttribute('aria-valuenow', String(percentage));
             const fill = document.createElement('i');
-            fill.style.width = `${Math.max(0, Math.min(100, Number(task.progress) || 0))}%`;
-            bar.append(fill);
-            item.append(title, copy, bar);
+            fill.className = 'ui-progress__fill';
+            fill.style.width = `${percentage}%`;
+            track.append(fill);
+            progress.append(progressHeader, track);
+            item.append(title, copy, progress);
             if (task.download_url) {
                 const link = document.createElement('a');
                 link.href = task.download_url;
@@ -67,18 +141,21 @@ const initBackgroundTasks = () => {
             list.append(item);
         });
     };
-    const refresh = async () => {
+    const refresh = async (showLoading = !hasLoaded) => {
+        if (showLoading) renderState('loading', 'Loading background tasks', 'Checking queued work…');
         try {
             const response = await fetch('/api/v1/background-tasks?per_page=10', { credentials: 'same-origin', headers: headers() });
-            if (!response.ok) return;
+            if (!response.ok) throw new Error('The background task service is unavailable.');
             const payload = await response.json();
             render(Array.isArray(payload.data) ? payload.data : []);
-        } catch {
-            /* The task panel is optional; keep the workspace usable offline. */
+            hasLoaded = true;
+        } catch (error) {
+            renderState('error', 'Unable to load tasks', error.message || 'Check your connection and try again.', () => refresh(true));
+            summary.textContent = 'Unavailable';
         }
     };
-    refresh();
-    setInterval(refresh, 5000);
+    refresh(true);
+    setInterval(() => refresh(), 5000);
 };
 
 document.addEventListener('DOMContentLoaded', () => {

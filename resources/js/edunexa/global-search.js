@@ -21,12 +21,74 @@ export function initGlobalSearch() {
         searchInput.removeAttribute('aria-activedescendant');
     };
 
-    const showMessage = (message) => {
+    const createStateIcon = (iconName, className) => {
+        const icon = document.createElement('span');
+        icon.className = className;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = `<svg class="icon"><use href="#icon-${iconName}"></use></svg>`;
+        return icon;
+    };
+
+    const showMessage = (kind, title, message, onRetry = null) => {
         resultsRoot.replaceChildren();
-        const empty = document.createElement('div');
-        empty.className = 'ex-global-search__empty';
-        empty.textContent = message;
-        resultsRoot.append(empty);
+        const state = document.createElement('div');
+        state.dataset.uiState = kind;
+
+        if (kind === 'loading') {
+            state.className = 'ui-state ui-state--loading ui-loading-state';
+            state.setAttribute('role', 'status');
+            state.setAttribute('aria-live', 'polite');
+            state.setAttribute('aria-busy', 'true');
+            state.setAttribute('aria-label', title);
+            const srOnly = document.createElement('span');
+            srOnly.className = 'sr-only';
+            srOnly.textContent = `${title}…`;
+            const copy = document.createElement('p');
+            copy.className = 'ui-loading-state__message';
+            copy.textContent = message;
+            state.append(srOnly, copy);
+            [92, 70].forEach((width, index) => {
+                const skeleton = document.createElement('span');
+                skeleton.className = 'ui-skeleton';
+                skeleton.style.height = index === 0 ? '18px' : '14px';
+                skeleton.style.width = `${width}%`;
+                skeleton.setAttribute('aria-hidden', 'true');
+                state.append(skeleton);
+            });
+        } else if (kind === 'error') {
+            state.className = 'ui-state ui-state--error ui-error-state';
+            state.setAttribute('role', 'alert');
+            state.setAttribute('aria-live', 'assertive');
+            state.append(createStateIcon('alert-circle', 'ui-error-state__icon'));
+            const heading = document.createElement('strong');
+            heading.textContent = title;
+            const copy = document.createElement('p');
+            copy.textContent = message;
+            state.append(heading, copy);
+            if (onRetry) {
+                const retry = document.createElement('button');
+                retry.className = 'ui-button ui-button--outline ui-button--sm';
+                retry.type = 'button';
+                retry.textContent = 'Try again';
+                retry.dataset.uiRetry = '';
+                retry.dataset.uiRetryMode = 'event';
+                retry.dataset.uiRetryTarget = 'global-search';
+                retry.addEventListener('click', onRetry, { once: true });
+                state.append(retry);
+            }
+        } else {
+            state.className = 'ui-state ui-state--empty ui-empty-state';
+            state.setAttribute('role', 'status');
+            state.setAttribute('aria-live', 'polite');
+            state.append(createStateIcon('search', 'ui-empty-state__icon'));
+            const heading = document.createElement('strong');
+            heading.textContent = title;
+            const copy = document.createElement('p');
+            copy.textContent = message;
+            state.append(heading, copy);
+        }
+
+        resultsRoot.append(state);
         resultsRoot.hidden = false;
         searchInput.setAttribute('aria-expanded', 'true');
     };
@@ -34,7 +96,7 @@ export function initGlobalSearch() {
     const render = (results) => {
         resultsRoot.replaceChildren();
         if (!results.length) {
-            showMessage('No matching records found.');
+            showMessage('empty', 'No matching records', 'Try a different name, module, or school.');
             return;
         }
 
@@ -88,20 +150,23 @@ export function initGlobalSearch() {
         }
 
         controller?.abort();
-        controller = new AbortController();
+        const requestController = new AbortController();
+        controller = requestController;
         searchInput.setAttribute('aria-busy', 'true');
-        showMessage('Searching…');
+        showMessage('loading', 'Searching', 'Searching workspace records…');
         try {
             const url = new URL(searchInput.dataset.globalSearchUrl, window.location.origin);
             url.searchParams.set('q', query);
-            const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+            const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: requestController.signal });
             if (!response.ok) throw new Error('Search request failed');
             const payload = await response.json();
             render(Array.isArray(payload.data) ? payload.data : []);
         } catch (error) {
-            if (error.name !== 'AbortError') showMessage('Search is temporarily unavailable.');
+            if (error.name !== 'AbortError') {
+                showMessage('error', 'Search is temporarily unavailable', 'Check your connection and try again.', () => fetchResults());
+            }
         } finally {
-            searchInput.removeAttribute('aria-busy');
+            if (controller === requestController) searchInput.removeAttribute('aria-busy');
         }
     }, 220);
 
