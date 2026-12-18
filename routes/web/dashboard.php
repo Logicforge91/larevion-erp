@@ -44,6 +44,8 @@ Route::middleware(['auth'])->group(function (): void {
                 ->whereIn('screen', WorkspaceScreenController::{$role.'Screens'}())->name('screen');
         });
     }
+    Route::patch('/dashboard/configuration', [UnifiedDashboardController::class, 'updateConfiguration'])
+        ->name('dashboard.configuration.update');
     Route::get('/dashboard', [UnifiedDashboardController::class, 'index'])
         ->name('dashboard');
 });

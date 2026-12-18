@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\SchoolAdmin\AnnouncementRequest;
-use App\Http\Requests\SchoolAdmin\MessageRequest;
-use App\Http\Requests\SchoolAdmin\TemplateRequest;
+use App\Http\Requests\SchoolAdmin\ScheduleMessageRequest;
+use App\Http\Requests\SchoolAdmin\StoreAnnouncementRequest;
+use App\Http\Requests\SchoolAdmin\StoreMessageRequest;
+use App\Http\Requests\SchoolAdmin\StoreTemplateRequest;
+use App\Http\Requests\SchoolAdmin\UpdateAnnouncementRequest;
+use App\Http\Requests\SchoolAdmin\UpdateTemplateRequest;
 use App\Models\Announcement;
 use App\Models\CommunicationMessage;
 use App\Models\MessageDelivery;
@@ -22,7 +25,7 @@ class CommunicationController extends Controller
         private readonly SchoolWorkspace $workspace,
     ) {}
 
-    public function storeAnnouncement(AnnouncementRequest $request): RedirectResponse
+    public function storeAnnouncement(StoreAnnouncementRequest $request): RedirectResponse
     {
         $school = $this->school();
         $data = $request->validated();
@@ -31,7 +34,7 @@ class CommunicationController extends Controller
         return back()->with('status', 'Announcement created.');
     }
 
-    public function updateAnnouncement(AnnouncementRequest $request, int $announcement): RedirectResponse
+    public function updateAnnouncement(UpdateAnnouncementRequest $request, int $announcement): RedirectResponse
     {
         $school = $this->school();
         $model = Announcement::query()->where('school_id', $school->getKey())->whereKey($announcement)->firstOrFail();
@@ -59,7 +62,7 @@ class CommunicationController extends Controller
         return back()->with('status', 'Announcement archived.');
     }
 
-    public function storeTemplate(TemplateRequest $request): RedirectResponse
+    public function storeTemplate(StoreTemplateRequest $request): RedirectResponse
     {
         $school = $this->school();
         $data = $request->validated();
@@ -68,7 +71,7 @@ class CommunicationController extends Controller
         return back()->with('status', 'Template created.');
     }
 
-    public function updateTemplate(TemplateRequest $request, int $template): RedirectResponse
+    public function updateTemplate(UpdateTemplateRequest $request, int $template): RedirectResponse
     {
         $school = $this->school();
         $model = MessageTemplate::query()->where('school_id', $school->getKey())->whereKey($template)->firstOrFail();
@@ -78,7 +81,7 @@ class CommunicationController extends Controller
         return back()->with('status', 'Template updated.');
     }
 
-    public function storeMessage(MessageRequest $request): RedirectResponse
+    public function storeMessage(StoreMessageRequest $request): RedirectResponse
     {
         $school = $this->school();
         $data = $request->validated();

@@ -26,6 +26,6 @@ Route::prefix('api/v1/marketplace/vendor')->middleware(['auth.token', 'auth', 'r
     Route::post('/returns/{return}/review', [MarketplaceController::class, 'reviewReturn'])->middleware('permission')->whereNumber('return');
 });
 
-Route::prefix('api/v1/marketplace/platform')->middleware(['auth.token', 'auth', 'platform.access'])->group(function (): void {
+Route::prefix('api/v1/marketplace/platform')->middleware(['auth.token', 'auth', 'platform.permission'])->group(function (): void {
     Route::post('/vendors/{vendor}/settlements', [MarketplaceController::class, 'createSettlement'])->middleware('permission')->whereNumber('vendor');
 });

@@ -62,7 +62,7 @@ Route::prefix('api/v1')->group(function (): void {
         Route::get('/users/{id}/permissions', [RoleController::class, 'userPermissions'])->middleware('permission')->whereNumber('id');
         Route::get('/permissions', [PermissionController::class, 'index'])->middleware('permission');
     });
-    Route::prefix('platform/tenants')->middleware(['auth.token', 'auth', 'platform.access'])->group(function (): void {
+    Route::prefix('platform/tenants')->middleware(['auth.token', 'auth', 'platform.permission'])->group(function (): void {
         Route::get('/', [TenantController::class, 'index']);
         Route::post('/', [TenantController::class, 'store']);
         Route::get('/{tenant}', [TenantController::class, 'show']);
@@ -73,7 +73,7 @@ Route::prefix('api/v1')->group(function (): void {
         Route::post('/{tenant}/terminate', [TenantController::class, 'terminate']);
         Route::get('/{tenant}/export', [TenantController::class, 'export']);
     });
-    Route::middleware(['auth.token', 'auth', 'platform.access'])->group(function (): void {
+    Route::middleware(['auth.token', 'auth', 'platform.permission'])->group(function (): void {
         Route::get('/platform/dashboard', [PlatformAdminController::class, 'dashboard']);
         Route::get('/platform/schools', [ApiSchoolManagementController::class, 'platformSchools']);
         Route::patch('/platform/schools/{id}', [ApiSchoolManagementController::class, 'update'])->whereNumber('id');
@@ -89,10 +89,6 @@ Route::prefix('api/v1')->group(function (): void {
         Route::get('/platform/transactions', [PlatformAdminController::class, 'transactions']);
         Route::get('/platform/vendors', [PlatformAdminController::class, 'vendors']);
         Route::post('/platform/vendors/{id}/verify', [PlatformAdminController::class, 'verifyVendor'])->whereNumber('id');
-        Route::get('/platform/feature-flags', [PlatformAdminController::class, 'featureFlags']);
-        Route::post('/platform/feature-flags', [PlatformAdminController::class, 'storeFeatureFlag']);
-        Route::patch('/platform/feature-flags/{id}', [PlatformAdminController::class, 'updateFeatureFlag'])->whereNumber('id');
-        Route::put('/platform/tenants/{tenant}/features', [PlatformAdminController::class, 'updateTenantFeatures'])->whereNumber('tenant');
         Route::get('/platform/commission-rules', [PlatformAdminController::class, 'commissionRules']);
         Route::post('/platform/commission-rules', [PlatformAdminController::class, 'storeCommissionRule']);
         Route::patch('/platform/commission-rules/{id}', [PlatformAdminController::class, 'updateCommissionRule'])->whereNumber('id');

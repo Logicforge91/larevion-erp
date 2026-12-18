@@ -76,16 +76,18 @@ class RolesPermissionsNavigationTest extends TestCase
 
         $this->assertNotNull($roles);
         $this->assertSame('Roles', $roles->label);
-        $this->assertSame(['module' => 'roles'], json_decode($roles->params, true));
+        $this->assertSame(['module' => 'roles', 'workspace' => 'platform'], json_decode($roles->params, true));
         $this->assertSame('roles.view', Permission::whereKey($roles->permission_id)->value('name'));
 
         $this->assertNotNull($permissions);
         $this->assertSame('Permissions', $permissions->label);
-        $this->assertSame(['module' => 'permissions'], json_decode($permissions->params, true));
+        $this->assertSame(['module' => 'permissions', 'workspace' => 'platform'], json_decode($permissions->params, true));
         $this->assertSame('permissions.view', Permission::whereKey($permissions->permission_id)->value('name'));
 
         $this->assertDatabaseMissing('workspace_menu_items', ['label' => 'Roles & permissions']);
         $this->assertDatabaseMissing('workspace_menu_items', ['item_key' => 'roles-permissions']);
+        $this->assertDatabaseMissing('workspace_menu_items', ['portal' => 'platform_menu', 'label' => 'Roles & Permissions']);
+        $this->assertDatabaseMissing('workspace_menu_items', ['portal' => 'platform_menu', 'item_key' => 'platform-roles-permissions']);
     }
 
     public function test_menu_visibility_follows_the_authenticated_users_permissions(): void
@@ -93,6 +95,7 @@ class RolesPermissionsNavigationTest extends TestCase
         Route::middleware(['web', 'auth'])->get('/test-roles-permissions-menu', fn () => app(PortalNavigation::class)->groups('platform_menu', request()));
 
         $reviewerRole = Role::create(['name' => 'Reviewer', 'slug' => 'reviewer', 'is_system' => false]);
+        DB::table('roles')->whereKey($reviewerRole->id)->update(['full_platform_access' => true]);
         foreach (['roles', 'permissions'] as $index => $key) {
             $itemId = DB::table('workspace_menu_items')
                 ->where('portal', 'platform_menu')

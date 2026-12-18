@@ -50,3 +50,9 @@ Schedule::command('queue:prune-failed --hours=168')
 Schedule::command('db:backup --include-files')
     ->dailyAt('02:15')->name('db.backup')
     ->onOneServer()->withoutOverlapping(180);
+
+// Refresh application caches automatically each night. Platform admins can
+// run the same flow manually from System Settings.
+Schedule::command('app:cache-clear')
+    ->dailyAt('03:00')->name('app.cache-refresh')
+    ->onOneServer()->withoutOverlapping(30);

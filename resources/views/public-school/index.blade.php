@@ -47,6 +47,7 @@
             <meta property="og:image" content="{{ asset($logoPath) }}">
         @endif
         <title>{{ $schoolName }} · {{ config('app.name', 'Edunexa') }}</title>
+        @include('partials.favicon')
         <script type="application/ld+json">
             {!! json_encode($schoolSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}
         </script>
