@@ -42,7 +42,7 @@ class SuperAdminController extends Controller
         return [
             'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
             'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
-            'users', 'roles', 'permissions', 'roles-permissions', 'support-tickets', 'notifications', 'audit-logs', 'reports', 'system-settings', 'settings',
+            'users', 'roles', 'permissions', 'roles-permissions', 'approval-workflows', 'support-tickets', 'notifications', 'audit-logs', 'reports', 'system-settings', 'settings',
         ];
     }
 
@@ -590,6 +590,7 @@ class SuperAdminController extends Controller
             'roles' => ['eyebrow' => 'Administration', 'title' => 'Roles', 'description' => 'Create and manage workspace roles, their permission grants and assigned menus.', 'action' => null],
             'permissions' => ['eyebrow' => 'Administration', 'title' => 'Permissions', 'description' => 'Manage the permission catalogue and endpoint permission requirements.', 'action' => null],
             'roles-permissions' => ['eyebrow' => 'Administration', 'title' => 'Roles & permissions', 'description' => 'Review role, tenant, branch and record-level access policies.', 'action' => null],
+            'approval-workflows' => ['eyebrow' => 'Administration', 'title' => 'Approval workflows', 'description' => 'Configure multi-stage approvals for admissions, expenses, vendors, schools, refunds and leave requests.', 'action' => 'Create workflow'],
             'support-tickets' => ['eyebrow' => 'Administration', 'title' => 'Support tickets', 'description' => 'Review school and vendor requests with status and priority context.', 'action' => null],
             'audit-logs' => ['eyebrow' => 'Administration', 'title' => 'Audit logs', 'description' => 'Trace platform changes by user, tenant, action and timestamp.', 'action' => 'Export audit log'],
             'notifications' => ['eyebrow' => 'Administration', 'title' => 'Notifications', 'description' => 'Review platform delivery logs and notification status.', 'action' => null],
