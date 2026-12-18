@@ -480,7 +480,7 @@ class AccountController extends Controller
                 $groups = [];
             }
         } elseif (is_array($workspace)) {
-            [$nav, $quickActions] = WorkspaceRegistry::navigation($workspace, $request);
+            ['nav' => $nav, 'quickActions' => $quickActions] = WorkspaceRegistry::navigation($workspace, $request);
         }
 
         $accountShell = [
