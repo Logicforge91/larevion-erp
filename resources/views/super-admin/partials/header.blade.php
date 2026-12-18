@@ -10,12 +10,13 @@
     </div>
 
     <div class="management-topbar__actions admin-topbar__actions">
-        <form class="admin-global-search" method="GET" action="{{ route('website.schools', ['workspace' => 'platform']) }}" role="search" data-admin-global-search-form>
+        <form class="admin-global-search" method="GET" action="{{ route('website.schools', ['workspace' => 'platform']) }}" role="search" data-admin-global-search-form data-global-search>
             <svg class="ui-icon" aria-hidden="true"><use href="#icon-search"/></svg>
             <label class="sr-only" for="admin-global-search">Search schools</label>
-            <input id="admin-global-search" type="search" name="search" value="{{ request('search') }}" placeholder="Search schools..." autocomplete="off" data-admin-global-search>
+            <input id="admin-global-search" type="search" name="search" value="{{ request('search') }}" placeholder="Search platform records..." autocomplete="off" data-admin-global-search data-ex-search data-global-search-input data-global-search-url="{{ route('global.search', [], false) }}" aria-controls="admin-global-search-results" aria-expanded="false" aria-autocomplete="list" role="combobox">
             <input type="hidden" name="workspace" value="platform">
             <kbd>/</kbd>
+            <div class="ex-global-search__results" id="admin-global-search-results" data-global-search-results role="listbox" aria-label="Platform search results" hidden></div>
         </form>
         <a class="admin-topbar__icon-button" href="{{ route('super-admin.module', ['module' => 'notifications']) }}" aria-label="Open notifications" title="Notifications">
             <svg class="ui-icon" aria-hidden="true"><use href="#icon-bell"/></svg>
@@ -64,7 +65,7 @@
             <div class="admin-profile-menu__panel">
                 <div class="admin-profile-menu__identity"><span class="admin-profile-menu__avatar">{{ $headerInitials }}</span><span><strong>{{ $headerName }}</strong><small>{{ $headerUser?->email ?: 'Platform administrator' }}</small></span></div>
                 <a href="{{ route('super-admin.module', ['module' => 'settings']) }}"><svg class="ui-icon icon-sm"><use href="#icon-settings"/></svg>System settings</a>
-                <form method="POST" action="{{ route('account.logout') }}">
+                <form method="POST" action="{{ route('account.logout') }}" data-confirm="Sign out of your account?">
                     @csrf
                     <button type="submit"><svg class="ui-icon icon-sm"><use href="#icon-arrow"/></svg>Sign out</button>
                 </form>

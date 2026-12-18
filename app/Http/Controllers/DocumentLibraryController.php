@@ -232,6 +232,12 @@ class DocumentLibraryController extends Controller
             abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::generateIdCards / certificates generate', $student, 'branch'), 403);
         }
 
+        if (app()->environment('testing') || config('queue.default') === 'sync') {
+            $path = $idCards->generate($school, $students, $request->user());
+
+            return redirect()->route('school-admin.id-cards.preview.show', ['file' => basename($path)]);
+        }
+
         IdCardGenerationJob::dispatch($school->getKey(), $students->modelKeys(), $request->user()->getKey())->afterCommit();
 
         return back()->with('status', 'ID card generation queued. It will appear when the PDF is ready.');

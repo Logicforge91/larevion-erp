@@ -25,7 +25,7 @@
             if (!button) return;
             button.disabled = busy;
             button.dataset.originalLabel ??= button.textContent.trim();
-            if (busy) button.textContent = 'Savingâ€¦';
+            if (busy) button.textContent = 'Saving…';
             else button.textContent = button.dataset.originalLabel;
         };
 
@@ -100,7 +100,7 @@
                 const score = Number(value);
                 if (!Number.isFinite(score) || score < 0 || score > maximum) {
                     input.classList.add('is-invalid');
-                    if (error) error.textContent = `0â€“${maximum}`;
+                    if (error) error.textContent = `0–${maximum}`;
                     complete = false;
                     return;
                 }
@@ -109,8 +109,8 @@
             const totalNode = row.querySelector('[data-mark-total]');
             const gradeNode = row.querySelector('[data-mark-grade]');
             const maximum = inputs.reduce((sum, input) => sum + Number(input.dataset.markMaximum || input.max || 0), 0);
-            if (totalNode) totalNode.textContent = complete ? String(Number(total.toFixed(2))) : 'â€”';
-            if (gradeNode) gradeNode.textContent = complete && maximum > 0 ? gradeFor((total / maximum) * 100) : 'â€”';
+            if (totalNode) totalNode.textContent = complete ? String(Number(total.toFixed(2))) : '—';
+            if (gradeNode) gradeNode.textContent = complete && maximum > 0 ? gradeFor((total / maximum) * 100) : '—';
             return { complete, invalid: inputs.some((input) => input.classList.contains('is-invalid')) };
         };
 

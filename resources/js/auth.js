@@ -19,7 +19,7 @@ form.addEventListener('submit', () => {
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
         const label = button.querySelector('[data-en-submit-label]');
-        if (label) label.textContent = 'Please waitâ€¦';
+        if (label) label.textContent = 'Please wait…';
     });
 });
 });

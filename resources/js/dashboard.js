@@ -30,7 +30,7 @@ document.getElementById('leave-request').addEventListener('submit', async functi
         const formatSize = (size) => `${(size / 1024).toFixed(1)} KB`;
         const renderFiles = () => {
             if (!fileList || !fileInput) return;
-            fileList.innerHTML = [...fileInput.files].map((file) => `<div><span class="portal-document-icon"><svg class="icon icon-sm"><use href="#icon-report"/></svg></span><span><strong>${file.name.replace(/[&<>\"']/g, '')}</strong><small>${formatSize(file.size)} Â· Ready</small></span></div>`).join('');
+            fileList.innerHTML = [...fileInput.files].map((file) => `<div><span class="portal-document-icon"><svg class="icon icon-sm"><use href="#icon-report"/></svg></span><span><strong>${file.name.replace(/[&<>\"']/g, '')}</strong><small>${formatSize(file.size)} · Ready</small></span></div>`).join('');
         };
         document.querySelectorAll('[data-student-add-file]').forEach((button) => button.addEventListener('click', () => fileInput?.click()));
         fileDrop?.addEventListener('click', (event) => { if (!event.target.closest('button')) fileInput?.click(); });
@@ -94,7 +94,7 @@ document.getElementById('leave-request').addEventListener('submit', async functi
             submissionsPanel.innerHTML = submissions.map((submission) => {
                 const evaluation = submission.evaluation || {};
                 const studentName = submission.student?.full_name || [submission.student?.first_name, submission.student?.last_name].filter(Boolean).join(' ') || submission.student?.name || 'Student';
-                return `<article class="portal-submission-review"><span><strong>${escapeHtml(studentName)}</strong><small>${escapeHtml(submission.status || 'Submitted')} Â· Attempt ${escapeHtml(submission.attempt || 1)}</small></span><form data-teacher-evaluation="${submission.id}"><div class="portal-form-grid"><label><span>Marks</span><input name="marks" type="number" min="0" max="${escapeHtml(assignment.max_marks || '')}" step="0.01" value="${escapeHtml(evaluation.marks || '')}" required></label><label><span>Feedback</span><input name="feedback" maxlength="10000" value="${escapeHtml(evaluation.feedback || '')}"></label></div><label class="portal-checkbox"><input name="publish_feedback" type="checkbox" ${evaluation.status === 'published' ? 'checked disabled' : ''}><span>Publish feedback</span></label><button class="portal-row-button" type="submit" ${evaluation.status === 'published' ? 'disabled' : ''}>${evaluation.status === 'published' ? 'Feedback published' : 'Save evaluation'}</button></form></article>`;
+                return `<article class="portal-submission-review"><span><strong>${escapeHtml(studentName)}</strong><small>${escapeHtml(submission.status || 'Submitted')} · Attempt ${escapeHtml(submission.attempt || 1)}</small></span><form data-teacher-evaluation="${submission.id}"><div class="portal-form-grid"><label><span>Marks</span><input name="marks" type="number" min="0" max="${escapeHtml(assignment.max_marks || '')}" step="0.01" value="${escapeHtml(evaluation.marks || '')}" required></label><label><span>Feedback</span><input name="feedback" maxlength="10000" value="${escapeHtml(evaluation.feedback || '')}"></label></div><label class="portal-checkbox"><input name="publish_feedback" type="checkbox" ${evaluation.status === 'published' ? 'checked disabled' : ''}><span>Publish feedback</span></label><button class="portal-row-button" type="submit" ${evaluation.status === 'published' ? 'disabled' : ''}>${evaluation.status === 'published' ? 'Feedback published' : 'Save evaluation'}</button></form></article>`;
             }).join('');
             submissionsPanel.querySelectorAll('[data-teacher-evaluation]').forEach((evaluationForm) => evaluationForm.addEventListener('submit', async (event) => {
                 event.preventDefault();
@@ -125,7 +125,7 @@ document.getElementById('leave-request').addEventListener('submit', async functi
             if (!reviewPanel || !submissionsPanel) return;
             reviewPanel.hidden = false;
             reviewTitle.textContent = title || 'Assignment submissions';
-            submissionsPanel.innerHTML = '<div class="portal-empty-state"><strong>Loading submissionsâ€¦</strong></div>';
+            submissionsPanel.innerHTML = '<div class="portal-empty-state"><strong>Loading submissions…</strong></div>';
             try {
                 const response = await fetch('/api/v1/assignments/' + assignmentId, { credentials: 'same-origin', headers: apiHeaders() });
                 const result = await response.json().catch(() => ({}));

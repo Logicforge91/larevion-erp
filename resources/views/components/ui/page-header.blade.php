@@ -6,6 +6,8 @@
     'id' => null,
 ])
 
+@php($helpId = $id ? $id.'-help-drawer' : 'ui-help-drawer')
+
 <div {{ $attributes->merge(['class' => 'ui-page-header']) }}>
     <div class="ui-page-header__main">
         <div>
@@ -18,7 +20,7 @@
             <button
                 class="ui-page-header__help"
                 type="button"
-                data-cc-drawer-open="{{ $attributes->get('id') ? $attributes->get('id').'-help-drawer' : 'ui-help-drawer' }}"
+                data-cc-drawer-open="{{ $helpId }}"
                 aria-label="Help for this page"
                 title="Help"
             >?</button>
@@ -31,7 +33,7 @@
 
 @if ($help !== null)
     <x-ui.drawer
-        :id="($attributes->get('id') ? $attributes->get('id').'-help-drawer' : 'ui-help-drawer')"
+        :id="$helpId"
         :title="'Help — '.$title"
     >
         @if ($help instanceof \Illuminate\View\ComponentSlot)

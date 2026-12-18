@@ -1,4 +1,12 @@
 import '../css/edunexa.css';
+import { initGlobalSearch } from './edunexa/global-search.js';
+
+const startGlobalSearch = () => initGlobalSearch();
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startGlobalSearch, { once: true });
+} else {
+    startGlobalSearch();
+}
 
 /* EduNexa shell behaviour: sidebar, menus, search shortcut, KPI counters. */
 
@@ -20,7 +28,7 @@ const restoreSidebar = () => {
             document.body.classList.add('ex-sidebar-collapsed');
         }
     } catch {
-        /* Storage unavailable â€” sidebar still works expanded. */
+        /* Storage unavailable — sidebar still works expanded. */
     }
 };
 
@@ -215,7 +223,7 @@ if (!reducedMotion) {
 
 root.dataset.edunexaReady = 'true';
 
-/* Topbar search filters the sidebar module links live (âŒ˜K to focus). */
+/* Topbar search filters the sidebar module links live (⌘K to focus). */
 const searchInput = document.querySelector('[data-ex-search]');
 if (searchInput) {
     searchInput.addEventListener('input', debounce(() => {
@@ -826,7 +834,7 @@ document.querySelectorAll('form[data-cc-filter-bar]').forEach((form) => {
         storage.set(key, views);
         populate();
         if (select) select.value = name;
-        toast(`View â€œ${name}â€ saved.`);
+        toast(`View “${name}” saved.`);
     });
 
     select?.addEventListener('change', () => {
@@ -885,7 +893,7 @@ document.querySelectorAll('[data-cc-bulk-scope]').forEach((scope) => {
             if (window.EdunexaUI?.confirm) {
                 confirmed = await window.EdunexaUI.confirm({
                     heading: `${label} ${ids.length} selected item${ids.length === 1 ? '' : 's'}?`,
-                    message: `This will apply â€œ${label}â€ to the ${ids.length} selected row${ids.length === 1 ? '' : 's'}. This action can be reviewed before it is finalised.`,
+                    message: `This will apply “${label}” to the ${ids.length} selected row${ids.length === 1 ? '' : 's'}. This action can be reviewed before it is finalised.`,
                     action: label,
                     danger: /delete|remove/i.test(label),
                 });
@@ -902,4 +910,3 @@ document.querySelectorAll('[data-cc-bulk-scope]').forEach((scope) => {
         });
     });
 });
-
