@@ -58,6 +58,17 @@ class SuperAdminIntegrationTest extends TestCase
         $this->assertNotEmpty($menus['nav'] ?? []);
     }
 
+    public function test_super_admin_quick_actions_do_not_repeat_the_same_label_and_destination(): void
+    {
+        $user = $this->createSuperAdmin();
+        $this->actingAs($user);
+
+        $quickActions = app(MenuService::class)->getWorkspaceNavigation('super_admin', request())['quickActions'];
+        $keys = collect($quickActions)->map(fn (array $action): string => strtolower(trim((string) $action['label'])).'|'.$action['href']);
+
+        $this->assertCount($keys->unique()->count(), $keys);
+    }
+
     public function test_non_super_admin_denied_platform_access(): void
     {
         $user = User::factory()->create(['role' => 'student']);

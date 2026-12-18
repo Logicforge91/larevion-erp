@@ -296,14 +296,6 @@
   display: none;
 }
 
-.ui-empty-state {
-  display: grid; justify-items: center; gap: 8px; padding: 38px; color: var(--ui-muted); text-align: center;
-}
-
-.ui-empty-state__icon {
-  display: grid; width: 42px; height: 42px; place-items: center; border-radius: 13px; background: var(--ui-primary-soft); color: var(--ui-primary);
-}
-
 .ui-skeleton {
   overflow: hidden; border-radius: 8px; background: linear-gradient(90deg, var(--ui-surface-soft), var(--ui-line), var(--ui-surface-soft)); background-size: 200% 100%; animation: ui-shimmer 1.2s ease infinite;
 }
@@ -758,6 +750,27 @@ a.ui-button {
   min-height: var(--ui-control-h-sm); border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-surface); color: var(--ui-ink); padding: 0 8px;
 }
 
+@media (max-width: 767px) {
+  .ui-page-header__main,
+  .ui-page-header__actions,
+  .ui-card__actions,
+  .ui-filter-bar__actions,
+  .ui-bulk-bar__actions {
+    width: 100%;
+  }
+
+  .ui-page-header__actions > .ui-button,
+  .ui-filter-bar__actions > .ui-button,
+  .ui-bulk-bar__actions > .ui-button {
+    flex: 1 1 auto;
+  }
+
+  .ui-filter-bar .ui-field,
+  .ui-filter-bar__search {
+    min-width: 100%;
+  }
+}
+
 .ui-drawer-backdrop {
   position: fixed; inset: 0; z-index: 190; background: rgba(13, 30, 48, 0.45);
 }
@@ -794,11 +807,15 @@ a.ui-button {
   border-radius: 8px; background: linear-gradient(90deg, var(--ui-surface-soft) 25%, color-mix(in srgb, var(--ui-surface-soft) 55%, var(--ui-surface)) 50%, var(--ui-surface-soft) 75%); background-size: 200% 100%; animation: ui-skeleton-shimmer 1.4s ease infinite; min-height: 14px;
 }
 
-.ui-loading-state {
+.ui-state {
+  min-width: 0;
+}
+
+.ui-state--loading {
   display: grid; gap: var(--ui-space-3); padding: var(--ui-space-4);
 }
 
-.ui-error-state {
+.ui-state--error {
   display: grid; justify-items: start; gap: 6px; padding: var(--ui-space-5); border: 1px solid color-mix(in srgb, var(--ui-red) 35%, var(--ui-line)); border-radius: var(--ui-radius-md); background: var(--ui-red-soft); color: var(--ui-ink);
 }
 
@@ -850,7 +867,7 @@ a.ui-button {
   color: var(--ui-muted); font-size: 12px; white-space: nowrap;
 }
 
-.ui-empty-state {
+.ui-state--empty {
   display: grid; justify-items: center; gap: 6px; text-align: center; padding: var(--ui-space-6) var(--ui-space-4); color: var(--ui-muted);
 }
 

@@ -7,6 +7,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/roles-permissions', function (): RedirectResponse {
+    return redirect()->route('super-admin.module', ['module' => 'roles']);
+})
+    ->middleware(['auth', 'platform.access'])
+    ->name('super-admin.roles-permissions');
+
 Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin,school_owner,librarian,transport_manager,super_admin,principal,accountant,hr', 'subscription.module'])->group(function (): void {
     Route::get('/settings/users', [OperationsController::class, 'show'])
         ->middleware(['auth', 'permission', 'module.permission:settings'])

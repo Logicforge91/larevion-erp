@@ -83,7 +83,7 @@ $contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? n
         <div class="ex-global-search" data-global-search>
             <label class="ex-search">
                 <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
-                <input type="search" data-ex-search data-global-search-input data-global-search-url="{{ route('global.search', [], false) }}" placeholder="{{ $searchHint }}" aria-label="Search workspace modules and records" aria-controls="ex-global-search-results" aria-expanded="false" autocomplete="off">
+                <input type="search" data-ex-search data-global-search-input data-global-search-url="{{ route('global.search', [], false) }}" placeholder="{{ $searchHint }}" aria-label="Search workspace modules and records" aria-controls="ex-global-search-results" aria-expanded="false" aria-autocomplete="list" role="combobox" autocomplete="off">
                 <kbd>⌘K</kbd>
             </label>
             <div class="ex-global-search__results" id="ex-global-search-results" data-global-search-results role="listbox" aria-label="Search results" hidden></div>
@@ -203,7 +203,7 @@ $contextParts = array_values(array_filter([$schoolName ?? null, $branchName ?? n
                     <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></span>
                     <span class="ex-menu-item__copy"><strong>Account security</strong><small>Password &amp; sign-in help</small></span>
                 </a>
-                <form method="POST" action="{{ route('account.logout', [], false) }}">
+                <form method="POST" action="{{ route('account.logout', [], false) }}" data-confirm="Sign out of your account?">
                     @csrf
                     <button class="ex-menu-item" type="submit" role="menuitem">
                         <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></span>

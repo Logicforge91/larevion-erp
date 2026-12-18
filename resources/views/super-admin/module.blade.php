@@ -4,10 +4,6 @@
 
 @section('module-class', 'management-page super-admin-portal super-admin-module-page')
 
-@section('topbar')
-    @include('super-admin.partials.header')
-@endsection
-
 @section('content')
 <div class="main-panel">
             <div class="management-content" id="main-content" tabindex="-1">
