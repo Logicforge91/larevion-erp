@@ -217,6 +217,7 @@ class WorkspaceMenuSeeder extends Seeder
             $this->canonicalItem('school-admin.vendors', 'Vendors', 'store', 'super-admin.module', ['module' => 'inventory', 'screen' => 'purchase-orders', 'view' => 'vendors'], 'Operations', 'school_admin.inventory.view'),
             $this->canonicalItem('school-admin.communication', 'Communication', 'bell', 'super-admin.module', ['module' => 'communication'], 'Operations', 'school_admin.communication.view'),
             $this->canonicalItem('school-admin.certificates', 'Certificates', 'graduation', 'school-admin.documents.index', [], 'Administration', 'school_admin.documents.view'),
+            $this->canonicalItem('school-admin.import-center', 'Import Center', 'upload', 'import-center.index', [], 'Administration', 'school_admin.settings.manage'),
             $this->canonicalItem('school-admin.roles-permissions', 'Roles & Permissions', 'shield', 'school-admin.operations.screen', ['module' => 'settings', 'screen' => 'roles-permissions'], 'Administration', 'school_admin.roles.view'),
             $this->canonicalItem('school-admin.reports', 'Reports', 'chart', 'super-admin.module', ['module' => 'reports'], 'Insights', 'school_admin.reports.view'),
             $this->canonicalItem('school-admin.settings', 'School Settings', 'settings', 'school-admin.operations.screen', ['module' => 'settings', 'screen' => 'profile'], 'Administration', 'school_admin.settings.manage'),
