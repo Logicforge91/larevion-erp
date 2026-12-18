@@ -37,6 +37,21 @@
   gap: 8px;
 }
 
+.listing-upload-button {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.listing-upload-button input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+
 .listing-pagination,
 .operations-list-footer,
 .vendor-list-footer,
@@ -100,6 +115,24 @@
     .finance-toolbar-actions > *,
     .exam-toolbar-actions > * {
     flex: 1 1 auto;
+  }
+
+  .listing-toolbar,
+  .operations-toolbar,
+  .vendor-toolbar {
+    align-items: stretch;
+  }
+
+  .listing-toolbar > .listing-search,
+  .operations-toolbar .operations-search,
+  .vendor-toolbar .vendor-search {
+    flex-basis: 100%;
+  }
+
+  .listing-toolbar-actions,
+  .operations-toolbar-actions,
+  .vendor-toolbar-actions {
+    width: 100%;
   }
 }
 

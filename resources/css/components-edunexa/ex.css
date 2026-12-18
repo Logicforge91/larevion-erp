@@ -745,6 +745,14 @@ body.ex-sidebar-collapsed .ex-main {
   width: min(340px, 36vw);
 }
 
+@media (max-width: 720px) {
+  .ex-global-search {
+    min-width: 0;
+    width: auto;
+    flex: 1 1 auto;
+  }
+}
+
 .ex-search {
   display: flex;
   width: 100%;
@@ -1723,6 +1731,11 @@ body.ex-sidebar-collapsed .ex-main {
 
 .ex-table-wrap {
   overflow-x: auto;
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: var(--ui-line-strong) transparent;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }
 
 .ex-table {

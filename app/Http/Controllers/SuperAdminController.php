@@ -607,7 +607,7 @@ class SuperAdminController extends Controller
                 'workspaceKey' => 'platform',
                 'groups' => $sidebarGroups,
                 'activeKey' => $module,
-                'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'ERP CONTROL CENTER', 'icon' => 'school'],
+                'brand' => ['name' => 'EduNexa', 'accent' => '', 'descriptor' => 'School ERP', 'icon' => 'school'],
                 'userRoleLabel' => 'Platform administrator',
                 'showLogout' => true,
                 'ariaLabel' => 'Super Admin navigation',

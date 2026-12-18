@@ -218,7 +218,7 @@
                 </span>
             </a>
             @if ($showLogout)
-                <form method="POST" action="{{ route('account.logout') }}">
+                <form method="POST" action="{{ route('account.logout') }}" data-confirm="Sign out of your account?">
                     @csrf
                     <button class="ex-side-user__logout" type="submit" aria-label="Sign out" title="Sign out"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
                 </form>

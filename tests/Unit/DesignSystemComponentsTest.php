@@ -34,6 +34,7 @@ class DesignSystemComponentsTest extends TestCase
             'list-item' => '<x-ui.list-item title="One" />',
             'error-state' => '<x-ui.error-state />',
             'loading-state' => '<x-ui.loading-state />',
+            'unified-empty-state' => '<x-ui.empty-state title="Nothing here" />',
             'module-card' => '<x-edunexa.module-card label="Finance" href="/dashboard" />',
             'workspace-tile' => '<x-edunexa.workspace-tile label="Finance" href="/dashboard" />',
             'rd-metric-grid' => '<x-rd.metric-grid :metrics="[[\'value\' => \'3\', \'label\' => \'Open\', \'icon\' => \'inbox\']]" />',
@@ -85,5 +86,19 @@ class DesignSystemComponentsTest extends TestCase
 
         $this->assertStringContainsString('class="sr-only">42</span>', $html);
         $this->assertStringContainsString('aria-hidden="true"', $html);
+    }
+
+    public function test_state_components_expose_consistent_live_region_hooks(): void
+    {
+        $empty = Blade::render('<x-ui.empty-state title="Nothing here" />');
+        $loading = Blade::render('<x-ui.loading-state />');
+        $error = Blade::render('<x-ui.error-state retryLabel="Try again" />');
+
+        $this->assertStringContainsString('data-ui-state="empty"', $empty);
+        $this->assertStringContainsString('aria-live="polite"', $empty);
+        $this->assertStringContainsString('data-ui-state="loading"', $loading);
+        $this->assertStringContainsString('aria-live="polite"', $loading);
+        $this->assertStringContainsString('data-ui-state="error"', $error);
+        $this->assertStringContainsString('data-ui-retry', $error);
     }
 }
