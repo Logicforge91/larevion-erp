@@ -94,8 +94,16 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function notifications(): MorphMany
     {
-        return $this->morphMany(DatabaseNotification::class, 'notifiable')
-            ->withAttributes(['tenant_id' => app(TenantContext::class)->id()])
+        $tenantId = app(TenantContext::class)->id();
+        $notifications = $this->morphMany(Notification::class, 'notifiable');
+
+        if ($tenantId === null) {
+            return $notifications->whereNull('tenant_id')->latest();
+        }
+
+        return $notifications
+            ->where('tenant_id', $tenantId)
+            ->withAttributes(['tenant_id' => $tenantId])
             ->latest();
     }
 

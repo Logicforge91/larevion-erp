@@ -231,8 +231,9 @@ class RolesPermissionsNavigationTest extends TestCase
             ->get('/settings/users/records/'.$staff->id)
             ->assertOk()
             ->assertSee($staff->name)
-            ->assertSee('Manage user')
-            ->assertRouteIs('school-admin.users.show');
+            ->assertSee('Manage user');
+
+        $this->assertTrue(Route::currentRouteNamed('school-admin.users.show'));
 
         $otherSchool = School::forceCreate([
             'name' => 'Other Academy',

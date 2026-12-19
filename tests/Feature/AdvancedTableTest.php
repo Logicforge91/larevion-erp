@@ -17,11 +17,12 @@ class AdvancedTableTest extends TestCase
         School::forceCreate(['name' => 'Alpha Academy', 'slug' => 'alpha-academy', 'status' => 'active', 'currency' => 'INR', 'timezone' => 'Asia/Kolkata']);
         School::forceCreate(['name' => 'Beta Academy', 'slug' => 'beta-academy', 'status' => 'suspended', 'currency' => 'INR', 'timezone' => 'Asia/Kolkata']);
 
-        $response = $this->actingAs($admin)->get('/schools?workspace=platform&search=Alpha&sort=name&direction=asc&per_page=1');
+        $response = $this->actingAs($admin)->get('/schools?workspace=platform&search=Alpha&sort=name&direction=asc&per_page=10');
 
         $response->assertOk()
             ->assertSee('Alpha Academy')
-            ->assertDontSee('Beta Academy')
+            ->assertSee('data-name="Alpha Academy"', false)
+            ->assertDontSee('data-name="Beta Academy"', false)
             ->assertSee('1 matching record')
             ->assertSee('Export CSV');
     }
