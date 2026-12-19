@@ -43,7 +43,8 @@
         'focusLabel' => $workspace['focus_label'] ?? 'Today',
     ];
     $roleKey = preg_replace('/[^a-z0-9_-]/', '-', strtolower((string) ($roleUx['key'] ?? $workspaceKey ?? 'workspace')));
-    $shellSchoolName = $shellData['school'] instanceof \App\Models\School && $shellData['school']->exists ? $shellData['school']->name : null;
+    $shellSchool = $shellData['school'] ?? null;
+    $shellSchoolName = $shellSchool instanceof \App\Models\School && $shellSchool->exists ? $shellSchool->name : null;
     $shellBranchName = $shellData['branchName'] ?? $branchName ?? null;
     $shellAcademicYearName = $shellData['academicYearName'] ?? $academicYearName ?? null;
     $schoolBranding = is_array($shellData['schoolBranding'] ?? null) ? $shellData['schoolBranding'] : [];
@@ -65,7 +66,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     @include('partials.workspace-theme', ['schoolBranding' => $schoolBranding])
     @if ($hasViteAssets)
-        @vite(['resources/css/app.css', 'resources/css/edunexa.css', 'resources/js/app.js', 'resources/js/edunexa.js'])
+        {{-- edunexa.js imports the shell stylesheet; loading it here as well duplicates the bundle. --}}
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/edunexa.js'])
     @endif
     @stack('vite')
 </head>

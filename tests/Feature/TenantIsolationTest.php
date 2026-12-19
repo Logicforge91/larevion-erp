@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\Tenant;
+use App\Models\TenantSetting;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -78,5 +79,27 @@ class TenantIsolationTest extends TestCase
         $this->assertContains($roleA->id, $visible);
         $this->assertContains($legacyRole->id, $visible);
         $this->assertNotContains($roleB->id, $visible);
+    }
+
+    public function test_tenant_owned_records_cannot_be_created_or_reassigned_to_another_tenant(): void
+    {
+        app(TenantContext::class)->set($this->tenantA);
+
+        $setting = TenantSetting::create([
+            'tenant_id' => $this->tenantB->id,
+            'key' => 'security.test',
+            'value' => ['enabled' => true],
+        ]);
+
+        $this->assertSame($this->tenantA->id, $setting->tenant_id);
+
+        $setting->update(['tenant_id' => $this->tenantB->id]);
+
+        $this->assertSame($this->tenantA->id, $setting->fresh()->tenant_id);
+        $this->assertTrue(TenantSetting::query()->whereKey($setting)->exists());
+
+        app(TenantContext::class)->set($this->tenantB);
+
+        $this->assertFalse(TenantSetting::query()->whereKey($setting)->exists());
     }
 }

@@ -186,6 +186,19 @@
         @endforeach
     </nav>
 
+    @if ($showUser && ($userName || $user))
+        <div class="ex-sidebar__footer">
+            <a class="ex-sidebar__account" href="{{ $brandHref }}" aria-label="Open {{ $userName ?? $user?->name ?? 'workspace' }} workspace">
+                <span class="ex-sidebar__avatar" aria-hidden="true">{{ $resolvedInitials ?: 'U' }}</span>
+                <span class="ex-sidebar__account-copy">
+                    <strong>{{ $userName ?? $user?->name ?? 'Workspace user' }}</strong>
+                    <small>{{ $userRoleLabel ?? 'Workspace account' }}</small>
+                </span>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-arrow"/></svg>
+            </a>
+        </div>
+    @endif
+
 </aside>
 
 <div class="ex-scrim" data-ex-scrim></div>

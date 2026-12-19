@@ -312,9 +312,9 @@ class WorkspaceMenuSeeder extends Seeder
         $accountant = [
             $this->canonicalItem('accountant.dashboard', 'Dashboard', 'grid', 'dashboard', ['workspace' => 'accountant'], 'Workspace', 'accountant.dashboard.view', primary: true),
             $this->canonicalItem('accountant.fee-categories', 'Fee Categories', 'tag', 'school-admin.finance.screen', ['screen' => 'categories'], 'Finance', 'accountant.invoices.view'),
-            $this->canonicalItem('accountant.fee-structures', 'Fee Structures', 'calculator', 'school-admin.finance.screen', ['screen' => 'structures'], 'Finance', 'accountant.invoices.view'),
+            $this->canonicalItem('accountant.fee-structures', 'Fee Structures', 'calculator', 'school-admin.finance.screen', ['screen' => 'structure'], 'Finance', 'accountant.invoices.view'),
             $this->canonicalItem('accountant.collection', 'Fee Collection', 'calculator', 'school-admin.finance.screen', ['screen' => 'collection'], 'Finance', 'accountant.collection.view'),
-            $this->canonicalItem('accountant.discounts', 'Fee Discounts', 'tag', 'school-admin.finance.screen', ['screen' => 'discounts'], 'Finance', 'accountant.invoices.view'),
+            $this->canonicalItem('accountant.discounts', 'Scholarships & Discounts', 'tag', 'school-admin.finance.screen', ['screen' => 'scholarships'], 'Finance', 'accountant.invoices.view'),
             $this->canonicalItem('accountant.outstanding', 'Outstanding Fees', 'warning', 'school-admin.finance.screen', ['screen' => 'outstanding'], 'Finance', 'accountant.outstanding.view'),
             $this->canonicalItem('accountant.invoices', 'Invoices', 'report', 'school-admin.finance.screen', ['screen' => 'invoice'], 'Finance', 'accountant.invoices.view'),
             $this->canonicalItem('accountant.receipts', 'Receipts', 'check', 'school-admin.finance.screen', ['screen' => 'receipt'], 'Finance', 'accountant.receipts.view'),

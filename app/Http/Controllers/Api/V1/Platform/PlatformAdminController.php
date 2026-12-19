@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Http\Concerns\RespondsWithApi;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Platform\AuditLogIndexRequest;
+use App\Http\Resources\AuditLogResource;
+use App\Models\AuditLog;
 use App\Models\CommissionRule;
 use App\Models\PlatformTransaction;
 use App\Models\School;
@@ -300,21 +303,18 @@ class PlatformAdminController extends Controller
         ])]);
     }
 
-    public function auditLogs(Request $request, AuditActivityService $activities): JsonResponse
+    public function auditLogs(AuditLogIndexRequest $request, AuditActivityService $activities): JsonResponse
     {
-        $data = $request->validate([
-            'action' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
-            'tenant_id' => ['sometimes', 'nullable', 'integer', 'exists:tenants,id'],
-            'module' => ['sometimes', 'nullable', Rule::in($activities->modules())],
-            'date_from' => ['sometimes', 'nullable', 'date'],
-            'date_to' => ['sometimes', 'nullable', 'date', 'after_or_equal:date_from'],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-        ]);
+        $data = $request->validated();
         $perPage = (int) ($data['per_page'] ?? 50);
         unset($data['per_page']);
 
-        return response()->json($activities->paginate($data, $perPage));
+        $paginator = $activities->paginate($data, $perPage);
+
+        return $this->paginatedResponse(
+            $paginator,
+            fn (AuditLog $log): array => (new AuditLogResource($log))->resolve($request),
+        );
     }
 
     public function suspendSchool(Request $request, int $id, SchoolApprovalService $approvals, PlatformAuditService $audit): JsonResponse

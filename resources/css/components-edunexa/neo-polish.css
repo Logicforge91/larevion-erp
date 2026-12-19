@@ -1,0 +1,364 @@
+/* Final shared shell polish. Keep this file last so the 2026 shell owns its
+   spacing, responsive behavior, and component rhythm after legacy modules. */
+
+.ex-shell--neo {
+  min-height: 100dvh;
+  background: #f3f7fb;
+}
+
+.ex-shell--neo .ex-sidebar--neo {
+  isolation: isolate;
+  border-right-color: rgba(156, 203, 218, 0.18);
+}
+
+.ex-shell--neo .ex-nav {
+  padding: 4px 2px 12px;
+}
+
+.ex-sidebar__footer {
+  flex: 0 0 auto;
+  margin-top: 12px;
+  padding: 12px 2px 0;
+  border-top: 1px solid rgba(183, 216, 230, 0.16);
+}
+
+.ex-sidebar__account {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid rgba(183, 216, 230, 0.14);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #dcebf3;
+  text-decoration: none;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.ex-sidebar__account:hover {
+  border-color: rgba(104, 224, 209, 0.45);
+  background: rgba(104, 224, 209, 0.12);
+  transform: translateY(-1px);
+}
+
+.ex-sidebar__avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #e7f2f8, #b9dce3);
+  color: #174b68;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ex-sidebar__account-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+
+.ex-sidebar__account-copy strong,
+.ex-sidebar__account-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-sidebar__account-copy strong {
+  color: #f3fbff;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.ex-sidebar__account-copy small {
+  color: #8eafc2;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.ex-sidebar__account > .icon {
+  flex: 0 0 auto;
+  color: #8eafc2;
+  transform: rotate(180deg);
+}
+
+body.ex-sidebar-collapsed .ex-shell--neo .ex-sidebar__footer {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+body.ex-sidebar-collapsed .ex-shell--neo .ex-sidebar__account {
+  justify-content: center;
+  padding: 7px;
+}
+
+body.ex-sidebar-collapsed .ex-shell--neo .ex-sidebar__account-copy,
+body.ex-sidebar-collapsed .ex-shell--neo .ex-sidebar__account > .icon {
+  display: none;
+}
+
+.ex-shell--neo .ex-topbar--neo,
+.ex-shell--neo .ex-topbar__start,
+.ex-shell--neo .ex-topbar__controls,
+.ex-shell--neo .ex-global-search,
+.ex-shell--neo .ex-user-btn {
+  min-width: 0;
+}
+
+.ex-shell--neo .ex-topbar__start {
+  flex: 0 1 auto;
+}
+
+.ex-shell--neo .ex-topbar__controls {
+  overflow: visible;
+}
+
+.ex-shell--neo .ex-global-search {
+  flex: 0 1 340px;
+}
+
+.ex-shell--neo .ex-user-btn {
+  max-width: 220px;
+}
+
+.ex-shell--neo :is(.operations-content, .academic-content, .admission-content,
+  .attendance-content, .finance-content, .examination-content,
+  .student-content, .document-center, .timetable-content) {
+  width: 100%;
+  max-width: 1520px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.ex-shell--neo :is(.operations-page-heading, .page-heading, .portal-screen-heading,
+  .vendor-page-heading, .marketplace-page-heading) {
+  margin-bottom: 22px;
+}
+
+.ex-shell--neo :is(.operations-page-heading h1, .page-heading h1,
+  .portal-screen-heading h1, .vendor-page-heading h1,
+  .marketplace-page-heading h1) {
+  color: #142f4a;
+  letter-spacing: -0.045em;
+}
+
+.ex-shell--neo :is(.module-card, .panel, .card, .portal-panel,
+  .vendor-list-card, .marketplace-panel, .operations-settings-card,
+  .listing-shell, .management-card) {
+  border-color: #dce7f0;
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(31, 62, 93, 0.055);
+}
+
+.ex-shell--neo :is(.module-card__heading, .panel-heading,
+  .portal-panel-heading, .marketplace-panel-heading) {
+  padding: 18px 20px;
+}
+
+.ex-shell--neo :is(.operations-toolbar, .listing-toolbar,
+  .super-admin-listing__toolbar, .student-filter-bar) {
+  background: #fbfdff;
+}
+
+.ex-shell--neo :is(.operations-table-wrap, .listing-table-wrap,
+  .super-admin-table-wrap, .data-table-wrap, .module-table-wrap) {
+  scrollbar-color: #b9cbd8 transparent;
+}
+
+.ex-shell--neo :is(.data-table, .module-table, .portal-table, .vendor-table,
+  .finance-table, .exam-table, .academic-table, .attendance-table,
+  .super-admin-table) th {
+  background: #f6f9fc;
+}
+
+.ex-shell--neo :is(.data-table, .module-table, .portal-table, .vendor-table,
+  .finance-table, .exam-table, .academic-table, .attendance-table,
+  .super-admin-table) td {
+  color: #536c83;
+}
+
+.ex-shell--neo :is(.operations-field input, .operations-field select,
+  .operations-field textarea, .module-form input, .module-form select,
+  .module-form textarea, .vendor-form input, .vendor-form select,
+  .vendor-form textarea, .exam-form input, .exam-form select,
+  .exam-form textarea, .portal-form input, .portal-form select,
+  .portal-form textarea) {
+  border-color: #d5e2eb;
+  border-radius: 10px;
+  background: #fbfdff;
+}
+
+.ex-shell--neo :is(.operations-field input, .operations-field select,
+  .module-form input, .module-form select, .vendor-form input,
+  .vendor-form select, .exam-form input, .exam-form select,
+  .portal-form input, .portal-form select):not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+  min-height: 42px;
+}
+
+.ex-shell--neo :is(.operations-field input, .operations-field select,
+  .operations-field textarea, .module-form input, .module-form select,
+  .module-form textarea, .vendor-form input, .vendor-form select,
+  .vendor-form textarea, .exam-form input, .exam-form select,
+  .exam-form textarea, .portal-form input, .portal-form select,
+  .portal-form textarea):focus {
+  border-color: #58aaa7;
+  box-shadow: 0 0 0 3px rgba(14, 130, 123, 0.1);
+}
+
+@media (max-width: 900px) {
+  .ex-shell--neo :is(.operations-settings-grid, .operations-detail-layout,
+    .operations-form-layout, .exam-form-layout, .exam-performance-layout,
+    .exam-publishing-layout, .finance-list-layout, .finance-account-layout,
+    .finance-report-layout, .finance-progress-layout, .attendance-monthly-layout,
+    .attendance-workflow, .attendance-report-layout, .admission-approval-layout,
+    .admission-detail-layout) {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .ex-shell--neo .ex-topbar__controls > [data-background-tasks],
+  .ex-shell--neo .ex-topbar__controls > [data-theme-toggle] {
+    display: none;
+  }
+
+  .ex-shell--neo .ex-global-search {
+    flex: 1 1 120px;
+  }
+
+  .ex-shell--neo :is(.portal-quick-grid, .portal-learning-grid,
+    .portal-role-card-grid, .portal-course-grid, .portal-material-grid,
+    .portal-document-grid, .portal-notice-grid, .portal-teacher-card-grid,
+    .portal-book-grid, .portal-marketplace-product-grid) {
+    grid-template-columns: 1fr;
+  }
+
+  .ex-sidebar__account {
+    padding: 9px;
+  }
+}
+
+/* The shell exposes theme preferences, so keep the neo surface coherent when
+   a user chooses dark mode instead of leaving fixed light cards behind. */
+:root[data-theme="dark"] .ex-shell--neo {
+  background: radial-gradient(900px 500px at 100% -10%, rgba(92, 118, 190, 0.14), transparent 66%), var(--ui-canvas);
+}
+
+:root[data-theme="dark"] .ex-shell--neo .ex-topbar--neo {
+  border-color: var(--ui-line);
+  background: rgba(18, 35, 52, 0.92);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.ex-crumbs strong, .ex-topbar__identity strong,
+  .ex-user-btn__copy strong, .ex-role-pill--neo, .ex-switcher-label,
+  .ex-tenant-switcher select, .ex-school-switcher select) {
+  color: var(--ui-ink);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.ex-crumbs__link, .ex-topbar__eyebrow,
+  .ex-user-btn__copy span, .ex-switcher-label) {
+  color: var(--ui-muted);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.ex-role-pill--neo, .ex-switcher-control,
+  .ex-search, .ex-tenant-switcher select, .ex-school-switcher select) {
+  border-color: var(--ui-line-strong);
+  background: var(--ui-surface-soft);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.ex-search input, .ex-global-search input) {
+  color: var(--ui-ink);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.ex-search input, .ex-global-search input)::placeholder {
+  color: var(--ui-muted);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.module-card, .panel, .card, .portal-panel,
+  .vendor-list-card, .marketplace-panel, .operations-settings-card,
+  .listing-shell, .management-card, .account-nav, .account-card,
+  .access-navigation-form, .access-permission-fieldset) {
+  border-color: var(--ui-line);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.operations-toolbar, .listing-toolbar,
+  .super-admin-listing__toolbar, .student-filter-bar, .access-field--static,
+  .access-endpoint-current, .account-checklist li, .account-session-list li,
+  .account-plan-card, .account-list-item) {
+  border-color: var(--ui-line);
+  background: var(--ui-surface-soft);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.operations-page-heading h1, .page-heading h1,
+  .portal-screen-heading h1, .vendor-page-heading h1, .marketplace-page-heading h1,
+  .super-admin-module-page .management-heading h1, .schools-directory-page .management-heading h1,
+  .access-crud-card__header h2, .account-card h2, .account-card h3) {
+  color: var(--ui-ink);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.operations-page-heading p, .page-heading p,
+  .portal-screen-heading p, .vendor-page-heading p, .marketplace-page-heading p,
+  .access-crud-card__header p, .account-card > p) {
+  color: var(--ui-muted);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.data-table, .module-table, .portal-table,
+  .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table,
+  .super-admin-table) th {
+  border-color: var(--ui-line);
+  background: var(--ui-surface-soft);
+  color: var(--ui-muted);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.data-table, .module-table, .portal-table,
+  .vendor-table, .finance-table, .exam-table, .academic-table, .attendance-table,
+  .super-admin-table) td {
+  border-color: var(--ui-line);
+  color: var(--ui-ink-soft);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.operations-field input, .operations-field select,
+  .operations-field textarea, .module-form input, .module-form select, .module-form textarea,
+  .vendor-form input, .vendor-form select, .vendor-form textarea, .exam-form input,
+  .exam-form select, .exam-form textarea, .portal-form input, .portal-form select,
+  .portal-form textarea, .access-field input, .access-field select, .access-field textarea) {
+  border-color: var(--ui-line-strong);
+  background: var(--ui-surface-soft);
+  color: var(--ui-ink);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.access-field, .access-permission-fieldset legend,
+  .access-permission-group__heading, .access-navigation-form__heading,
+  .access-permission-option strong, .access-field--static strong,
+  .access-endpoint-editor__heading strong, .account-list-item strong) {
+  color: var(--ui-ink-soft);
+}
+
+:root[data-theme="dark"] .ex-shell--neo .access-permission-option {
+  border-color: var(--ui-line);
+  background: var(--ui-surface-soft);
+}
+
+:root[data-theme="dark"] .ex-shell--neo .access-permission-option:hover {
+  border-color: color-mix(in srgb, var(--ui-teal) 60%, var(--ui-line));
+  background: color-mix(in srgb, var(--ui-teal) 12%, var(--ui-surface));
+}
+
+:root[data-theme="dark"] .ex-shell--neo .ex-hero--role {
+  border-color: var(--ui-line);
+  background: radial-gradient(500px 240px at 100% 0%, color-mix(in srgb, var(--ex-role-accent, #174b80) 20%, transparent), transparent 70%), var(--ui-surface);
+  color: var(--ui-ink);
+}
+
+:root[data-theme="dark"] .ex-shell--neo .ex-scope-banner {
+  border-color: var(--ui-line);
+  background: var(--ui-surface);
+}

@@ -156,6 +156,16 @@ class FeeManagementService
     public function generateInvoice(School $school, array $data, ?int $actorId = null): FeeInvoice
     {
         return DB::transaction(function () use ($school, $data): FeeInvoice {
+            DB::table('schools')->whereKey($school->getKey())->lockForUpdate()->first();
+            if (! empty($data['idempotency_key'])) {
+                $existing = $school->feeInvoices()->where('idempotency_key', $data['idempotency_key'])->first();
+                if ($existing) {
+                    abort_unless((int) $existing->student_id === (int) $data['student_id'], 409, 'The invoice idempotency key was already used for another student.');
+
+                    return $existing->load(['student', 'lineItems', 'transactions']);
+                }
+            }
+
             $student = Student::query()->where('school_id', $school->getKey())->findOrFail($data['student_id']);
             $assignment = ! empty($data['student_fee_assignment_id'])
                 ? StudentFeeAssignment::query()->where('school_id', $school->getKey())->with(['structure.academicClass', 'structure.items.feeType'])->findOrFail($data['student_fee_assignment_id'])
@@ -242,6 +252,7 @@ class FeeManagementService
                 'fee_structure_id' => $structure?->getKey(),
                 'student_fee_assignment_id' => $assignment?->getKey(),
                 'invoice_number' => $invoiceNumber,
+                'idempotency_key' => $data['idempotency_key'] ?? null,
                 'due_date' => $data['due_date'],
                 'subtotal' => Money::fromMinor($subtotalMinor),
                 'discount' => Money::fromMinor($discountMinor),

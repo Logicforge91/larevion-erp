@@ -41,12 +41,10 @@ class EnsurePermission
 
         // Pre-load resources once so they are reused across all permission checks.
         $resources = [];
-        if ($resourceId) {
-            foreach ($this->resourceRouteParameters() as $parameter => [$modelClass]) {
-                $id = $route->parameter($parameter);
-                if ($id && ! isset($resources[$parameter])) {
-                    $resources[$parameter] = $this->loadResource($parameter, $modelClass, $id);
-                }
+        foreach ($this->resourceRouteParameters() as $parameter => [$modelClass]) {
+            $id = $route->parameter($parameter);
+            if ($id && ! isset($resources[$parameter])) {
+                $resources[$parameter] = $this->loadResource($parameter, $modelClass, $id);
             }
         }
 
@@ -58,8 +56,9 @@ class EnsurePermission
             }
 
             if (str_starts_with($routeName, 'api.students.') || str_starts_with($routeUri, 'api/v1/students/')) {
-                if ($resourceId) {
-                    $student = $resources['student'] ?? $this->loadResource('student', Student::class, $resourceId);
+                $studentId = $resourceId ?? $route->parameter('student');
+                if ($studentId) {
+                    $student = $resources['student'] ?? $this->loadResource('student', Student::class, $studentId);
                     abort_unless($service->allowsResource($user, $permission, $student, 'branch'), 403, 'Permission denied for this resource.');
                 }
 
@@ -67,8 +66,9 @@ class EnsurePermission
             }
 
             if (str_starts_with($routeName, 'api.admissions.') || str_starts_with($routeUri, 'api/v1/admissions/')) {
-                if ($resourceId) {
-                    $application = $resources['application'] ?? $this->loadResource('application', AdmissionApplication::class, $resourceId);
+                $applicationId = $resourceId ?? $route->parameter('application');
+                if ($applicationId) {
+                    $application = $resources['application'] ?? $this->loadResource('application', AdmissionApplication::class, $applicationId);
                     abort_unless($service->allowsResource($user, $permission, $application, 'branch'), 403, 'Permission denied for this resource.');
                 }
 
