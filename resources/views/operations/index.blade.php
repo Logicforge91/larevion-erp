@@ -20,7 +20,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         <div class="operations-breadcrumbs"><a href="{{ \App\Support\WorkspaceRegistry::dashboardUrlForCurrentUser() }}">School Admin</a><span>/</span><strong>Settings</strong></div>
         @if (session('status'))<div class="vendor-success-notice" role="status">{{ session('status') }}</div>@endif
         @if ($errors->any())<x-ui.error-summary class="vendor-error-notice" />@endif
-        <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-settings"/></svg>School administration</span><h1>{{ $screen === 'profile' ? 'Settings' : $screenConfig['title'] }}</h1><p>Configure preferences, access controls, integrations and data policies for {{ $school->name }}.</p></div>@if($genericCrud)<a class="ui-button ui-button--primary" href="#create-workspace-record">Add record</a>@elseif($screen === 'users')<a class="ui-button ui-button--primary" href="#create-school-user">Add user</a>@else<button class="ui-button ui-button--primary" type="button" data-settings-save>Save changes</button>@endif</section>
+        <section class="operations-page-heading"><div><span class="operations-eyebrow"><svg class="icon icon-sm"><use href="#icon-settings"/></svg>School administration</span><h1>{{ $screen === 'profile' ? 'Settings' : $screenConfig['title'] }}</h1><p>Configure preferences, access controls, integrations and data policies for {{ $school->name }}.</p></div>@if($genericCrud)<a class="ui-button ui-button--primary" href="#create-workspace-record">Add record</a>@elseif($screen === 'branches')<a class="ui-button ui-button--primary" href="#create-school-branch">Add branch</a>@elseif($screen === 'users')<a class="ui-button ui-button--primary" href="#create-school-user">Add user</a>@else<button class="ui-button ui-button--primary" type="button" data-settings-save>Save changes</button>@endif</section>
         @if ($screen === 'profile')
             <section class="operations-settings-grid" aria-label="Settings sections">
                 @foreach ($settingsSections as $section)
@@ -92,6 +92,38 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                     </tr>
                 @empty
                     <tr><td colspan="4"><div class="operations-empty"><strong>No workspace roles</strong><span>Create a tenant role to define custom access.</span></div></td></tr>
+                @endforelse
+            </tbody></table></div>
+        </section>
+    @elseif ($screen === 'branches')
+        <section class="module-card operations-form-card" id="create-school-branch">
+            <div class="module-card__heading"><div><h2>Add branch</h2><p>Create a branch for {{ $school->name }}.</p></div></div>
+            <form class="operations-form" method="POST" action="{{ route('school-admin.branches.store') }}">
+                @csrf
+                <div class="operations-field-grid">
+                    <label class="operations-field"><span>Name</span><input name="name" value="{{ old('name') }}" maxlength="150" required>@error('name')<small class="field-error">{{ $message }}</small>@enderror</label>
+                    <label class="operations-field"><span>Code</span><input name="code" value="{{ old('code') }}" maxlength="30" required>@error('code')<small class="field-error">{{ $message }}</small>@enderror</label>
+                    <label class="operations-field"><span>Phone</span><input name="phone" value="{{ old('phone') }}" maxlength="40">@error('phone')<small class="field-error">{{ $message }}</small>@enderror</label>
+                    <label class="operations-field operations-field--wide"><span>Address</span><textarea name="address" rows="3" maxlength="2000">{{ old('address') }}</textarea>@error('address')<small class="field-error">{{ $message }}</small>@enderror</label>
+                </div>
+                <div class="operations-form-footer"><span>Branch code is stored in uppercase.</span><button class="ui-button ui-button--primary" type="submit">Create branch</button></div>
+            </form>
+        </section>
+
+        <section class="module-card operations-list-card">
+            <div class="module-card__heading"><div><h2>School branches</h2><p>{{ count($rows) }} branches on record.</p></div></div>
+            <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Branch</th><th>Code</th><th>Address</th><th>Phone</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                @forelse($rows as $row)
+                    <tr>
+                        <td><strong>{{ $row['name'] }}</strong></td>
+                        <td>{{ $row['detail'] }}</td>
+                        <td>{{ $row['owner'] }}</td>
+                        <td>{{ $row['phone'] ?: '—' }}</td>
+                        <td><x-ui.badge :status="$row['status'] === 'Active' ? 'active' : 'inactive'">{{ $row['status'] }}</x-ui.badge></td>
+                        <td class="operations-row-actions"><a class="operations-row-button" href="{{ route('school-admin.branches.show', ['branch' => $row['id']]) }}">View</a><form method="POST" action="{{ route('school-admin.branches.destroy', ['branch' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}? This cannot be undone.">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete</button></form></td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6"><div class="operations-empty"><strong>No branches yet</strong><span>Create the first branch above.</span></div></td></tr>
                 @endforelse
             </tbody></table></div>
         </section>
@@ -233,7 +265,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     <div class="module-card__heading"><div><h2>School accounts</h2><p>Only accounts belonging to {{ $school->name }} are shown here.</p></div><span class="operations-report-count">{{ $rowsTotal }} users</span></div>
     <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Status</th><th>Access</th></tr></thead><tbody>
         @forelse($rows as $row)
-            <tr><td>{{ $row['name'] }}</td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['updated'] }}</td><td>{{ $row['status'] }}</td><td>
+            <tr><td><a href="{{ route('school-admin.users.show', ['user' => $row['id']]) }}">{{ $row['name'] }}</a></td><td>{{ $row['detail'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['updated'] }}</td><td>{{ $row['status'] }}</td><td>
                 @if($row['can_disable'])
                     <form method="POST" action="{{ route('school-admin.users.status', ['user' => $row['id']]) }}" class="operations-row-actions">
                         @csrf @method('PATCH')

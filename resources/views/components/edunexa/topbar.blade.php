@@ -52,24 +52,6 @@ $contextParts = $isPlatform
 
         <div class="ex-topbar__identity">
             <span class="ex-topbar__eyebrow">Multi-tenant operations</span>
-            <nav class="ex-crumbs" aria-label="Breadcrumb">
-        @if(count($breadcrumbs) > 0)
-            @foreach($breadcrumbs as $index => $crumb)
-                @if($index > 0)
-                    <svg class="icon" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
-                @endif
-                @if($crumb['href'] ?? null && !$loop->last)
-                    <a href="{{ $crumb['href'] }}" class="ex-crumbs__link">{{ $crumb['label'] }}</a>
-                @else
-                    <strong aria-current="page">{{ $crumb['label'] }}</strong>
-                @endif
-            @endforeach
-        @else
-            <span class="ex-crumbs__root">EduNexa</span>
-            <svg class="icon" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
-            <strong aria-current="page">{{ $workspace['label'] ?? 'Dashboard' }}</strong>
-        @endif
-            </nav>
         </div>
     </div>
 
