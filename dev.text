@@ -1,16 +1,3 @@
-Role	          Email environment variable	            Password environment variable
-platform	      DEMO_PLATFORM_EMAIL	                    DEMO_PLATFORM_PASSWORD
-school_admin      DEMO_SCHOOL_ADMIN_EMAIL	                DEMO_SCHOOL_ADMIN_PASSWORD
-school_owner	  DEMO_SCHOOL_OWNER_EMAIL	                DEMO_SCHOOL_OWNER_PASSWORD
-principal	      DEMO_PRINCIPAL_EMAIL	                    DEMO_PRINCIPAL_PASSWORD
-teacher	          DEMO_TEACHER_EMAIL	                    DEMO_TEACHER_PASSWORD
-student	          DEMO_STUDENT_EMAIL	                    DEMO_STUDENT_PASSWORD
-parent	          DEMO_PARENT_EMAIL	                    DEMO_PARENT_PASSWORD
-accountant	      DEMO_ACCOUNTANT_EMAIL	                DEMO_ACCOUNTANT_PASSWORD
-hr	              DEMO_HR_EMAIL	                        DEMO_HR_PASSWORD
-vendor	          DEMO_VENDOR_EMAIL                    	DEMO_VENDOR_PASSWORD
-librarian	      DEMO_LIBRARIAN_EMAIL	                DEMO_LIBRARIAN_PASSWORD
-transport         DEMO_TRANSPORT_MANAGER_EMAIL	        DEMO_TRANSPORT_MANAGER_PASSWORD
 
 
 php artisan db:wipe
