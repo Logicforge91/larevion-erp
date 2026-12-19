@@ -1,11 +1,8 @@
 import { readApiResponse } from './api-errors';
 
-// Native toast implementation (previously Bootstrap's Toast component).
-// Behavior parity: stacked top-right notifications, dismiss button,
-// auto-hide after 5s for non-error tones, errors stay until dismissed,
-// and a visually-hidden live region announces every toast. Styles live
-// in ../css/workspace-feedback.css (.ui-toast*); this module owns only
-// lifecycle/timing so app.js no longer needs the Bootstrap CSS bundle.
+// Native workspace toast implementation (previously Bootstrap's Toast
+// component). The singleton layer prevents duplicate Vite/module execution
+// from creating multiple stacks or announcers on one page.
 
 const tones = {
     success: { title: 'Success', modifier: 'success' },
@@ -15,61 +12,91 @@ const tones = {
 };
 
 const EXIT_MS = 250;
+const MAX_VISIBLE_TOASTS = 4;
 
-const stack = document.createElement('div');
-stack.className = 'workspace-toast-stack';
-stack.setAttribute('aria-label', 'Notifications');
+const createToastLayer = () => {
+    const existing = globalThis.__edunexaToastLayer;
+    if (existing) return existing;
 
-const announcers = {};
-for (const priority of ['polite', 'assertive']) {
-    const region = document.createElement('div');
-    region.className = 'sr-only';
-    region.setAttribute('aria-live', priority);
-    region.setAttribute('aria-relevant', 'additions');
-    document.body.append(region);
-    announcers[priority] = region;
-}
-document.body.append(stack);
+    const stack = document.createElement('div');
+    stack.className = 'workspace-toast-stack';
+    stack.setAttribute('aria-label', 'Notifications');
+
+    const announcers = {};
+    for (const priority of ['polite', 'assertive']) {
+        const region = document.createElement('div');
+        region.className = 'sr-only';
+        region.setAttribute('aria-live', priority);
+        region.setAttribute('aria-relevant', 'additions');
+        document.body.append(region);
+        announcers[priority] = region;
+    }
+
+    document.body.append(stack);
+    const layer = { stack, announcers, active: new Map() };
+    globalThis.__edunexaToastLayer = layer;
+
+    return layer;
+};
+
+const { stack, announcers, active } = createToastLayer();
 
 export function showToast(message, type = 'info') {
-    if (typeof message !== 'string' || !message.trim()) return;
+    if (typeof message !== 'string' || !message.trim()) return null;
 
     const tone = Object.hasOwn(tones, type) ? type : 'info';
+    const cleanMessage = message.trim();
+    const dedupeKey = `${tone}:${cleanMessage}`;
+    const existing = active.get(dedupeKey);
+    if (existing?.element?.isConnected) return existing.element;
+    active.delete(dedupeKey);
+
     const { title, modifier } = tones[tone];
     const element = document.createElement('div');
-    element.className = `ui-toast ui-toast--${modifier}`;
+    element.className = `workspace-toast workspace-toast--${modifier}`;
     element.setAttribute('role', 'group');
     element.setAttribute('aria-label', `${title} notification`);
     element.innerHTML = `
-        <div class="ui-toast__header">
+        <div class="workspace-toast__header">
             <strong></strong>
-            <button type="button" class="ui-toast__close" aria-label="Dismiss notification">&times;</button>
+            <button type="button" class="workspace-toast__close" aria-label="Dismiss notification">&times;</button>
         </div>
-        <div class="ui-toast__body"></div>
+        <div class="workspace-toast__body"></div>
     `;
     element.querySelector('strong').textContent = title;
-    element.querySelector('.ui-toast__body').textContent = message;
+    element.querySelector('.workspace-toast__body').textContent = cleanMessage;
+
+    while (stack.children.length >= MAX_VISIBLE_TOASTS) {
+        const oldest = [...active.values()].find((record) => record.element === stack.firstElementChild);
+        oldest?.dismiss();
+        if (!oldest) stack.firstElementChild?.remove();
+    }
+
     stack.append(element);
 
     const announcement = document.createElement('span');
-    announcement.textContent = `${title}: ${message}`;
+    announcement.textContent = `${title}: ${cleanMessage}`;
     const announcer = announcers[tone === 'error' ? 'assertive' : 'polite'];
     announcer.append(announcement);
 
     let dismissed = false;
     let hideTimer = null;
+    const record = { element, dismiss: null };
     const dismiss = () => {
         if (dismissed) return;
         dismissed = true;
         clearTimeout(hideTimer);
+        if (active.get(dedupeKey) === record) active.delete(dedupeKey);
         element.classList.remove('is-visible');
         setTimeout(() => {
             element.remove();
             announcement.remove();
         }, EXIT_MS);
     };
+    record.dismiss = dismiss;
+    active.set(dedupeKey, record);
 
-    element.querySelector('.ui-toast__close').addEventListener('click', dismiss, { once: true });
+    element.querySelector('.workspace-toast__close').addEventListener('click', dismiss, { once: true });
 
     // Enter transition on the next frame so the base (hidden) state is
     // painted first; errors stay until manually dismissed.
@@ -77,6 +104,8 @@ export function showToast(message, type = 'info') {
     if (tone !== 'error') {
         hideTimer = setTimeout(dismiss, 5000);
     }
+
+    return element;
 }
 
 export async function toastResponse(response, { success, error = 'The request could not be completed.' } = {}) {

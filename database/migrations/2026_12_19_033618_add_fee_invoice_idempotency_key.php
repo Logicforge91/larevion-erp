@@ -11,13 +11,24 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (! Schema::hasTable('fee_invoices') || Schema::hasColumn('fee_invoices', 'idempotency_key')) {
+        if (! Schema::hasTable('fee_invoices')) {
             return;
         }
 
-        Schema::table('fee_invoices', function (Blueprint $table): void {
-            $table->string('idempotency_key', 150)->nullable()->after('invoice_number');
-            $table->unique(['school_id', 'idempotency_key'], 'fee_invoices_idempotency_unique');
+        $hasIdempotencyKey = Schema::hasColumn('fee_invoices', 'idempotency_key');
+        $hasUniqueIndex = Schema::hasIndex('fee_invoices', ['school_id', 'idempotency_key'], 'unique');
+
+        if ($hasIdempotencyKey && $hasUniqueIndex) {
+            return;
+        }
+
+        Schema::table('fee_invoices', function (Blueprint $table) use ($hasIdempotencyKey, $hasUniqueIndex): void {
+            if (! $hasIdempotencyKey) {
+                $table->string('idempotency_key', 150)->nullable()->after('invoice_number');
+            }
+            if (! $hasUniqueIndex) {
+                $table->unique(['school_id', 'idempotency_key'], 'fee_invoices_idempotency_unique');
+            }
         });
     }
 
@@ -30,8 +41,12 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('fee_invoices', function (Blueprint $table): void {
-            $table->dropUnique('fee_invoices_idempotency_unique');
+        $hasUniqueIndex = Schema::hasIndex('fee_invoices', 'fee_invoices_idempotency_unique');
+
+        Schema::table('fee_invoices', function (Blueprint $table) use ($hasUniqueIndex): void {
+            if ($hasUniqueIndex) {
+                $table->dropUnique('fee_invoices_idempotency_unique');
+            }
             $table->dropColumn('idempotency_key');
         });
     }

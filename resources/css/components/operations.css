@@ -442,22 +442,6 @@ form.operations-settings-card {
   font-size: 10px;
 }
 
-.operations-toast {
-  position: fixed;
-  z-index: 90;
-  right: 20px;
-  bottom: 20px;
-  max-width: min(360px, calc(100vw - 40px));
-  padding: 12px 15px;
-  border: 1px solid var(--ui-line-strong);
-  border-radius: 10px;
-  background: var(--ui-sidebar);
-  box-shadow: var(--ui-shadow-md);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .operations-content,
 .academic-content,
 .admission-content,

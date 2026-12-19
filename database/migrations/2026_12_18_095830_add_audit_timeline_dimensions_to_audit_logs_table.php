@@ -9,12 +9,43 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('audit_logs', function (Blueprint $table): void {
-            $table->foreignId('tenant_id')->nullable()->after('id')->constrained()->nullOnDelete();
-            $table->string('module', 50)->nullable()->after('user_id');
-            $table->index(['user_id', 'created_at']);
-            $table->index(['module', 'created_at']);
-            $table->index(['tenant_id', 'created_at']);
+        if (! Schema::hasTable('audit_logs')) {
+            return;
+        }
+
+        $hasTenantId = Schema::hasColumn('audit_logs', 'tenant_id');
+        $hasModule = Schema::hasColumn('audit_logs', 'module');
+        $hasUserCreatedIndex = Schema::hasIndex('audit_logs', ['user_id', 'created_at']);
+        $hasModuleCreatedIndex = Schema::hasIndex('audit_logs', ['module', 'created_at']);
+        $hasTenantCreatedIndex = Schema::hasIndex('audit_logs', ['tenant_id', 'created_at']);
+        $hasTenantForeignKey = Schema::hasForeignKey('audit_logs', ['tenant_id']);
+
+        Schema::table('audit_logs', function (Blueprint $table) use (
+            $hasTenantId,
+            $hasModule,
+            $hasUserCreatedIndex,
+            $hasModuleCreatedIndex,
+            $hasTenantCreatedIndex,
+            $hasTenantForeignKey,
+        ): void {
+            if (! $hasTenantId) {
+                $table->unsignedBigInteger('tenant_id')->nullable()->after('id');
+            }
+            if (! $hasModule) {
+                $table->string('module', 50)->nullable()->after('user_id');
+            }
+            if (! $hasTenantForeignKey && Schema::hasTable('tenants')) {
+                $table->foreign('tenant_id')->references('id')->on('tenants')->nullOnDelete();
+            }
+            if (! $hasUserCreatedIndex) {
+                $table->index(['user_id', 'created_at']);
+            }
+            if (! $hasModuleCreatedIndex) {
+                $table->index(['module', 'created_at']);
+            }
+            if (! $hasTenantCreatedIndex) {
+                $table->index(['tenant_id', 'created_at']);
+            }
         });
 
         $moduleForAction = static function (string $action): string {
@@ -68,12 +99,46 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('audit_logs', function (Blueprint $table): void {
-            $table->dropForeign(['tenant_id']);
-            $table->dropIndex(['user_id', 'created_at']);
-            $table->dropIndex(['module', 'created_at']);
-            $table->dropIndex(['tenant_id', 'created_at']);
-            $table->dropColumn(['tenant_id', 'module']);
+        if (! Schema::hasTable('audit_logs')) {
+            return;
+        }
+
+        $hasTenantId = Schema::hasColumn('audit_logs', 'tenant_id');
+        $hasModule = Schema::hasColumn('audit_logs', 'module');
+        $hasTenantForeignKey = Schema::hasForeignKey('audit_logs', 'audit_logs_tenant_id_foreign');
+        $hasUserCreatedIndex = Schema::hasIndex('audit_logs', 'audit_logs_user_id_created_at_index');
+        $hasModuleCreatedIndex = Schema::hasIndex('audit_logs', 'audit_logs_module_created_at_index');
+        $hasTenantCreatedIndex = Schema::hasIndex('audit_logs', 'audit_logs_tenant_id_created_at_index');
+
+        Schema::table('audit_logs', function (Blueprint $table) use (
+            $hasTenantId,
+            $hasModule,
+            $hasTenantForeignKey,
+            $hasUserCreatedIndex,
+            $hasModuleCreatedIndex,
+            $hasTenantCreatedIndex,
+        ): void {
+            if ($hasTenantForeignKey) {
+                $table->dropForeign('audit_logs_tenant_id_foreign');
+            }
+            if ($hasUserCreatedIndex) {
+                $table->dropIndex('audit_logs_user_id_created_at_index');
+            }
+            if ($hasModuleCreatedIndex) {
+                $table->dropIndex('audit_logs_module_created_at_index');
+            }
+            if ($hasTenantCreatedIndex) {
+                $table->dropIndex('audit_logs_tenant_id_created_at_index');
+            }
+
+            $columns = array_values(array_filter([
+                $hasTenantId ? 'tenant_id' : null,
+                $hasModule ? 'module' : null,
+            ]));
+
+            if ($columns !== []) {
+                $table->dropColumn($columns);
+            }
         });
     }
 };

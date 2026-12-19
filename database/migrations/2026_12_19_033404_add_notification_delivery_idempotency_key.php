@@ -11,13 +11,28 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (! Schema::hasTable('notification_delivery_logs') || Schema::hasColumn('notification_delivery_logs', 'idempotency_key')) {
+        if (! Schema::hasTable('notification_delivery_logs')) {
             return;
         }
 
-        Schema::table('notification_delivery_logs', function (Blueprint $table): void {
-            $table->string('idempotency_key', 150)->nullable()->after('notification_id');
-            $table->unique(['user_id', 'channel', 'idempotency_key'], 'notification_delivery_idempotency_unique');
+        $hasIdempotencyKey = Schema::hasColumn('notification_delivery_logs', 'idempotency_key');
+        $hasUniqueIndex = Schema::hasIndex(
+            'notification_delivery_logs',
+            ['user_id', 'channel', 'idempotency_key'],
+            'unique',
+        );
+
+        if ($hasIdempotencyKey && $hasUniqueIndex) {
+            return;
+        }
+
+        Schema::table('notification_delivery_logs', function (Blueprint $table) use ($hasIdempotencyKey, $hasUniqueIndex): void {
+            if (! $hasIdempotencyKey) {
+                $table->string('idempotency_key', 150)->nullable()->after('notification_id');
+            }
+            if (! $hasUniqueIndex) {
+                $table->unique(['user_id', 'channel', 'idempotency_key'], 'notification_delivery_idempotency_unique');
+            }
         });
     }
 
@@ -30,8 +45,12 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('notification_delivery_logs', function (Blueprint $table): void {
-            $table->dropUnique('notification_delivery_idempotency_unique');
+        $hasUniqueIndex = Schema::hasIndex('notification_delivery_logs', 'notification_delivery_idempotency_unique');
+
+        Schema::table('notification_delivery_logs', function (Blueprint $table) use ($hasUniqueIndex): void {
+            if ($hasUniqueIndex) {
+                $table->dropUnique('notification_delivery_idempotency_unique');
+            }
             $table->dropColumn('idempotency_key');
         });
     }

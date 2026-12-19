@@ -28,6 +28,7 @@ const initBackgroundTasks = () => {
     if (!root || !list || !badge || !summary) return;
 
     let hasLoaded = false;
+    let requestInFlight = false;
 
     const headers = () => {
         const token = document.querySelector('meta[name="api-token"]')?.content;
@@ -142,6 +143,8 @@ const initBackgroundTasks = () => {
         });
     };
     const refresh = async (showLoading = !hasLoaded) => {
+        if (requestInFlight) return;
+        requestInFlight = true;
         if (showLoading) renderState('loading', 'Loading background tasks', 'Checking queued work…');
         try {
             const response = await fetch('/api/v1/background-tasks?per_page=10', { credentials: 'same-origin', headers: headers() });
@@ -152,10 +155,15 @@ const initBackgroundTasks = () => {
         } catch (error) {
             renderState('error', 'Unable to load tasks', error.message || 'Check your connection and try again.', () => refresh(true));
             summary.textContent = 'Unavailable';
+        } finally {
+            requestInFlight = false;
         }
     };
     refresh(true);
-    setInterval(() => refresh(), 5000);
+    window.setInterval(() => refresh(), 10000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refresh(false);
+    });
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -730,6 +738,9 @@ const initRealtimeUpdates = () => {
         return response.json();
     };
     const state = new Map();
+    const lastToastAt = new Map();
+    let requestInFlight = false;
+    let initialized = false;
     const setState = (key, value) => {
         const previous = state.get(key);
         state.set(key, value);
@@ -754,39 +765,53 @@ const initRealtimeUpdates = () => {
     };
     const refresh = async () => {
         if (document.hidden) return;
-        const [notifications, approvals, support, payments] = await Promise.all([
+        if (requestInFlight) return;
+        requestInFlight = true;
+        await Promise.all([
             read(notificationUrl), read(approvalUrl), read(supportUrl), read(paymentUrl),
-        ]);
-        const unread = Number(notifications?.meta?.unread_count ?? notifications?.unread_count ?? 0);
-        const approvalPage = unwrapPage(approvals);
-        const supportPage = unwrapPage(support);
-        const paymentPage = unwrapPage(payments);
-        const base = Number(feedCount?.dataset.realtimeBase || 0);
-        const total = notifications === null
-            ? base
-            : unread + Math.max(0, base - Number(notifications?.meta?.unread_count ?? base));
-        if (notificationBadge) {
-            notificationBadge.textContent = String(total);
-            notificationBadge.hidden = total === 0;
-        }
-        if (feedCount) feedCount.textContent = `${total} open`;
-
-        const entries = [
-            { key: 'approvals', label: 'Approval queue', value: approvals ? approvalPage.count : null, detail: approvals ? `${approvalPage.count} pending request${approvalPage.count === 1 ? '' : 's'}` : '', href: '/approval-requests' },
-            { key: 'support', label: 'Support tickets', value: support ? supportPage.count : null, detail: support ? `${supportPage.count} ticket${supportPage.count === 1 ? '' : 's'} in view` : '', href: supportHref },
-            { key: 'payments', label: 'Payment status', value: payments ? 1 : null, detail: payments && paymentPage.latest?.status ? `Latest: ${String(paymentPage.latest.status).replaceAll('_', ' ')}` : '', href: paymentHref },
-        ];
-        renderQueue(entries);
-        entries.forEach((entry) => {
-            const changed = setState(entry.key, entry.detail || entry.value);
-            if (changed && entry.key !== 'payments' && entry.value > 0) {
-                window.EdunexaUI?.toast(`${entry.label}: ${entry.detail}`, 'info');
+        ]).then(([notifications, approvals, support, payments]) => {
+            const unread = Number(notifications?.meta?.unread_count ?? notifications?.unread_count ?? 0);
+            const approvalPage = unwrapPage(approvals);
+            const supportPage = unwrapPage(support);
+            const paymentPage = unwrapPage(payments);
+            const base = Number(feedCount?.dataset.realtimeBase || 0);
+            const total = notifications === null
+                ? base
+                : unread + Math.max(0, base - Number(notifications?.meta?.unread_count ?? base));
+            if (notificationBadge) {
+                notificationBadge.textContent = String(total);
+                notificationBadge.hidden = total === 0;
             }
+            if (feedCount) feedCount.textContent = `${total} open`;
+
+            const entries = [
+                { key: 'approvals', label: 'Approval queue', value: approvals ? approvalPage.count : null, detail: approvals ? `${approvalPage.count} pending request${approvalPage.count === 1 ? '' : 's'}` : '', href: '/approval-requests' },
+                { key: 'support', label: 'Support tickets', value: support ? supportPage.count : null, detail: support ? `${supportPage.count} ticket${supportPage.count === 1 ? '' : 's'} in view` : '', href: supportHref },
+                { key: 'payments', label: 'Payment status', value: payments ? 1 : null, detail: payments && paymentPage.latest?.status ? `Latest: ${String(paymentPage.latest.status).replaceAll('_', ' ')}` : '', href: paymentHref },
+            ];
+            renderQueue(entries);
+            entries.forEach((entry) => {
+                const changed = setState(entry.key, entry.detail || entry.value);
+                const toastKey = `${entry.key}:${entry.detail}`;
+                const canToast = initialized && (Date.now() - (lastToastAt.get(toastKey) || 0)) > 30000;
+                if (changed && canToast && entry.key !== 'payments' && entry.value > 0) {
+                    lastToastAt.set(toastKey, Date.now());
+                    window.EdunexaUI?.toast(`${entry.label}: ${entry.detail}`, 'info');
+                }
+            });
+            initialized = true;
+        }).catch(() => {
+            // A failed signal refresh should not interrupt the workspace shell.
+        }).finally(() => {
+            requestInFlight = false;
         });
     };
 
     refresh();
-    window.setInterval(refresh, 15000);
+    window.setInterval(refresh, 20000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refresh();
+    });
 };
 
 initRealtimeUpdates();
