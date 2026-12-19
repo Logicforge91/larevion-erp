@@ -147,9 +147,9 @@ class MenuService
     }
 
     /**
-     * Keep one sidebar entry for each role-specific label. This is a
-     * defensive guard for databases that still contain legacy duplicate
-     * assignments while the canonical menu seeder is being applied.
+     * Keep one sidebar entry for each destination. Legacy menu assignments
+     * can use different labels for the same URL, which still renders as a
+     * duplicate navigation item for the user.
      *
      * @param  array<int, array<string, mixed>>  $items
      * @return array<int, array<string, mixed>>
@@ -161,11 +161,14 @@ class MenuService
 
         foreach ($items as $item) {
             $label = preg_replace('/\s+/', ' ', strtolower(trim((string) ($item['label'] ?? '')))) ?: '';
-            if ($label === '' || isset($seen[$label])) {
+            $href = trim((string) ($item['href'] ?? ''));
+            $key = $href !== '' ? $href : $label;
+
+            if ($key === '' || isset($seen[$key])) {
                 continue;
             }
 
-            $seen[$label] = true;
+            $seen[$key] = true;
             $unique[] = $item;
         }
 
