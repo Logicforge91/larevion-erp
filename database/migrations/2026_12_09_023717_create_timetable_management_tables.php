@@ -18,7 +18,6 @@ return new class extends Migration
             $table->string('building', 100)->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-            $table->index(['school_id', 'branch_id', 'academic_year_id', 'status'], 'timetable_templates_scope_index');
             $table->index(['school_id', 'branch_id']);
         });
 
@@ -48,6 +47,7 @@ return new class extends Migration
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
+            $table->index(['school_id', 'branch_id', 'academic_year_id', 'status'], 'timetable_templates_scope_index');
         });
 
         Schema::create('timetables', function (Blueprint $table): void {
