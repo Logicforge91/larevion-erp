@@ -27,6 +27,7 @@ return new class extends Migration
             $table->string('name', 30);
             $table->string('room', 50)->nullable();
             $table->foreignId('class_teacher_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->unsignedInteger('capacity')->default(0);
             $table->timestamps();
             $table->unique(['academic_class_id', 'name']);
             $table->index(['school_id', 'name']);
