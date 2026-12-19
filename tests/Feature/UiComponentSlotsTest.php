@@ -23,6 +23,20 @@ class UiComponentSlotsTest extends TestCase
             ->assertDontSee('Fallback');
     }
 
+    public function test_search_component_renders_a_functional_clear_control_and_linked_suggestions(): void
+    {
+        $this->blade('<x-ui.search id="students" :suggestions="[\'Ada Lovelace\']" /> @stack("scripts")')
+            ->assertSee('list="students-suggestions"', false)
+            ->assertSee('<datalist id="students-suggestions">', false)
+            ->assertSee('class="ex-search__clear" aria-label="Clear search"', false)
+            ->assertSee('hidden', false)
+            ->assertSee('clearBtn.hidden = !input.value', false);
+
+        $this->blade('<x-ui.search id="students" value="Ada" :clearable="false" />')
+            ->assertSee('value="Ada"', false)
+            ->assertDontSee('ex-search__clear');
+    }
+
     public function test_page_header_and_filter_bar_render_with_or_without_named_slots(): void
     {
         $this->blade('<x-ui.page-header title="Overview" /><x-ui.filter-bar />')

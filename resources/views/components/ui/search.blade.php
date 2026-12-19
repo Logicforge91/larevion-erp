@@ -24,6 +24,7 @@
         'placeholder' => $placeholder,
         'class' => 'ex-search__input',
         'autocomplete' => 'off',
+        'list' => ! empty($suggestions) ? $id.'-suggestions' : null,
         'aria-autocomplete' => ! empty($suggestions) ? 'list' : 'none',
         'aria-controls' => ! empty($suggestions) ? $id.'-suggestions' : null,
         'role' => 'combobox',
@@ -34,8 +35,8 @@
     <svg class="ex-search__icon" aria-hidden="true"><use href="#icon-search"/></svg>
     <input {{ $inputAttributes }}>
 
-    @if ($clearable && $value)
-        <button type="button" class="ex-search__clear" aria-label="Clear search">
+    @if ($clearable)
+        <button type="button" class="ex-search__clear" aria-label="Clear search" @if (! $value) hidden @endif>
             <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
         </button>
     @endif
@@ -65,14 +66,16 @@
                 const input = search.querySelector('.ex-search__input');
                 const clearBtn = search.querySelector('.ex-search__clear');
                 if (!input) return;
+                const updateClearButton = () => {
+                    if (clearBtn) clearBtn.hidden = !input.value;
+                };
+                updateClearButton();
                 clearBtn?.addEventListener('click', () => {
                     input.value = '';
                     input.dispatchEvent(new Event('input', { bubbles: true }));
                     input.focus();
                 });
-                input.addEventListener('input', () => {
-                    if (clearBtn) clearBtn.style.display = input.value ? 'grid' : 'none';
-                });
+                input.addEventListener('input', updateClearButton);
             });
         })();
     </script>

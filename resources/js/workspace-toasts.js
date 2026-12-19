@@ -1,4 +1,5 @@
 import { readApiResponse } from './api-errors';
+import { createToastDeduper } from './toast-dedupe.js';
 
 // Native workspace toast implementation (previously Bootstrap's Toast
 // component). The singleton layer prevents duplicate Vite/module execution
@@ -34,13 +35,13 @@ const createToastLayer = () => {
     }
 
     document.body.append(stack);
-    const layer = { stack, announcers, active: new Map() };
+    const layer = { stack, announcers, active: new Map(), shouldSuppress: createToastDeduper() };
     globalThis.__edunexaToastLayer = layer;
 
     return layer;
 };
 
-const { stack, announcers, active } = createToastLayer();
+const { stack, announcers, active, shouldSuppress } = createToastLayer();
 
 export function showToast(message, type = 'info') {
     if (typeof message !== 'string' || !message.trim()) return null;
@@ -51,6 +52,8 @@ export function showToast(message, type = 'info') {
     const existing = active.get(dedupeKey);
     if (existing?.element?.isConnected) return existing.element;
     active.delete(dedupeKey);
+
+    if (shouldSuppress(dedupeKey)) return null;
 
     const { title, modifier } = tones[tone];
     const element = document.createElement('div');
