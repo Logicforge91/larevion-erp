@@ -18,6 +18,10 @@ Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin
         ->defaults('module', 'settings')
         ->defaults('screen', 'users')
         ->name('school-admin.users.index');
+    Route::get('/settings/users/records/{user}', [OperationsController::class, 'showUser'])
+        ->whereNumber('user')
+        ->middleware('module.permission:settings')
+        ->name('school-admin.users.show');
     Route::post('/settings/users', [OperationsController::class, 'storeUser'])
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.users.store');
@@ -32,6 +36,10 @@ Route::middleware(['auth', 'tenant.resolve', 'tenant.member', 'role:school_admin
         ->whereNumber('branch')
         ->middleware(['auth', 'permission', 'module.permission:settings'])
         ->name('school-admin.branches.destroy');
+    Route::get('/settings/branches/records/{branch}', [OperationsController::class, 'showBranch'])
+        ->whereNumber('branch')
+        ->middleware('module.permission:settings')
+        ->name('school-admin.branches.show');
     Route::post('/hr/departments', [OperationsController::class, 'storeDepartment'])
         ->middleware(['auth', 'permission', 'module.permission:hr'])
         ->name('school-admin.departments.store');

@@ -362,6 +362,9 @@ class SidebarNavigationTest extends TestCase
         $links = $this->flattenSidebarLinks($navigation['nav'] ?? []);
 
         $this->assertNotEmpty($links);
+        $hrefs = array_column($links, 'href');
+        $this->assertCount(count(array_unique($hrefs)), $hrefs, 'School owner navigation contains duplicate destinations.');
+
         foreach ($links as $link) {
             $response = $this->actingAs($owner)->get($link['href']);
 
