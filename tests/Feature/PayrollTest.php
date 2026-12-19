@@ -36,6 +36,8 @@ class PayrollTest extends TestCase
 
     private User $hr;
 
+    private User $schoolOwner;
+
     private User $teacher;
 
     private User $teacher2;
@@ -88,6 +90,7 @@ class PayrollTest extends TestCase
         ]);
 
         $this->hr = $this->userFor('hr', 'hr@example.test', 'HR Officer');
+        $this->schoolOwner = $this->userFor('school_owner', 'owner@example.test', 'School Owner');
         $this->teacher = $this->userFor('teacher', 'teacher@example.test', 'Meena Teacher');
         $this->teacher2 = $this->userFor('teacher', 'teacher2@example.test', 'Arun Teacher');
         $this->otherSchoolTeacher = $this->userFor('teacher', 'other@example.test', 'Other Teacher', $this->otherSchool);
@@ -309,6 +312,13 @@ class PayrollTest extends TestCase
             ->assertNotFound();
 
         $this->assertDatabaseMissing('workspace_records', ['name' => 'Generic placeholder']);
+    }
+
+    public function test_school_owner_can_open_the_payroll_module(): void
+    {
+        $this->actingAs($this->schoolOwner)
+            ->get(route('super-admin.module', ['module' => 'payroll', 'workspace' => 'school_owner']))
+            ->assertOk();
     }
 
     public function test_dashboard_counts_structures_and_runs(): void

@@ -8,14 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('support_tickets', function (Blueprint $table): void {
-            $table->string('ticket_number', 30)->nullable()->after('id');
-            $table->text('resolution_notes')->nullable();
-            $table->timestamp('resolved_at')->nullable();
-            $table->unique(['school_id', 'ticket_number']);
-            $table->index(['school_id', 'status', 'priority']);
-        });
-
         Schema::create('support_ticket_replies', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('support_ticket_id')->constrained()->cascadeOnDelete();
@@ -44,10 +36,5 @@ return new class extends Migration
     {
         Schema::dropIfExists('support_ticket_attachments');
         Schema::dropIfExists('support_ticket_replies');
-        Schema::table('support_tickets', function (Blueprint $table): void {
-            $table->dropUnique(['school_id', 'ticket_number']);
-            $table->dropIndex(['school_id', 'status', 'priority']);
-            $table->dropColumn(['ticket_number', 'resolution_notes', 'resolved_at']);
-        });
     }
 };

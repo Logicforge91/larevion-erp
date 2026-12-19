@@ -12,10 +12,12 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('type');
             $table->morphs('notifiable');
+            $table->foreignId('tenant_id')->nullable()->constrained()->nullOnDelete();
             $table->text('data');
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
             $table->index('read_at');
+            $table->index(['notifiable_type', 'notifiable_id', 'tenant_id'], 'notifications_notifiable_tenant_index');
         });
     }
 

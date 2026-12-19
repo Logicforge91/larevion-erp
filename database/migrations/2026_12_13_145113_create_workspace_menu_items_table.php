@@ -15,6 +15,15 @@ return new class extends Migration
             $table->string('icon');
             $table->string('route');
             $table->json('params');
+            $table->string('portal')->nullable();
+            $table->string('section')->nullable();
+            $table->string('parent_label')->nullable();
+            $table->string('item_key')->nullable();
+            $table->foreignId('permission_id')->nullable()->constrained()->restrictOnDelete();
+            $table->foreignId('parent_id')->nullable()->constrained('workspace_menu_items')->cascadeOnDelete();
+            $table->boolean('is_active')->default(true);
+            $table->unsignedInteger('sort_order')->default(0);
+            $table->timestamps();
         });
         Schema::create('role_menu_items', function (Blueprint $table): void {
             $table->foreignId('role_id')->constrained()->cascadeOnDelete();

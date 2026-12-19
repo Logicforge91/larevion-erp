@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignId('school_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('notification_id', 100)->nullable();
+            $table->string('idempotency_key', 150)->nullable();
             $table->string('channel', 30);
             $table->string('category', 60)->default('general');
             $table->string('template_key', 120)->nullable();
@@ -35,6 +36,7 @@ return new class extends Migration
             $table->index(['user_id', 'status']);
             $table->index(['tenant_id', 'channel', 'status']);
             $table->index(['notification_id', 'channel']);
+            $table->unique(['user_id', 'channel', 'idempotency_key'], 'notification_delivery_idempotency_unique');
         });
     }
 

@@ -1,9 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -155,9 +153,6 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::table('roles', function (Blueprint $table): void {
-            $table->boolean('full_platform_access')->default(false);
-        });
         DB::table('roles')->whereNull('tenant_id')->where('slug', 'super_admin')->update(['full_platform_access' => true]);
         $requirements = self::REQUIREMENTS;
         foreach (DB::table('permissions')->get() as $permission) {
@@ -189,8 +184,5 @@ return new class extends Migration
     {
         DB::table('route_permission_requirements')->whereIn('endpoint', array_keys(self::REQUIREMENTS))->orWhere('endpoint', 'like', 'MODULE %')->orWhere('endpoint', 'like', 'ACTION Record %')->delete();
         DB::table('permissions')->where('name', 'marketplace.buyer')->delete();
-        Schema::table('roles', function (Blueprint $table): void {
-            $table->dropColumn('full_platform_access');
-        });
     }
 };

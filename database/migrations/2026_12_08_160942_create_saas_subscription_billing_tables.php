@@ -9,21 +9,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('tenants', function (Blueprint $table): void {
-            $table->string('suspension_reason', 50)->nullable()->after('status');
-        });
-        Schema::create('subscription_plans', function (Blueprint $table): void {
-            $table->id();
-            $table->string('code', 60)->unique();
-            $table->string('name', 120);
-            $table->text('description')->nullable();
-            $table->unsignedBigInteger('monthly_price')->default(0);
-            $table->unsignedBigInteger('annual_price')->default(0);
-            $table->char('currency', 3)->default('USD');
-            $table->unsignedSmallInteger('trial_days')->default(0);
-            $table->boolean('is_active')->default(true)->index();
-            $table->timestamps();
-        });
         Schema::create('plan_features', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('subscription_plan_id')->constrained()->cascadeOnDelete();
@@ -116,6 +101,7 @@ return new class extends Migration
             $table->json('metadata')->nullable();
             $table->timestamps();
             $table->index(['subscription_invoice_id', 'status']);
+            $table->index(['status', 'created_at'], 'sp_status_created_idx');
         });
         Schema::create('subscription_usage', function (Blueprint $table): void {
             $table->id();
@@ -184,9 +170,5 @@ return new class extends Migration
         Schema::dropIfExists('subscription_coupons');
         Schema::dropIfExists('plan_limits');
         Schema::dropIfExists('plan_features');
-        Schema::dropIfExists('subscription_plans');
-        Schema::table('tenants', function (Blueprint $table): void {
-            $table->dropColumn('suspension_reason');
-        });
     }
 };

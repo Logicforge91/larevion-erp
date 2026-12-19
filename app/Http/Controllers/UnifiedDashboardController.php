@@ -362,19 +362,24 @@ class UnifiedDashboardController extends Controller
                         ->whereBetween('session_date', [now()->startOfMonth(), now()->endOfMonth()])
                         ->where('session_type', 'student')
                         ->whereIn('workflow_status', ['submitted', 'approved']))
-                    ->get();
-                $present = $records->whereIn('status', ['PRESENT', 'LATE', 'present', 'late'])->count();
-                $absent = $records->whereIn('status', ['ABSENT', 'absent'])->count();
-                $leave = $records->whereIn('status', ['ON_LEAVE', 'on_leave', 'leave'])->count();
+                    ->pluck('status');
+                $present = $records->filter(fn ($status): bool => in_array($status, ['PRESENT', 'LATE', 'present', 'late'], true))->count();
+                $absent = $records->filter(fn ($status): bool => in_array($status, ['ABSENT', 'absent'], true))->count();
+                $leave = $records->filter(fn ($status): bool => in_array($status, ['ON_LEAVE', 'on_leave', 'leave'], true))->count();
                 if ($records->isEmpty()) {
                     $legacy = $student->attendanceRecords()
-                        ->whereBetween('attendance_date', [now()->startOfMonth(), now()->endOfMonth()])->get();
-                    $present = $legacy->whereIn('status', ['present', 'late'])->count();
-                    $absent = $legacy->where('status', 'absent')->count();
-                    $leave = $legacy->where('status', 'on_leave')->count();
+                        ->whereBetween('attendance_date', [now()->startOfMonth(), now()->endOfMonth()])
+                        ->pluck('status');
+                    $present = $legacy->filter(fn ($status): bool => in_array($status, ['present', 'late'], true))->count();
+                    $absent = $legacy->filter(fn ($status): bool => $status === 'absent')->count();
+                    $leave = $legacy->filter(fn ($status): bool => $status === 'on_leave')->count();
                 }
 
-                $invoices = $student->feeInvoices()->with('transactions')->latest('due_date')->get();
+                $invoices = $student->feeInvoices()
+                    ->select(['id', 'invoice_number', 'total', 'amount_paid', 'status', 'due_date'])
+                    ->with(['transactions' => fn ($query) => $query->select(['id', 'fee_invoice_id', 'amount', 'paid_at', 'created_at'])])
+                    ->latest('due_date')
+                    ->get();
                 $assignments = $this->studentAssignments($student);
             } catch (Throwable $e) {
                 Log::warning('dashboard.data_unavailable', ['context' => 'student_dashboard', 'exception' => $e::class, 'message' => Str::limit($e->getMessage(), 500, '')]);
