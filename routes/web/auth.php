@@ -46,6 +46,7 @@ Route::post('/account/notifications/{id}/read', [AccountController::class, 'mark
 Route::post('/account/notifications/{id}/unread', [AccountController::class, 'markNotificationUnread'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('account.notifications.unread');
 Route::get('/account/preferences', [AccountController::class, 'preferences'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('account.preferences');
 Route::patch('/account/preferences', [AccountController::class, 'updatePreferences'])->middleware(['auth', 'tenant.resolve', 'tenant.member'])->name('account.preferences.update');
+Route::patch('/account/navigation', [AccountController::class, 'updateNavigationPreferences'])->middleware('auth')->name('account.navigation.update');
 Route::get('/account/subscription', [AccountController::class, 'subscription'])->middleware('auth')->name('account.subscription');
 Route::post('/account/subscription', [AccountController::class, 'subscribe'])->middleware('auth')->name('account.subscription.store');
 

@@ -98,6 +98,7 @@ class DashboardShell
 
         $tenantOptions = $this->tenantOptions($user, $request);
         $schoolOptions = $this->schoolOptions($user, $school);
+        $schoolBranding = $this->schoolBranding($school, $workspace);
 
         return [
             'workspace' => $workspace,
@@ -118,6 +119,7 @@ class DashboardShell
             'schoolOptions' => $schoolOptions,
             'selectedSchoolId' => $school?->exists ? (int) $school->getKey() : null,
             'school' => $school,
+            'schoolBranding' => $schoolBranding,
             'branchName' => $branchName,
             'academicYearName' => $academicYearName,
             'brand' => array_merge([
@@ -215,6 +217,34 @@ class DashboardShell
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Resolve validated school colors for the shared shell. Branding is kept
+     * separate from the product brand so the app identity remains visible
+     * while each school can bring its own logo and color palette.
+     *
+     * @param  array<string, mixed>|null  $workspace
+     * @return array{primary: string, secondary: string, logoPath: string|null}
+     */
+    private function schoolBranding(?School $school, ?array $workspace): array
+    {
+        $fallbackPrimary = (string) ($workspace['accent'] ?? config('edunexa.brand.tokens.primary', '#174B80'));
+        $fallbackSecondary = (string) ($workspace['accent2'] ?? config('edunexa.brand.tokens.accent', '#0B7168'));
+        $branding = $school?->exists ? $school->branding : null;
+
+        return [
+            'primary' => $this->safeColor($branding?->primary_color, $fallbackPrimary),
+            'secondary' => $this->safeColor($branding?->secondary_color, $fallbackSecondary),
+            'logoPath' => $branding?->logo_path ?: ($school?->logo_path ?: null),
+        ];
+    }
+
+    private function safeColor(?string $value, string $fallback): string
+    {
+        return is_string($value) && preg_match('/^#[0-9a-fA-F]{6}$/', $value) === 1
+            ? $value
+            : (preg_match('/^#[0-9a-fA-F]{6}$/', $fallback) === 1 ? $fallback : '#174B80');
     }
 
     /**

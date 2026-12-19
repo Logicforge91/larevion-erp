@@ -16,6 +16,7 @@ use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class FinanceController extends ApiController
 {
@@ -65,10 +66,26 @@ class FinanceController extends ApiController
         $data['issued_at'] = $data['status'] === 'draft' ? null : now();
         $data['branch_id'] ??= $student->branch_id;
 
-        $invoice = DB::transaction(fn (): FeeInvoice => $school->feeInvoices()->create($data));
-        $audit->record($school, 'fee_invoice.created', FeeInvoice::class, $invoice->getKey(), ['invoice_number' => $invoice->invoice_number]);
+        $invoice = DB::transaction(function () use ($school, $data): FeeInvoice {
+            DB::table('schools')->whereKey($school->getKey())->lockForUpdate()->first();
 
-        return (new FeeInvoiceResource($invoice->load('student:id,admission_number,first_name,last_name')))->response()->setStatusCode(201);
+            if (! empty($data['idempotency_key'])) {
+                $existing = $school->feeInvoices()->where('idempotency_key', $data['idempotency_key'])->first();
+                if ($existing) {
+                    abort_unless((int) $existing->student_id === (int) $data['student_id'], 409, 'The invoice idempotency key was already used for another student.');
+                    abort_unless(Money::toMinor($existing->total) === Money::toMinor($data['total']), 409, 'The invoice idempotency key was already used with a different amount.');
+
+                    return $existing;
+                }
+            }
+
+            return $school->feeInvoices()->create($data);
+        });
+        if ($invoice->wasRecentlyCreated) {
+            $audit->record($school, 'fee_invoice.created', FeeInvoice::class, $invoice->getKey(), ['invoice_number' => $invoice->invoice_number]);
+        }
+
+        return (new FeeInvoiceResource($invoice->load('student:id,admission_number,first_name,last_name')))->response()->setStatusCode($invoice->wasRecentlyCreated ? 201 : 200);
     }
 
     public function show(Request $request, School $school, int $invoice, GuardianService $guardians): FeeInvoiceResource

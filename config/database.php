@@ -19,6 +19,9 @@ return [
 
     'default' => env('DB_CONNECTION', 'mysql'),
 
+    /* Log a structured warning once a request or worker exceeds this cumulative query time. */
+    'slow_query_ms' => (int) env('DB_SLOW_QUERY_MS', 500),
+
     /*
     |--------------------------------------------------------------------------
     | Database Connections

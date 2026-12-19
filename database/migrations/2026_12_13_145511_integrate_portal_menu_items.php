@@ -1,21 +1,12 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('workspace_menu_items', function (Blueprint $table): void {
-            $table->string('portal')->nullable();
-            $table->string('section')->nullable();
-            $table->string('parent_label')->nullable();
-            $table->string('item_key')->nullable();
-            $table->foreignId('permission_id')->nullable()->constrained()->restrictOnDelete();
-        });
         $roles = DB::table('roles')->whereNull('tenant_id')->pluck('id', 'slug');
         $permissions = DB::table('permissions')->pluck('id', 'name');
         $defaults = [
@@ -116,9 +107,5 @@ return new class extends Migration
     public function down(): void
     {
         DB::table('workspace_menu_items')->whereNotNull('portal')->delete();
-        Schema::table('workspace_menu_items', function (Blueprint $table): void {
-            $table->dropConstrainedForeignId('permission_id');
-            $table->dropColumn(['portal', 'section', 'parent_label', 'item_key']);
-        });
     }
 };

@@ -2,15 +2,13 @@
 
 namespace App\Providers;
 
+use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
-use App\Models\TenantFeature;
-use App\Models\TenantMembership;
-use App\Models\TenantSetting;
-use App\Models\TenantUsage;
 use App\Support\TenantCache;
 use App\Support\TenantContext;
 use App\Support\TenantUserProvider;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
@@ -63,12 +61,16 @@ class TenantServiceProvider extends ServiceProvider
         Event::listen(JobExceptionOccurred::class, $restoreQueueTenantContext);
         Event::listen(JobFailed::class, $restoreQueueTenantContext);
 
-        foreach ([TenantMembership::class, TenantSetting::class, TenantFeature::class, TenantUsage::class] as $model) {
-            $model::creating(function ($record): void {
-                if (! $record->tenant_id && ($tenantId = app(TenantContext::class)->id())) {
-                    $record->tenant_id = $tenantId;
-                }
-            });
-        }
+        Event::listen('eloquent.saving: *', static function (string $event, array $payload): void {
+            $record = $payload[0] ?? null;
+            if (! $record instanceof Model || ! array_key_exists(TenantScope::class, $record->getGlobalScopes())) {
+                return;
+            }
+
+            $tenantId = app(TenantContext::class)->id();
+            if ($tenantId !== null && in_array('tenant_id', $record->getFillable(), true)) {
+                $record->setAttribute('tenant_id', $tenantId);
+            }
+        });
     }
 }

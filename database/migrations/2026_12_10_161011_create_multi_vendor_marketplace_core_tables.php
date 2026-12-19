@@ -250,24 +250,6 @@ return new class extends Migration
             $table->unique(['vendor_settlement_id', 'commission_id']);
         });
 
-        Schema::create('offers', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('vendor_id')->nullable()->constrained('vendors')->nullOnDelete();
-            $table->foreignId('vendor_product_id')->nullable()->constrained('vendor_products')->cascadeOnDelete();
-            $table->foreignId('product_category_id')->nullable()->constrained('product_categories')->nullOnDelete();
-            $table->string('name', 160);
-            $table->string('code', 80)->nullable();
-            $table->string('discount_type', 20)->default('percentage');
-            $table->unsignedBigInteger('discount_value_minor')->default(0);
-            $table->decimal('discount_rate', 5, 2)->nullable();
-            $table->unsignedInteger('max_uses')->nullable();
-            $table->unsignedInteger('uses_count')->default(0);
-            $table->timestamp('starts_at')->nullable();
-            $table->timestamp('ends_at')->nullable();
-            $table->string('status', 30)->default('active')->index();
-            $table->timestamps();
-            $table->index(['vendor_id', 'status', 'starts_at', 'ends_at']);
-        });
     }
 
     public function down(): void
@@ -285,7 +267,7 @@ return new class extends Migration
             $table->dropColumn(['category_id', 'approval_status', 'approved_by', 'approved_at', 'published_at']);
         });
 
-        foreach (['offers', 'settlement_items', 'vendor_settlements', 'commissions', 'order_returns', 'stock_reservations', 'shipments', 'order_items', 'vendor_orders', 'orders', 'cart_items', 'carts', 'inventories', 'product_images', 'product_variants', 'product_categories', 'vendor_documents'] as $table) {
+        foreach (['settlement_items', 'vendor_settlements', 'commissions', 'order_returns', 'stock_reservations', 'shipments', 'order_items', 'vendor_orders', 'orders', 'cart_items', 'carts', 'inventories', 'product_images', 'product_variants', 'product_categories', 'vendor_documents'] as $table) {
             Schema::dropIfExists($table);
         }
     }

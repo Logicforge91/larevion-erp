@@ -17,11 +17,17 @@ use App\Policies\TenantPolicy;
 use App\Policies\TransportPolicy;
 use App\Services\ConfigurationService;
 use App\Services\SuperAdminService;
+use App\Support\TenantContext;
 use App\Support\WorkspaceRegistry;
+use Illuminate\Database\Connection;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -55,5 +61,19 @@ class AppServiceProvider extends ServiceProvider
             'timeout' => (int) config('api.http.timeout', 10),
             'connect_timeout' => (int) config('api.http.connect_timeout', 3),
         ]);
+
+        $slowQueryThreshold = (int) config('database.slow_query_ms', 500);
+        if ($slowQueryThreshold > 0) {
+            DB::whenQueryingForLongerThan($slowQueryThreshold, function (Connection $connection, QueryExecuted $query): void {
+                Log::warning('database.slow_query', [
+                    'connection' => $connection->getName(),
+                    'time_ms' => $query->time,
+                    'sql' => Str::limit($query->sql, 2000, ''),
+                    'bindings_count' => count($query->bindings),
+                    'tenant_id' => app(TenantContext::class)->id(),
+                    'route' => app()->bound('request') ? request()->route()?->getName() : null,
+                ]);
+            });
+        }
     }
 }

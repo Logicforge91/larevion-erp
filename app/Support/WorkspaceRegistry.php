@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\School;
 use App\Models\User;
 use App\Services\ConfigurationService;
 use App\Services\MenuService;
@@ -186,7 +187,28 @@ class WorkspaceRegistry
         if (isset($data['shell']) || isset($data['nav'])) {
             return;
         }
-        $shell = app(DashboardShell::class)->build(request());
+        $options = [];
+        if (filled($data['activeSidebarKey'] ?? null)) {
+            $options['activeKey'] = $data['activeSidebarKey'];
+        }
+        if ($data['school'] instanceof School) {
+            $options['school'] = $data['school'];
+        }
+
+        if (is_array($data['breadcrumbs'] ?? null)) {
+            $options['breadcrumbs'] = $data['breadcrumbs'];
+        } elseif (filled($data['module'] ?? null) && is_array($data['screenConfig'] ?? null)) {
+            $workspaceKey = self::workspaceKeyForUser(request()->user());
+            $workspace = self::edunexaWorkspace($workspaceKey);
+            $dashboardUrl = self::dashboardUrlForCurrentUser();
+            $options['breadcrumbs'] = [
+                ['label' => $workspace['label'] ?? 'Workspace', 'href' => $dashboardUrl],
+                ['label' => data_get($data, 'moduleConfig.label', ucfirst((string) $data['module']))],
+                ['label' => $data['screenConfig']['title'] ?? ucfirst((string) ($data['screen'] ?? 'Details'))],
+            ];
+        }
+
+        $shell = app(DashboardShell::class)->build(request(), $options);
         abort_unless($shell['workspace'] !== null, 403);
         // Fill only missing variables: explicit controller data (e.g. a
         // page-specific school) always wins over shell defaults.

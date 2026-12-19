@@ -149,10 +149,10 @@
 }
 
 :root[data-theme="dark"] :is(.btn-primary, .ui-button--primary, .ex-btn-primary, .ex-display-toggle button[aria-pressed="true"]) {
-  background: #2b6cb0;
+  background: var(--ui-primary);
   color: #fff;
 }
 
 :root[data-theme="dark"] :is(.btn-primary, .ui-button--primary, .ex-btn-primary):hover {
-  background: #245a94;
+  background: var(--ui-primary-dark);
 }

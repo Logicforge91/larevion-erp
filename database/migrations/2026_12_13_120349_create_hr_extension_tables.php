@@ -8,23 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('designations', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('school_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('department_id')->nullable()->constrained()->nullOnDelete();
-            $table->string('name', 120);
-            $table->string('code', 40)->nullable();
-            $table->string('description', 255)->nullable();
-            $table->boolean('is_active')->default(true);
-            $table->timestamps();
-            $table->unique(['school_id', 'name']);
-        });
-
-        Schema::table('users', function (Blueprint $table) {
-            $table->foreignId('designation_id')->nullable()->after('department_id')->constrained('designations')->nullOnDelete();
-            $table->index(['school_id', 'designation_id']);
-        });
-
         Schema::create('job_openings', function (Blueprint $table) {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
@@ -122,11 +105,5 @@ return new class extends Migration
         Schema::dropIfExists('employee_onboardings');
         Schema::dropIfExists('job_applications');
         Schema::dropIfExists('job_openings');
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropForeign(['designation_id']);
-            $table->dropIndex(['school_id', 'designation_id']);
-            $table->dropColumn('designation_id');
-        });
-        Schema::dropIfExists('designations');
     }
 };

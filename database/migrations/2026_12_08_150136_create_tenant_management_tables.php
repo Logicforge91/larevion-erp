@@ -9,24 +9,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('tenants', function (Blueprint $table): void {
-            $table->id();
-            $table->string('name');
-            $table->string('slug')->unique();
-            $table->string('status', 30)->default('active')->index();
-            $table->json('limits')->nullable();
-            $table->timestamp('terminated_at')->nullable();
-            $table->timestamps();
-        });
-        Schema::table('schools', function (Blueprint $table): void {
-            $table->foreignId('tenant_id')->nullable()->after('id')->constrained()->nullOnDelete();
-        });
         Schema::create('tenant_domains', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
             $table->string('domain')->unique();
             $table->boolean('is_primary')->default(false);
             $table->timestamp('verified_at')->nullable();
+            $table->string('verification_token', 64)->nullable();
             $table->timestamps();
         });
         Schema::create('tenant_settings', function (Blueprint $table): void {
@@ -103,17 +92,5 @@ return new class extends Migration
         Schema::dropIfExists('tenant_memberships');
         Schema::dropIfExists('tenant_settings');
         Schema::dropIfExists('tenant_domains');
-        if (Schema::hasTable('schools') && Schema::hasColumn('schools', 'tenant_id')) {
-            $hasTenantForeignKey = Schema::hasForeignKey('schools', 'schools_tenant_id_foreign');
-
-            Schema::table('schools', function (Blueprint $table) use ($hasTenantForeignKey): void {
-                if ($hasTenantForeignKey) {
-                    $table->dropForeign('schools_tenant_id_foreign');
-                }
-
-                $table->dropColumn('tenant_id');
-            });
-        }
-        Schema::dropIfExists('tenants');
     }
 };

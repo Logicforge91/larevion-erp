@@ -1,6 +1,6 @@
 /* edunexa-home components */
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) {
   --home-container: min(100% - 40px, 1240px);
   --home-ink: var(--ui-ink);
   --home-muted: var(--ui-muted);
@@ -24,15 +24,15 @@
   line-height: 1.6;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) ::selection {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) ::selection {
   background: color-mix(in srgb, var(--home-primary) 24%, transparent);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) section[id] {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) section[id] {
   scroll-margin-top: 96px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-button {
   min-height: 48px;
   padding: 12px 22px;
   border-radius: 13px;
@@ -42,35 +42,35 @@
   transition: transform 180ms var(--home-ease), box-shadow 180ms ease, background 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button--primary {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-button--primary {
   background: linear-gradient(135deg, var(--home-primary), color-mix(in srgb, var(--home-primary) 62%, var(--home-teal)));
   box-shadow: 0 12px 26px color-mix(in srgb, var(--home-primary) 30%, transparent);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button--primary:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-button--primary:hover {
   background: linear-gradient(135deg, var(--home-primary-dark), color-mix(in srgb, var(--home-primary-dark) 62%, var(--home-teal)));
   box-shadow: 0 16px 34px color-mix(in srgb, var(--home-primary) 38%, transparent);
   transform: translateY(-2px);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button--quiet {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-button--quiet {
   border-color: var(--ui-line-strong);
   background: var(--home-surface);
   box-shadow: 0 4px 14px rgba(15, 42, 67, 0.06);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button--quiet:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-button--quiet:hover {
   border-color: var(--home-primary);
   color: var(--home-primary);
   transform: translateY(-2px);
   box-shadow: 0 12px 24px rgba(15, 42, 67, 0.1);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button:active {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-button:active {
   transform: translateY(0) scale(0.99);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero {
   width: var(--home-container);
   min-height: 0;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
@@ -79,35 +79,35 @@
   padding: 72px 0 64px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > * {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__copy > * {
   animation: home-rise 720ms var(--home-ease) both;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(2) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__copy > *:nth-child(2) {
   animation-delay: 70ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(3) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__copy > *:nth-child(3) {
   animation-delay: 140ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(4) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__copy > *:nth-child(4) {
   animation-delay: 210ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(5) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__copy > *:nth-child(5) {
   animation-delay: 260ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(6) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__copy > *:nth-child(6) {
   animation-delay: 320ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *:nth-child(7) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__copy > *:nth-child(7) {
   animation-delay: 380ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero h1 {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero h1 {
   margin: 22px 0 20px;
   font-size: clamp(2.9rem, 5.4vw, 4.6rem);
   font-weight: 800;
@@ -116,12 +116,12 @@
   text-wrap: balance;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero h1 em {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero h1 em {
   color: var(--home-primary);
 }
 
 @supports (-webkit-background-clip: text) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero h1 em {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero h1 em {
     background: linear-gradient(100deg, var(--home-primary) 20%, var(--home-teal) 90%);
     -webkit-background-clip: text;
     background-clip: text;
@@ -129,7 +129,7 @@
   }
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__copy > p {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero__copy > p {
   max-width: 34rem;
   font-size: 1.125rem;
   line-height: 1.65;
@@ -137,14 +137,14 @@
   text-wrap: pretty;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__assurances span {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__assurances span {
   padding: 7px 12px;
   border: 1px solid var(--home-line);
   border-radius: 999px;
   background: var(--home-surface);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__avatars i {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__avatars i {
   display: grid;
   width: 34px;
   height: 34px;
@@ -159,34 +159,34 @@
   font-weight: 800;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__avatars i:last-child {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__avatars i:last-child {
   margin-right: 0;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__foot > span:last-child {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__foot > span:last-child {
   display: grid;
   gap: 1px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__foot small {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__foot small {
   color: var(--home-muted);
   font-size: 0.75rem;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__school-link {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero__school-link {
   margin-top: 0;
   font-size: 0.875rem;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__school-link svg {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero__school-link svg {
   transition: transform 180ms var(--home-ease);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__school-link:hover svg {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero__school-link:hover svg {
   transform: translateX(4px);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__scroll span {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__scroll span {
   width: 22px;
   height: 36px;
   border: 2px solid color-mix(in srgb, var(--home-primary) 45%, var(--home-line));
@@ -194,7 +194,7 @@
   position: relative;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__scroll span::after {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__scroll span::after {
   position: absolute;
   top: 6px;
   left: 50%;
@@ -207,203 +207,203 @@
   animation: home-scroll-dot 1.8s ease-in-out infinite;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__visual,
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__visual {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero__visual,
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__visual {
   min-height: 0;
   padding: 12px 4px 34px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__welcome span:first-child {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__welcome span:first-child {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__welcome strong {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__welcome strong {
   font-size: 1.1875rem;
   letter-spacing: -0.02em;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__metrics > div {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__metrics > div {
   padding: 13px;
   border-radius: 13px;
   background: var(--home-surface);
   transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms var(--home-ease);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__metrics > div:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__metrics > div:hover {
   transform: translateY(-2px);
   box-shadow: 0 10px 22px rgba(15, 42, 67, 0.09);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__metrics small {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__metrics small {
   font-size: 11px;
   font-weight: 600;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__metrics strong {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__metrics strong {
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__section-label strong {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__section-label strong {
   font-size: 12px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__section-label small {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__section-label small {
   font-size: 11px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__bars i {
   border-radius: 6px 6px 3px 3px;
   transform-origin: 50% 100%;
   animation: home-bar-grow 900ms var(--home-ease) both;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(2) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__bars i:nth-child(2) {
   animation-delay: 60ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(3) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__bars i:nth-child(3) {
   animation-delay: 120ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(4) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__bars i:nth-child(4) {
   animation-delay: 180ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(5) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__bars i:nth-child(5) {
   animation-delay: 240ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(6) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__bars i:nth-child(6) {
   animation-delay: 300ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i:nth-child(7) {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__bars i:nth-child(7) {
   animation-delay: 360ms;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__agenda strong {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__agenda strong {
   font-size: 11.5px; line-height: 1.4;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__agenda small {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__agenda small {
   font-size: 10.5px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-float--families {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-float--families {
   top: 4%; left: 0;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-float--secure {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-float--secure {
   right: 2%; bottom: 0; animation-delay: 1.4s;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-float-chip b {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-float-chip b {
   font-size: 12px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-float-chip small {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-float-chip small {
   font-size: 11px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment span {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum-ribbon__segment span {
   margin-top: 8px;
   font-size: 12px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof > div {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof > div {
   padding: 24px 26px;
   border-right-color: var(--home-line);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof strong {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof strong {
   font-size: 1.0625rem;
   letter-spacing: -0.02em;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof span {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof span {
   font-size: 0.8125rem;
   line-height: 1.5;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof a {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof a {
   color: var(--home-primary);
   font-weight: 800;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof a:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof a:hover {
   text-decoration: underline;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-section {
   width: var(--home-container);
   padding: 92px 0;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section__heading {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-section__heading {
   align-items: end;
   margin-bottom: 40px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section h2 {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-section h2 {
   font-size: clamp(2rem, 4.2vw, 3.1rem);
   letter-spacing: -0.03em;
   line-height: 1.06;
   text-wrap: balance;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section__heading > p {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-section__heading > p {
   max-width: 26rem;
   font-size: 0.9375rem;
   line-height: 1.65;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section__heading > p a {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-section__heading > p a {
   color: var(--home-primary);
   font-weight: 800;
   white-space: nowrap;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section__heading > p a:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-section__heading > p a:hover {
   text-decoration: underline;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-kicker {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-kicker {
   font-size: 11px;
   letter-spacing: 0.16em;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card .edunexa-home-feature-card__icon {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card .edunexa-home-feature-card__icon {
   width: 48px;
   height: 48px;
   border-radius: 15px;
   transition: transform 240ms var(--home-ease);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:hover .edunexa-home-feature-card__icon {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card:hover .edunexa-home-feature-card__icon {
   transform: scale(1.07) rotate(-4deg);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card h3 {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card h3 {
   font-size: 1.25rem;
   letter-spacing: -0.02em;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card p {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card p {
   font-size: 0.9375rem;
   line-height: 1.65;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__heading h3 {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__heading h3 {
   font-size: clamp(1.6rem, 3vw, 2.2rem);
   letter-spacing: -0.03em;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step time {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__step time {
   align-self: flex-start;
   padding: 4px 10px;
   border-radius: 999px;
@@ -411,31 +411,31 @@
   font-size: 12px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step p {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__step p {
   font-size: 13.5px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step > span {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__step > span {
   font-weight: 800;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step:hover > span {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__step:hover > span {
   text-decoration: underline; text-underline-offset: 3px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-search {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-search {
   min-height: 48px;
   border-radius: 12px;
   border-color: var(--ui-line-strong);
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-search:focus-within {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-search:focus-within {
   border-color: var(--home-primary);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--home-primary) 14%, transparent);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-search kbd {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-search kbd {
   flex: 0 0 auto;
   padding: 3px 8px;
   border: 1px solid var(--ui-line-strong);
@@ -447,14 +447,14 @@
   font-size: 11px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-filters {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-filters {
   padding: 5px;
   border-radius: 12px;
   background: var(--home-soft);
   border-color: var(--home-line);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-filters button {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-filters button {
   min-height: 44px;
   padding: 9px 14px;
   border-radius: 9px;
@@ -462,7 +462,7 @@
   transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-count {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-count {
   padding: 7px 13px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--home-teal) 10%, var(--home-surface));
@@ -471,19 +471,19 @@
   font-weight: 800;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-team-heading h3 {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-team-heading h3 {
   font-size: 1.25rem;
   letter-spacing: -0.02em;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-role-card__icon,
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-team-card__icon {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-role-card__icon,
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-team-card__icon {
   width: 44px;
   height: 44px;
   border-radius: 13px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-team-card__mark {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-team-card__mark {
   display: grid;
   width: 34px;
   height: 34px;
@@ -494,13 +494,13 @@
   transition: background 180ms ease, color 180ms ease, transform 200ms var(--home-ease);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-team-card:hover .edunexa-home-team-card__mark {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-team-card:hover .edunexa-home-team-card__mark {
   background: var(--home-primary);
   color: #fff;
   transform: translateX(3px);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-role-note {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-role-note {
   flex-wrap: wrap;
   padding: 14px 18px;
   border: 1px dashed color-mix(in srgb, var(--home-teal) 40%, var(--home-line));
@@ -509,47 +509,47 @@
   font-size: 12.5px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-role-note a {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-role-note a {
   color: var(--home-primary);
   font-weight: 800;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-admin__intro h2 {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-admin__intro h2 {
   font-size: clamp(1.5rem, 2.6vw, 2rem);
   letter-spacing: -0.03em;
   line-height: 1.12;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-admin__intro p {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-admin__intro p {
   font-size: 13.5px;
   line-height: 1.65;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-admin__card {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-admin__card {
   border-radius: var(--home-radius);
   background: var(--home-surface);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-admin__card strong {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-admin__card strong {
   font-size: 14px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-admin__card small {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-admin__card small {
   font-size: 12px; max-width: 22rem;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-trust h2 {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-trust h2 {
   font-size: clamp(1.55rem, 2.8vw, 2.1rem);
   letter-spacing: -0.025em;
   line-height: 1.15;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-trust p {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-trust p {
   font-size: 13.5px;
   line-height: 1.7;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust__points li {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-trust__points li {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -561,29 +561,29 @@
   font-size: 13px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust__points a {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-trust__points a {
   color: #7ed3b8;
   font-weight: 800;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust__points a:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-trust__points a:hover {
   text-decoration: underline;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card h3 {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card h3 {
   font-size: 1.375rem;
   letter-spacing: -0.025em;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card p {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card p {
   font-size: 14px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__hint a {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card__hint a {
   color: var(--home-primary); font-weight: 700;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__steps li {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card__steps li {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -592,7 +592,7 @@
   font-weight: 600;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__steps li::before {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card__steps li::before {
   counter-increment: onboard;
   content: counter(onboard);
   display: grid;
@@ -607,25 +607,25 @@
   font-weight: 800;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__actions a:last-child {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card__actions a:last-child {
   color: var(--home-primary);
   font-weight: 800;
   font-size: 14px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-school-form input {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-school-form input {
   min-height: 50px;
   border-radius: 12px;
   font-size: 15px;
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-school-form input:focus {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-school-form input:focus {
   border-color: var(--home-primary);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--home-primary) 14%, transparent);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list details {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-faq-list details {
   border: 1px solid var(--home-line);
   border-radius: 15px;
   background: var(--home-surface);
@@ -634,12 +634,12 @@
   transition: border-color 200ms ease, box-shadow 200ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list details[open] {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-faq-list details[open] {
   border-color: color-mix(in srgb, var(--home-primary) 38%, var(--home-line));
   box-shadow: 0 14px 30px rgba(15, 42, 67, 0.09);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list summary {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-faq-list summary {
   position: relative;
   display: flex;
   align-items: center;
@@ -651,11 +651,11 @@
   list-style: none;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list summary::-webkit-details-marker {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-faq-list summary::-webkit-details-marker {
   display: none;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list summary::after {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-faq-list summary::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -668,15 +668,15 @@
   transition: transform 240ms var(--home-ease);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list details[open] summary::after {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-faq-list details[open] summary::after {
   transform: translateY(-30%) rotate(225deg);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list summary:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-faq-list summary:hover {
   color: var(--home-primary);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list details p {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-faq-list details p {
   margin: 0;
   padding: 0 20px 20px;
   color: var(--home-muted);
@@ -684,40 +684,40 @@
   line-height: 1.7;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner .edunexa-home-partner__icon {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-partner .edunexa-home-partner__icon {
   background: rgba(255, 255, 255, 0.14);
   color: #7ef0dd;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner h2 {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-partner h2 {
   color: #fff; font-size: clamp(1.5rem, 2.6vw, 1.9rem);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner p {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-partner p {
   color: #b9d0e8; font-size: 13.5px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner .edunexa-home-partner__actions .edunexa-home-button--primary {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-partner .edunexa-home-partner__actions .edunexa-home-button--primary {
   background: #fff;
   color: var(--home-primary);
   box-shadow: 0 14px 30px rgba(4, 20, 38, 0.35);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner .edunexa-home-partner__actions .edunexa-home-button--primary:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-partner .edunexa-home-partner__actions .edunexa-home-button--primary:hover {
   background: #e3edf7;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner .edunexa-home-partner__actions > a:last-child {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-partner .edunexa-home-partner__actions > a:last-child {
   color: #7ef0dd;
   font-size: 13px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-back-to-top svg {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-back-to-top svg {
   transform: rotate(180deg);
 }
 
 @media (max-width: 1080px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero {
     grid-template-columns: 1fr;
     gap: 40px;
     padding-top: 56px;
@@ -725,132 +725,132 @@
 }
 
 @media (max-width: 900px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-section {
     padding: 68px 0;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) {
     --home-container: min(100% - 28px, 1240px);
     font-size: 15.5px;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero {
     padding: 44px 0 40px; gap: 34px;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero h1 {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero h1 {
     font-size: clamp(2.45rem, 11.5vw, 3.2rem);
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__actions .edunexa-home-button {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__actions .edunexa-home-button {
     width: 100%;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-hero__visual {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-hero__visual {
     padding-bottom: 10px;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-float--secure {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-float--secure {
     margin-top: 10px;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof > div:nth-child(2) {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof > div:nth-child(2) {
     border-right: 0;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof > div:nth-child(n + 3) {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof > div:nth-child(n + 3) {
     border-top: 1px solid var(--home-line);
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-section {
     padding: 60px 0;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__steps li {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__steps li {
     flex: 0 0 78%; scroll-snap-align: start;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-search {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-search {
     width: 100%;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-filters {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-filters {
     width: 100%;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-filters button {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-filters button {
     flex: 1;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-count {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-count {
     margin-left: 0;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-school-form .edunexa-home-button {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-school-form .edunexa-home-button {
     width: 100%;
   }
 }
 
 @media (max-width: 460px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof > div {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof > div {
     border-right: 0;
   }
 }
 
 @media (max-width: 460px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof > div + div {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof > div + div {
     border-top: 1px solid var(--home-line);
   }
 }
 
 @media (max-width: 460px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-section__heading {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-section__heading {
     flex-direction: column; align-items: start;
   }
 }
 
 @media (prefers-color-scheme: dark) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__avatars i {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__avatars i {
     border-color: #0a1622;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-button:hover,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:hover,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-card:hover,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card:hover,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment:hover {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-button:hover,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card:hover,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-portal-card:hover,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card:hover,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum-ribbon__segment:hover {
     transform: none;
   }
 }
@@ -870,13 +870,13 @@
   pointer-events: none;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-announcement {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-announcement {
   position: relative;
   padding-right: 52px;
   background: linear-gradient(90deg, #0d2238, #0b3b36);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-announcement__close {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-announcement__close {
   position: absolute;
   top: 50%;
   right: 8px;
@@ -892,12 +892,12 @@
   transition: background 160ms ease, color 160ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-announcement__close:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-announcement__close:hover {
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__badge {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__badge {
   padding: 7px 13px;
   border: 1px solid color-mix(in srgb, var(--home-primary) 22%, var(--home-line));
   border-radius: 999px;
@@ -908,30 +908,30 @@
   box-shadow: 0 4px 14px rgba(15, 42, 67, 0.05);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__micro {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__micro {
   margin: 12px 0 0;
   color: var(--home-muted);
   font-size: 0.8125rem;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__assurances {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__assurances {
   margin-top: 20px;
   font-size: 0.8125rem;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__foot {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__foot {
   display: flex;
   align-items: center;
   gap: 14px;
   margin-top: 26px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__avatars {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__avatars {
   display: flex;
   flex: 0 0 auto;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__scroll {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__scroll {
   grid-column: 1 / -1;
   display: inline-flex;
   align-items: center;
@@ -946,7 +946,7 @@
   text-decoration: none;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__tilt {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__tilt {
   position: relative;
   z-index: 2;
   width: min(100%, 640px);
@@ -956,7 +956,7 @@
   will-change: transform;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-preview-card {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-preview-card {
   position: relative;
   top: auto;
   right: auto;
@@ -969,7 +969,7 @@
   animation: home-rise 820ms var(--home-ease) 180ms both;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-preview-card::before {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-preview-card::before {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
@@ -978,14 +978,14 @@
   border-radius: var(--home-radius-lg) var(--home-radius-lg) 0 0;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-preview-card__hint {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-preview-card__hint {
   margin: 0;
   padding: 8px 18px 0;
   color: var(--home-muted);
   font-size: 0.75rem;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-float-chip {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-float-chip {
   z-index: 3;
   padding: 11px 14px;
   border-radius: 13px;
@@ -995,13 +995,13 @@
   animation: home-float 5.5s ease-in-out infinite alternate;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum {
   width: var(--home-container);
   gap: 10px;
   margin-top: 4px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum-ribbon__segment {
   min-height: 52px;
   padding: 12px 10px 10px;
   border: 1px solid var(--home-line);
@@ -1011,28 +1011,28 @@
   transition: transform 180ms var(--home-ease), border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment::before {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum-ribbon__segment::before {
   height: 5px;
   margin: 0 auto;
   width: min(44px, 70%);
   transition: height 180ms ease, width 220ms var(--home-ease), filter 180ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment:hover,
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment:focus-visible {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum-ribbon__segment:hover,
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum-ribbon__segment:focus-visible {
   transform: translateY(-3px);
   border-color: color-mix(in srgb, var(--ribbon-accent) 45%, var(--home-line));
   background: color-mix(in srgb, var(--ribbon-accent) 6%, var(--home-surface));
   box-shadow: 0 14px 28px rgba(15, 42, 67, 0.1);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment:hover::before,
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment:focus-visible::before {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum-ribbon__segment:hover::before,
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum-ribbon__segment:focus-visible::before {
   height: 7px;
   width: 72%;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof {
   width: var(--home-container);
   margin-top: 36px;
   border: 1px solid var(--home-line);
@@ -1042,12 +1042,12 @@
   overflow: hidden;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-grid {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card {
   position: relative;
   min-height: 0;
   padding: 26px;
@@ -1059,7 +1059,7 @@
   transition: transform 220ms var(--home-ease), box-shadow 220ms ease, border-color 220ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card::before {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -1069,17 +1069,17 @@
   pointer-events: none;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card:hover {
   transform: translateY(-5px);
   border-color: color-mix(in srgb, var(--card-accent, var(--home-primary)) 42%, var(--home-line));
   box-shadow: var(--home-shadow-hover);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:hover::before {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card:hover::before {
   opacity: 1;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card__link {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card__link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1087,41 +1087,41 @@
   text-decoration: none;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card__link::after {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card__link::after {
   content: "";
   position: absolute;
   inset: 0;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:focus-within {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card:focus-within {
   outline: 3px solid color-mix(in srgb, var(--card-accent, var(--home-primary)) 55%, transparent);
   outline-offset: 3px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card__arrow {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card__arrow {
   display: inline-block;
   transition: transform 200ms var(--home-ease);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card:hover .home-feature-card__arrow,
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card__link:focus-visible .home-feature-card__arrow {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card:hover .home-feature-card__arrow,
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card__link:focus-visible .home-feature-card__arrow {
   transform: translateX(4px);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card__link:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card__link:hover {
   text-decoration: underline; text-underline-offset: 3px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day {
   margin-top: 72px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__steps {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__steps {
   position: relative;
   gap: 14px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__step {
   padding: 24px 18px 18px;
   border-radius: var(--home-radius);
   background: var(--home-surface);
@@ -1129,7 +1129,7 @@
 }
 
 @media (min-width: 1101px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__steps::before {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__steps::before {
     content: "";
     position: absolute;
     top: -14px;
@@ -1142,7 +1142,7 @@
   }
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-tools {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-portal-tools {
   padding: 16px;
   border: 1px solid var(--home-line);
   border-radius: var(--home-radius);
@@ -1150,19 +1150,19 @@
   box-shadow: 0 10px 26px rgba(15, 42, 67, 0.06);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-card {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-portal-card {
   padding: 22px;
   border-radius: var(--home-radius);
   box-shadow: 0 6px 18px rgba(15, 42, 67, 0.05);
   transition: transform 220ms var(--home-ease), box-shadow 220ms ease, border-color 220ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-card:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-portal-card:hover {
   transform: translateY(-4px);
   box-shadow: var(--home-shadow-hover);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-admin {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-admin {
   width: var(--home-container);
   margin-bottom: 36px;
   padding: 34px;
@@ -1172,7 +1172,7 @@
   box-shadow: 0 16px 38px rgba(15, 42, 67, 0.07);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-trust {
   position: relative;
   overflow: hidden;
   padding: 76px max(20px, calc((100% - 1240px) / 2));
@@ -1182,12 +1182,12 @@
   linear-gradient(120deg, #0d2238, #0b3550 55%, #083f38);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust__points {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-trust__points {
   list-style: none;
   padding: 0;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card {
   position: relative;
   gap: 14px;
   padding: 30px;
@@ -1197,13 +1197,13 @@
   transition: transform 220ms var(--home-ease), box-shadow 220ms ease, border-color 220ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card:hover {
   transform: translateY(-4px);
   border-color: color-mix(in srgb, var(--home-primary) 35%, var(--home-line));
   box-shadow: var(--home-shadow-hover);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__step {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card__step {
   width: fit-content;
   padding: 5px 11px;
   border-radius: 999px;
@@ -1215,11 +1215,11 @@
   text-transform: uppercase;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__hint {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card__hint {
   font-size: 12.5px !important; color: var(--home-muted);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card__steps {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card__steps {
   display: grid;
   gap: 8px;
   margin: 0;
@@ -1228,13 +1228,13 @@
   counter-reset: onboard;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-faq-list {
   display: grid;
   gap: 12px;
   max-width: 860px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-partner {
   width: var(--home-container);
   padding: 38px;
   border: 0;
@@ -1246,13 +1246,13 @@
   box-shadow: 0 28px 60px rgba(15, 42, 67, 0.28);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-services-strip {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-services-strip {
   width: var(--home-container);
   border-color: var(--home-line);
   background: color-mix(in srgb, var(--home-soft) 70%, var(--home-surface));
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-back-to-top {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-back-to-top {
   position: fixed;
   z-index: 120;
   right: 22px;
@@ -1270,52 +1270,52 @@
   transition: transform 200ms var(--home-ease), background 180ms ease, color 180ms ease, opacity 200ms ease;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-back-to-top:hover {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .home-back-to-top:hover {
   background: var(--home-primary);
   color: #fff;
   transform: translateY(-3px);
 }
 
 @media (max-width: 1080px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__tilt {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__tilt {
     margin: 0 auto;
   }
 }
 
 @media (max-width: 1080px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-grid {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 900px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-trust {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-trust {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 900px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-admin,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-partner {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-admin,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-partner {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__actions {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__actions {
     flex-direction: column;
     align-items: stretch;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__scroll {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__scroll {
     display: none;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-float-chip {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-float-chip {
     position: static;
     width: fit-content;
     margin: 12px auto 0;
@@ -1324,13 +1324,13 @@
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__visual {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__visual {
     display: flex; flex-direction: column;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum {
     overflow-x: auto;
     padding-bottom: 6px;
     scroll-snap-type: x mandatory;
@@ -1339,26 +1339,26 @@
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-spectrum-ribbon__segment {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-spectrum-ribbon__segment {
     flex: 0 0 132px;
     scroll-snap-align: start;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof {
     grid-template-columns: 1fr 1fr;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-grid {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-grid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__steps {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__steps {
     display: flex;
     overflow-x: auto;
     padding-bottom: 10px;
@@ -1368,129 +1368,129 @@
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-tools {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-portal-tools {
     align-items: stretch;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-school-form {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-school-form {
     flex-direction: column;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-back-to-top {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-back-to-top {
     right: 16px; bottom: 16px;
   }
 }
 
 @media (max-width: 460px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-proof {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-proof {
     grid-template-columns: 1fr;
   }
 }
 
 @media (prefers-color-scheme: dark) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-preview-card {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-preview-card {
     box-shadow: 0 28px 64px rgba(0, 0, 0, 0.45);
   }
 }
 
 @media (prefers-color-scheme: dark) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-feature-card,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-portal-card,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-path-card,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-faq-list details,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-day__step {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-feature-card,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-portal-card,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-path-card,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-faq-list details,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-day__step {
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__copy > *,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-preview-card,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-float-chip,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__scroll span::after,
-    :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__bars i {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__copy > *,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-preview-card,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-float-chip,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__scroll span::after,
+    :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__bars i {
     animation: none !important;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .home-hero__tilt {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .home-hero__tilt {
     transform: none !important;
   }
 }
 
 /* edunexa components */
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__top {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__top {
   min-height: 44px;
   padding: 0 18px;
   font-size: 11px;
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__content {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__content {
   padding: 22px;
   background: color-mix(in srgb, var(--home-soft) 55%, var(--home-surface));
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__chart,
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__agenda {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__chart,
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__agenda {
   border-radius: 13px;
   background: var(--home-surface);
 }
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__labels {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__labels {
   font-size: 10px; font-weight: 600;
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__body {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__body {
     grid-template-columns: 40px 1fr;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__content {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__content {
     padding: 16px;
   }
 }
 
 @media (max-width: 720px) {
-  :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-dashboard-card__lower {
+  :is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-dashboard-card__lower {
     grid-template-columns: 1fr;
   }
 }
 
 /* misc components */
 
-:is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) .edunexa-home-portal-filters button.is-active {
+:is(body.edunexa-home, body.edunexa-site, body.en-page) .edunexa-home-portal-filters button.is-active {
   background: var(--home-surface);
   color: var(--home-primary);
   box-shadow: 0 4px 12px rgba(15, 42, 67, 0.1);
 }
 
-html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal].is-visible {
+html.js :is(body.edunexa-home, body.edunexa-site, body.en-page) [data-reveal].is-visible {
   opacity: 1;
   transform: translateY(0);
 }
 
-html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal].is-visible.home-feature-card:hover,
-html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal].is-visible.home-portal-card:hover,
-html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal].is-visible.home-path-card:hover {
+html.js :is(body.edunexa-home, body.edunexa-site, body.en-page) [data-reveal].is-visible.home-feature-card:hover,
+html.js :is(body.edunexa-home, body.edunexa-site, body.en-page) [data-reveal].is-visible.home-portal-card:hover,
+html.js :is(body.edunexa-home, body.edunexa-site, body.en-page) [data-reveal].is-visible.home-path-card:hover {
   transition: opacity 640ms ease var(--reveal-delay, 0ms), transform 220ms var(--home-ease), box-shadow 220ms ease, border-color 220ms ease;
 }
 
-html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal] {
+html.js :is(body.edunexa-home, body.edunexa-site, body.en-page) [data-reveal] {
   opacity: 0;
   transform: translateY(22px);
   transition: opacity 640ms ease var(--reveal-delay, 0ms), transform 640ms var(--home-ease) var(--reveal-delay, 0ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.js :is(body.edunexa-home, body.edunexa-site, body.en-page, body.platform-owner-home) [data-reveal] {
+  html.js :is(body.edunexa-home, body.edunexa-site, body.en-page) [data-reveal] {
     opacity: 1;
     transform: none;
     transition: none;

@@ -43,6 +43,7 @@ use App\Support\PortalNavigation;
 use App\Support\TenantContext;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
@@ -431,17 +432,38 @@ class AccountController extends Controller
         $data = $request->validated();
 
         $user = $request->user();
-        $user->preferences = array_merge($user->preferences ?? [], [
-            'theme' => $data['theme'] ?? 'light',
-            'locale' => $data['locale'] ?? 'en',
-            'email_notifications' => $request->boolean('email_notifications'),
+        $preferences = array_merge($user->preferences ?? [], [
+            'theme' => $data['theme'] ?? data_get($user->preferences, 'theme', 'light'),
+            'locale' => $data['locale'] ?? data_get($user->preferences, 'locale', 'en'),
+            'email_notifications' => array_key_exists('email_notifications', $data)
+                ? $request->boolean('email_notifications')
+                : (array_key_exists('navigation', $data) ? data_get($user->preferences, 'email_notifications', true) : false),
         ]);
+
+        if (array_key_exists('navigation', $data)) {
+            $preferences = $this->navigationPreferences($preferences, $data['navigation']);
+        }
+
+        $user->preferences = $preferences;
         $user->save();
         if (array_key_exists('notification_preferences', $data)) {
             $notifications->updatePreferences($user, $data['notification_preferences']);
         }
 
         return back()->with('status', 'Preferences updated successfully.');
+    }
+
+    public function updateNavigationPreferences(UpdatePreferencesRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $navigation = $request->validated('navigation');
+        $preferences = $this->navigationPreferences($user->preferences ?? [], $navigation);
+        $user->forceFill(['preferences' => $preferences])->save();
+
+        return response()->json([
+            'data' => $preferences['navigation'][(string) $navigation['workspace']],
+            'message' => 'Navigation preferences updated successfully.',
+        ]);
     }
 
     public function subscription(Request $request, SubscriptionService $subscriptions, TenantResolutionService $tenants): View
@@ -480,7 +502,7 @@ class AccountController extends Controller
                 $groups = [];
             }
         } elseif (is_array($workspace)) {
-            [$nav, $quickActions] = WorkspaceRegistry::navigation($workspace, $request);
+            ['nav' => $nav, 'quickActions' => $quickActions] = WorkspaceRegistry::navigation($workspace, $request);
         }
 
         $accountShell = [
@@ -512,6 +534,22 @@ class AccountController extends Controller
             'user' => $user,
             ...$data,
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $preferences
+     * @param  array<string, mixed>  $navigation
+     * @return array<string, mixed>
+     */
+    private function navigationPreferences(array $preferences, array $navigation): array
+    {
+        $workspace = (string) ($navigation['workspace'] ?? '');
+        $preferences['navigation'][$workspace] = [
+            'pinned' => array_values(array_unique(array_filter($navigation['pinned'] ?? [], 'is_string'))),
+            'hidden' => array_values(array_unique(array_filter($navigation['hidden'] ?? [], 'is_string'))),
+        ];
+
+        return $preferences;
     }
 
     public function subscribe(SubscribeRequest $request, SubscriptionService $subscriptions, TenantResolutionService $tenants): RedirectResponse
