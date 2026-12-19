@@ -33,7 +33,6 @@ export default defineConfig({
                 'resources/css/site.css',
                 'resources/js/site.js',
                 'resources/css/auth.css',
-                'resources/css/edunexa.css',
             ],
             refresh: true,
         }),

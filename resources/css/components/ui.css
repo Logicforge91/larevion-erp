@@ -470,6 +470,7 @@ textarea:focus {
 .ui-global-dialog__content p {
   color: var(--ui-ink-soft);
   font-size: 14px;
+  white-space: pre-line;
 }
 
 .ui-global-dialog__actions {

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
-    'tenant_id', 'school_id', 'user_id', 'notification_id', 'channel', 'category', 'template_key',
+    'tenant_id', 'school_id', 'user_id', 'notification_id', 'idempotency_key', 'channel', 'category', 'template_key',
     'recipient', 'subject', 'message', 'provider', 'provider_message_id', 'payload', 'status',
     'failure_reason', 'queued_at', 'sent_at', 'failed_at',
 ])]

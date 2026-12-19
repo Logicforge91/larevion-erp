@@ -16,7 +16,7 @@ class FeeInvoice extends Model
 
     protected $fillable = [
         'school_id', 'branch_id', 'academic_year_id', 'academic_term_id', 'student_id', 'fee_structure_id', 'student_fee_assignment_id',
-        'invoice_number', 'due_date', 'subtotal', 'discount', 'total', 'amount_paid', 'late_fee_amount', 'advance_adjustment_amount',
+        'invoice_number', 'idempotency_key', 'due_date', 'subtotal', 'discount', 'total', 'amount_paid', 'late_fee_amount', 'advance_adjustment_amount',
         'currency', 'status', 'issued_at', 'cancelled_at', 'cancelled_by', 'cancellation_reason', 'items',
     ];
 

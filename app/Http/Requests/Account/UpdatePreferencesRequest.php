@@ -21,9 +21,16 @@ class UpdatePreferencesRequest extends FormRequest
         return [
             'theme' => ['nullable', Rule::in(['light', 'dark'])],
             'locale' => ['nullable', Rule::in(['en', 'hi'])],
+            'email_notifications' => ['sometimes', 'boolean'],
             'notification_preferences' => ['sometimes', 'array'],
             'notification_preferences.*' => ['array'],
             'notification_preferences.*.*' => ['boolean'],
+            'navigation' => ['sometimes', 'array'],
+            'navigation.workspace' => ['required_with:navigation', 'string', 'max:80'],
+            'navigation.pinned' => ['sometimes', 'array', 'max:100'],
+            'navigation.pinned.*' => ['string', 'max:180'],
+            'navigation.hidden' => ['sometimes', 'array', 'max:100'],
+            'navigation.hidden.*' => ['string', 'max:180'],
         ];
     }
 }

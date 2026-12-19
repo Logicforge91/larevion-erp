@@ -12,4 +12,3 @@
     <button class="portal-primary-button" @disabled($role === 'parent' && ! $selectedStudentId)>Submit request</button>
     <p role="status" aria-live="polite"></p>
 </form>
-@vite('resources/js/dashboard.js')

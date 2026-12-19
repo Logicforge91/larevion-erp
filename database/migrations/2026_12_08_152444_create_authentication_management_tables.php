@@ -8,11 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table): void {
-            $table->string('username')->nullable()->unique();
-            $table->text('mfa_secret')->nullable();
-            $table->boolean('mfa_enabled')->default(false);
-        });
         Schema::create('personal_access_tokens', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -69,8 +64,5 @@ return new class extends Migration
         Schema::dropIfExists('user_devices');
         Schema::dropIfExists('login_attempts');
         Schema::dropIfExists('personal_access_tokens');
-        Schema::table('users', function (Blueprint $table): void {
-            $table->dropColumn(['username', 'mfa_secret', 'mfa_enabled']);
-        });
     }
 };

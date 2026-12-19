@@ -107,7 +107,74 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
             </tbody></table></div>
         </section>
     @endif
-@else
+    @elseif ($screen === 'branding')
+        <section class="operations-form-layout operations-branding-layout" aria-label="School branding settings">
+            <section class="module-card operations-form-card">
+                <div class="module-card__heading">
+                    <div>
+                        <span class="operations-eyebrow">School identity</span>
+                        <h2>Brand your school workspace</h2>
+                        <p>These colours and the logo are used across the school workspace, portals, reports, and public school pages.</p>
+                    </div>
+                </div>
+                <form class="operations-settings-form" method="POST" action="{{ route('school-admin.branding.update') }}" enctype="multipart/form-data" data-branding-form>
+                    @csrf
+                    <div class="operations-settings-field-grid">
+                        <label class="operations-field">
+                            <span>Primary colour</span>
+                            <input type="color" name="primary_color" value="{{ old('primary_color', $branding?->primary_color ?? '#174B80') }}" data-branding-color="primary" aria-describedby="branding-primary-help">
+                            <small id="branding-primary-help">Buttons, links, highlights, and focus accents.</small>
+                        </label>
+                        <label class="operations-field">
+                            <span>Secondary colour</span>
+                            <input type="color" name="secondary_color" value="{{ old('secondary_color', $branding?->secondary_color ?? '#0B7168') }}" data-branding-color="secondary" aria-describedby="branding-secondary-help">
+                            <small id="branding-secondary-help">Supporting accents, charts, and status details.</small>
+                        </label>
+                        <label class="operations-field operations-field--wide">
+                            <span>School logo</span>
+                            <input type="file" name="logo" accept="image/jpeg,image/png,image/webp" aria-describedby="branding-logo-help">
+                            <small id="branding-logo-help">PNG, JPG, or WebP up to 2 MB. Use a square or horizontal transparent mark.</small>
+                        </label>
+                    </div>
+                    @if ($branding?->logo_path)
+                        <div class="operations-branding-current">
+                            <img src="{{ asset($branding->logo_path) }}" alt="Current {{ $school->name }} logo" width="52" height="52" decoding="async">
+                            <span>Current logo is active. Upload a new file to replace it.</span>
+                        </div>
+                    @endif
+                    <div class="operations-form-footer">
+                        <span>Dark mode keeps your school colours visible while adapting contrast for night use.</span>
+                        <button class="ui-button ui-button--primary" type="submit">Save branding</button>
+                    </div>
+                </form>
+            </section>
+
+            <aside class="module-card operations-branding-preview" data-branding-preview aria-label="Branding preview">
+                <div class="module-card__heading"><div><span class="operations-eyebrow">Live preview</span><h2>{{ $school->name }}</h2><p>Preview how your identity appears in the workspace.</p></div></div>
+                <div class="operations-branding-preview__card">
+                    <div class="operations-branding-preview__logo" data-branding-preview-logo>
+                        @if ($branding?->logo_path)
+                            <img src="{{ asset($branding->logo_path) }}" alt="" width="42" height="42" decoding="async">
+                        @else
+                            <span>{{ strtoupper(substr($school->name, 0, 1)) }}</span>
+                        @endif
+                    </div>
+                    <div>
+                        <strong data-branding-preview-name>{{ $school->name }}</strong>
+                        <span>School workspace</span>
+                    </div>
+                </div>
+                <div class="operations-branding-preview__swatches">
+                    <span><i data-branding-swatch="primary"></i>Primary</span>
+                    <span><i data-branding-swatch="secondary"></i>Secondary</span>
+                </div>
+                <div class="operations-branding-preview__actions">
+                    <button class="ui-button ui-button--primary" type="button" tabindex="-1">Primary action</button>
+                    <span class="ui-badge ui-badge--success">Active</span>
+                </div>
+            </aside>
+        </section>
+    @else
 <section class="module-card operations-list-card" data-operations-list data-operations-import-url="{{ route('school-admin.workspace.records.import', ['module' => $module, 'screen' => $screen]) }}">
     <div class="operations-toolbar">
         <label class="operations-search"><svg class="icon icon-sm"><use href="#icon-search"/></svg><input type="search" placeholder="Search {{ strtolower($screenConfig['title']) }}" data-operations-search aria-label="Search {{ $screenConfig['title'] }}"><kbd>/</kbd></label>

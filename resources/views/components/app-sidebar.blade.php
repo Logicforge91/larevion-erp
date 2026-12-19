@@ -5,6 +5,7 @@
     'brandDescriptor' => 'School ERP',
     'brandMark' => null,
     'brandIcon' => null,
+    'brandLogo' => null,
     'brandHref' => null,
     'workspace' => null,
     'workspaceKey' => null,
@@ -47,6 +48,8 @@
         ->filter(fn ($group) => ! empty($group['items'] ?? []))
         ->values();
 
+    $user ??= auth()->user();
+
     if ($renderGroups->isEmpty() && ! empty($nav)) {
         $items = collect($nav);
         $ungrouped = $items->filter(fn ($item) => empty($item['section'] ?? null));
@@ -76,7 +79,34 @@
         return $item['badge'] ?? null;
     };
 
-    $user ??= auth()->user();
+    $navigationPreference = is_array(data_get($user?->preferences, 'navigation.'.($workspaceKey ?: 'workspace'))) ? data_get($user?->preferences, 'navigation.'.($workspaceKey ?: 'workspace')) : [];
+    $pinnedNavigation = array_values(array_filter($navigationPreference['pinned'] ?? [], 'is_string'));
+    $hiddenNavigation = array_values(array_filter($navigationPreference['hidden'] ?? [], 'is_string'));
+
+    $navigationKey = static fn (array $item): string => (string) ($item['key'] ?? $item['screen'] ?? $item['href'] ?? $item['label'] ?? '');
+
+    $navigationIsHidden = function (array $item) use ($navigationKey, $hiddenNavigation, $itemIsActive): bool {
+        return in_array($navigationKey($item), $hiddenNavigation, true) && ! $itemIsActive($item);
+    };
+
+    $pinnedItems = $renderGroups
+        ->flatMap(function (array $group) use ($navigationKey, $pinnedNavigation): array {
+            return collect($group['items'] ?? [])->flatMap(function (array $item) use ($navigationKey, $pinnedNavigation): array {
+                $items = ! empty($item['children']) ? $item['children'] : [$item];
+
+                return collect($items)
+                    ->filter(fn (array $child): bool => in_array($navigationKey($child), $pinnedNavigation, true))
+                    ->map(fn (array $child): array => [...$child, 'isPinned' => true])
+                    ->all();
+            })->all();
+        })
+        ->unique(fn (array $item): string => $navigationKey($item))
+        ->values();
+
+    if ($pinnedItems->isNotEmpty()) {
+        $renderGroups = collect([['label' => 'Pinned', 'items' => $pinnedItems->all()]])->merge($renderGroups);
+    }
+
     $userName ??= $user?->name;
     $userRoleLabel ??= $workspace['short'] ?? $workspace['label'] ?? ($user?->role ? ucfirst(str_replace('_', ' ', $user->role)) : null);
     $resolvedInitials = $initials ?? $userInitials ?? ($userName
@@ -92,7 +122,11 @@
 
 <aside class="ex-sidebar ex-sidebar--neo" id="{{ $id }}" style="--ex-role-accent: {{ $roleUx['accent'] ?? $workspace['accent'] ?? '#174B80' }}; --ex-role-accent2: {{ $roleUx['accent2'] ?? '#0E827B' }}" aria-label="{{ $ariaLabel ?? (($workspace['label'] ?? 'Workspace').' navigation') }}">
     <a class="ex-brand" href="{{ $brandHref }}" aria-label="{{ $brandName.$brandAccent }} home">
-        <img class="ex-brand-mark" src="{{ asset('favicon.svg') }}" alt="" width="38" height="38">
+        @if ($brandLogo)
+            <img class="ex-brand-mark ex-brand-mark--school" src="{{ $brandLogo }}" alt="" width="38" height="38" decoding="async">
+        @else
+            <img class="ex-brand-mark" src="{{ asset('favicon.svg') }}" alt="" width="38" height="38">
+        @endif
         <span class="ex-brand-copy">
             <strong>{{ $brandName }}@if ($brandAccent)<em>{{ $brandAccent }}</em>@endif</strong>
             @if ($brandDescriptor)<span>{{ $brandDescriptor }}</span>@endif
@@ -107,7 +141,7 @@
         <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-close"/></svg>
     </button>
 
-    <nav class="ex-nav" aria-label="Workspace modules">
+    <nav class="ex-nav" aria-label="Workspace modules" data-nav-workspace="{{ $workspaceKey ?: 'workspace' }}" data-nav-pinned='@json($pinnedNavigation)' data-nav-hidden='@json($hiddenNavigation)'>
         @foreach ($renderGroups as $groupIndex => $group)
             <div class="ex-nav__section" data-section-index="{{ $groupIndex }}" data-section-key="{{ $group['label'] ?? 'section-'.$groupIndex }}">
                 @if (! empty($group['label']))
@@ -130,7 +164,7 @@
                                 <div class="ex-nav__children" data-ex-menu-panel role="menu" @if (! $parentOpen) hidden @endif>
                                     @foreach ($item['children'] as $child)
                                         @php($childActive = $itemIsActive($child))
-                                        <a class="ex-nav-link ex-nav-link--child {{ $childActive ? 'is-active' : '' }}" href="{{ $child['href'] ?? '#' }}" {{ $childActive ? 'aria-current="page"' : '' }} aria-label="{{ $child['label'] }}" title="{{ $child['label'] }}" data-ex-nav-link role="menuitem">
+                                        <a class="ex-nav-link ex-nav-link--child {{ $childActive ? 'is-active' : '' }}" href="{{ $child['href'] ?? '#' }}" {{ $childActive ? 'aria-current="page"' : '' }} aria-label="{{ $child['label'] }}" title="{{ $child['label'] }}" data-ex-nav-link data-nav-key="{{ $navigationKey($child) }}" @if ($navigationIsHidden($child)) hidden @endif role="menuitem">
                                             <span class="ex-nav-link__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $child['icon'] ?? 'grid' }}"/></svg></span>
                                             <span class="ex-nav-link__label">{{ $child['label'] }}</span>
                                             @if ($badge = $itemBadge($child))<b class="ex-nav-link__badge">{{ $badge }}</b>@endif
@@ -139,7 +173,7 @@
                                 </div>
                             </div>
                         @else
-                            <a class="ex-nav-link {{ $isActive ? 'is-active' : '' }}" href="{{ $item['href'] ?? '#' }}" {{ $isActive ? 'aria-current="page"' : '' }} aria-label="{{ $item['label'] }}" title="{{ $item['label'] }}" data-ex-nav-link>
+                            <a class="ex-nav-link {{ $isActive ? 'is-active' : '' }}" href="{{ $item['href'] ?? '#' }}" {{ $isActive ? 'aria-current="page"' : '' }} aria-label="{{ $item['label'] }}" title="{{ $item['label'] }}" data-ex-nav-link data-nav-key="{{ $navigationKey($item) }}" @if ($navigationIsHidden($item)) hidden @endif>
                                 <span class="ex-nav-link__icon"><svg class="icon" aria-hidden="true"><use href="#icon-{{ $item['icon'] ?? 'grid' }}"/></svg></span>
                                 <span class="ex-nav-link__label">{{ $item['label'] }}</span>
                                 @if ($badge = $itemBadge($item))<b class="ex-nav-link__badge">{{ $badge }}</b>@endif
@@ -151,6 +185,19 @@
             </div>
         @endforeach
     </nav>
+
+    @if ($showUser && ($userName || $user))
+        <div class="ex-sidebar__footer">
+            <a class="ex-sidebar__account" href="{{ $brandHref }}" aria-label="Open {{ $userName ?? $user?->name ?? 'workspace' }} workspace">
+                <span class="ex-sidebar__avatar" aria-hidden="true">{{ $resolvedInitials ?: 'U' }}</span>
+                <span class="ex-sidebar__account-copy">
+                    <strong>{{ $userName ?? $user?->name ?? 'Workspace user' }}</strong>
+                    <small>{{ $userRoleLabel ?? 'Workspace account' }}</small>
+                </span>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-arrow"/></svg>
+            </a>
+        </div>
+    @endif
 
 </aside>
 

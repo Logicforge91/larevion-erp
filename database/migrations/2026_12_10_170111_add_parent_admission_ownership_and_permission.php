@@ -1,9 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -12,11 +10,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('admission_applications', function (Blueprint $table): void {
-            $table->foreignId('guardian_user_id')->nullable()->after('student_id')->constrained('users')->nullOnDelete();
-            $table->index(['school_id', 'guardian_user_id'], 'admission_applications_guardian_scope_index');
-        });
-
         DB::table('permissions')->updateOrInsert(
             ['name' => 'admissions.apply'],
             [
@@ -50,10 +43,5 @@ return new class extends Migration
             DB::table('permissions')->where('id', $permissionId)->delete();
         }
 
-        Schema::table('admission_applications', function (Blueprint $table): void {
-            $table->dropForeign(['guardian_user_id']);
-            $table->dropIndex('admission_applications_guardian_scope_index');
-            $table->dropColumn('guardian_user_id');
-        });
     }
 };

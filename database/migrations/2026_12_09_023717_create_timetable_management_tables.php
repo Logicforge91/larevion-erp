@@ -47,6 +47,7 @@ return new class extends Migration
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
+            $table->index(['school_id', 'branch_id', 'academic_year_id', 'status'], 'timetable_templates_scope_index');
         });
 
         Schema::create('timetables', function (Blueprint $table): void {
@@ -67,6 +68,7 @@ return new class extends Migration
             $table->timestamp('published_at')->nullable();
             $table->timestamps();
             $table->index(['school_id', 'academic_year_id', 'status'], 'timetables_scope_status_index');
+            $table->index(['school_id', 'branch_id', 'academic_year_id', 'status'], 'timetables_scope_index');
         });
 
         Schema::create('timetable_entries', function (Blueprint $table): void {
@@ -87,6 +89,8 @@ return new class extends Migration
             $table->index(['timetable_id', 'day_of_week', 'period_id'], 'tt_entries_timetable_slot_index');
             $table->index(['school_id', 'teacher_id', 'day_of_week', 'period_id'], 'tt_entries_teacher_slot_index');
             $table->index(['school_id', 'classroom_id', 'day_of_week', 'period_id'], 'tt_entries_classroom_slot_index');
+            $table->index(['school_id', 'branch_id', 'day_of_week', 'period_id'], 'timetable_entries_branch_slot_index');
+            $table->index(['school_id', 'day_of_week'], 'te_school_day_idx');
         });
 
         Schema::create('teacher_availability', function (Blueprint $table): void {
@@ -101,6 +105,7 @@ return new class extends Migration
             $table->boolean('is_available')->default(false);
             $table->timestamps();
             $table->index(['school_id', 'teacher_id', 'day_of_week'], 'teacher_availability_scope_index');
+            $table->index(['school_id', 'branch_id', 'teacher_id', 'day_of_week'], 'teacher_availability_branch_scope_index');
         });
 
         Schema::create('teacher_substitutions', function (Blueprint $table): void {
@@ -120,6 +125,7 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['timetable_entry_id', 'substitution_date'], 'teacher_substitution_date_unique');
             $table->index('school_id', 'teacher_substitutions_school_index');
+            $table->index(['school_id', 'branch_id', 'substitution_date'], 'teacher_substitutions_scope_index');
         });
 
         Schema::create('timetable_versions', function (Blueprint $table): void {

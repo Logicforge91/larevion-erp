@@ -121,10 +121,10 @@ $contextParts = $isPlatform
     <div class="ex-menu" data-ex-menu>
         <button class="ex-icon-btn" type="button" data-ex-menu-toggle aria-expanded="false" aria-haspopup="menu" aria-label="Tasks and notifications">
             <svg class="icon" aria-hidden="true"><use href="#icon-bell"/></svg>
-            @if($feedCount > 0)<span class="ex-icon-btn__badge">{{ $feedCount }}</span>@endif
+            <span class="ex-icon-btn__badge" data-realtime-notification-badge @if($feedCount === 0) hidden @endif>{{ $feedCount }}</span>
         </button>
         <div class="ex-menu-panel" data-ex-menu-panel role="menu" hidden>
-            <div class="ex-menu-panel__head">Tasks &amp; notifications <span>{{ $feedCount }} open</span></div>
+            <div class="ex-menu-panel__head">Tasks &amp; notifications <span data-realtime-feed-count data-realtime-base="{{ $feedCount }}">{{ $feedCount }} open</span></div>
             @if (count($tasks) > 0)
                 <div class="ex-menu-panel__group">Tasks</div>
                 @foreach($tasks as $item)
@@ -146,6 +146,7 @@ $contextParts = $isPlatform
             @if ($feedCount === 0)
                 <div class="ex-menu-empty">Nothing needs attention right now.<br>New alerts will appear here.</div>
             @endif
+            <div class="ex-realtime-queue" data-realtime-queue hidden aria-live="polite"></div>
             <a class="ex-menu-item ex-menu-item--footer" href="{{ route('account.notifications', [], false) }}" role="menuitem">
                 <span class="ex-menu-item__icon"><svg class="icon" aria-hidden="true"><use href="#icon-bell"/></svg></span>
                 <span class="ex-menu-item__copy"><strong>View notification center</strong><small>Review and mark alerts as read</small></span>
@@ -187,8 +188,20 @@ $contextParts = $isPlatform
                 </span>
             </div>
             <div class="ex-display-panel__row">
+                <span><strong>Theme</strong><small>Choose light, dark, or follow your device</small></span>
+                <span class="ex-display-toggle" role="group" aria-label="Colour theme">
+                    <button type="button" data-theme-mode="light" aria-pressed="false">Light</button>
+                    <button type="button" data-theme-mode="dark" aria-pressed="false">Dark</button>
+                    <button type="button" data-theme-mode="system" aria-pressed="false">System</button>
+                </span>
+            </div>
+            <div class="ex-display-panel__row">
                 <span><strong>Personal layout</strong><small>Recently used destinations and saved views</small></span>
                 <button class="ui-button ui-button--quiet ui-button--sm" type="button" data-cc-reset-layout>Reset</button>
+            </div>
+            <div class="ex-display-panel__row">
+                <span><strong>Navigation</strong><small>Pin favorites or hide unused modules</small></span>
+                <button class="ui-button ui-button--quiet ui-button--sm" type="button" data-nav-customize>Customize</button>
             </div>
             <div class="ex-display-panel__row">
                 <span><strong>Command palette</strong><small>Jump to any module or action</small></span>

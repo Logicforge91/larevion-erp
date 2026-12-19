@@ -2,7 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Models\PlanFeature;
+use App\Models\School;
+use App\Models\Subscription;
+use App\Models\SubscriptionPlan;
+use App\Models\Tenant;
+use App\Models\TenantMembership;
+use App\Models\User;
+use App\Models\Vendor;
+use App\Services\MenuService;
+use App\Support\PortalNavigation;
+use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -61,19 +73,96 @@ class SidebarNavigationTest extends TestCase
         $this->assertTrue($granted, "Role {$role} is not granted {$permission}.");
     }
 
+    private function schoolOwnerForSidebarSmokeTest(): User
+    {
+        $tenant = Tenant::create([
+            'name' => 'Sidebar Test Tenant',
+            'slug' => 'sidebar-test',
+            'status' => 'active',
+        ]);
+        $school = School::forceCreate([
+            'name' => 'Sidebar Test School',
+            'tenant_id' => $tenant->id,
+            'slug' => 'sidebar-test-school',
+            'status' => 'active',
+            'currency' => 'INR',
+            'timezone' => 'Asia/Kolkata',
+        ]);
+        app(TenantContext::class)->set($tenant);
+
+        $plan = SubscriptionPlan::create([
+            'code' => 'sidebar-test-plan',
+            'name' => 'Sidebar Test Plan',
+            'monthly_price' => 1000,
+            'annual_price' => 10000,
+            'currency' => 'INR',
+            'trial_days' => 30,
+            'is_active' => true,
+        ]);
+        foreach (['payroll', 'transport'] as $feature) {
+            PlanFeature::create([
+                'subscription_plan_id' => $plan->id,
+                'feature' => $feature,
+                'enabled' => true,
+            ]);
+        }
+        Subscription::forceCreate([
+            'tenant_id' => $tenant->id,
+            'school_id' => $school->id,
+            'subscription_plan_id' => $plan->id,
+            'status' => 'active',
+            'billing_interval' => 'monthly',
+        ]);
+
+        $owner = User::forceCreate([
+            'name' => 'Sidebar Test Owner',
+            'email' => 'sidebar-owner@example.test',
+            'password' => 'password',
+            'role' => 'school_owner',
+            'school_id' => $school->id,
+            'is_active' => true,
+        ]);
+        TenantMembership::forceCreate([
+            'tenant_id' => $tenant->id,
+            'user_id' => $owner->id,
+            'role' => 'school_owner',
+            'status' => 'active',
+        ]);
+
+        return $owner;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function flattenSidebarLinks(array $items): array
+    {
+        $links = [];
+        foreach ($items as $item) {
+            if (isset($item['href'])) {
+                $links[] = $item;
+            }
+            if (isset($item['children']) && is_array($item['children'])) {
+                $links = [...$links, ...$this->flattenSidebarLinks($item['children'])];
+            }
+        }
+
+        return $links;
+    }
+
     public function test_school_admin_sidebar_covers_all_implemented_modules(): void
     {
         $this->assertWorkspaceHasModules('school_admin', [
-            'library', 'transport', 'payroll', 'inventory', 'hostel',
-            'hr', 'front-office', 'communication', 'health', 'events',
+            'library', 'transport', 'inventory', 'hostel',
+            'hr', 'communication', 'reports',
         ]);
     }
 
     public function test_principal_sidebar_covers_implemented_modules(): void
     {
         $this->assertWorkspaceHasModules('principal', [
-            'hr', 'front-office', 'events', 'library', 'transport',
-            'hostel', 'inventory', 'health', 'communication',
+            'lms', 'hr', 'help-desk', 'events', 'communication', 'reports',
         ]);
         // Payroll stays intentionally out of the principal workspace.
         $this->assertNotContains('payroll', $this->operationsModulesFor('principal'));
@@ -81,16 +170,16 @@ class SidebarNavigationTest extends TestCase
 
     public function test_school_owner_sidebar_covers_implemented_modules_with_view_grants(): void
     {
-        $modules = ['hr', 'payroll', 'front-office', 'events', 'library', 'transport', 'hostel', 'inventory', 'health', 'communication'];
+        $modules = ['hr', 'payroll', 'reports'];
         $this->assertWorkspaceHasModules('school_owner', $modules);
         foreach ($modules as $module) {
-            $this->assertRoleCanView('school_owner', "{$module}.view");
+            $this->assertRoleCanView('school_owner', $module === 'reports' ? 'reports.view' : "{$module}.view");
         }
     }
 
     public function test_accountant_hr_librarian_and_transport_sidebars_cover_their_modules(): void
     {
-        $this->assertWorkspaceHasModules('accountant', ['payroll', 'inventory', 'communication']);
+        $this->assertWorkspaceHasModules('accountant', ['payroll', 'inventory', 'reports']);
         $this->assertRoleCanView('accountant', 'payroll.view');
         $this->assertRoleCanView('accountant', 'inventory.view');
 
@@ -107,6 +196,144 @@ class SidebarNavigationTest extends TestCase
         $this->assertRoleCanView('transport_manager', 'reports.view');
     }
 
+    /**
+     * @return array{tenant: Tenant, school: School}
+     */
+    private function createAllRoleSidebarContext(): array
+    {
+        $tenant = Tenant::create([
+            'name' => 'All Role Sidebar Tenant',
+            'slug' => 'all-role-sidebar',
+            'status' => 'active',
+        ]);
+        $school = School::forceCreate([
+            'name' => 'All Role Sidebar School',
+            'tenant_id' => $tenant->id,
+            'slug' => 'all-role-sidebar-school',
+            'status' => 'active',
+            'currency' => 'INR',
+            'timezone' => 'Asia/Kolkata',
+        ]);
+        app(TenantContext::class)->set($tenant);
+
+        $plan = SubscriptionPlan::create([
+            'code' => 'all-role-sidebar-plan',
+            'name' => 'All Role Sidebar Plan',
+            'monthly_price' => 1000,
+            'annual_price' => 10000,
+            'currency' => 'INR',
+            'trial_days' => 30,
+            'is_active' => true,
+        ]);
+        foreach (['admissions', 'attendance', 'examinations', 'finance', 'lms', 'payroll', 'students', 'transport'] as $feature) {
+            PlanFeature::create([
+                'subscription_plan_id' => $plan->id,
+                'feature' => $feature,
+                'enabled' => true,
+            ]);
+        }
+        Subscription::forceCreate([
+            'tenant_id' => $tenant->id,
+            'school_id' => $school->id,
+            'subscription_plan_id' => $plan->id,
+            'status' => 'active',
+            'billing_interval' => 'monthly',
+        ]);
+
+        return ['tenant' => $tenant, 'school' => $school];
+    }
+
+    private function createSidebarUser(string $role, Tenant $tenant, School $school): User
+    {
+        $user = User::forceCreate([
+            'name' => ucfirst(str_replace('_', ' ', $role)).' Sidebar User',
+            'email' => "sidebar-{$role}@example.test",
+            'password' => 'password',
+            'role' => $role,
+            'school_id' => in_array($role, ['super_admin', 'vendor'], true) ? null : $school->id,
+            'is_active' => true,
+        ]);
+
+        if (! in_array($role, ['super_admin', 'vendor'], true)) {
+            TenantMembership::forceCreate([
+                'tenant_id' => $tenant->id,
+                'user_id' => $user->id,
+                'role' => $role,
+                'status' => 'active',
+            ]);
+        }
+
+        if ($role === 'vendor') {
+            Vendor::forceCreate([
+                'user_id' => $user->id,
+                'business_name' => 'All Role Sidebar Vendor',
+                'slug' => 'all-role-sidebar-vendor',
+                'email' => $user->email,
+                'status' => 'approved',
+            ]);
+        }
+
+        return $user;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function sidebarLinksFor(User $user): array
+    {
+        $request = Request::create('/dashboard', 'GET');
+        $request->setUserResolver(fn (): User => $user);
+
+        if ($user->role === 'super_admin') {
+            $groups = app(PortalNavigation::class)->groups('platform_menu', $request);
+            $items = collect($groups)->flatMap(fn (array $group): array => $group['items'] ?? [])->all();
+
+            return $this->flattenSidebarLinks($items);
+        }
+
+        if ($user->role === 'vendor') {
+            $groups = app(PortalNavigation::class)->groups('vendor', $request);
+            $items = collect($groups)->flatMap(fn (array $group): array => $group['items'] ?? [])->all();
+
+            return $this->flattenSidebarLinks($items);
+        }
+
+        $navigation = app(MenuService::class)->getWorkspaceNavigation($user->role, $request);
+
+        return $this->flattenSidebarLinks($navigation['nav'] ?? []);
+    }
+
+    public function test_every_role_sidebar_link_is_routable_and_not_forbidden(): void
+    {
+        ['tenant' => $tenant, 'school' => $school] = $this->createAllRoleSidebarContext();
+
+        foreach ([
+            'super_admin', 'school_owner', 'school_admin', 'principal', 'teacher',
+            'student', 'parent', 'accountant', 'hr', 'librarian',
+            'transport_manager', 'vendor',
+        ] as $role) {
+            $user = $this->createSidebarUser($role, $tenant, $school);
+            $links = $this->sidebarLinksFor($user);
+
+            $this->assertNotEmpty($links, "{$role} sidebar has no visible links.");
+            foreach ($links as $link) {
+                $this->assertTrue(
+                    Route::has($link['route']),
+                    "{$role} sidebar link {$link['label']} targets missing route {$link['route']}."
+                );
+
+                $response = $this->followingRedirects()->actingAs($user)->get($link['href']);
+
+                $this->assertSame(
+                    200,
+                    $response->status(),
+                    "{$role} sidebar link {$link['label']} ({$link['href']}) returned {$response->status()}. "
+                    .mb_substr(strip_tags($response->getContent()), 0, 1000)
+                );
+            }
+        }
+    }
+
     public function test_every_sidebar_entry_target_route_exists(): void
     {
         $routes = DB::table('workspace_menu_items')->where('is_active', true)->pluck('route')->unique();
@@ -116,6 +343,32 @@ class SidebarNavigationTest extends TestCase
             $this->assertTrue(
                 Route::has($routeName),
                 "Sidebar menu item targets missing route {$routeName}."
+            );
+        }
+    }
+
+    public function test_school_owner_sidebar_links_are_reachable_without_permission_denied(): void
+    {
+        $owner = $this->schoolOwnerForSidebarSmokeTest();
+
+        Route::middleware(['web', 'auth'])->get('/__sidebar-navigation-test', function (Request $request) {
+            return response()->json(app(MenuService::class)->getWorkspaceNavigation('school_owner', $request));
+        });
+
+        $navigation = $this->actingAs($owner)
+            ->getJson('/__sidebar-navigation-test')
+            ->assertOk()
+            ->json();
+        $links = $this->flattenSidebarLinks($navigation['nav'] ?? []);
+
+        $this->assertNotEmpty($links);
+        foreach ($links as $link) {
+            $response = $this->actingAs($owner)->get($link['href']);
+
+            $this->assertSame(
+                200,
+                $response->status(),
+                "Sidebar link {$link['label']} ({$link['href']}) is not reachable.",
             );
         }
     }

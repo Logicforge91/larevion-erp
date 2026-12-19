@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('support_tickets', function (Blueprint $table): void {
             $table->id();
+            $table->string('ticket_number', 30)->nullable();
             $table->foreignId('tenant_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('school_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('requester_id')->nullable()->constrained('users')->nullOnDelete();
@@ -25,7 +26,11 @@ return new class extends Migration
             $table->json('metadata')->nullable();
             $table->timestamp('last_reply_at')->nullable();
             $table->timestamp('closed_at')->nullable();
+            $table->text('resolution_notes')->nullable();
+            $table->timestamp('resolved_at')->nullable();
             $table->index(['tenant_id', 'status', 'created_at']);
+            $table->unique(['school_id', 'ticket_number']);
+            $table->index(['school_id', 'status', 'priority']);
             $table->timestamps();
         });
     }

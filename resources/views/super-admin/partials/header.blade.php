@@ -43,6 +43,14 @@
                     </span>
                 </div>
                 <div class="ex-display-panel__row">
+                    <span><strong>Theme</strong><small>Choose light, dark, or follow your device</small></span>
+                    <span class="ex-display-toggle" role="group" aria-label="Colour theme">
+                        <button type="button" data-theme-mode="light" aria-pressed="false">Light</button>
+                        <button type="button" data-theme-mode="dark" aria-pressed="false">Dark</button>
+                        <button type="button" data-theme-mode="system" aria-pressed="false">System</button>
+                    </span>
+                </div>
+                <div class="ex-display-panel__row">
                     <span><strong>Command palette</strong><small>Jump to any module or action</small></span>
                     <kbd aria-hidden="true">⌘K</kbd>
                 </div>

@@ -140,7 +140,6 @@
 
 .edunexa-home-hero h1 em,
 .edunexa-home-section h2 em,
-.platform-owner-hero h1 em,
 .public-school-hero h1 em,
 .public-school-section h2 em,
 .public-school-learning-panel h2 em,
@@ -784,16 +783,14 @@
 
 @media (max-width: 1180px) {
   .edunexa-home-hero,
-    .public-school-hero,
-    .platform-owner-hero {
+    .public-school-hero {
     grid-template-columns: 1fr 1fr;
   }
 }
 
 @media (max-width: 1180px) {
   .edunexa-home-hero h1,
-    .public-school-hero h1,
-    .platform-owner-hero h1 {
+    .public-school-hero h1 {
     font-size: clamp(43px, 5.4vw, 65px);
   }
 }
@@ -823,13 +820,13 @@
 }
 
 @media (max-width: 720px) {
-  .edunexa-home-header, .public-school-header, .platform-owner-header {
+  .edunexa-home-header, .public-school-header {
     width: min(100% - 28px, 1280px); min-height: 65px;
   }
 }
 
 @media (max-width: 720px) {
-  .edunexa-home-nav, .public-school-nav, .platform-owner-nav {
+  .edunexa-home-nav, .public-school-nav {
     display: none;
   }
 }
@@ -847,13 +844,13 @@
 }
 
 @media (max-width: 720px) {
-  .edunexa-home-hero, .public-school-hero, .platform-owner-hero {
+  .edunexa-home-hero, .public-school-hero {
     display: block; width: min(100% - 28px, 1280px); min-height: auto; padding: 55px 0 64px;
   }
 }
 
 @media (max-width: 720px) {
-  .edunexa-home-hero h1, .public-school-hero h1, .platform-owner-hero h1 {
+  .edunexa-home-hero h1, .public-school-hero h1 {
     font-size: clamp(42px, 13vw, 68px);
   }
 }
@@ -925,7 +922,7 @@
 }
 
 @media (max-width: 720px) {
-  .edunexa-home-feature-grid, .edunexa-home-role-grid, .public-school-feature-grid, .public-school-testimonial-grid, .public-school-branch-grid, .public-school-timeline-list, .platform-owner-capability-grid {
+  .edunexa-home-feature-grid, .edunexa-home-role-grid, .public-school-feature-grid, .public-school-testimonial-grid, .public-school-branch-grid, .public-school-timeline-list {
     grid-template-columns: 1fr;
   }
 }
@@ -1021,7 +1018,7 @@
 }
 
 @media (max-width: 720px) {
-  .edunexa-home-footer, .public-school-footer, .platform-owner-footer {
+  .edunexa-home-footer, .public-school-footer {
     width: min(100% - 28px, 1280px); align-items: flex-start; flex-direction: column;
   }
 }
@@ -1429,10 +1426,8 @@ body.edunexa-home .edunexa-home-trust .edunexa-home-kicker {
 
 body.edunexa-home a:focus-visible,
 body.edunexa-site a:focus-visible,
-body.platform-owner-home a:focus-visible,
 body.edunexa-home button:focus-visible,
 body.edunexa-site button:focus-visible,
-body.platform-owner-home button:focus-visible,
 body.edunexa-home input:focus-visible,
 body.edunexa-site input:focus-visible,
 body.edunexa-site textarea:focus-visible {

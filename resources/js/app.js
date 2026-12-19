@@ -183,6 +183,126 @@ const feedback = createFeedbackLayer();
 window.EdunexaUI = feedback;
 window.EdunexaApi = { get: apiGet, request: apiRequest, invalidate: invalidateApiCache, debounce };
 
+const draftStoragePrefix = 'edunexa-form-draft:v1:';
+const draftFieldTypes = new Set(['submit', 'button', 'reset', 'file', 'password', 'hidden']);
+
+const draftKeyFor = (form) => {
+    const explicitKey = form.dataset.draftKey
+        || (form.hasAttribute('data-admission-wizard') ? 'admission-application' : null)
+        || (form.hasAttribute('data-teacher-plan-form') ? 'teacher-lesson-plan' : null)
+        || (form.hasAttribute('data-teacher-homework-form') ? 'teacher-homework' : null);
+    if (explicitKey) return explicitKey;
+
+    const workspace = document.body?.dataset.exWorkspaceKey || 'workspace';
+    const school = document.body?.dataset.schoolId || 'all-schools';
+
+    return `${workspace}:${school}:${window.location.pathname}:${form.action || 'form'}`;
+};
+
+const draftStorageKeyFor = (form) => `${draftStoragePrefix}${draftKeyFor(form)}`;
+
+const readDraftFields = (form) => {
+    const fields = {};
+    [...form.elements].forEach((field) => {
+        if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement)
+            || !field.name
+            || field.disabled
+            || draftFieldTypes.has(field.type)) {
+            return;
+        }
+
+        if ((field.type === 'checkbox' || field.type === 'radio') && !field.checked) return;
+        const value = field.value;
+        if (Object.hasOwn(fields, field.name)) {
+            fields[field.name] = Array.isArray(fields[field.name]) ? [...fields[field.name], value] : [fields[field.name], value];
+        } else {
+            fields[field.name] = value;
+        }
+    });
+
+    return fields;
+};
+
+const restoreDraftFields = (form, fields) => {
+    Object.entries(fields || {}).forEach(([name, rawValue]) => {
+        const values = Array.isArray(rawValue) ? rawValue.map(String) : [String(rawValue ?? '')];
+        const controls = [...form.querySelectorAll(`[name="${CSS.escape(name)}"]`)].filter((field) => !draftFieldTypes.has(field.type));
+        controls.forEach((field) => {
+            if (field.type === 'checkbox' || field.type === 'radio') {
+                field.checked = values.includes(field.value);
+            } else if (field instanceof HTMLSelectElement && field.multiple) {
+                [...field.options].forEach((option) => { option.selected = values.includes(option.value); });
+            } else if (field === controls[0]) {
+                field.value = values[0];
+            }
+        });
+    });
+};
+
+const initDraftAutosave = () => {
+    document.querySelectorAll('form[data-draft-form], form[data-unsaved-form], form[data-admission-wizard], form[data-teacher-plan-form], form[data-teacher-homework-form], form[data-branding-form], form.operations-settings-form, form.operations-form').forEach((form) => {
+        if (form.dataset.draftReady === 'true') return;
+        form.dataset.draftReady = 'true';
+        const storageKey = draftStorageKeyFor(form);
+        const status = form.querySelector('[data-draft-status]') || (() => {
+            const target = form.querySelector('.operations-form-footer, .portal-inline-actions, .module-form-actions');
+            if (!target) return null;
+            const node = document.createElement('span');
+            node.className = 'ui-draft-status';
+            node.setAttribute('aria-live', 'polite');
+            target.prepend(node);
+            return node;
+        })();
+        let saveTimer;
+
+        const setStatus = (message) => {
+            if (status) status.textContent = message;
+        };
+        const save = () => {
+            const fields = readDraftFields(form);
+            try {
+                localStorage.setItem(storageKey, JSON.stringify({ fields, savedAt: Date.now() }));
+                setStatus('Draft saved just now');
+                form.dataset.draftDirty = 'false';
+            } catch {
+                setStatus('Draft could not be saved in this browser');
+            }
+        };
+        const remove = () => {
+            try { localStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
+            setStatus('Draft cleared');
+            form.dataset.draftDirty = 'false';
+        };
+
+        try {
+            const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+            if (saved?.fields && Number(saved.savedAt) > Date.now() - (30 * 24 * 60 * 60 * 1000)) {
+                restoreDraftFields(form, saved.fields);
+                setStatus(`Draft restored · ${new Date(saved.savedAt).toLocaleString()}`);
+                form.dispatchEvent(new CustomEvent('draft:restored', { bubbles: true }));
+            } else if (saved) {
+                localStorage.removeItem(storageKey);
+            }
+        } catch {
+            setStatus('Draft storage is unavailable');
+        }
+
+        const queueSave = () => {
+            form.dataset.draftDirty = 'true';
+            setStatus('Saving draft…');
+            clearTimeout(saveTimer);
+            saveTimer = window.setTimeout(save, 900);
+        };
+        form.addEventListener('input', queueSave);
+        form.addEventListener('change', queueSave);
+        form.addEventListener('submit', remove, { capture: true });
+        form.querySelectorAll('[data-draft-save]').forEach((button) => button.addEventListener('click', save));
+        form.querySelectorAll('[data-draft-discard]').forEach((button) => button.addEventListener('click', remove));
+    });
+};
+
+initDraftAutosave();
+
 const humanizeControlName = (value) => String(value || '')
     .replace(/\[\]$/, '')
     .replace(/[_-]+/g, ' ')

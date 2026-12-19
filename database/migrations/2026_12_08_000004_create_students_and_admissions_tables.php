@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::create('students', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->nullable()->unique()->constrained('users')->nullOnDelete();
             $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('academic_year_id')->nullable()->constrained()->nullOnDelete();
             $table->string('admission_number', 50);
@@ -56,6 +57,9 @@ return new class extends Migration
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('branch_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('academic_year_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('student_id')->nullable()->unique()->constrained()->nullOnDelete();
+            $table->foreignId('student_user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('guardian_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('application_number', 50);
             $table->string('first_name');
             $table->string('last_name')->nullable();
@@ -67,12 +71,27 @@ return new class extends Migration
             $table->string('guardian_email')->nullable();
             $table->string('status', 30)->default('draft')->index();
             $table->string('payment_status', 30)->default('pending');
+            $table->decimal('admission_fee_amount', 12, 2)->default(0);
+            $table->decimal('admission_fee_paid', 12, 2)->default(0);
+            $table->decimal('admission_fee_refunded', 12, 2)->default(0);
+            $table->string('payment_arrangement_status', 30)->default('none');
+            $table->decimal('payment_arrangement_amount', 12, 2)->default(0);
+            $table->date('payment_arrangement_due_date')->nullable();
+            $table->text('payment_arrangement_notes')->nullable();
+            $table->foreignId('payment_arrangement_approved_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('payment_arrangement_approved_at')->nullable();
             $table->timestamp('submitted_at')->nullable();
+            $table->timestamp('cancelled_at')->nullable();
             $table->json('documents')->nullable();
             $table->json('metadata')->nullable();
+            $table->json('form_data')->nullable();
+            $table->json('required_document_types')->nullable();
             $table->timestamps();
             $table->unique(['school_id', 'application_number']);
             $table->index(['school_id', 'branch_id', 'status']);
+            $table->index(['school_id', 'student_user_id'], 'admission_applications_student_user_scope_index');
+            $table->index(['school_id', 'guardian_user_id'], 'admission_applications_guardian_scope_index');
+            $table->index(['school_id', 'payment_arrangement_status'], 'admission_applications_arrangement_status_index');
         });
     }
 

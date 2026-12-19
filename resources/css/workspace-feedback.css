@@ -2,9 +2,8 @@
     display: none;
 }
 
-/* Toasts (workspace-toasts.js). Position/stacking previously came from
-   Bootstrap utility/component classes; these rules are the scoped
-   replacement so the global bundle is no longer needed. */
+/* Toasts (workspace-toasts.js). Keep the workspace runtime toast namespace
+   separate from the canonical ui.toast Blade component. */
 .workspace-toast-stack {
     position: fixed;
     top: 0;
@@ -20,7 +19,7 @@
     pointer-events: none;
 }
 
-.ui-toast {
+.workspace-toast {
     --toast-accent: var(--ui-blue, #174b80);
 
     pointer-events: auto;
@@ -36,17 +35,17 @@
     transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
-.ui-toast.is-visible {
+.workspace-toast.is-visible {
     opacity: 1;
     transform: none;
 }
 
-.ui-toast--success { --toast-accent: var(--ui-green, #147d4f); }
-.ui-toast--danger { --toast-accent: var(--ui-red, #b42318); }
-.ui-toast--warning { --toast-accent: var(--ui-orange, #9a6700); }
-.ui-toast--info { --toast-accent: var(--ui-blue, #174b80); }
+.workspace-toast--success { --toast-accent: var(--ui-green, #147d4f); }
+.workspace-toast--danger { --toast-accent: var(--ui-red, #b42318); }
+.workspace-toast--warning { --toast-accent: var(--ui-orange, #9a6700); }
+.workspace-toast--info { --toast-accent: var(--ui-blue, #174b80); }
 
-.ui-toast__header {
+.workspace-toast__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -54,19 +53,19 @@
     padding: 0.65rem 0.75rem 0;
 }
 
-.ui-toast__header strong {
+.workspace-toast__header strong {
     font-size: 0.85rem;
     color: var(--ui-ink, #17243b);
 }
 
-.ui-toast__body {
+.workspace-toast__body {
     padding: 0.35rem 0.75rem 0.75rem;
     font-size: 0.875rem;
     color: var(--ui-ink-soft, #3d4c63);
     overflow-wrap: anywhere;
 }
 
-.ui-toast__close {
+.workspace-toast__close {
     flex: 0 0 auto;
     padding: 0.15rem 0.35rem;
     border: 0;
