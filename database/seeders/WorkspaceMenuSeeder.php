@@ -342,6 +342,9 @@ class WorkspaceMenuSeeder extends Seeder
             $this->canonicalItem('hr.documents', 'Employee Documents', 'report', 'super-admin.module', ['module' => 'hr', 'screen' => 'employee-profile'], 'People', 'hr.employees.view'),
             $this->canonicalItem('hr.attendance', 'Staff Attendance', 'check', 'school-admin.attendance.screen', ['screen' => 'staff'], 'People', 'hr.staff_attendance.view'),
             $this->canonicalItem('hr.leave', 'Leave Management', 'calendar', 'school-admin.attendance.screen', ['screen' => 'leave-approvals'], 'People', 'hr.leave_requests.view'),
+            $this->canonicalItem('hr.communication', 'Communication', 'bell', 'super-admin.module', ['module' => 'communication'], 'Operations', 'hr.communication.view'),
+            $this->canonicalItem('hr.front-office', 'Front Office', 'phone', 'super-admin.module', ['module' => 'front-office'], 'Operations', 'hr.front_office.view'),
+            $this->canonicalItem('hr.events', 'Events & Calendar', 'calendar', 'super-admin.module', ['module' => 'events'], 'Operations', 'hr.events.view'),
             $this->canonicalItem('hr.shifts', 'Shift Management', 'calendar', 'super-admin.module', ['module' => 'hr', 'screen' => 'employee-list', 'view' => 'shifts'], 'People', 'hr.employees.view'),
             $this->canonicalItem('hr.salary', 'Salary Structures', 'calculator', 'super-admin.module', ['module' => 'payroll'], 'Payroll', 'hr.payroll.view'),
             $this->canonicalItem('hr.payroll', 'Payroll', 'calculator', 'super-admin.module', ['module' => 'payroll', 'screen' => 'payroll-run'], 'Payroll', 'hr.payroll.view'),
@@ -370,6 +373,7 @@ class WorkspaceMenuSeeder extends Seeder
             $this->canonicalItem('librarian.digital', 'Digital Library', 'report', 'super-admin.module', ['module' => 'library', 'screen' => 'catalogue', 'view' => 'digital'], 'Library', 'librarian.catalogue.view'),
             $this->canonicalItem('librarian.reports', 'Library Reports', 'chart', 'super-admin.module', ['module' => 'reports', 'workspace' => 'librarian'], 'Insights', 'librarian.reports.view'),
             $this->canonicalItem('librarian.settings', 'Library Settings', 'settings', 'super-admin.module', ['module' => 'library', 'screen' => 'stock-verification'], 'Administration', 'librarian.catalogue.manage'),
+            $this->canonicalItem('librarian.communication', 'Communication', 'bell', 'super-admin.module', ['module' => 'communication'], 'Operations', 'librarian.communication.view'),
         ];
 
         $transport = [
@@ -389,6 +393,7 @@ class WorkspaceMenuSeeder extends Seeder
             $this->canonicalItem('transport.documents', 'Vehicle Documents', 'report', 'super-admin.module', ['module' => 'transport', 'screen' => 'vehicles', 'view' => 'documents'], 'Operations', 'transport_manager.fleet.view'),
             $this->canonicalItem('transport.incidents', 'Incident Reports', 'question', 'super-admin.module', ['module' => 'transport', 'screen' => 'maintenance', 'view' => 'incidents'], 'Operations', 'transport_manager.fleet.view'),
             $this->canonicalItem('transport.vendors', 'Transport Vendors', 'store', 'super-admin.module', ['module' => 'transport', 'screen' => 'vehicles', 'view' => 'vendors'], 'Operations', 'transport_manager.fleet.view'),
+            $this->canonicalItem('transport.communication', 'Communication', 'bell', 'super-admin.module', ['module' => 'communication'], 'Operations', 'transport_manager.communication.view'),
             $this->canonicalItem('transport.reports', 'Transport Reports', 'chart', 'super-admin.module', ['module' => 'reports', 'workspace' => 'transport_manager'], 'Insights', 'transport_manager.reports.view'),
         ];
 

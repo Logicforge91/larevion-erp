@@ -454,13 +454,13 @@ class MenuService
             ];
         }
 
-        // Platform navigation uses the same explicit platform permission
-        // checks as the platform route middleware. Super Admin is the only
-        // role that bypasses the individual permission rows.
-        $allowed = app(PermissionService::class)->allowedPlatformNavigationPermissions(
-            $user,
-            array_values(array_unique($required)),
-        );
+        // Platform navigation uses the explicit platform permission checks.
+        // Vendor navigation is a normal role-scoped portal and must use the
+        // tenant-aware resolver instead of the platform-only resolver.
+        $permissionService = app(PermissionService::class);
+        $allowed = $portal === 'platform_menu'
+            ? $permissionService->allowedPlatformNavigationPermissions($user, array_values(array_unique($required)))
+            : $permissionService->allowedNavigationPermissions($user, array_values(array_unique($required)));
         $links = $this->buildLinks($items, $request, $allowed);
         if (in_array($portal, ['platform_menu', 'vendor'], true)) {
             $links = $this->deduplicateNavigationItems($links);
