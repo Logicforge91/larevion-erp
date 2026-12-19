@@ -1,7 +1,7 @@
 Role	          Email	                            Password
 platform	      platform.demo@larevion.test	    Platform@12345
-school_owner	  schoolowner.demo@larevion.test	SchoolOwner@12345
 school_admin      schooladmin.demo@larevion.test	SchoolAdmin@12345
+school_owner	  schoolowner.demo@larevion.test	SchoolOwner@12345
 principal	      principal.demo@larevion.test	    Principal@12345
 teacher	          teacher.demo@larevion.test	    Teacher@12345
 student	          student.demo@larevion.test	    Student@12345
