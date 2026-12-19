@@ -1,0 +1,19 @@
+services:
+  mysql-testing:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: testing-only
+      MYSQL_DATABASE: larevion_erp_testing
+    ports:
+      - "127.0.0.1:${TEST_DB_PORT:-3306}:3306"
+    volumes:
+      - larevion-testing-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-ptesting-only"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  larevion-testing-data:

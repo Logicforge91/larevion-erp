@@ -42,7 +42,7 @@ class PlatformAuthorizationTest extends TestCase
         $user = $this->createPlatformUser(['roles.view']);
         $rolesMenuItemId = DB::table('workspace_menu_items')
             ->where('portal', 'platform_menu')
-            ->where('item_key', 'roles')
+            ->where('item_key', 'platform.roles-permissions')
             ->value('id');
 
         DB::table('role_menu_items')->insert([

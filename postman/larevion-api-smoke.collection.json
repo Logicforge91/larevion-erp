@@ -1,0 +1,56 @@
+{
+  "info": {
+    "name": "Larevion ERP API smoke and security contract",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
+    { "key": "bearerToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health endpoint",
+      "request": { "method": "GET", "url": "{{baseUrl}}/up" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('deployment health endpoint is available', function () {",
+        "  pm.response.to.have.status(200);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Guest cannot access current user",
+      "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{baseUrl}}/api/v1/auth/me" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('authentication is required', function () {",
+        "  pm.response.to.have.status(401);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Public subscription plans contract",
+      "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{baseUrl}}/api/v1/subscription-plans" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('public plans endpoint returns success', function () {",
+        "  pm.response.to.have.status(200);",
+        "});",
+        "pm.test('response is JSON', function () {",
+        "  pm.response.to.be.json;",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Authenticated API smoke (requires bearerToken)",
+      "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{bearerToken}}" }], "url": "{{baseUrl}}/api/v1/auth/me" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "const token = pm.variables.replaceIn('{{bearerToken}}');",
+        "if (!token) {",
+        "  console.warn('Authenticated smoke not executed: set bearerToken in the environment.');",
+        "} else {",
+        "  pm.test('authenticated profile request succeeds', function () {",
+        "    pm.response.to.have.status(200);",
+        "  });",
+        "}"
+      ] } }]
+    }
+  ]
+}

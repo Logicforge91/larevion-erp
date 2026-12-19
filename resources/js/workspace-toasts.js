@@ -20,6 +20,7 @@ const createToastLayer = () => {
 
     const stack = document.createElement('div');
     stack.className = 'workspace-toast-stack';
+    stack.setAttribute('role', 'region');
     stack.setAttribute('aria-label', 'Notifications');
 
     const announcers = {};
