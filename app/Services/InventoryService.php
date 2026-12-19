@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Concerns\AssertsSchoolTenancy;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryCategory;
 use App\Models\InventoryItem;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\DB;
 
 class InventoryService
 {
+    use AssertsSchoolTenancy;
+
     public function __construct(private readonly AuditService $audit) {}
 
     /**
@@ -517,10 +520,5 @@ class InventoryService
             return;
         }
         abort_unless(Supplier::query()->where('school_id', $school->getKey())->whereKey($supplierId)->exists(), 422, 'The supplier does not belong to this school.');
-    }
-
-    private function assertSchool(School $school, object $model): void
-    {
-        abort_unless((int) $model->school_id === (int) $school->getKey(), 404);
     }
 }

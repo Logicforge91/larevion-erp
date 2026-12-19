@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class MenuItem extends Model
 {
     protected $table = 'workspace_menu_items';
-    
+
     protected $fillable = [
         'label',
         'icon',

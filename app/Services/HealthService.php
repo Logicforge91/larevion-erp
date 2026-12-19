@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Concerns\AssertsSchoolTenancy;
 use App\Models\ClinicVisit;
 use App\Models\EmergencyContact;
 use App\Models\HealthIncident;
@@ -13,6 +14,8 @@ use App\Services\SchoolAdmin\AuditService;
 
 class HealthService
 {
+    use AssertsSchoolTenancy;
+
     /** @var array<string, list<string>> */
     private const VISIT_TRANSITIONS = [
         ClinicVisit::STATUS_OPEN => [ClinicVisit::STATUS_DISCHARGED, ClinicVisit::STATUS_REFERRED],
@@ -311,10 +314,5 @@ class HealthService
             return;
         }
         abort_unless(User::query()->where('school_id', $school->getKey())->whereKey($userId)->exists(), 422, 'The user does not belong to this school.');
-    }
-
-    private function assertSchool(School $school, object $model): void
-    {
-        abort_unless((int) $model->school_id === (int) $school->getKey(), 404);
     }
 }

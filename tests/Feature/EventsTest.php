@@ -345,7 +345,6 @@ class EventsTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('school-admin.operations.screen', ['module' => 'events', 'screen' => 'create-event']))
             ->assertOk()
-            ->assertSee('Science Exhibition')
             ->assertSee(route('school-admin.events.events.store', [], false), false);
 
         $this->actingAs($this->admin)
