@@ -93,7 +93,7 @@ class UnifiedDashboardController extends Controller
         $workspaceConfig = WorkspaceRegistry::edunexaWorkspace($requested);
         abort_unless(is_array($workspaceConfig), 404, 'Unknown workspace.');
         abort_unless(
-            $requested === 'platform' ? $platformAccess : ($workspaceConfig['role'] ?? null) === $user->role,
+            $authorization->canUseWorkspace($user, $requested),
             403,
             'You do not have access to this workspace. Sign in with an authorised account.',
         );
@@ -235,9 +235,8 @@ class UnifiedDashboardController extends Controller
     private function assertOwnWorkspace(User $user, string $workspaceKey): void
     {
         $authorization = app(AuthorizationService::class);
-        $ownKey = $authorization->hasPlatformAccess($user) ? 'platform' : WorkspaceRegistry::edunexaKeyForRole($user->role);
 
-        abort_unless($ownKey === $workspaceKey, 403, 'You do not have access to customize this workspace.');
+        abort_unless($authorization->canUseWorkspace($user, $workspaceKey), 403, 'You do not have access to customize this workspace.');
     }
 
     private function filteredSchoolQuery(Builder|Relation $query, array $filters, bool $applyBranch = true, bool $applyRole = false): Builder|Relation
@@ -261,23 +260,25 @@ class UnifiedDashboardController extends Controller
      */
     private function payloadFor(User $user, School $school, string $key, array $filters): array
     {
-        return $key === 'platform' ? [$this->platformPayload($school, $filters), collect(), null] : match ($user->role) {
+        $workspaceRole = WorkspaceRegistry::edunexaWorkspace($key)['role'] ?? $user->role;
+
+        return $key === 'platform' ? [$this->platformPayload($school, $filters), collect(), null] : match ($workspaceRole) {
             'super_admin' => [$this->platformPayload($school, $filters), collect(), null],
             'teacher', 'principal', 'accountant', 'hr' => [
-                $this->roleDashboards->portalDashboard($user->role, $school, $user, null, [], []),
+                $this->roleDashboards->portalDashboard($workspaceRole, $school, $user, null, [], []),
                 collect(), null,
             ],
-            'student', 'parent' => $this->familyPayload($user, $school),
+            'student', 'parent' => $this->familyPayload($user, $school, $workspaceRole),
             'librarian', 'transport_manager', 'school_owner', 'school_admin' => [
-                $this->workspacePayload($user, $school, $filters),
+                $this->workspacePayload($user, $school, $filters, $workspaceRole),
                 collect(), null,
             ],
-            default => [$this->roleDashboards->portalDashboard($user->role, $school, $user, null, [], []), collect(), null],
+            default => [$this->roleDashboards->portalDashboard($workspaceRole, $school, $user, null, [], []), collect(), null],
         };
     }
 
     /** @return array<string, mixed> */
-    private function workspacePayload(User $user, School $school, array $filters): array
+    private function workspacePayload(User $user, School $school, array $filters, string $workspaceRole): array
     {
         $base = ['students' => 0, 'staff' => 0, 'branches' => 0, 'applications' => 0];
         try {
@@ -297,7 +298,7 @@ class UnifiedDashboardController extends Controller
             // Dashboard stays renderable with honest zeroes when data is unavailable.
         }
 
-        $payload = $this->roleDashboards->workspaceDashboard($user->role, $school, $base, $filters);
+        $payload = $this->roleDashboards->workspaceDashboard($workspaceRole, $school, $base, $filters);
 
         if (empty($payload['metrics'])) {
             $finance = $payload['finance'] ?? ['collected' => '—', 'outstanding' => '—'];
@@ -313,10 +314,10 @@ class UnifiedDashboardController extends Controller
     }
 
     /** @return array{0: array<string, mixed>, 1: Collection, 2: ?Student} */
-    private function familyPayload(User $user, School $school): array
+    private function familyPayload(User $user, School $school, string $workspaceRole): array
     {
         try {
-            if ($user->role === 'student') {
+            if ($workspaceRole === 'student') {
                 $linked = Student::query()->with(['school', 'branch', 'academicYear'])
                     ->where('user_id', $user->getKey())->orderBy('first_name')->orderBy('id')->get();
             } else {
@@ -338,8 +339,8 @@ class UnifiedDashboardController extends Controller
 
         $parentData = $this->parentData($selected, $school);
         $payload = $selected
-            ? $this->roleDashboards->portalDashboard($user->role, $selected->school ?: $school, $user, $selected, [], $parentData)
-            : $this->roleDashboards->portalDashboard($user->role, $school, $user, null, [], $parentData);
+            ? $this->roleDashboards->portalDashboard($workspaceRole, $selected->school ?: $school, $user, $selected, [], $parentData)
+            : $this->roleDashboards->portalDashboard($workspaceRole, $school, $user, null, [], $parentData);
 
         return [$payload, $linked, $selected];
     }

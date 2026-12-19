@@ -58,7 +58,7 @@ class MenuService
         $platformWorkspace = $role === 'super_admin'
             && $user
             && app(AuthorizationService::class)->hasPlatformAccess($user);
-        abort_unless($user && ($user->role === $role || $platformWorkspace), 403);
+        abort_unless($user && ($platformWorkspace || app(PermissionService::class)->hasRoleForTenant($user, $role)), 403);
 
         $menuItems = $this->getMenuItemsForRole($role, $user);
         $groups = ['nav' => [], 'quick_actions' => []];
@@ -99,7 +99,7 @@ class MenuService
             : app(PermissionService::class)->allowedNavigationPermissions($user, $required);
 
         foreach ($groups as $group => $items) {
-            $groups[$group] = $this->buildLinks($items, $request, $allowed);
+            $groups[$group] = $this->buildLinks($items, $request, $allowed, WorkspaceRegistry::edunexaKeyForRole($role));
         }
 
         if (in_array($role, self::CANONICAL_NAVIGATION_ROLES, true)) {
@@ -353,7 +353,7 @@ class MenuService
             ->all();
     }
 
-    private function buildLinks(array $items, Request $request, array $allowed): array
+    private function buildLinks(array $items, Request $request, array $allowed, ?string $workspaceKey = null): array
     {
         $links = [];
 
@@ -374,9 +374,9 @@ class MenuService
             // Seeded dashboard items already declare it; other items get
             // it appended here so nav URLs are consistent app-wide.
             $hrefParams = $params;
-            $workspaceKey = WorkspaceRegistry::workspaceKeyForUser($request->user());
-            if ($workspaceKey !== null && ! array_key_exists('workspace', $hrefParams)) {
-                $hrefParams['workspace'] = $workspaceKey;
+            $linkWorkspaceKey = $request->query('workspace') ?: $workspaceKey ?: WorkspaceRegistry::workspaceKeyForUser($request->user());
+            if ($linkWorkspaceKey !== null && ! array_key_exists('workspace', $hrefParams)) {
+                $hrefParams['workspace'] = $linkWorkspaceKey;
             }
             $item['href'] = route($item['route'], $hrefParams, false);
             $item['isActive'] = $request->routeIs($item['route']);
@@ -389,7 +389,7 @@ class MenuService
                         $actual = $request->query($key);
                     }
                     if ($actual === null && $key === 'workspace') {
-                        $actual = $workspaceKey;
+                        $actual = $linkWorkspaceKey;
                     }
                     if ($actual !== $value) {
                         $item['isActive'] = false;

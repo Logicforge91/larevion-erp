@@ -69,7 +69,14 @@ class WorkspaceResolver
                 ->join('roles', 'roles.id', '=', 'user_roles.role_id')
                 ->where('user_roles.tenant_id', $tenantId)
                 ->where('user_roles.user_id', $user->getKey())
-                ->pluck('roles.slug');
+                ->pluck('roles.slug')
+                ->merge(DB::table('tenant_memberships')
+                    ->where('tenant_id', $tenantId)
+                    ->where('user_id', $user->getKey())
+                    ->where('status', 'active')
+                    ->pluck('role'))
+                ->unique()
+                ->values();
             foreach ($slugs as $slug) {
                 $workspace = $this->workspaceForRole((string) $slug);
                 if ($workspace) {
