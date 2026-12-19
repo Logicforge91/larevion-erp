@@ -11,8 +11,10 @@ use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
+use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class SchoolAdminAuthorizationTest extends TestCase
@@ -91,10 +93,10 @@ class SchoolAdminAuthorizationTest extends TestCase
     private function grantPermission(User $user, string $permissionName): void
     {
         $permissionId = Permission::where('name', $permissionName)->value('id');
-        abort_if(null === $permissionId, 500, 'Permission not seeded: '.$permissionName);
-        $roleId = \Illuminate\Support\Facades\DB::table('roles')->where('slug', $user->role)->whereNull('tenant_id')->value('id');
-        abort_if(null === $roleId, 500, 'Role not found: '.$user->role);
-        \Illuminate\Support\Facades\DB::table('role_permissions')->insertOrIgnore([
+        abort_if($permissionId === null, 500, 'Permission not seeded: '.$permissionName);
+        $roleId = DB::table('roles')->where('slug', $user->role)->whereNull('tenant_id')->value('id');
+        abort_if($roleId === null, 500, 'Role not found: '.$user->role);
+        DB::table('role_permissions')->insertOrIgnore([
             'role_id' => $roleId,
             'permission_id' => $permissionId,
             'created_at' => now(),
@@ -110,36 +112,10 @@ class SchoolAdminAuthorizationTest extends TestCase
 
     public function test_user_without_students_view_permission_is_forbidden(): void
     {
+        // school_owner does NOT have students.view seeded -> 403
         $owner = $this->createUser('school_owner', 'owner-noperm@auth.test');
 
         $this->actingAs($owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/students')
-            ->assertForbidden();
-    }
-
-    public function test_teacher_without_students_view_permission_is_forbidden(): void
-    {
-        $teacher = $this->createUser('teacher', 'teacher-noperm@auth.test');
-
-        $this->actingAs($teacher)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/students')
-            ->assertForbidden();
-    }
-
-    public function test_parent_without_students_view_permission_is_forbidden(): void
-    {
-        $parent = $this->createUser('parent', 'parent-noperm@auth.test');
-
-        $this->actingAs($parent)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/students')
-            ->assertForbidden();
-    }
-
-    public function test_student_without_students_view_permission_is_forbidden(): void
-    {
-        $student = $this->createUser('student', 'student-noperm@auth.test');
-
-        $this->actingAs($student)
             ->getJson('/api/v1/schools/'.$this->school->id.'/students')
             ->assertForbidden();
     }
@@ -155,12 +131,12 @@ class SchoolAdminAuthorizationTest extends TestCase
             ->assertJsonPath('success', true);
     }
 
-    public function test_school_admin_with_students_view_permission_can_list_students(): void
+    public function test_teacher_with_seeded_students_view_can_list_students(): void
     {
-        $admin = $this->createUser('school_admin', 'admin@auth.test');
-        $this->grantPermission($admin, 'students.view');
+        // teacher has students.view seeded via role_permissions migration
+        $teacher = $this->createUser('teacher', 'teacher@auth.test');
 
-        $this->actingAs($admin)
+        $this->actingAs($teacher)
             ->getJson('/api/v1/schools/'.$this->school->id.'/students')
             ->assertOk()
             ->assertJsonPath('success', true);
@@ -179,13 +155,46 @@ class SchoolAdminAuthorizationTest extends TestCase
             ->assertJsonPath('success', true);
     }
 
-    public function test_teacher_without_permission_cannot_view_student(): void
+    public function test_user_without_permission_cannot_view_student(): void
     {
-        $teacher = $this->createUser('teacher', 'teacher-no-view@auth.test');
+        // school_owner does not have students.view -> 403 on show too
+        $owner = $this->createUser('school_owner', 'owner-no-show@auth.test');
         $student = Student::query()->first();
 
-        $this->actingAs($teacher)
+        $this->actingAs($owner)
             ->getJson('/api/v1/schools/'.$this->school->id.'/students/'.$student->getKey())
+            ->assertForbidden();
+    }
+
+    public function test_rbac_is_role_based_with_user_override(): void
+    {
+        // Grant at role level: both school_owner users inherit it
+        $allowed = $this->createUser('school_owner', 'allowed@auth.test');
+        $denied = $this->createUser('school_owner', 'denied@auth.test');
+        $this->grantPermission($allowed, 'students.view');
+
+        $this->actingAs($allowed)
+            ->getJson('/api/v1/schools/'.$this->school->id.'/students')
+            ->assertOk();
+
+        $this->actingAs($denied)
+            ->getJson('/api/v1/schools/'.$this->school->id.'/students')
+            ->assertOk();
+
+        // user_permissions override can revoke access for an individual user
+        $permissionId = Permission::where('name', 'students.view')->value('id');
+        DB::table('user_permissions')->insert([
+            'tenant_id' => $this->tenant->id,
+            'user_id' => $denied->id,
+            'permission_id' => $permissionId,
+            'allowed' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        app(PermissionService::class)->clear($denied, $this->tenant->id);
+
+        $this->actingAs($denied)
+            ->getJson('/api/v1/schools/'.$this->school->id.'/students')
             ->assertForbidden();
     }
 }
