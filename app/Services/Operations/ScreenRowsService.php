@@ -45,6 +45,7 @@ use App\Models\PickupChangeRequest;
 use App\Models\PurchaseOrder;
 use App\Models\RouteStop;
 use App\Models\SalaryStructure;
+use App\Models\School;
 use App\Models\SchoolAsset;
 use App\Models\SchoolEvent;
 use App\Models\StockMovement;
@@ -230,14 +231,7 @@ class ScreenRowsService
                     'status' => ucfirst($message->status),
                 ])->all(),
                 $module === 'communication' && $screen === 'delivery-history' => $this->communicationDeliveryHistory($school),
-                $module === 'events' && $screen === 'calendar' => AcademicHoliday::query()->where('school_id', $school->getKey())->whereDate('ends_on', '>=', now()->toDateString())->orderBy('starts_on')->limit(100)->get()->map(fn (AcademicHoliday $holiday): array => [
-                    'id' => $holiday->id,
-                    'name' => $holiday->name,
-                    'detail' => ($holiday->starts_on?->format('d M Y') ?: '—').' – '.($holiday->ends_on?->format('d M Y') ?: '—'),
-                    'owner' => ucfirst($holiday->type),
-                    'updated' => optional($holiday->updated_at)->format('d M Y') ?: '—',
-                    'status' => 'Scheduled',
-                ])->all(),
+                $module === 'events' && $screen === 'calendar' => $this->calendarRows($school),
                 $module === 'events' && $screen === 'create-event' => SchoolEvent::query()->where('school_id', $school->getKey())->withCount('participants')->orderBy('event_date')->limit(100)->get()->map(fn (SchoolEvent $event): array => [
                     'id' => $event->id,
                     'name' => $event->title,
@@ -337,7 +331,7 @@ class ScreenRowsService
                 $module === 'help-desk' && $screen === 'replies' => SupportTicketReply::query()->whereHas('ticket', fn ($query) => $query->where('school_id', $school->getKey()))->with(['ticket', 'author'])->latest()->limit(100)->get()->map(fn (SupportTicketReply $reply): array => [
                     'id' => $reply->id,
                     'name' => $reply->ticket?->ticket_number ?: 'Ticket',
-                    'detail' => $reply->author?->name ?? '—',
+                    'detail' => ($reply->body ?: 'Reply').' · '.($reply->author?->name ?? '—'),
                     'owner' => $reply->is_internal ? 'Internal note' : 'Reply',
                     'updated' => optional($reply->created_at)->format('d M Y H:i') ?: '—',
                     'status' => $reply->is_internal ? 'Internal' : 'Visible',
@@ -353,7 +347,7 @@ class ScreenRowsService
                 $module === 'help-desk' && $screen === 'resolution' => SupportTicket::query()->where('school_id', $school->getKey())->with(['requester', 'assignee'])->latest('resolved_at')->limit(100)->get()->map(fn (SupportTicket $ticket): array => [
                     'id' => $ticket->id,
                     'name' => $ticket->ticket_number ?: 'Ticket #'.$ticket->id,
-                    'detail' => $ticket->subject,
+                    'detail' => $ticket->subject.($ticket->resolution_notes ? ' · '.$ticket->resolution_notes : ''),
                     'owner' => $ticket->assignee?->name ?: 'Unassigned',
                     'updated' => optional($ticket->resolved_at ?? $ticket->closed_at ?? $ticket->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst(str_replace('_', ' ', $ticket->status)),
@@ -361,7 +355,11 @@ class ScreenRowsService
                 $module === 'health' && $screen === 'student-profile' => StudentMedicalRecord::query()->where('school_id', $school->getKey())->with(['student', 'recorder'])->latest()->limit(100)->get()->map(fn (StudentMedicalRecord $record): array => [
                     'id' => $record->id,
                     'name' => $record->student?->full_name ?? 'Student',
-                    'detail' => 'Recorded '.($record->created_at?->format('d M Y') ?: '—').($record->recorder ? ' by '.$record->recorder->name : ''),
+                    'detail' => implode(' · ', array_filter([
+                        $record->conditions ? 'Conditions: '.$record->conditions : null,
+                        $record->allergies ? 'Allergies: '.$record->allergies : null,
+                        'Recorded '.($record->created_at?->format('d M Y') ?: '—').($record->recorder ? ' by '.$record->recorder->name : ''),
+                    ])),
                     'owner' => $record->student?->class_name ?? '—',
                     'updated' => optional($record->updated_at)->format('d M Y') ?: '—',
                     'status' => 'On file',
@@ -377,7 +375,7 @@ class ScreenRowsService
                 $module === 'health' && $screen === 'incidents' => HealthIncident::query()->where('school_id', $school->getKey())->with(['student', 'user'])->latest('incident_at')->limit(100)->get()->map(fn (HealthIncident $incident): array => [
                     'id' => $incident->id,
                     'name' => $incident->student?->full_name ?? $incident->user?->name ?? 'Subject',
-                    'detail' => ucfirst($incident->severity).' · '.($incident->incident_at?->format('d M Y H:i') ?: '—').($incident->location ? ' · '.$incident->location : ''),
+                    'detail' => ($incident->description ?: 'Incident').' · '.ucfirst($incident->severity).' · '.($incident->incident_at?->format('d M Y H:i') ?: '—').($incident->location ? ' · '.$incident->location : ''),
                     'owner' => $incident->subject_type === 'user' ? 'Staff' : 'Student',
                     'updated' => optional($incident->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($incident->status),
@@ -808,6 +806,54 @@ class ScreenRowsService
         return $messageDeliveries->concat($notificationDeliveries)
             ->sortByDesc('updated')
             ->take(100)
+            ->values()
+            ->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function calendarRows(School $school): array
+    {
+        $holidays = AcademicHoliday::query()
+            ->where('school_id', $school->getKey())
+            ->whereDate('ends_on', '>=', now()->toDateString())
+            ->orderBy('starts_on')
+            ->limit(100)
+            ->get()
+            ->map(fn (AcademicHoliday $holiday): array => [
+                'id' => 'holiday-'.$holiday->id,
+                'name' => $holiday->name,
+                'detail' => ($holiday->starts_on?->format('d M Y') ?: '—').' – '.($holiday->ends_on?->format('d M Y') ?: '—'),
+                'owner' => ucfirst($holiday->type),
+                'updated' => optional($holiday->updated_at)->format('d M Y') ?: '—',
+                'status' => 'Scheduled',
+                'sort_key' => $holiday->starts_on?->format('Y-m-d') ?: '9999-12-31',
+            ]);
+        $events = SchoolEvent::query()
+            ->where('school_id', $school->getKey())
+            ->where('status', SchoolEvent::STATUS_PUBLISHED)
+            ->whereDate('event_date', '>=', now()->toDateString())
+            ->orderBy('event_date')
+            ->limit(100)
+            ->get()
+            ->map(fn (SchoolEvent $event): array => [
+                'id' => 'event-'.$event->id,
+                'name' => $event->title,
+                'detail' => ($event->event_date?->format('d M Y') ?: '—').' · '.ucfirst($event->category),
+                'owner' => 'Event',
+                'updated' => optional($event->updated_at)->format('d M Y') ?: '—',
+                'status' => 'Published',
+                'sort_key' => $event->event_date?->format('Y-m-d') ?: '9999-12-31',
+            ]);
+
+        return $holidays
+            ->concat($events)
+            ->sortBy('sort_key')
+            ->take(100)
+            ->map(function (array $row): array {
+                unset($row['sort_key']);
+
+                return $row;
+            })
             ->values()
             ->all();
     }

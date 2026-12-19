@@ -1,6 +1,6 @@
 const root = document.documentElement;
 const controls = [...document.querySelectorAll('[data-theme-toggle]')];
-const modeControls = [...document.querySelectorAll('[data-theme-mode]')];
+const modeControls = [...document.querySelectorAll('[data-theme-mode]')].filter((control) => control !== root);
 const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 const themeModes = ['system', 'light', 'dark'];
 

@@ -191,7 +191,10 @@ class UnifiedDashboardTest extends TestCase
     {
         $admin = $this->userFor('super_admin');
 
-        $this->actingAs($admin)->get('/platform')->assertNotFound();
+        $this->actingAs($admin)
+            ->get('/platform')
+            ->assertStatus(301)
+            ->assertRedirect('/login?module=platform');
 
         $this->actingAs($admin)
             ->get('/dashboard?workspace=platform')
