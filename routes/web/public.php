@@ -30,3 +30,7 @@ Route::permanentRedirect('/platform-owner', '/platform');
 Route::permanentRedirect('/faq', '/help');
 Route::permanentRedirect('/portals', '/#portals');
 Route::permanentRedirect('/find-your-school', '/schools');
+
+if (! config('legacy.compatibility_redirects', false)) {
+    Route::permanentRedirect('/platform', '/login?module=platform');
+}

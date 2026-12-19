@@ -204,7 +204,7 @@ class MarketplaceController extends Controller
     {
         $vendor = $this->vendor($request);
         $data = $request->validate(['status' => ['required', Rule::in(['processing', 'shipped', 'delivered', 'cancelled'])], 'carrier' => ['nullable', 'string', 'max:100'], 'tracking_number' => ['nullable', 'string', 'max:180']]);
-        $record = VendorOrder::query()->findOrFail($vendorOrder);
+        $record = $vendor->vendorOrders()->findOrFail($vendorOrder);
 
         return response()->json(['data' => $orders->updateVendorOrder($vendor, $record, $data['status'], $data['carrier'] ?? null, $data['tracking_number'] ?? null)]);
     }
@@ -213,7 +213,9 @@ class MarketplaceController extends Controller
     {
         $vendor = $this->vendor($request);
         $data = $request->validate(['decision' => ['required', Rule::in(['approved', 'rejected'])], 'note' => ['nullable', 'string', 'max:1000']]);
-        $record = OrderReturn::query()->findOrFail($return);
+        $record = OrderReturn::query()
+            ->whereHas('vendorOrder', fn (Builder $query): Builder => $query->where('vendor_id', $vendor->getKey()))
+            ->findOrFail($return);
 
         return response()->json(['data' => $orders->reviewReturn($vendor, $record, $data['decision'], $data['note'] ?? null, $request->user())]);
     }

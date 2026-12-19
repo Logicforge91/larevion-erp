@@ -10,7 +10,15 @@
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "predis/predis": "^2.3 || ^3.0",
-        "spatie/laravel-permission": "^8.6"
+        "spatie/laravel-permission": "^8.6",
+        "symfony/error-handler": "7.4.*",
+        "symfony/event-dispatcher": "7.4.*",
+        "symfony/http-foundation": "7.4.*",
+        "symfony/http-kernel": "7.4.*",
+        "symfony/mailer": "7.4.*",
+        "symfony/mime": "7.4.*",
+        "symfony/routing": "7.4.*",
+        "symfony/var-dumper": "7.4.*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
@@ -20,7 +28,11 @@
         "laravel/pint": "^1.27",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
-        "phpunit/phpunit": "^12.5.12"
+        "pestphp/pest": "^4.7",
+        "pestphp/pest-plugin-laravel": "^4.1",
+        "phpstan/phpstan": "^2.4",
+        "phpunit/phpunit": "^12.5.12,<12.5.34",
+        "sebastian/phpcpd": "^2.0"
     },
     "autoload": {
         "psr-4": {
@@ -51,6 +63,18 @@
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"
         ],
+        "test:coverage": [
+            "@php artisan config:clear --ansi @no_additional_args",
+            "@php artisan test --coverage-clover coverage/php/clover.xml --coverage-html coverage/php/html --coverage-text"
+        ],
+        "test:coverage:js": "npm run test:unit",
+        "coverage:gate": "@php scripts/ci/coverage-gate.php",
+        "duplicate:check": "@php scripts/ci/duplicate-code.php --min-lines=5 --threshold=5.0",
+        "lint": "@php vendor/bin/pint --test --format agent",
+        "lint:fix": "@php vendor/bin/pint --format agent",
+        "static:analyse": "@php vendor/bin/phpstan analyse --no-progress",
+        "security:audit": "@php composer audit",
+        "test:pest": "@php vendor/bin/pest --compact tests/Pest",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

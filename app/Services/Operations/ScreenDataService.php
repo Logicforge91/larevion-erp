@@ -50,6 +50,7 @@ use App\Models\StockMovement;
 use App\Models\Student;
 use App\Models\StudentMedicalRecord;
 use App\Models\StudentTransportAllocation;
+use App\Models\Supplier;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketAttachment;
 use App\Models\SupportTicketReply;

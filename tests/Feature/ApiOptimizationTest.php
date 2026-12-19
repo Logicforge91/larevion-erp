@@ -78,7 +78,7 @@ class ApiOptimizationTest extends TestCase
         $this->getJson('/api/v1/subscription-plans')
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonStructure(['data'])
+            ->assertJsonStructure(['success', 'data'])
             ->assertHeader('X-Api-Version', '1')
             ->assertHeader('X-RateLimit-Limit');
     }

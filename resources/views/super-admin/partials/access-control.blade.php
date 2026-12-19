@@ -196,7 +196,7 @@
                         @if ($editRole)
                             <a class="ui-button ui-button--outline" href="{{ $roleIndexUrl }}">Cancel</a>
                         @endif
-                        <button class="ui-button ui-button--primary" type="submit">{{ $editRole ? 'Save changes' : 'Create role' }}</button>
+                        <button class="ui-button ui-button--primary" type="submit">{{ $editRole ? 'Save role' : 'Create role' }}</button>
                     </div>
                 </div>
             </form>
@@ -223,7 +223,7 @@
             <div class="access-crud-card__header">
                 <div>
                     <p class="access-crud-card__eyebrow">Navigation access</p>
-                    <h2>Role navigation</h2>
+                    <h2>Sidebar menu for {{ $editRole->name }}</h2>
                     <p>Choose the menus available to {{ $editRole->name }}. Permissions still control whether each link is visible.</p>
                 </div>
             </div>

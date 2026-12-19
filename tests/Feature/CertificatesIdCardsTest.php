@@ -193,7 +193,7 @@ class CertificatesIdCardsTest extends TestCase
                 'idempotency_key' => 'cert-test-key-3',
             ]);
             $this->fail('Cross-school certificate generation should have failed.');
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException) {
+        } catch (ModelNotFoundException) {
             $this->assertSame(2, Certificate::query()->where('school_id', $this->school->id)->count());
         }
     }

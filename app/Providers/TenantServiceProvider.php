@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
+use App\Models\TenantMembership;
 use App\Support\TenantCache;
 use App\Support\TenantContext;
 use App\Support\TenantUserProvider;
@@ -63,7 +64,7 @@ class TenantServiceProvider extends ServiceProvider
 
         Event::listen('eloquent.saving: *', static function (string $event, array $payload): void {
             $record = $payload[0] ?? null;
-            if (! $record instanceof Model || ! array_key_exists(TenantScope::class, $record->getGlobalScopes())) {
+            if ($record instanceof TenantMembership || ! $record instanceof Model || ! array_key_exists(TenantScope::class, $record->getGlobalScopes())) {
                 return;
             }
 

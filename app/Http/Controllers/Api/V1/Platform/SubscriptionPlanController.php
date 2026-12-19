@@ -13,6 +13,7 @@ use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Services\PlatformAuditService;
 use App\Services\SubscriptionService;
+use App\Support\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class SubscriptionPlanController extends Controller
             $query->where(fn (Builder $plans) => $plans->where('name', 'like', '%'.$data['search'].'%')->orWhere('code', 'like', '%'.$data['search'].'%'));
         }
 
-        return response()->json($query->paginate($data['per_page'] ?? 25));
+        return ApiResponse::paginated($query->paginate($data['per_page'] ?? 25));
     }
 
     public function show(SubscriptionPlan $plan): JsonResponse

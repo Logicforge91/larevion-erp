@@ -78,11 +78,12 @@ class TenantController extends Controller
         $updatedTenant = $service->update($tenant, $data);
 
         return response()->json([
+            'success' => true,
             'data' => $updatedTenant->load([
                 'domains' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
                 'features' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
             ]),
-            'verification_challenges' => $updatedTenant->domains()->withoutGlobalScope(TenantScope::class)->whereNull('verified_at')->whereNotNull('verification_token')->get(['id', 'domain', 'verification_token']),
+            'meta' => ['verification_challenges' => $updatedTenant->domains()->withoutGlobalScope(TenantScope::class)->whereNull('verified_at')->whereNotNull('verification_token')->get(['id', 'domain', 'verification_token'])],
         ]);
     }
 
