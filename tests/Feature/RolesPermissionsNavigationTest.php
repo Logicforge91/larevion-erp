@@ -82,7 +82,10 @@ class RolesPermissionsNavigationTest extends TestCase
     {
         Route::middleware(['web', 'auth'])->get('/test-roles-permissions-menu', fn () => app(PortalNavigation::class)->groups('platform_menu', request()));
 
+        $tenantContext = app(TenantContext::class);
+        $tenantContext->clear();
         $reviewerRole = Role::create(['name' => 'Reviewer', 'slug' => 'reviewer', 'is_system' => false]);
+        $tenantContext->set($this->tenant);
         DB::table('roles')->where('id', $reviewerRole->id)->update(['full_platform_access' => true]);
         $itemId = DB::table('workspace_menu_items')
             ->where('portal', 'platform_menu')
