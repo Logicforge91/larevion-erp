@@ -694,6 +694,229 @@ const storage = {
     },
 };
 
+/* ---- Realtime workspace signals: safe polling fallback for every shell ---- */
+const initRealtimeUpdates = () => {
+    const page = document.body;
+    const notificationUrl = page?.dataset.realtimeNotificationsUrl;
+    const approvalUrl = page?.dataset.realtimeApprovalsUrl;
+    const supportUrl = page?.dataset.realtimeSupportUrl;
+    const paymentUrl = page?.dataset.realtimePaymentsUrl;
+    const platformWorkspace = page?.dataset.exWorkspaceKey === 'platform';
+    const supportHref = platformWorkspace ? '/support-tickets?workspace=platform' : '/help-desk/tickets';
+    const paymentHref = platformWorkspace ? '/payments?workspace=platform' : '/finance/payments';
+    const notificationBadge = document.querySelector('[data-realtime-notification-badge]');
+    const feedCount = document.querySelector('[data-realtime-feed-count]');
+    const queue = document.querySelector('[data-realtime-queue]');
+    if (!page || (!notificationUrl && !approvalUrl && !supportUrl && !paymentUrl)) return;
+
+    const headers = () => {
+        const token = document.querySelector('meta[name="api-token"]')?.content;
+        return token ? { Accept: 'application/json', Authorization: `Bearer ${token}` } : { Accept: 'application/json' };
+    };
+    const unwrapPage = (payload) => {
+        const data = payload?.data;
+        if (Array.isArray(data)) return { count: Number(payload?.total ?? payload?.meta?.total ?? data.length), latest: data[0] };
+        if (data && typeof data === 'object') {
+            if (Array.isArray(data.data)) return { count: Number(data.total ?? data.meta?.total ?? data.data.length), latest: data.data[0] };
+            return { count: Number(data.total ?? data.meta?.total ?? 0), latest: data };
+        }
+        if (Array.isArray(payload)) return { count: payload.length, latest: payload[0] };
+        return { count: Number(payload?.total ?? payload?.meta?.total ?? 0), latest: null };
+    };
+    const read = async (url) => {
+        if (!url) return null;
+        const response = await fetch(url, { credentials: 'same-origin', headers: headers() });
+        if (!response.ok) return null;
+        return response.json();
+    };
+    const state = new Map();
+    const setState = (key, value) => {
+        const previous = state.get(key);
+        state.set(key, value);
+        return previous !== undefined && previous !== value;
+    };
+    const renderQueue = (entries) => {
+        if (!queue) return;
+        queue.replaceChildren();
+        const visible = entries.filter((entry) => entry.value !== null && (entry.value > 0 || entry.detail));
+        queue.hidden = visible.length === 0;
+        visible.forEach((entry) => {
+            const link = document.createElement('a');
+            link.className = 'ex-realtime-queue__item';
+            link.href = entry.href;
+            const label = document.createElement('strong');
+            label.textContent = entry.label;
+            const detail = document.createElement('small');
+            detail.textContent = entry.detail || `${entry.value} open`;
+            link.append(label, detail);
+            queue.append(link);
+        });
+    };
+    const refresh = async () => {
+        if (document.hidden) return;
+        const [notifications, approvals, support, payments] = await Promise.all([
+            read(notificationUrl), read(approvalUrl), read(supportUrl), read(paymentUrl),
+        ]);
+        const unread = Number(notifications?.meta?.unread_count ?? notifications?.unread_count ?? 0);
+        const approvalPage = unwrapPage(approvals);
+        const supportPage = unwrapPage(support);
+        const paymentPage = unwrapPage(payments);
+        const base = Number(feedCount?.dataset.realtimeBase || 0);
+        const total = notifications === null
+            ? base
+            : unread + Math.max(0, base - Number(notifications?.meta?.unread_count ?? base));
+        if (notificationBadge) {
+            notificationBadge.textContent = String(total);
+            notificationBadge.hidden = total === 0;
+        }
+        if (feedCount) feedCount.textContent = `${total} open`;
+
+        const entries = [
+            { key: 'approvals', label: 'Approval queue', value: approvals ? approvalPage.count : null, detail: approvals ? `${approvalPage.count} pending request${approvalPage.count === 1 ? '' : 's'}` : '', href: '/approval-requests' },
+            { key: 'support', label: 'Support tickets', value: support ? supportPage.count : null, detail: support ? `${supportPage.count} ticket${supportPage.count === 1 ? '' : 's'} in view` : '', href: supportHref },
+            { key: 'payments', label: 'Payment status', value: payments ? 1 : null, detail: payments && paymentPage.latest?.status ? `Latest: ${String(paymentPage.latest.status).replaceAll('_', ' ')}` : '', href: paymentHref },
+        ];
+        renderQueue(entries);
+        entries.forEach((entry) => {
+            const changed = setState(entry.key, entry.detail || entry.value);
+            if (changed && entry.key !== 'payments' && entry.value > 0) {
+                window.EdunexaUI?.toast(`${entry.label}: ${entry.detail}`, 'info');
+            }
+        });
+    };
+
+    refresh();
+    window.setInterval(refresh, 15000);
+};
+
+initRealtimeUpdates();
+
+/* ---- Personalized navigation: pin and hide only permission-filtered links ---- */
+const initNavigationPreferences = () => {
+    const nav = document.querySelector('[data-nav-workspace]');
+    const customize = document.querySelector('[data-nav-customize]');
+    if (!nav || !customize) return;
+
+    const links = [...nav.querySelectorAll('[data-ex-nav-link][data-nav-key]')];
+    const uniqueLinks = [...new Map(links.map((link) => [link.dataset.navKey, link])).values()];
+    const parseList = (value) => {
+        try {
+            const parsed = JSON.parse(value || '[]');
+            return new Set(Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : []);
+        } catch {
+            return new Set();
+        }
+    };
+    const pinned = parseList(nav.dataset.navPinned);
+    const hidden = parseList(nav.dataset.navHidden);
+    const activeKeys = new Set(links.filter((link) => link.matches('[aria-current="page"], .is-active')).map((link) => link.dataset.navKey));
+    let dialog;
+
+    const apply = () => {
+        links.forEach((link) => {
+            const key = link.dataset.navKey;
+            const shouldHide = hidden.has(key) && !activeKeys.has(key);
+            link.hidden = shouldHide;
+            link.classList.toggle('is-pinned', pinned.has(key));
+        });
+        nav.querySelectorAll('.ex-nav__section').forEach((section) => {
+            const visibleLink = [...section.querySelectorAll('[data-ex-nav-link]')].some((link) => !link.hidden && !link.closest('[hidden]'));
+            section.hidden = !visibleLink;
+        });
+    };
+    const persist = async () => {
+        const body = JSON.stringify({ navigation: { workspace: nav.dataset.navWorkspace, pinned: [...pinned], hidden: [...hidden] } });
+        const response = await fetch('/account/navigation', {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+            },
+            body,
+        });
+        if (!response.ok) throw new Error('Navigation preferences could not be saved.');
+    };
+    const close = () => {
+        dialog?.remove();
+        dialog = null;
+        customize.focus();
+    };
+    const renderDialog = () => {
+        dialog?.remove();
+        dialog = document.createElement('div');
+        dialog.className = 'ui-navigation-dialog';
+        dialog.innerHTML = `
+            <div class="ui-navigation-dialog__backdrop" data-nav-close></div>
+            <section class="ui-navigation-dialog__panel" role="dialog" aria-modal="true" aria-labelledby="navigation-dialog-title">
+                <header class="ui-navigation-dialog__header"><div><span class="ui-global-dialog__eyebrow">Workspace navigation</span><h2 id="navigation-dialog-title">Customize your modules</h2><p>Pin favorites or hide modules you do not use. Permissions still control access.</p></div><button class="ui-navigation-dialog__close" type="button" data-nav-close aria-label="Close navigation preferences">×</button></header>
+                <div class="ui-navigation-dialog__list" data-nav-preference-list></div>
+                <footer class="ui-navigation-dialog__footer"><span data-nav-save-status aria-live="polite"></span><button class="ui-button ui-button--outline" type="button" data-nav-close>Cancel</button><button class="ui-button ui-button--primary" type="button" data-nav-save>Save navigation</button></footer>
+            </section>`;
+        document.body.append(dialog);
+        const list = dialog.querySelector('[data-nav-preference-list]');
+        uniqueLinks.forEach((link) => {
+            const key = link.dataset.navKey;
+            const row = document.createElement('div');
+            row.className = 'ui-navigation-dialog__item';
+            const label = document.createElement('label');
+            label.className = 'ui-navigation-dialog__visibility';
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = !hidden.has(key) || activeKeys.has(key);
+            checkbox.disabled = activeKeys.has(key);
+            checkbox.title = checkbox.disabled ? 'The current module cannot be hidden.' : 'Show this module';
+            checkbox.addEventListener('change', () => {
+                if (checkbox.checked) hidden.delete(key); else hidden.add(key);
+            });
+            const copy = document.createElement('span');
+            copy.textContent = link.querySelector('.ex-nav-link__label')?.textContent.trim() || link.getAttribute('aria-label') || key;
+            label.append(checkbox, copy);
+            const pin = document.createElement('button');
+            pin.type = 'button';
+            pin.className = 'ui-navigation-dialog__pin';
+            pin.setAttribute('aria-pressed', String(pinned.has(key)));
+            pin.textContent = pinned.has(key) ? '★ Pinned' : '☆ Pin';
+            pin.addEventListener('click', () => {
+                if (pinned.has(key)) pinned.delete(key); else pinned.add(key);
+                pin.setAttribute('aria-pressed', String(pinned.has(key)));
+                pin.textContent = pinned.has(key) ? '★ Pinned' : '☆ Pin';
+            });
+            row.append(label, pin);
+            list.append(row);
+        });
+        dialog.querySelectorAll('[data-nav-close]').forEach((button) => button.addEventListener('click', close));
+        dialog.querySelector('[data-nav-save]')?.addEventListener('click', async () => {
+            const saveButton = dialog.querySelector('[data-nav-save]');
+            const status = dialog.querySelector('[data-nav-save-status]');
+            saveButton.disabled = true;
+            status.textContent = 'Saving…';
+            try {
+                await persist();
+                nav.dataset.navPinned = JSON.stringify([...pinned]);
+                nav.dataset.navHidden = JSON.stringify([...hidden]);
+                apply();
+                status.textContent = 'Saved';
+                window.EdunexaUI?.toast('Navigation preferences saved.', 'success');
+                window.setTimeout(close, 350);
+            } catch (error) {
+                saveButton.disabled = false;
+                status.textContent = error.message;
+            }
+        });
+        dialog.querySelector('[data-nav-close]')?.focus();
+    };
+
+    customize.addEventListener('click', renderDialog);
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && dialog) close();
+    });
+    apply();
+};
+
+initNavigationPreferences();
+
 const toast = (message, type = 'success') => window.EdunexaUI?.toast?.(message, type);
 
 /* ---- Display preferences: density + motion (pre-paint in workspace-theme) ---- */

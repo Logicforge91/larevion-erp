@@ -69,7 +69,12 @@
     @endif
     @stack('vite')
 </head>
-<body class="@yield('module-class') ex-role-{{ $roleKey }}{{ $collapsed ? ' ex-sidebar-collapsed' : '' }}" data-ex-workspace="{{ $roleKey }}" @isset($school) data-school-id="{{ $school?->getKey() }}" @endisset>
+@php
+    $realtimeSchoolId = $school?->exists ? $school->getKey() : null;
+    $realtimeSupportUrl = $workspaceKey === 'platform' ? '/api/v1/platform/support-tickets?per_page=1' : ($realtimeSchoolId ? '/api/v1/help-desk/tickets?per_page=1' : null);
+    $realtimePaymentsUrl = $workspaceKey === 'platform' ? '/api/v1/platform/payments?per_page=1' : ($realtimeSchoolId ? '/api/v1/schools/'.$realtimeSchoolId.'/payments?per_page=1' : null);
+@endphp
+<body class="@yield('module-class') ex-role-{{ $roleKey }}{{ $collapsed ? ' ex-sidebar-collapsed' : '' }}" data-ex-workspace="{{ $roleKey }}" data-ex-workspace-key="{{ $workspaceKey ?: 'workspace' }}" data-realtime-notifications-url="/api/v1/notifications" data-realtime-approvals-url="/api/v1/approval-requests" @if ($realtimeSupportUrl) data-realtime-support-url="{{ $realtimeSupportUrl }}" @endif @if ($realtimePaymentsUrl) data-realtime-payments-url="{{ $realtimePaymentsUrl }}" @endif @if ($realtimeSchoolId) data-school-id="{{ $realtimeSchoolId }}" @endif>
     <a class="ex-skip" href="#ex-main-content">Skip to main content</a>
     @include('school-admin.partials.icons')
 

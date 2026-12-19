@@ -141,7 +141,23 @@ import { debounce } from '../api-client.js';
         }
         if (bulkAction?.value === 'delete' && bulkForm.dataset.confirmed !== 'true') {
             event.preventDefault();
-            const confirmed = await window.EdunexaUI.confirm({ heading: `Delete ${selected.length} selected records?`, message: 'This action cannot be undone.', action: 'Delete records', danger: true });
+            const selectedNames = rowChecks
+                .filter((checkbox) => checkbox.checked)
+                .map((checkbox) => {
+                    const row = checkbox.closest('[data-operations-row]');
+                    return row?.querySelector('[data-operations-column="name"] strong')?.textContent.trim()
+                        || row?.querySelector('td[data-operations-column]')?.textContent.trim();
+                })
+                .filter(Boolean);
+            const preview = selectedNames.slice(0, 8).map((name) => `• ${name}`).join('\n');
+            const remaining = selectedNames.length - Math.min(selectedNames.length, 8);
+            const message = [
+                'Review the records that will be permanently deleted:',
+                preview,
+                remaining > 0 ? `• and ${remaining} more record${remaining === 1 ? '' : 's'}` : '',
+                'This action cannot be undone.',
+            ].filter(Boolean).join('\n');
+            const confirmed = await window.EdunexaUI.confirm({ heading: `Delete ${selected.length} selected records?`, message, action: 'Delete records', danger: true });
             if (confirmed) {
                 bulkForm.dataset.confirmed = 'true';
                 bulkForm.requestSubmit();

@@ -637,7 +637,7 @@ class OperationsController extends Controller
         abort_unless(isset($config['screens'][$screen]), 404);
         if ($module === 'settings' && $screen === 'users') {
             abort_unless(auth()->check(), 401);
-            abort_unless(in_array(auth()->user()->role, ['school_admin', 'super_admin'], true), 403);
+            abort_unless(in_array(auth()->user()->role, ['school_admin', 'school_owner', 'super_admin'], true), 403);
         }
         $school = $this->workspace->current();
         $rows = $this->rows($module, $screen, $school);

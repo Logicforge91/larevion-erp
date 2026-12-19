@@ -351,7 +351,7 @@
 }
 
 :root[data-theme="dark"] .en-submit {
-  background: linear-gradient(135deg, #2b6cb0, #0f766e);
+  background: linear-gradient(135deg, var(--ui-primary), var(--ui-teal));
   color: #fff;
 }
 

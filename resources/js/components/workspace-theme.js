@@ -20,6 +20,12 @@ function synchronizeTheme() {
     const dark = root.dataset.theme === 'dark';
     const mode = themeModes.includes(root.dataset.themeMode) ? root.dataset.themeMode : (dark ? 'dark' : 'light');
     root.dataset.bsTheme = dark ? 'dark' : 'light';
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) {
+        themeColor.content = dark
+            ? '#0a1622'
+            : getComputedStyle(root).getPropertyValue('--school-primary').trim() || '#174B80';
+    }
     controls.forEach((control) => {
         control.setAttribute('aria-pressed', String(dark));
         control.setAttribute('aria-label', `Switch to ${dark ? 'light' : 'dark'} theme`);

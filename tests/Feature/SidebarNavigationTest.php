@@ -2,7 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\PlanFeature;
+use App\Models\School;
+use App\Models\Subscription;
+use App\Models\SubscriptionPlan;
+use App\Models\Tenant;
+use App\Models\TenantMembership;
+use App\Models\User;
+use App\Services\MenuService;
+use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -61,6 +71,84 @@ class SidebarNavigationTest extends TestCase
         $this->assertTrue($granted, "Role {$role} is not granted {$permission}.");
     }
 
+    private function schoolOwnerForSidebarSmokeTest(): User
+    {
+        $tenant = Tenant::create([
+            'name' => 'Sidebar Test Tenant',
+            'slug' => 'sidebar-test',
+            'status' => 'active',
+        ]);
+        $school = School::forceCreate([
+            'name' => 'Sidebar Test School',
+            'tenant_id' => $tenant->id,
+            'slug' => 'sidebar-test-school',
+            'status' => 'active',
+            'currency' => 'INR',
+            'timezone' => 'Asia/Kolkata',
+        ]);
+        app(TenantContext::class)->set($tenant);
+
+        $plan = SubscriptionPlan::create([
+            'code' => 'sidebar-test-plan',
+            'name' => 'Sidebar Test Plan',
+            'monthly_price' => 1000,
+            'annual_price' => 10000,
+            'currency' => 'INR',
+            'trial_days' => 30,
+            'is_active' => true,
+        ]);
+        foreach (['payroll', 'transport'] as $feature) {
+            PlanFeature::create([
+                'subscription_plan_id' => $plan->id,
+                'feature' => $feature,
+                'enabled' => true,
+            ]);
+        }
+        Subscription::forceCreate([
+            'tenant_id' => $tenant->id,
+            'school_id' => $school->id,
+            'subscription_plan_id' => $plan->id,
+            'status' => 'active',
+            'billing_interval' => 'monthly',
+        ]);
+
+        $owner = User::forceCreate([
+            'name' => 'Sidebar Test Owner',
+            'email' => 'sidebar-owner@example.test',
+            'password' => 'password',
+            'role' => 'school_owner',
+            'school_id' => $school->id,
+            'is_active' => true,
+        ]);
+        TenantMembership::forceCreate([
+            'tenant_id' => $tenant->id,
+            'user_id' => $owner->id,
+            'role' => 'school_owner',
+            'status' => 'active',
+        ]);
+
+        return $owner;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function flattenSidebarLinks(array $items): array
+    {
+        $links = [];
+        foreach ($items as $item) {
+            if (isset($item['href'])) {
+                $links[] = $item;
+            }
+            if (isset($item['children']) && is_array($item['children'])) {
+                $links = [...$links, ...$this->flattenSidebarLinks($item['children'])];
+            }
+        }
+
+        return $links;
+    }
+
     public function test_school_admin_sidebar_covers_all_implemented_modules(): void
     {
         $this->assertWorkspaceHasModules('school_admin', [
@@ -116,6 +204,32 @@ class SidebarNavigationTest extends TestCase
             $this->assertTrue(
                 Route::has($routeName),
                 "Sidebar menu item targets missing route {$routeName}."
+            );
+        }
+    }
+
+    public function test_school_owner_sidebar_links_are_reachable_without_permission_denied(): void
+    {
+        $owner = $this->schoolOwnerForSidebarSmokeTest();
+
+        Route::middleware(['web', 'auth'])->get('/__sidebar-navigation-test', function (Request $request) {
+            return response()->json(app(MenuService::class)->getWorkspaceNavigation('school_owner', $request));
+        });
+
+        $navigation = $this->actingAs($owner)
+            ->getJson('/__sidebar-navigation-test')
+            ->assertOk()
+            ->json();
+        $links = $this->flattenSidebarLinks($navigation['nav'] ?? []);
+
+        $this->assertNotEmpty($links);
+        foreach ($links as $link) {
+            $response = $this->actingAs($owner)->get($link['href']);
+
+            $this->assertSame(
+                200,
+                $response->status(),
+                "Sidebar link {$link['label']} ({$link['href']}) is not reachable.",
             );
         }
     }

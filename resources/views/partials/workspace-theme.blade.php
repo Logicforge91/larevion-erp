@@ -1,3 +1,11 @@
+@php
+    $schoolBrandingPrimary = is_string($schoolBranding['primary'] ?? null) && preg_match('/^#[0-9a-fA-F]{6}$/', $schoolBranding['primary']) === 1
+        ? $schoolBranding['primary']
+        : '#174B80';
+    $schoolBrandingSecondary = is_string($schoolBranding['secondary'] ?? null) && preg_match('/^#[0-9a-fA-F]{6}$/', $schoolBranding['secondary']) === 1
+        ? $schoolBranding['secondary']
+        : '#0B7168';
+@endphp
 <script>
     (() => {
         const root = document.documentElement;
@@ -7,8 +15,8 @@
         const fallbackMode = preferSystemTheme ? 'system' : 'light';
 
         const branding = @json([
-            'primary' => $schoolBranding['primary'] ?? '#174B80',
-            'secondary' => $schoolBranding['secondary'] ?? '#0B7168',
+            'primary' => $schoolBrandingPrimary,
+            'secondary' => $schoolBrandingSecondary,
         ]);
         Object.entries(branding).forEach(([key, value]) => {
             root.style.setProperty(`--school-${key}`, value);
