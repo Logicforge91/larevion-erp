@@ -14,6 +14,7 @@ use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class NotificationCenterTest extends TestCase
@@ -123,6 +124,45 @@ class NotificationCenterTest extends TestCase
             'status' => NotificationDeliveryLog::STATUS_QUEUED,
         ]);
         Queue::assertPushed(SendNotificationDeliveryJob::class, 1);
+    }
+
+    public function test_notification_idempotency_key_prevents_duplicate_deliveries_and_jobs(): void
+    {
+        Queue::fake();
+        $service = app(NotificationCenterService::class);
+        $payload = [
+            'title' => 'Duplicate-safe notice',
+            'message' => 'This should be delivered once.',
+            'idempotency_key' => 'communication-message-42-user-'.$this->user->id,
+        ];
+
+        $first = $service->send($this->user, 'communication', $payload, ['in_app', 'email'], $this->school);
+        $second = $service->send($this->user, 'communication', $payload, ['in_app', 'email'], $this->school);
+
+        $this->assertCount(2, $first);
+        $this->assertCount(2, $second);
+        $this->assertSame($first->pluck('id')->sort()->values()->all(), $second->pluck('id')->sort()->values()->all());
+        $this->assertSame(1, $this->user->fresh()->unreadNotifications()->count());
+        $this->assertSame(2, NotificationDeliveryLog::withoutGlobalScopes()->where('user_id', $this->user->id)->count());
+        Queue::assertPushed(SendNotificationDeliveryJob::class, 1);
+    }
+
+    public function test_notification_idempotency_key_rejects_a_different_payload(): void
+    {
+        $service = app(NotificationCenterService::class);
+        $service->send($this->user, 'communication', [
+            'title' => 'Original notice',
+            'message' => 'Original message.',
+            'idempotency_key' => 'communication-message-43-user-'.$this->user->id,
+        ], ['in_app'], $this->school);
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('The notification idempotency key was already used with a different payload.');
+        $service->send($this->user, 'communication', [
+            'title' => 'Changed notice',
+            'message' => 'Changed message.',
+            'idempotency_key' => 'communication-message-43-user-'.$this->user->id,
+        ], ['in_app'], $this->school);
     }
 
     public function test_api_can_filter_and_change_read_state_and_preferences(): void

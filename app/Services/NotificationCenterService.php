@@ -136,7 +136,9 @@ class NotificationCenterService
         }
         $now = now();
         $logs = collect();
+        $queuedLogs = collect();
         $notificationId = null;
+        $idempotencyKey = $this->idempotencyKey($payload);
 
         DB::transaction(function () use (
             $recipient,
@@ -150,11 +152,12 @@ class NotificationCenterService
             $now,
             $selectedChannels,
             &$logs,
+            &$queuedLogs,
             &$notificationId,
+            $idempotencyKey,
         ): void {
             if ($selectedChannels->contains('in_app')) {
-                $notification = $recipient->notifications()->create([
-                    'id' => (string) Str::uuid(),
+                $notificationData = [
                     'type' => 'notification_center',
                     'tenant_id' => $tenantId,
                     'data' => [
@@ -168,13 +171,20 @@ class NotificationCenterService
                         'data' => is_array($payload['data'] ?? null) ? $payload['data'] : [],
                     ],
                     'read_at' => null,
-                ]);
+                ];
+                $notification = $idempotencyKey === null
+                    ? $recipient->notifications()->create(['id' => (string) Str::uuid(), ...$notificationData])
+                    : $recipient->notifications()->firstOrCreate(
+                        ['id' => $this->notificationId($recipient, $idempotencyKey)],
+                        $notificationData,
+                    );
                 $notificationId = $notification->getKey();
-                $logs->push(NotificationDeliveryLog::query()->withoutGlobalScopes()->create([
+                $logData = [
                     'tenant_id' => $tenantId,
                     'school_id' => $school?->getKey(),
                     'user_id' => $recipient->getKey(),
                     'notification_id' => $notificationId,
+                    'idempotency_key' => $idempotencyKey,
                     'channel' => 'in_app',
                     'category' => $category,
                     'template_key' => $payload['template_key'] ?? null,
@@ -186,15 +196,25 @@ class NotificationCenterService
                     'status' => NotificationDeliveryLog::STATUS_SENT,
                     'queued_at' => $now,
                     'sent_at' => $now,
-                ]));
+                ];
+                $log = $idempotencyKey === null
+                    ? NotificationDeliveryLog::query()->withoutGlobalScopes()->create($logData)
+                    : $this->createDeliveryLog([
+                        'user_id' => $recipient->getKey(),
+                        'channel' => 'in_app',
+                        'idempotency_key' => $idempotencyKey,
+                    ], $logData);
+                $this->assertSameNotificationPayload($log, $payload);
+                $logs->push($log);
             }
 
             foreach ($selectedChannels->reject(fn (string $channel): bool => $channel === 'in_app') as $channel) {
-                $log = NotificationDeliveryLog::query()->withoutGlobalScopes()->create([
+                $logData = [
                     'tenant_id' => $tenantId,
                     'school_id' => $school?->getKey(),
                     'user_id' => $recipient->getKey(),
                     'notification_id' => $notificationId,
+                    'idempotency_key' => $idempotencyKey,
                     'channel' => $channel,
                     'category' => $category,
                     'template_key' => $payload['template_key'] ?? null,
@@ -205,12 +225,23 @@ class NotificationCenterService
                     'payload' => $payload,
                     'status' => NotificationDeliveryLog::STATUS_QUEUED,
                     'queued_at' => $now,
-                ]);
+                ];
+                $log = $idempotencyKey === null
+                    ? NotificationDeliveryLog::query()->withoutGlobalScopes()->create($logData)
+                    : $this->createDeliveryLog([
+                        'user_id' => $recipient->getKey(),
+                        'channel' => $channel,
+                        'idempotency_key' => $idempotencyKey,
+                    ], $logData);
+                $this->assertSameNotificationPayload($log, $payload);
                 $logs->push($log);
+                if ($log->wasRecentlyCreated) {
+                    $queuedLogs->push($log);
+                }
             }
         });
 
-        $logs->filter(fn (NotificationDeliveryLog $log): bool => $log->channel !== 'in_app')
+        $queuedLogs
             ->each(fn (NotificationDeliveryLog $log): mixed => SendNotificationDeliveryJob::dispatch($log->getKey(), $tenantId)->afterCommit());
 
         return $logs;
@@ -245,5 +276,42 @@ class NotificationCenterService
             'sms', 'whatsapp' => $recipient->phone,
             default => (string) $recipient->getKey(),
         };
+    }
+
+    private function idempotencyKey(array $payload): ?string
+    {
+        $key = $payload['idempotency_key'] ?? null;
+        if ($key === null || $key === '') {
+            return null;
+        }
+
+        abort_unless(is_string($key) && trim($key) !== '' && strlen($key) <= 150, 422, 'Notification idempotency_key must be a non-empty string up to 150 characters.');
+
+        return trim($key);
+    }
+
+    private function notificationId(User $recipient, string $idempotencyKey): string
+    {
+        $hash = hash('sha256', 'notification|'.$recipient->getKey().'|'.$idempotencyKey);
+
+        return substr($hash, 0, 8).'-'.substr($hash, 8, 4).'-'.substr($hash, 12, 4).'-'.substr($hash, 16, 4).'-'.substr($hash, 20, 12);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  array<string, mixed>  $values
+     */
+    private function createDeliveryLog(array $attributes, array $values): NotificationDeliveryLog
+    {
+        return NotificationDeliveryLog::query()->withoutGlobalScopes()->firstOrCreate($attributes, $values);
+    }
+
+    private function assertSameNotificationPayload(NotificationDeliveryLog $delivery, array $payload): void
+    {
+        if ($delivery->wasRecentlyCreated || $delivery->payload == $payload) {
+            return;
+        }
+
+        abort(409, 'The notification idempotency key was already used with a different payload.');
     }
 }

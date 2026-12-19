@@ -213,6 +213,9 @@ return new class extends Migration
                 if (! Schema::hasColumn('fee_invoices', 'fee_structure_id')) {
                     $table->foreignId('fee_structure_id')->nullable()->after('student_id')->constrained()->nullOnDelete();
                 }
+                if (! Schema::hasColumn('fee_invoices', 'idempotency_key')) {
+                    $table->string('idempotency_key', 150)->nullable()->after('invoice_number');
+                }
                 if (! Schema::hasColumn('fee_invoices', 'student_fee_assignment_id')) {
                     $table->foreignId('student_fee_assignment_id')->nullable()->after('fee_structure_id')->constrained()->nullOnDelete();
                 }
@@ -242,6 +245,9 @@ return new class extends Migration
                 }
                 if (! Schema::hasIndex('fee_invoices', 'fee_invoices_status_due_index')) {
                     $table->index(['school_id', 'status', 'due_date'], 'fee_invoices_status_due_index');
+                }
+                if (! Schema::hasIndex('fee_invoices', 'fee_invoices_idempotency_unique')) {
+                    $table->unique(['school_id', 'idempotency_key'], 'fee_invoices_idempotency_unique');
                 }
             });
 
@@ -275,6 +281,12 @@ return new class extends Migration
 
                 if (Schema::hasIndex('fee_invoices', 'fee_invoices_status_due_index')) {
                     $table->dropIndex('fee_invoices_status_due_index');
+                }
+                if (Schema::hasIndex('fee_invoices', 'fee_invoices_idempotency_unique')) {
+                    $table->dropUnique('fee_invoices_idempotency_unique');
+                }
+                if (Schema::hasColumn('fee_invoices', 'idempotency_key')) {
+                    $table->dropColumn('idempotency_key');
                 }
             });
         }

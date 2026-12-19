@@ -43,9 +43,12 @@
         'focusLabel' => $workspace['focus_label'] ?? 'Today',
     ];
     $roleKey = preg_replace('/[^a-z0-9_-]/', '-', strtolower((string) ($roleUx['key'] ?? $workspaceKey ?? 'workspace')));
-    $shellSchoolName = $shellData['school'] instanceof \App\Models\School && $shellData['school']->exists ? $shellData['school']->name : null;
+    $shellSchool = $shellData['school'] ?? null;
+    $shellSchoolName = $shellSchool instanceof \App\Models\School && $shellSchool->exists ? $shellSchool->name : null;
     $shellBranchName = $shellData['branchName'] ?? $branchName ?? null;
     $shellAcademicYearName = $shellData['academicYearName'] ?? $academicYearName ?? null;
+    $schoolBranding = is_array($shellData['schoolBranding'] ?? null) ? $shellData['schoolBranding'] : [];
+    $schoolBrandingLogo = filled($schoolBranding['logoPath'] ?? null) ? asset($schoolBranding['logoPath']) : null;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -53,7 +56,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#174B80">
+    <meta name="theme-color" content="{{ $schoolBranding['primary'] ?? '#174B80' }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="api-token" content="{{ session('api_token') }}">
     @include('partials.favicon')
@@ -61,23 +64,30 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    @include('partials.workspace-theme')
+    @include('partials.workspace-theme', ['schoolBranding' => $schoolBranding])
     @if ($hasViteAssets)
-        @vite(['resources/css/app.css', 'resources/css/edunexa.css', 'resources/js/app.js', 'resources/js/edunexa.js'])
+        {{-- edunexa.js imports the shell stylesheet; loading it here as well duplicates the bundle. --}}
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/edunexa.js'])
     @endif
     @stack('vite')
 </head>
-<body class="@yield('module-class') ex-role-{{ $roleKey }}{{ $collapsed ? ' ex-sidebar-collapsed' : '' }}" data-ex-workspace="{{ $roleKey }}" @isset($school) data-school-id="{{ $school?->getKey() }}" @endisset>
+@php
+    $realtimeSchoolId = $school?->exists ? $school->getKey() : null;
+    $realtimeSupportUrl = $workspaceKey === 'platform' ? '/api/v1/platform/support-tickets?per_page=1' : ($realtimeSchoolId ? '/api/v1/help-desk/tickets?per_page=1' : null);
+    $realtimePaymentsUrl = $workspaceKey === 'platform' ? '/api/v1/platform/payments?per_page=1' : ($realtimeSchoolId ? '/api/v1/schools/'.$realtimeSchoolId.'/payments?per_page=1' : null);
+@endphp
+<body class="@yield('module-class') ex-role-{{ $roleKey }}{{ $collapsed ? ' ex-sidebar-collapsed' : '' }}" data-ex-workspace="{{ $roleKey }}" data-ex-workspace-key="{{ $workspaceKey ?: 'workspace' }}" data-realtime-notifications-url="/api/v1/notifications" data-realtime-approvals-url="/api/v1/approval-requests" @if ($realtimeSupportUrl) data-realtime-support-url="{{ $realtimeSupportUrl }}" @endif @if ($realtimePaymentsUrl) data-realtime-payments-url="{{ $realtimePaymentsUrl }}" @endif @if ($realtimeSchoolId) data-school-id="{{ $realtimeSchoolId }}" @endif>
     <a class="ex-skip" href="#ex-main-content">Skip to main content</a>
     @include('school-admin.partials.icons')
 
-    <div class="ex-shell ex-shell--neo" style="--ex-role-accent: {{ $roleUx['accent'] }}; --ex-role-accent2: {{ $roleUx['accent2'] }}">
+    <div class="ex-shell ex-shell--neo" style="--ex-role-accent: {{ $schoolBranding['primary'] ?? $roleUx['accent'] }}; --ex-role-accent2: {{ $schoolBranding['secondary'] ?? $roleUx['accent2'] }}">
         {{-- ================= Sidebar (single app-sidebar for every portal) ================= --}}
         <x-app-sidebar
             :brand-name="$brand['name'] ?? 'Edu'"
             :brand-accent="$brand['accent'] ?? 'Nexa'"
             :brand-descriptor="$brand['descriptor'] ?? 'School ERP'"
             :brand-icon="$brand['icon'] ?? null"
+            :brand-logo="$schoolBrandingLogo"
             :brand-href="$brand['href'] ?? null"
             :workspace="$workspace"
             :workspace-key="$workspaceKey"

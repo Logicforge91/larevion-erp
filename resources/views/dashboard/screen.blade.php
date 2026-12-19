@@ -5,3 +5,7 @@
 @section('content')
     @include('dashboard.partials.'.$role.'-'.$screen, ['data' => $screenData])
 @endsection
+
+@push('scripts')
+    @vite('resources/js/dashboard.js')
+@endpush

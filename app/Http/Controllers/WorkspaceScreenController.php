@@ -203,9 +203,27 @@ class WorkspaceScreenController extends Controller
             'parentData' => $parentData,
             'linkedStudents' => $linkedStudents,
             'selectedStudentId' => $student?->id,
+            'portal' => $this->portalIdentity($student),
             'screenMeta' => $this->screenMeta($role, $screen),
             'screenData' => $this->screenData($role, $screen, $student, $portalData),
         ]);
+    }
+
+    /**
+     * @return array{initials: string, name: string, school: string, child: array{initials: string}}
+     */
+    private function portalIdentity(?Student $student): array
+    {
+        $user = request()->user();
+        $school = $student?->school ?: $this->workspace->current();
+        $name = $user?->name ?: 'Portal user';
+
+        return [
+            'initials' => $this->initials($name),
+            'name' => $name,
+            'school' => $school->name ?: 'School workspace',
+            'child' => ['initials' => $this->initials($student?->full_name ?: $name)],
+        ];
     }
 
     public static function studentScreens(): array

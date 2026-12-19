@@ -15,6 +15,7 @@ return new class extends Migration
             $table->string('name', 100);
             $table->string('slug', 100);
             $table->boolean('is_system')->default(false);
+            $table->boolean('full_platform_access')->default(false);
             $table->text('description')->nullable();
             $table->timestamps();
             $table->index(['tenant_id', 'slug']);

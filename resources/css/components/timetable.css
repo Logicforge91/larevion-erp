@@ -274,10 +274,6 @@
   background: var(--ui-green-soft); color: var(--ui-green);
 }
 
-.timetable-toast {
-  position: fixed; z-index: 90; right: 20px; bottom: 20px; display: grid; gap: 7px;
-}
-
 @media (max-width: 980px) {
   .timetable-layout {
     grid-template-columns: 1fr;

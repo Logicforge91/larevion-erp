@@ -165,6 +165,7 @@ class FeeManagementController extends ApiController
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->getKey())],
             'academic_year_id' => ['nullable', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $school->getKey())],
             'academic_term_id' => ['nullable', 'integer', Rule::exists('academic_terms', 'id')->where('school_id', $school->getKey())],
+            'idempotency_key' => ['nullable', 'string', 'max:150', 'alpha_dash'],
             'invoice_number' => ['nullable', 'string', 'max:50', Rule::unique('fee_invoices', 'invoice_number')->where('school_id', $school->getKey())],
             'due_date' => ['required', 'date'],
             'discount' => ['sometimes', 'numeric', 'min:0', 'decimal:0,2'],
@@ -186,9 +187,11 @@ class FeeManagementController extends ApiController
         $this->authorizeStudentScope($request, $school, (int) $data['student_id'], $permissions);
 
         $invoice = $fees->generateInvoice($school, $data, $request->user()?->getAuthIdentifier());
-        $audit->record($school, 'fee_invoice.generated', get_class($invoice), $invoice->getKey(), ['invoice_number' => $invoice->invoice_number]);
+        if ($invoice->wasRecentlyCreated) {
+            $audit->record($school, 'fee_invoice.generated', get_class($invoice), $invoice->getKey(), ['invoice_number' => $invoice->invoice_number]);
+        }
 
-        return (new FeeInvoiceResource($invoice))->response()->setStatusCode(201);
+        return (new FeeInvoiceResource($invoice))->response()->setStatusCode($invoice->wasRecentlyCreated ? 201 : 200);
     }
 
     public function studentFees(Request $request, School $school, int $student, FeeManagementService $fees, GuardianService $guardians): AnonymousResourceCollection

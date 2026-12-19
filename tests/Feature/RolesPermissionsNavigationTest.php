@@ -82,8 +82,11 @@ class RolesPermissionsNavigationTest extends TestCase
     {
         Route::middleware(['web', 'auth'])->get('/test-roles-permissions-menu', fn () => app(PortalNavigation::class)->groups('platform_menu', request()));
 
+        $tenantContext = app(TenantContext::class);
+        $tenantContext->clear();
         $reviewerRole = Role::create(['name' => 'Reviewer', 'slug' => 'reviewer', 'is_system' => false]);
-        DB::table('roles')->whereKey($reviewerRole->id)->update(['full_platform_access' => true]);
+        $tenantContext->set($this->tenant);
+        DB::table('roles')->where('id', $reviewerRole->id)->update(['full_platform_access' => true]);
         $itemId = DB::table('workspace_menu_items')
             ->where('portal', 'platform_menu')
             ->where('item_key', 'platform.roles-permissions')
@@ -203,5 +206,38 @@ class RolesPermissionsNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('Paged User 30')
             ->assertDontSee('Paged User 01');
+    }
+
+    public function test_school_owner_can_view_school_administrator_accounts(): void
+    {
+        $owner = $this->userFor('school_owner');
+
+        $this->actingAs($owner)
+            ->get(route('school-admin.operations.screen', [
+                'module' => 'settings',
+                'screen' => 'users',
+                'role' => 'school_admin',
+                'workspace' => 'school_owner',
+            ]))
+            ->assertOk();
+    }
+
+    public function test_school_owner_can_open_operations_and_subscription_pages(): void
+    {
+        $owner = $this->userFor('school_owner');
+        $urls = [
+            route('school-admin.operations.screen', ['module' => 'reports', 'screen' => 'financial-reports', 'workspace' => 'school_owner']),
+            route('school-admin.operations.screen', ['module' => 'reports', 'screen' => 'financial-reports', 'view' => 'budget', 'workspace' => 'school_owner']),
+            route('school-admin.operations.screen', ['module' => 'inventory', 'screen' => 'purchase-orders', 'view' => 'vendors', 'workspace' => 'school_owner']),
+            route('school-admin.operations.screen', ['module' => 'inventory', 'screen' => 'purchase-orders', 'workspace' => 'school_owner']),
+            route('account.subscription', ['workspace' => 'school_owner']),
+            route('school-admin.operations.screen', ['module' => 'settings', 'screen' => 'profile', 'workspace' => 'school_owner']),
+            route('super-admin.module', ['module' => 'reports', 'workspace' => 'school_owner']),
+            route('school-admin.operations.screen', ['module' => 'reports', 'screen' => 'preview', 'workspace' => 'school_owner']),
+        ];
+
+        foreach ($urls as $url) {
+            $this->actingAs($owner)->get($url)->assertOk();
+        }
     }
 }

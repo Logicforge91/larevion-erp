@@ -177,4 +177,14 @@ class DesignSystemComponentsTest extends TestCase
         $this->assertStringContainsString('aria-label="Select row 7"', $html);
         $this->assertStringNotContainsString('role="grid"', $html);
     }
+
+    public function test_workspace_theme_supports_system_mode_and_school_branding_tokens(): void
+    {
+        $html = Blade::render("@include('partials.workspace-theme', ['schoolBranding' => ['primary' => '#123456', 'secondary' => '#654321']])");
+
+        $this->assertStringContainsString("'system', 'light', 'dark'", $html);
+        $this->assertStringContainsString('--school-primary', $html);
+        $this->assertStringContainsString('#123456', $html);
+        $this->assertStringContainsString('#654321', $html);
+    }
 }

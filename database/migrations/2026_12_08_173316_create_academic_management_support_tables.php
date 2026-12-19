@@ -8,21 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('academic_years', function (Blueprint $table): void {
-            if (! Schema::hasColumn('academic_years', 'status')) {
-                $table->string('status', 20)->default('open')->index();
-            }
-            if (! Schema::hasColumn('academic_years', 'closed_at')) {
-                $table->timestamp('closed_at')->nullable();
-            }
-        });
-
-        Schema::table('academic_sections', function (Blueprint $table): void {
-            if (! Schema::hasColumn('academic_sections', 'capacity')) {
-                $table->unsignedInteger('capacity')->default(0);
-            }
-        });
-
         Schema::create('curriculums', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
@@ -69,19 +54,5 @@ return new class extends Migration
         Schema::dropIfExists('academic_holidays');
         Schema::dropIfExists('syllabus_topics');
         Schema::dropIfExists('curriculums');
-        Schema::table('academic_sections', function (Blueprint $table): void {
-            if (Schema::hasColumn('academic_sections', 'capacity')) {
-                $table->dropColumn('capacity');
-            }
-        });
-        Schema::table('academic_years', function (Blueprint $table): void {
-            if (Schema::hasColumn('academic_years', 'closed_at')) {
-                $table->dropColumn('closed_at');
-            }
-            if (Schema::hasColumn('academic_years', 'status')) {
-                $table->dropIndex(['status']);
-                $table->dropColumn('status');
-            }
-        });
     }
 };

@@ -208,6 +208,25 @@ class AccountPagesTest extends TestCase
         $this->assertFalse($preferences['email_notifications']);
     }
 
+    public function test_navigation_preferences_are_persisted_per_workspace(): void
+    {
+        $this->actingAs($this->user)
+            ->patchJson(route('account.navigation.update'), [
+                'navigation' => [
+                    'workspace' => 'school_admin',
+                    'pinned' => ['students', 'admissions'],
+                    'hidden' => ['library'],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.pinned.0', 'students')
+            ->assertJsonPath('data.hidden.0', 'library');
+
+        $preferences = $this->user->fresh()->preferences;
+        $this->assertSame(['students', 'admissions'], data_get($preferences, 'navigation.school_admin.pinned'));
+        $this->assertSame(['library'], data_get($preferences, 'navigation.school_admin.hidden'));
+    }
+
     public function test_workspace_error_pages_render_for_http_errors(): void
     {
         Route::get('/__account-test/forbidden', fn () => abort(403));
