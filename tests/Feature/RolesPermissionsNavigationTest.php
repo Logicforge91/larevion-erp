@@ -222,6 +222,40 @@ class RolesPermissionsNavigationTest extends TestCase
             ->assertOk();
     }
 
+    public function test_settings_user_record_page_is_scoped_to_the_current_school(): void
+    {
+        $owner = $this->userFor('school_owner');
+        $staff = $this->userFor('teacher', 'record-user@example.test');
+
+        $this->actingAs($owner)
+            ->get('/settings/users/records/'.$staff->id)
+            ->assertOk()
+            ->assertSee($staff->name)
+            ->assertSee('Manage user')
+            ->assertRouteIs('school-admin.users.show');
+
+        $otherSchool = School::forceCreate([
+            'name' => 'Other Academy',
+            'tenant_id' => $this->tenant->id,
+            'slug' => 'navigation-other-school',
+            'status' => 'active',
+            'currency' => 'INR',
+            'timezone' => 'Asia/Kolkata',
+        ]);
+        $otherUser = User::forceCreate([
+            'name' => 'Other School User',
+            'email' => 'other-record-user@example.test',
+            'password' => 'password',
+            'role' => 'teacher',
+            'school_id' => $otherSchool->id,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($owner)
+            ->get('/settings/users/records/'.$otherUser->id)
+            ->assertNotFound();
+    }
+
     public function test_school_owner_can_open_operations_and_subscription_pages(): void
     {
         $owner = $this->userFor('school_owner');

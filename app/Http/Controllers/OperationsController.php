@@ -137,6 +137,42 @@ class OperationsController extends Controller
         return $this->render($module, $screen);
     }
 
+    public function showBranch(int $branch): View
+    {
+        $school = $this->workspace->current();
+        abort_unless($school->exists, 403, 'Select an active school workspace before viewing a branch.');
+
+        $record = $school->branches()->withCount('students')->findOrFail($branch);
+
+        return view('operations.branch', [
+            'school' => $school,
+            'branch' => $record,
+        ]);
+    }
+
+    public function showUser(int $user): View
+    {
+        $school = $this->workspace->current();
+        abort_unless($school->exists, 403, 'Select an active school workspace before viewing a user.');
+
+        $record = $school->users()->with(['department', 'designation'])->findOrFail($user);
+        $viewer = auth()->user();
+        $permissionService = app(PermissionService::class);
+        $roleData = $this->roleData($school);
+
+        return view('operations.user', [
+            'school' => $school,
+            'user' => $record,
+            'roles' => $roleData['roles'],
+            'canAssignRoles' => $viewer instanceof User
+                && $permissionService->allowsForAction($viewer, __CLASS__.'::assignUserRoles / users assign roles'),
+            'canManageStatus' => $viewer instanceof User
+                && $permissionService->allowsForAction($viewer, __CLASS__.'::updateUserStatus / settings update')
+                && ! $viewer->is($record)
+                && ($record->role !== 'school_admin' || $permissionService->hasPlatformAccess($viewer)),
+        ]);
+    }
+
     public function storeRecord(Request $request, string $module, string $screen, AuditService $audit): RedirectResponse
     {
         $this->authorizeRecordAction($request, $module, 'create');
