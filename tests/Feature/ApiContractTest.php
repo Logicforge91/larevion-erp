@@ -7,7 +7,10 @@ use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Support\TenantContext;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 /**
@@ -89,7 +92,7 @@ class ApiContractTest extends TestCase
             ->assertUnauthorized()
             ->assertJsonPath('success', false)
             ->assertJsonPath('data', null)
-            ->assertJsonHas('message');
+            ->assertJsonStructure(['success', 'data', 'message']);
     }
 
     public function test_validation_error_response_envelope_contract(): void
@@ -99,7 +102,7 @@ class ApiContractTest extends TestCase
             ->assertJsonPath('success', false)
             ->assertJsonPath('data', null)
             ->assertJsonPath('message', 'Validation failed.')
-            ->assertJsonHas('errors');
+            ->assertJsonStructure(['success', 'data', 'message', 'errors']);
     }
 
     public function test_paginated_response_meta_contract(): void
@@ -122,9 +125,9 @@ class ApiContractTest extends TestCase
         $this->getJson('/api/v1/subscription-plans', [
             'Accept' => 'application/vnd.edunexa.v2+json',
         ])->assertStatus(406)
-          ->assertHeader('X-Api-Version', '1')
-          ->assertJsonPath('success', false)
-          ->assertJsonPath('data', null);
+            ->assertHeader('X-Api-Version', '1')
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('data', null);
     }
 
     public function test_no_sibling_keys_beside_data_contract(): void
@@ -145,15 +148,25 @@ class ApiContractTest extends TestCase
 
     public function test_429_envelope_contract(): void
     {
-        $this->actingAs($this->owner);
-        foreach (range(1, 5) as $i) {
-            $this->getJson('/api/v1/subscription-plans')->assertOk();
+        $original = function (Request $request) {
+            return Limit::perMinute(max(1, (int) config('api.rate_limits.api', 600)))
+                ->by('api|'.($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        };
+        RateLimiter::for('api', function (Request $request) {
+            return Limit::perMinute(3)->by('api|'.($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        });
+        try {
+            $this->actingAs($this->owner);
+            foreach (range(1, 3) as $i) {
+                $this->getJson('/api/v1/subscription-plans')->assertOk();
+            }
+            $this->getJson('/api/v1/subscription-plans')
+                ->assertStatus(429)
+                ->assertJsonPath('success', false)
+                ->assertJsonPath('data', null)
+                ->assertHeader('Retry-After');
+        } finally {
+            RateLimiter::for('api', $original);
         }
-
-        $this->getJson('/api/v1/subscription-plans')
-            ->assertStatus(429)
-            ->assertJsonPath('success', false)
-            ->assertJsonPath('data', null)
-            ->assertHeader('Retry-After');
     }
 }

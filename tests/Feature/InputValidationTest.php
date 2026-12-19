@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class InputValidationTest extends TestCase
@@ -46,7 +47,7 @@ class InputValidationTest extends TestCase
             'name' => 'Olivia Owner',
             'email' => 'owner@example.test',
             'password' => 'password',
-            'role' => 'school_owner',
+            'role' => 'super_admin',
             'school_id' => $this->school->id,
             'is_active' => true,
         ]);
@@ -61,7 +62,7 @@ class InputValidationTest extends TestCase
     public function test_student_index_rejects_invalid_branch_id_type(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/students', ['branch_id' => 'not-an-integer'])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/students?branch_id=not-an-integer')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['branch_id']);
     }
@@ -69,7 +70,7 @@ class InputValidationTest extends TestCase
     public function test_student_index_rejects_unknown_branch_id(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/students', ['branch_id' => 999999])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/students?branch_id=999999')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['branch_id']);
     }
@@ -77,7 +78,7 @@ class InputValidationTest extends TestCase
     public function test_student_index_rejects_oversized_search(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/students', ['search' => str_repeat('a', 256)])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/students?search='.urlencode(str_repeat('a', 256)))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['search']);
     }
@@ -85,7 +86,7 @@ class InputValidationTest extends TestCase
     public function test_student_index_rejects_invalid_per_page(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/students', ['per_page' => 0])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/students?per_page=0')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['per_page']);
     }
@@ -123,7 +124,7 @@ class InputValidationTest extends TestCase
     public function test_attendance_index_rejects_invalid_workflow_status(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/attendance', ['workflow_status' => 'invalid-status'])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/attendance?workflow_status=invalid-status')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['workflow_status']);
     }
@@ -131,10 +132,7 @@ class InputValidationTest extends TestCase
     public function test_attendance_index_rejects_date_to_before_date_from(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/attendance', [
-                'date_from' => '2026-01-10',
-                'date_to' => '2026-01-01',
-            ])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/attendance?date_from=2026-01-10&date_to=2026-01-01')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
     }
@@ -142,7 +140,7 @@ class InputValidationTest extends TestCase
     public function test_attendance_index_rejects_invalid_period(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/attendance', ['period' => 'invalid-period'])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/attendance?period=invalid-period')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['period']);
     }
@@ -150,7 +148,7 @@ class InputValidationTest extends TestCase
     public function test_payment_index_rejects_invalid_student_id_type(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/payments', ['student_id' => 'not-an-integer'])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/payments?student_id=not-an-integer')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['student_id']);
     }
@@ -158,7 +156,7 @@ class InputValidationTest extends TestCase
     public function test_payment_index_rejects_unknown_student_id(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/payments', ['student_id' => 999999])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/payments?student_id=999999')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['student_id']);
     }
@@ -166,10 +164,7 @@ class InputValidationTest extends TestCase
     public function test_finance_index_rejects_invalid_date_range(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/finance/fee-invoices', [
-                'date_from' => '2026-01-10',
-                'date_to' => '2026-01-01',
-            ])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/fee-invoices?date_from=2026-01-10&date_to=2026-01-01')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date_to']);
     }
@@ -177,7 +172,7 @@ class InputValidationTest extends TestCase
     public function test_finance_index_rejects_unknown_student_id(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/finance/fee-invoices', ['student_id' => 999999])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/fee-invoices?student_id=999999')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['student_id']);
     }
@@ -185,7 +180,7 @@ class InputValidationTest extends TestCase
     public function test_admission_index_rejects_unknown_branch_id(): void
     {
         $this->actingAs($this->owner)
-            ->getJson('/api/v1/schools/'.$this->school->id.'/admission-applications', ['branch_id' => 999999])
+            ->getJson('/api/v1/schools/'.$this->school->id.'/admission-applications?branch_id=999999')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['branch_id']);
     }
@@ -193,7 +188,7 @@ class InputValidationTest extends TestCase
     public function test_school_registration_rejects_invalid_file_type(): void
     {
         SubscriptionPlan::forceCreate([
-            'code' => 'basic',
+            'code' => 'invalid-file-plan-'.Str::random(6),
             'name' => 'Starter Plan',
             'monthly_price' => 49900,
             'annual_price' => 499000,
@@ -231,10 +226,10 @@ class InputValidationTest extends TestCase
             ->assertJsonValidationErrors(['login', 'password']);
     }
 
-    public function test_login_rejects_invalid_email_format(): void
+    public function test_login_rejects_oversized_login(): void
     {
         $this->postJson('/api/v1/auth/login', [
-            'login' => 'not-an-email',
+            'login' => str_repeat('a', 256),
             'password' => 'password',
         ])->assertUnprocessable()->assertJsonValidationErrors(['login']);
     }

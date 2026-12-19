@@ -10,7 +10,15 @@
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "predis/predis": "^2.3 || ^3.0",
-        "spatie/laravel-permission": "^8.6"
+        "spatie/laravel-permission": "^8.6",
+        "symfony/error-handler": "7.4.*",
+        "symfony/event-dispatcher": "7.4.*",
+        "symfony/http-foundation": "7.4.*",
+        "symfony/http-kernel": "7.4.*",
+        "symfony/mailer": "7.4.*",
+        "symfony/mime": "7.4.*",
+        "symfony/routing": "7.4.*",
+        "symfony/var-dumper": "7.4.*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
