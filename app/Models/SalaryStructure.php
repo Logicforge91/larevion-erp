@@ -80,7 +80,6 @@ class SalaryStructure extends Model
     }
 
     /**
-     * @param  mixed  $lines
      * @return list<array{name: string, amount: float}>
      */
     private function normalizeLines(mixed $lines): array

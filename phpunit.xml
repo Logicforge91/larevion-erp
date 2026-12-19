@@ -17,6 +17,11 @@
             <directory>app</directory>
         </include>
     </source>
+    <logging>
+        <coverage type="clover" output="coverage/php/clover.xml"/>
+        <coverage type="html" output="coverage/php/html"/>
+        <coverage type="text" output="php://stdout"/>
+    </logging>
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

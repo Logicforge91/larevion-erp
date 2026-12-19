@@ -15,6 +15,8 @@ class DashboardConfigurationService
         'focus' => 'Focus',
     ];
 
+    public function __construct(private readonly ?PermissionService $permissions = null) {}
+
     /**
      * Return the selectable dashboard components for a workspace.
      *
@@ -111,7 +113,11 @@ class DashboardConfigurationService
 
     public function canCustomize(User $user): bool
     {
-        return in_array($user->role, self::ADMIN_ROLES, true);
+        if ($this->permissions === null) {
+            return in_array($user->role, self::ADMIN_ROLES, true);
+        }
+
+        return collect(self::ADMIN_ROLES)->contains(fn (string $role): bool => $this->permissions->hasRoleForTenant($user, $role));
     }
 
     /**

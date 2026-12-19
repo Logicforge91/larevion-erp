@@ -1,12 +1,10 @@
+import { debounce, initSharedHeaderMenus } from './shared-header.js';
+
 (() => {
         const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
-        const debounce = (fn, ms = 180) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
         document.querySelectorAll('[data-marketplace-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.marketplaceToast)));
 
-        const closeHeaderMenus = () => document.querySelectorAll('.header-menu.is-open').forEach((menu) => { menu.classList.remove('is-open'); menu.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); });
-        document.querySelectorAll('[data-header-menu-toggle]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); const menu = button.closest('.header-menu'); const open = menu.classList.toggle('is-open'); document.querySelectorAll('.header-menu.is-open').forEach((other) => { if (other !== menu) { other.classList.remove('is-open'); other.querySelector('[data-header-menu-toggle]')?.setAttribute('aria-expanded', 'false'); } }); button.setAttribute('aria-expanded', String(open)); }));
-        document.querySelectorAll('[data-language]').forEach((button) => button.addEventListener('click', () => { const url = new URL(window.location.href); url.searchParams.set('lang', button.dataset.language); window.location.assign(url.toString()); }));
-        document.addEventListener('click', (event) => { if (!event.target.closest('.header-menu')) closeHeaderMenus(); });
+        initSharedHeaderMenus();
 
         const productRows = [...document.querySelectorAll('[data-marketplace-product]')];
         const productSearch = document.querySelector('[data-marketplace-filter-search]');
@@ -36,5 +34,5 @@
 
         const orderSearch = document.querySelector('[data-marketplace-order-search]');
         orderSearch?.addEventListener('input', debounce(() => { const query = orderSearch.value.toLowerCase().trim(); document.querySelectorAll('[data-marketplace-order]').forEach((row) => row.hidden = Boolean(query) && !row.dataset.search.includes(query)); }));
-        document.addEventListener('keydown', (event) => { if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) { event.preventDefault(); document.querySelector('[data-marketplace-search], [data-marketplace-filter-search]')?.focus(); } if (event.key === 'Escape') { closeHeaderMenus(); } });
+        document.addEventListener('keydown', (event) => { if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) { event.preventDefault(); document.querySelector('[data-marketplace-search], [data-marketplace-filter-search]')?.focus(); } });
     })();

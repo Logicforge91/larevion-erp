@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\School;
 use App\Models\Tenant;
+use App\Models\TenantMembership;
 use App\Models\User;
 use App\Support\TenantContext;
 use App\Support\WorkspaceRegistry;
@@ -133,6 +134,24 @@ class UnifiedDashboardTest extends TestCase
         $this->actingAs($this->userFor('super_admin'))
             ->get('/dashboard?workspace=teacher')
             ->assertForbidden();
+    }
+
+    public function test_active_tenant_role_assignment_opens_the_assigned_workspace(): void
+    {
+        $user = $this->userFor('school_admin');
+
+        TenantMembership::forceCreate([
+            'tenant_id' => $this->tenant->id,
+            'user_id' => $user->id,
+            'role' => 'teacher',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user)
+            ->get('/dashboard?workspace=teacher')
+            ->assertOk()
+            ->assertSee('Teacher', false)
+            ->assertSee('/dashboard?workspace=teacher', false);
     }
 
     public function test_unknown_workspace_query_parameter_is_not_found(): void

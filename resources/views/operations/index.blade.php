@@ -333,14 +333,19 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         $columns = $moduleConfig['columns'][$screen] ?? [['key' => 'name', 'label' => 'Record'], ['key' => 'detail', 'label' => 'Detail'], ['key' => 'owner', 'label' => 'Owner'], ['key' => 'effective_date', 'label' => 'Effective date'], ['key' => 'status', 'label' => 'Status']];
         $createActionRoutes = [
             'communication|announcements' => route('school-admin.communication.announcements.store', [], false),
+            'communication|compose' => route('school-admin.communication.messages.store', [], false),
             'events|create-event' => route('school-admin.events.events.store', [], false),
             'front-office|visitors' => route('school-admin.front-office.visitor-passes.store', [], false),
             'health|student-profile' => route('school-admin.health.medical-records.store', [], false),
             'help-desk|tickets' => route('school-admin.help-desk.tickets.store', [], false),
+            'help-desk|create-ticket' => route('school-admin.help-desk.tickets.store', [], false),
             'hostel|allocation' => route('school-admin.hostel.allocations.store', [], false),
+            'hr|create-employee' => route('school-admin.users.store', [], false),
             'hr|designations' => route('school-admin.hr.designations.store', [], false),
             'inventory|items' => route('school-admin.inventory.items.store', [], false),
             'library|catalogue' => route('school-admin.library.books.store', [], false),
+            'library|add-book' => route('school-admin.library.books.store', [], false),
+            'library|issue' => route('school-admin.library.loans.issue', [], false),
             'payroll|salary-structure' => route('school-admin.payroll.structures.store', [], false),
         ];
         $createActionRoute = $createActionRoutes[$module.'|'.$screen] ?? null;
@@ -353,7 +358,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                 <h1>{{ $screenConfig['title'] }}</h1>
             </div>
             <div class="operations-header-actions">
-                @if($genericCrud || $screenKind === 'form')<a class="ui-button ui-button--primary" href="#create-workspace-record">Add record</a>@endif
+            @if($genericCrud)<a class="ui-button ui-button--primary" href="#create-workspace-record">Add record</a>@elseif($createActionRoute)<a class="ui-button ui-button--primary" href="#create-specialized-record">Add record</a>@endif
             </div>
         </div>
         <div class="operations-content">
@@ -589,65 +594,62 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 </section>
 
         @elseif ($screenKind === 'form')
-            <section class="module-card operations-form-card" id="create-workspace-record">
-    <div class="module-card__heading">
-        <div>
-            <span class="operations-eyebrow">Live school data</span>
-            <h2>Add {{ strtolower($screenConfig['title']) }}</h2>
-            <p>Save a school-scoped record here. It will be available to permitted staff across this workspace.</p>
-        </div>
-    </div>
-    <form class="operations-form" method="POST" action="{{ $createActionRoute ?? route('school-admin.workspace.records.store', ['module' => $module, 'screen' => $screen]) }}" data-operations-form data-unsaved-form>
-        @csrf
-        <div class="operations-field-grid">
-            <label class="operations-field"><span>Name or title</span><input name="name" value="{{ old('name') }}" maxlength="180" required></label>
-            <label class="operations-field"><span>Reference or detail</span><input name="detail" value="{{ old('detail') }}" maxlength="255"></label>
-            <label class="operations-field"><span>Owner or audience</span><input name="owner" value="{{ old('owner') }}" maxlength="180"></label>
-            <label class="operations-field"><span>Effective date</span><input name="effective_date" type="date" value="{{ old('effective_date') }}"></label>
-            <label class="operations-field"><span>Status</span><select name="status" required>@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(old('status', 'draft') === $value)>{{ $label }}</option>@endforeach</select></label>
-            <label class="operations-field operations-field--wide"><span>Notes</span><textarea name="notes" rows="3" maxlength="5000">{{ old('notes') }}</textarea></label>
-        </div>
-        <div class="operations-form-footer"><span>Records are stored against {{ $school->name }}.</span><button class="ui-button ui-button--primary" type="submit">Save record</button></div>
-    </form>
-</section>
-
-<section class="module-card operations-list-card" data-operations-list data-operations-import-url="{{ route('school-admin.workspace.records.import', ['module' => $module, 'screen' => $screen]) }}">
-    <div class="operations-toolbar">
-        <label class="operations-search"><svg class="icon icon-sm"><use href="#icon-search"/></svg><input type="search" placeholder="Search {{ strtolower($screenConfig['title']) }}" data-operations-search aria-label="Search {{ $screenConfig['title'] }}"><kbd>/</kbd></label>
-        <div class="operations-toolbar-actions">
-            <select data-operations-status aria-label="Filter by status"><option value="">All statuses</option>@foreach($recordStatuses as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>
-            <button class="ui-button ui-button--outline" type="button" data-operations-filter aria-expanded="false">Filters</button>
-            <button class="ui-button ui-button--quiet" type="button" data-operations-reset hidden>Clear</button>
-            <label class="ui-button ui-button--outline operations-upload"><svg class="icon icon-sm"><use href="#icon-upload"/></svg>Import CSV<input type="file" accept=".csv,.txt" data-operations-import></label>
-            <button class="ui-button ui-button--outline" type="button" data-operations-export><svg class="icon icon-sm"><use href="#icon-download"/></svg>Export</button>
-        </div>
-    </div>
-    <div class="operations-list-meta"><strong><span data-operations-count>{{ count($rows) }}</span> records</strong><span>Search, filters, export and bulk actions use this school's saved data.</span><span data-operations-selection>0 selected</span><button class="operations-text-button" type="button" data-operations-bulk disabled>Bulk actions</button></div>
-    <form class="operations-bulk-form" method="POST" action="{{ route('school-admin.workspace.records.bulk', ['module' => $module, 'screen' => $screen]) }}" data-operations-bulk-form hidden>
-        @csrf
-        <label>Status action<select name="action" data-operations-bulk-action><option value="status">Set status</option><option value="delete">Delete selected</option></select></label>
-        <label data-operations-bulk-status>New status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected($value === 'active')>{{ $label }}</option>@endforeach</select></label>
-        <div data-operations-bulk-ids></div>
-        <button class="ui-button ui-button--primary" type="submit">Apply</button>
-    </form>
-    <div class="operations-table-wrap"><table class="data-table operations-table" data-operations-table><thead><tr><th><input type="checkbox" data-operations-select-all aria-label="Select all records"></th><th data-operations-column="name">Record</th><th data-operations-column="detail">Details</th><th data-operations-column="owner">Owner</th><th data-operations-column="effective_date">Effective date</th><th data-operations-column="updated">Updated</th><th data-operations-column="status">Status</th><th>Actions</th></tr></thead><tbody>
-        @forelse($rows as $row)
-            <tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ $rowSearchText($row) }}" data-status="{{ $row['raw_status'] ?? strtolower(str_replace(' ', '_', $row['status'] ?? ''))}}">
-                <td><input type="checkbox" value="{{ $row['id'] }}" data-operations-select aria-label="Select {{ $row['name'] }}"></td>
-                <td data-operations-column="name"><strong>{{ $row['name'] }}</strong>@if(!empty($row['notes']))<small>{{ $row['notes'] }}</small>@endif</td>
-                <td data-operations-column="detail">{{ $row['detail'] ?? '—' }}</td>
-                <td data-operations-column="owner">{{ $row['owner'] ?? '—' }}</td>
-                <td data-operations-column="effective_date">{{ $row['effective_date'] ?? '—' }}</td>
-                <td data-operations-column="updated">{{ $row['updated'] }}</td>
-                <td data-operations-column="status"><x-ui.badge :status="$row['raw_status'] ?? 'draft'">{{ $row['status'] }}</x-ui.badge></td>
-                <td><button class="operations-row-button" type="button" data-operations-view>View</button> <details class="operations-record-menu"><summary class="operations-row-button">Manage</summary><form method="POST" action="{{ route('school-admin.workspace.records.update', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" class="operations-record-edit">@csrf @method('PATCH')<label>Name<input name="name" value="{{ $row['name'] }}" required maxlength="180"></label><label>Detail<input name="detail" value="{{ ($row['detail'] ?? '—') === '—' ? '' : $row['detail'] }}" maxlength="255"></label><label>Owner<input name="owner" value="{{ ($row['owner'] ?? '—') === '—' ? '' : $row['owner'] }}" maxlength="180"></label><label>Date<input name="effective_date" type="date" value="{{ $row['effective_date'] ?? '' }}"></label><label>Status<select name="status">@foreach($recordStatuses as $value => $label)<option value="{{ $value }}" @selected(($row['raw_status'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label><label>Notes<textarea name="notes" rows="3" maxlength="5000">{{ $row['notes'] ?? '' }}</textarea></label><button class="ui-button ui-button--primary" type="submit">Save changes</button></form><form method="POST" action="{{ route('school-admin.workspace.records.destroy', ['module' => $module, 'screen' => $screen, 'record' => $row['id']]) }}" data-confirm="Delete {{ $row['name'] }}?">@csrf @method('DELETE')<button class="operations-row-button operations-row-button--danger" type="submit">Delete record</button></form></details></td>
-            </tr>
-        @empty
-            <tr><td colspan="8"><div class="operations-empty"><strong>No {{ strtolower($screenConfig['title']) }} yet</strong><span>Create a record above or import a CSV to start using this workspace.</span></div></td></tr>
-        @endforelse
-    </tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records match these filters</strong><span>Try a different search or reset the filters.</span></div></div>
-    <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ count($rows) }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">‹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">›</button></div></div>
-</section>
+            @if ($createActionRoute)
+                <section class="module-card operations-form-card" id="create-specialized-record">
+                    <div class="module-card__heading"><div><span class="operations-eyebrow">Live school data</span><h2>{{ $screenConfig['title'] }}</h2><p>Save this record directly to {{ $school->name }}.</p></div></div>
+                    <form class="operations-form" method="POST" action="{{ $createActionRoute }}" data-unsaved-form>
+                        @csrf
+                        @if ($module === 'events' && $screen === 'create-event')
+                            <label class="operations-field"><span>Title</span><input name="title" value="{{ old('title') }}" maxlength="180" required></label>
+                            <label class="operations-field"><span>Event date</span><input name="event_date" type="date" value="{{ old('event_date') }}" required></label>
+                            <label class="operations-field"><span>Starts at</span><input name="starts_at" type="datetime-local" value="{{ old('starts_at') }}"></label>
+                            <label class="operations-field"><span>Ends at</span><input name="ends_at" type="datetime-local" value="{{ old('ends_at') }}"></label>
+                            <label class="operations-field"><span>Location</span><input name="location" value="{{ old('location') }}" maxlength="180"></label>
+                            <label class="operations-field operations-field--wide"><span>Description</span><textarea name="description" rows="3" maxlength="10000">{{ old('description') }}</textarea></label>
+                        @elseif ($module === 'communication' && $screen === 'compose')
+                            <input type="hidden" name="intent" value="draft">
+                            <label class="operations-field"><span>Subject</span><input name="subject" value="{{ old('subject') }}" maxlength="180" required></label>
+                            <label class="operations-field"><span>Channel</span><select name="channel"><option value="in_app">In-app</option><option value="email">Email</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></select></label>
+                            <label class="operations-field"><span>Audience</span><select name="audience"><option value="all">Everyone</option><option value="students">Students</option><option value="parents">Parents</option><option value="staff">Staff</option></select></label>
+                            <label class="operations-field operations-field--wide"><span>Message</span><textarea name="body" rows="6" maxlength="10000" required>{{ old('body') }}</textarea></label>
+                        @elseif ($module === 'help-desk' && $screen === 'create-ticket')
+                            <label class="operations-field"><span>Subject</span><input name="subject" value="{{ old('subject') }}" maxlength="180" required></label>
+                            <label class="operations-field"><span>Priority</span><select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+                            <label class="operations-field operations-field--wide"><span>Description</span><textarea name="description" rows="6" maxlength="10000" required>{{ old('description') }}</textarea></label>
+                        @elseif ($module === 'hostel' && $screen === 'allocation')
+                            <label class="operations-field"><span>Student</span><select name="student_id" required><option value="">Select a student</option>@foreach(($hostelStudents ?? collect()) as $student)<option value="{{ $student->id }}">{{ $student->full_name }}</option>@endforeach</select></label>
+                            <label class="operations-field"><span>Room</span><select name="hostel_room_id" required><option value="">Select a room</option>@foreach(($hostelRooms ?? collect()) as $room)<option value="{{ $room->id }}">{{ $room->hostel?->name }} · {{ $room->room_number }}</option>@endforeach</select></label>
+                            <label class="operations-field"><span>Bed label</span><input name="bed_label" maxlength="40"></label>
+                            <label class="operations-field"><span>Allocated on</span><input name="allocated_on" type="date" value="{{ old('allocated_on', now()->toDateString()) }}"></label>
+                            <label class="operations-field operations-field--wide"><span>Notes</span><textarea name="notes" rows="3" maxlength="255"></textarea></label>
+                        @elseif ($module === 'hr' && $screen === 'create-employee')
+                            <input type="hidden" name="role" value="teacher"><input type="hidden" name="return_to" value="hr">
+                            <label class="operations-field"><span>Full name</span><input name="name" value="{{ old('name') }}" maxlength="120" required></label>
+                            <label class="operations-field"><span>Email address</span><input name="email" type="email" value="{{ old('email') }}" required></label>
+                            <label class="operations-field"><span>Initial password</span><input name="password" type="password" required></label>
+                            <label class="operations-field"><span>Confirm password</span><input name="password_confirmation" type="password" required></label>
+                            <p class="operations-form-footer">New employees are created as teacher accounts. Use Settings → Users to assign another staff role.</p>
+                        @elseif ($module === 'library' && $screen === 'add-book')
+                            <label class="operations-field"><span>Title</span><input name="title" value="{{ old('title') }}" maxlength="255" required></label>
+                            <label class="operations-field"><span>Author</span><input name="author" value="{{ old('author') }}" maxlength="255"></label>
+                            <label class="operations-field"><span>ISBN</span><input name="isbn" value="{{ old('isbn') }}" maxlength="20"></label>
+                            <label class="operations-field"><span>Category</span><input name="category" value="{{ old('category') }}" maxlength="120"></label>
+                            <label class="operations-field"><span>Shelf location</span><input name="shelf_location" value="{{ old('shelf_location') }}" maxlength="120"></label>
+                            <label class="operations-field operations-field--wide"><span>Description</span><textarea name="description" rows="3">{{ old('description') }}</textarea></label>
+                        @elseif ($module === 'library' && $screen === 'issue')
+                            <label class="operations-field"><span>Book copy</span><select name="book_copy_id" required><option value="">Select an available copy</option>@foreach(($libraryCopies ?? collect())->where('status', 'available') as $copy)<option value="{{ $copy->id }}">{{ $copy->book?->title }} · {{ $copy->accession_number }}</option>@endforeach</select></label>
+                            <label class="operations-field"><span>Borrower</span><select name="borrower" required><option value="">Select a borrower</option>@foreach(($libraryBorrowers ?? []) as $borrower)<option value="{{ $borrower['value'] }}">{{ $borrower['label'] }}</option>@endforeach</select></label>
+                            <label class="operations-field"><span>Due date</span><input name="due_at" type="date" value="{{ old('due_at') }}"></label>
+                            <label class="operations-field operations-field--wide"><span>Notes</span><textarea name="notes" rows="3" maxlength="255"></textarea></label>
+                        @else
+                            <div class="operations-empty"><strong>This screen is read-only</strong><span>No write endpoint is registered for this workflow yet.</span></div>
+                        @endif
+                        @if ($module !== 'reports' || $screen !== 'filters')<div class="operations-form-footer"><span>Changes are saved to the current school workspace.</span><button class="ui-button ui-button--primary" type="submit">Save {{ strtolower($screenConfig['title']) }}</button></div>@endif
+                    </form>
+                </section>
+            @else
+                <section class="module-card operations-empty"><strong>This screen is read-only</strong><span>No write endpoint is registered for this workflow yet.</span></section>
+            @endif
 
         @elseif ($screenKind === 'detail')
             <section class="operations-detail-layout"><article class="module-card operations-detail-card"><div class="operations-profile-header"><span class="operations-profile-avatar">{{ strtoupper(substr($screenConfig['title'], 0, 2)) }}</span><div><span class="operations-eyebrow">{{ $moduleConfig['label'] }} record</span><h2>{{ $detailBlocks[0]['value'] }}</h2><p>Permission-aware profile and activity overview.</p></div></div><div class="operations-detail-grid">@foreach ($detailBlocks as $block)<div><span>{{ $block['label'] }}</span><strong>{{ $block['value'] }}</strong></div>@endforeach</div>@if(count($rows))<div class="operations-detail-records">@foreach($rows as $row)<article class="operations-detail-record"><div><strong>{{ $row['name'] }}</strong><span>{{ $row['detail'] }}</span></div><span>{{ $row['owner'] }}</span><small>{{ $row['status'] }}</small></article>@endforeach</div>@endif</article><article class="module-card operations-activity-card"><div class="module-card__heading"><h2>Activity history</h2></div><div class="operations-empty"><strong>No activity records</strong><span>Authorized changes will appear here.</span></div>@if($createActionRoute)<form class="operations-inline-form" method="POST" action="{{ $createActionRoute }}">@csrf<label class="operations-field"><span>Student</span><select name="student_id" required>@foreach(($healthStudents ?? collect()) as $student)<option value="{{ $student->id }}">{{ $student->full_name }}</option>@endforeach</select></label><label class="operations-field"><span>Conditions</span><textarea name="conditions" rows="2"></textarea></label><button class="ui-button ui-button--primary" type="submit">Save medical record</button></form>@endif</article></section>

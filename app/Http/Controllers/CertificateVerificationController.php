@@ -13,10 +13,10 @@ class CertificateVerificationController extends Controller
     {
         $certificate = $certificates->verify($code);
         if (! $certificate) {
-            return response()->json(['data' => ['valid' => false]], 404);
+            return response()->json(['success' => false, 'message' => 'Certificate not found.', 'data' => null], 404);
         }
 
-        return response()->json(['data' => [
+        return response()->json(['success' => true, 'data' => [
             'valid' => true,
             'certificate_number' => $certificate->certificate_number,
             'certificate_type' => $certificate->certificate_type,

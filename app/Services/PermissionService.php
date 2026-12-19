@@ -11,6 +11,7 @@ use App\Support\RoutePermissions;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class PermissionService
@@ -258,6 +259,37 @@ class PermissionService
         return false;
     }
 
+    public function hasRoleForTenant(User $user, string $role, ?int $tenantId = null): bool
+    {
+        $tenantId ??= app(TenantResolutionService::class)->tenantIdForUser($user);
+        $key = 't'.($tenantId ?? 0).':u'.$user->getKey().':'.$role;
+
+        if (array_key_exists($key, $this->roleMemo)) {
+            return $this->roleMemo[$key];
+        }
+
+        if ($user->role === $role) {
+            return $this->roleMemo[$key] = true;
+        }
+
+        if (! $tenantId) {
+            return $this->roleMemo[$key] = false;
+        }
+
+        return $this->roleMemo[$key] = DB::table('user_roles')
+            ->join('roles', 'roles.id', '=', 'user_roles.role_id')
+            ->where('user_roles.tenant_id', $tenantId)
+            ->where('user_roles.user_id', $user->getKey())
+            ->where('roles.slug', $role)
+            ->exists()
+            || DB::table('tenant_memberships')
+                ->where('tenant_id', $tenantId)
+                ->where('user_id', $user->getKey())
+                ->where('role', $role)
+                ->where('status', 'active')
+                ->exists();
+    }
+
     /**
      * Check a platform permission without treating full platform access as an
      * implicit grant. Super Admin remains the only global bypass.
@@ -338,10 +370,8 @@ class PermissionService
 
         $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
         $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
-        $roleIds = $tenantId
-            ? DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id')
-            : collect();
-        if ($legacyRoleId) {
+        $roleIds = $tenantId ? $this->roleIdsForTenant($user, (int) $tenantId) : collect();
+        if ($legacyRoleId && ! $roleIds->contains($legacyRoleId)) {
             $roleIds->push($legacyRoleId);
         }
 
@@ -412,11 +442,7 @@ class PermissionService
         if ($override !== null) {
             return (bool) $override;
         }
-        $roleIds = DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id');
-        $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
-        if ($legacyRoleId) {
-            $roleIds->push($legacyRoleId);
-        }
+        $roleIds = $this->roleIdsForTenant($user, $tenantId);
         $grantingRoleIds = DB::table('role_permissions')->where('permission_id', $permissionId)->whereIn('role_id', $roleIds)->pluck('role_id');
         foreach ($grantingRoleIds as $roleId) {
             $scopes = DB::table('role_scopes')->where('role_id', $roleId)->get(['scope_type', 'scope_id']);
@@ -483,11 +509,7 @@ class PermissionService
         if ($override !== null) {
             return $override ? null : [];
         }
-        $roleIds = DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id');
-        $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
-        if ($legacyRoleId) {
-            $roleIds->push($legacyRoleId);
-        }
+        $roleIds = $this->roleIdsForTenant($user, $tenantId);
         $grantingRoleIds = DB::table('role_permissions')->where('permission_id', $permissionId)->whereIn('role_id', $roleIds)->pluck('role_id');
         if ($grantingRoleIds->isEmpty()) {
             return [];
@@ -538,11 +560,7 @@ class PermissionService
         }
 
         $permissionId = $this->permissionId($permission);
-        $roleIds = DB::table('user_roles')->where('tenant_id', $tenantId)->where('user_id', $user->id)->pluck('role_id');
-        $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
-        if ($legacyRoleId) {
-            $roleIds->push($legacyRoleId);
-        }
+        $roleIds = $this->roleIdsForTenant($user, $tenantId);
 
         return $this->grantingRolesMemo[$key] = $permissionId ? DB::table('role_permissions')->where('permission_id', $permissionId)->whereIn('role_id', $roleIds)->pluck('role_id')->map(fn ($id): int => (int) $id)->all() : [];
     }
@@ -619,20 +637,36 @@ class PermissionService
 
     private function hasRole(User $user, string $role, int $tenantId): bool
     {
-        $key = 't'.$tenantId.':u'.$user->getKey().':'.$role;
-        if (isset($this->roleMemo[$key])) {
-            return $this->roleMemo[$key];
+        return $this->hasRoleForTenant($user, $role, $tenantId);
+    }
+
+    /** @return Collection<int, int> */
+    private function roleIdsForTenant(User $user, int $tenantId): Collection
+    {
+        $roleIds = DB::table('user_roles')
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $user->id)
+            ->pluck('role_id');
+        $membershipRoles = DB::table('tenant_memberships')
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $user->id)
+            ->where('status', 'active')
+            ->pluck('role');
+
+        if ($membershipRoles->isNotEmpty()) {
+            $roleIds = $roleIds->merge(DB::table('roles')
+                ->where(fn ($query) => $query
+                    ->whereNull('tenant_id')
+                    ->orWhere('tenant_id', $tenantId))
+                ->whereIn('slug', $membershipRoles)
+                ->pluck('id'));
         }
 
-        if ($user->role === $role) {
-            return $this->roleMemo[$key] = true;
+        $legacyRoleId = DB::table('roles')->whereNull('tenant_id')->where('slug', $user->role)->value('id');
+        if ($legacyRoleId) {
+            $roleIds->push($legacyRoleId);
         }
 
-        return $this->roleMemo[$key] = DB::table('user_roles')
-            ->join('roles', 'roles.id', '=', 'user_roles.role_id')
-            ->where('user_roles.tenant_id', $tenantId)
-            ->where('user_roles.user_id', $user->getKey())
-            ->where('roles.slug', $role)
-            ->exists();
+        return $roleIds->unique()->values();
     }
 }

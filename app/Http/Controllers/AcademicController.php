@@ -85,6 +85,10 @@ class AcademicController extends Controller
             ? $promotionQuery->clone()->where('status', 'active')->count()
             : 0;
         $promotionTotal = $promotionStudents instanceof LengthAwarePaginator ? $promotionStudents->total() : 0;
+        $classRows = $this->classes($classes, $activeStudentsByClass);
+        $sectionRows = $this->sections($sections, $activeStudentsByClassAndSection);
+        $subjectRows = $screen === 'subjects' ? $this->subjects($subjects, $school) : [];
+        $allocationRows = $screen === 'allocation' ? $this->allocations($school) : [];
         $academicYear = $currentYear?->name ?? 'No academic year configured';
         $calendarMonth = now()->startOfMonth();
         $calendarEvents = $screen === 'calendar' && $school->exists
@@ -115,9 +119,9 @@ class AcademicController extends Controller
 
             'years' => $this->years($years),
             'terms' => $screen === 'terms' ? $this->terms($school) : [],
-            'classes' => $this->classes($classes, $activeStudentsByClass),
-            'sections' => $this->sections($sections, $activeStudentsByClassAndSection),
-            'subjects' => $screen === 'subjects' ? $this->subjects($subjects, $school) : [],
+            'classes' => $classRows,
+            'sections' => $sectionRows,
+            'subjects' => $subjectRows,
             'academicYearsForSetup' => $academicYearsForSetup->map(fn (AcademicYear $year): array => ['id' => $year->id, 'name' => $year->name])->values()->all(),
             'academicClassesForSetup' => $school->exists && in_array($screen, ['sections', 'allocation', 'curriculum'], true)
                 ? $school->academicClasses()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'academic_year_id'])
@@ -126,7 +130,13 @@ class AcademicController extends Controller
                 ? $school->subjects()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code'])
                 : collect(),
             'teachers' => $teachers,
-            'allocations' => $screen === 'allocation' ? $this->allocations($school) : [],
+            'allocations' => $allocationRows,
+            'allocationClassOptions' => collect($allocationRows)->pluck('class')->filter()->unique()->sort()->values()->all(),
+            'allocationUpdatedAt' => $school->exists && $screen === 'allocation' && ($updatedAt = SubjectAllocation::query()->where('school_id', $school->getKey())->max('updated_at'))
+                ? IlluminateSupportCarbon::parse($updatedAt)->format('d M Y H:i')
+                : 'No allocation data yet',
+            'sectionClassOptions' => collect($sectionRows)->pluck('class')->filter()->unique()->sort()->values()->all(),
+            'subjectTypeOptions' => collect($subjectRows)->pluck('type')->map(fn (string $type): string => strtolower($type))->filter()->unique()->sort()->values()->all(),
             'curriculum' => $this->curriculum($curriculumRecords, $school),
             'curriculumSummary' => $this->curriculumSummary($curriculumRecords),
             'calendarEvents' => $calendarEvents,
