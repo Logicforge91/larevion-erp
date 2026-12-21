@@ -132,6 +132,7 @@ class MarketplaceController extends Controller
             'orders' => $orders,
             'cartItems' => $cartItems,
             'cartTotal' => Money::fromMinor(collect($cartItems)->sum(fn (array $item): int => $item['lineTotalMinor'])),
+            'currencySymbol' => $currencySymbol,
             'vendor' => ['name' => 'Vendor storefronts', 'initials' => 'VS', 'rating' => 'New', 'reviews' => '0', 'products' => (string) count($products), 'schools' => '0', 'response' => '—', 'description' => 'Products from active marketplace vendors.'],
             'stats' => $this->stats($school, $catalogueSchool),
             'activeProduct' => $products[0] ?? ['name' => 'No product selected', 'category' => '—', 'vendor' => '—', 'price' => '—', 'regular' => '—', 'rating' => 'New', 'reviews' => '0 reviews', 'sku' => '—', 'availability' => '—', 'imageTone' => 'purple', 'tag' => 'No listing'],
