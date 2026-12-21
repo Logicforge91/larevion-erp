@@ -106,16 +106,23 @@ class TenantDataIsolationTest extends TestCase
 
         app(TenantContext::class)->clear();
 
-        $this->actingAs($this->sharedUser)
-            ->withSession(['tenant_id' => $this->tenantB->id])
+        $token = $this->postJson('/api/v1/auth/login', [
+            'login' => $this->sharedUser->email,
+            'password' => 'password',
+        ])->assertOk()->json('data.token');
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/v1/auth/switch-tenant', ['tenant_id' => $this->tenantB->id])
+            ->assertOk();
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/v1/notifications')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $notificationB->id)
             ->assertJsonMissing(['id' => $notificationA->id]);
 
-        $this->actingAs($this->sharedUser)
-            ->withSession(['tenant_id' => $this->tenantB->id])
+        $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/v1/notifications/'.$notificationA->id.'/read')
             ->assertNotFound();
     }

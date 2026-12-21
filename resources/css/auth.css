@@ -541,7 +541,17 @@ body.en-page .en-brand .home-spectrum {
 }
 
 body.en-page .en-brand .home-spectrum-ribbon__segment {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-right: 6px;
+  padding-left: 6px;
   background: rgba(255, 255, 255, 0.92);
+}
+
+body.en-page .en-brand .home-spectrum-ribbon__segment span {
+  font-size: clamp(9px, 0.78vw, 11px);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 1024px) {

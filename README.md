@@ -114,22 +114,11 @@ For the full dev experience (server + queue + logs + Vite), `composer run dev` r
 
 Run `php artisan db:seed` (local/testing only; see `database/seeders/DemoCredentialsSeeder.php`). Each role signs in through the same `/login` page — the `module` query value is only a preselection hint; the user's role determines the workspace.
 
-| Role | Email | Password |
+| Role | Email environment variable | Password environment variable |
 | --- | --- | --- |
-| Platform (Super Admin) | `platform.demo@larevion.test` | `Platform@12345` |
-| School Owner | `schoolowner.demo@larevion.test` | `SchoolOwner@12345` |
-| School Admin | `schooladmin.demo@larevion.test` | `SchoolAdmin@12345` |
-| Principal | `principal.demo@larevion.test` | `Principal@12345` |
-| Teacher | `teacher.demo@larevion.test` | `Teacher@12345` |
-| Student | `student.demo@larevion.test` | `Student@12345` |
-| Parent | `parent.demo@larevion.test` | `Parent@12345` |
-| Accountant | `accountant.demo@larevion.test` | `Accountant@12345` |
-| HR | `hr.demo@larevion.test` | `HrDemo@12345` |
-| Vendor | `vendor.demo@larevion.test` | `Vendor@12345` |
-| Librarian | `librarian.demo@larevion.test` | `Librarian@12345` |
-| Transport Manager | `transport.demo@larevion.test` | `Transport@12345` |
+| Platform (Super Admin) | `DEMO_PLATFORM_EMAIL` | `DEMO_PLATFORM_PASSWORD` |
 
-Credentials are configurable via `DEMO_*_EMAIL` / `DEMO_*_PASSWORD` env vars in `config/portals.php`.
+Demo credentials must be supplied through environment variables; no credentials are stored in the repository. The seeder only runs in local/testing environments and skips roles with incomplete configuration.
 
 ## Testing
 

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\School;
 use App\Models\SiteContent;
 use App\Models\Tenant;
+use App\Services\SiteContentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -53,6 +54,47 @@ class DynamicSiteContentTest extends TestCase
         $response->assertDontSee('Illustrative records only');
     }
 
+    public function test_home_page_formats_fee_preview_from_invoice_currency(): void
+    {
+        $tenant = Tenant::create(['name' => 'Currency Preview Tenant', 'slug' => 'currency-preview', 'status' => 'active']);
+        $school = School::forceCreate([
+            'name' => 'Currency Preview School',
+            'tenant_id' => $tenant->id,
+            'slug' => 'currency-preview-school',
+            'status' => 'active',
+            'currency' => 'USD',
+            'timezone' => 'UTC',
+        ]);
+        $studentId = DB::table('students')->insertGetId([
+            'school_id' => $school->id,
+            'admission_number' => 'CUR-0001',
+            'first_name' => 'Currency',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('fee_invoices')->insert([
+            'school_id' => $school->id,
+            'student_id' => $studentId,
+            'invoice_number' => 'CUR-INV-0001',
+            'due_date' => now()->toDateString(),
+            'subtotal' => 1250,
+            'discount' => 0,
+            'total' => 1250,
+            'amount_paid' => 1250,
+            'currency' => 'USD',
+            'status' => 'paid',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('$1.3K')
+            ->assertDontSee('₹1.3K');
+    }
+
     public function test_public_pages_render_config_defaults_when_database_has_no_content(): void
     {
         $this->get('/features')->assertOk()->assertSee('Everything your school needs');
@@ -75,6 +117,20 @@ class DynamicSiteContentTest extends TestCase
 
         $this->get('/features')->assertOk()->assertSee('Custom Features Title')->assertDontSee('Everything your school needs');
         $this->get('/')->assertOk()->assertSee('CUSTOM LIVE EYEBROW');
+    }
+
+    public function test_database_site_content_overrides_feature_detail_pages(): void
+    {
+        app(SiteContentService::class)->setMany([
+            'features.admissions.title' => 'Admissions configured by the platform team',
+            'features.admissions.summary' => 'A live, school-specific admissions workflow.',
+        ]);
+
+        $this->get('/features/admissions')
+            ->assertOk()
+            ->assertSee('Admissions configured by the platform team')
+            ->assertSee('A live, school-specific admissions workflow.')
+            ->assertDontSee('Admissions & student records');
     }
 
     public function test_brand_name_comes_from_application_config(): void

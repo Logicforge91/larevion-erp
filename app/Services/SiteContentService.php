@@ -12,7 +12,8 @@ use Throwable;
  *
  * Defaults live in config/site-content.php; active rows in the
  * site_contents table override them so platform administrators can edit
- * public pages from Super Admin → Settings without a code deploy.
+ * public pages and feature detail pages from Super Admin → Settings without
+ * a code deploy.
  * Every lookup degrades gracefully to the config default when the
  * database (or the table) is unavailable.
  */
@@ -50,6 +51,12 @@ class SiteContentService
         foreach (['home', 'platform_owner'] as $section) {
             foreach ((array) $this->config->siteContentSection($section) as $field => $value) {
                 $flat["{$section}.{$field}"] = $value;
+            }
+        }
+
+        foreach ((array) $this->config->siteContentSection('features') as $slug => $fields) {
+            foreach ((array) $fields as $field => $value) {
+                $flat["features.{$slug}.{$field}"] = $value;
             }
         }
 
@@ -96,6 +103,63 @@ class SiteContentService
         }
 
         return $page;
+    }
+
+    /**
+     * All feature detail pages with their effective database-backed values.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function features(): array
+    {
+        $features = [];
+
+        foreach ($this->featureSlugs() as $slug) {
+            $features[$slug] = $this->feature($slug);
+        }
+
+        return $features;
+    }
+
+    /**
+     * One feature detail payload with active site-content overrides applied.
+     * Stored feature keys are included so a configured feature can gain new
+     * display fields without requiring a code change.
+     *
+     * @return array<string, mixed>
+     */
+    public function feature(string $slug): array
+    {
+        $prefix = "features.{$slug}.";
+        $defaults = (array) $this->config->siteContentSection("features.{$slug}");
+        $stored = $this->storedValues();
+        $fields = array_keys($defaults);
+
+        foreach (array_keys($stored) as $key) {
+            if (str_starts_with($key, $prefix)) {
+                $fields[] = substr($key, strlen($prefix));
+            }
+        }
+
+        $feature = [];
+
+        foreach (array_unique($fields) as $field) {
+            $feature[$field] = $this->get($prefix.$field, $defaults[$field] ?? null);
+        }
+
+        return $feature;
+    }
+
+    /**
+     * Feature slugs declared by the application content catalog. Active
+     * site-content rows override these definitions but cannot expose a
+     * partially configured route that the feature view cannot render.
+     *
+     * @return list<string>
+     */
+    public function featureSlugs(): array
+    {
+        return array_keys((array) $this->config->siteContentSection('features'));
     }
 
     /**

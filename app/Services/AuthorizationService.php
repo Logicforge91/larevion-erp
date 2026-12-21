@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\SuperAdminController;
 use App\Models\User;
+use App\Support\WorkspaceRegistry;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 
@@ -30,6 +31,19 @@ class AuthorizationService
         return $user !== null
             && $this->hasPlatformAccess($user)
             && $this->permissions->allowsPlatformPermission($user, $permission);
+    }
+
+    public function canUseWorkspace(User $user, string $workspaceKey): bool
+    {
+        if ($workspaceKey === 'platform') {
+            return $this->hasPlatformAccess($user);
+        }
+
+        $workspace = WorkspaceRegistry::edunexaWorkspace($workspaceKey);
+
+        return is_array($workspace)
+            && is_string($workspace['role'] ?? null)
+            && $this->permissions->hasRoleForTenant($user, $workspace['role']);
     }
 
     /** @return list<string> */

@@ -157,7 +157,7 @@ class TeacherManagementController extends Controller
         $classTeacherSections = AcademicSection::query()->where('school_id', $school->getKey())->where('class_teacher_id', $teacher->getKey())->with('academicClass')->get();
         $classIds = $allocations->pluck('academic_class_id')->merge($classTeacherSections->pluck('academic_class_id'))->unique()->values();
         $classNames = AcademicClass::query()->whereIn('id', $classIds)->pluck('name', 'id');
-        $studentCounts = $school->students()->whereIn('class_name', $classNames->values())->select('class_name')->selectRaw('COUNT(*) as aggregate')->groupBy('class_name')->pluck('aggregate', 'class_name');
+        $studentCounts = $school->students()->whereIn('class_name', $classNames->values())->get(['class_name'])->countBy('class_name');
         $classes = $classIds->map(function (int $classId) use ($allocations, $classTeacherSections, $studentCounts): ?array {
             $class = $allocations->firstWhere('academic_class_id', $classId)?->academicClass ?: $classTeacherSections->firstWhere('academic_class_id', $classId)?->academicClass;
             if (! $class) {

@@ -611,7 +611,7 @@ document.querySelectorAll('[data-cc-open-palette]').forEach((button) => {
     button.addEventListener('click', () => openCommandPalette());
 });
 
-})(); // End DOMContentLoaded
+}); // End DOMContentLoaded
 
 /* Keyboard shortcuts help panel (Shift+? or Ctrl+Shift+?) */
 const shortcutsPanel = document.querySelector('[data-cc-shortcuts-panel]');

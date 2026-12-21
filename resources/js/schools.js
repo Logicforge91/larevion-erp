@@ -65,15 +65,19 @@ import { debounce } from './api-client.js';
         control.addEventListener('change', submitTableForm);
     });
     const resetTable = () => {
-        form.querySelector('[name="search"]').value = '';
+        const search = form.querySelector('[name="search"]');
+        const sort = form.querySelector('[name="sort"]');
+        const direction = form.querySelector('[name="direction"]');
+        if (search) search.value = '';
         form.querySelectorAll('[data-filter-status], [data-filter-branch], [data-filter-plan]').forEach((control) => { control.value = ''; });
-        form.querySelector('[name="sort"]').value = 'name';
-        form.querySelector('[name="direction"]').value = 'asc';
+        if (sort) sort.value = 'name';
+        if (direction) direction.value = 'asc';
         submitTableForm();
     };
     document.querySelectorAll('[data-filter-reset]').forEach((button) => button.addEventListener('click', resetTable));
     form.querySelector('[data-filter-toggle]')?.addEventListener('click', (event) => {
         const panel = form.querySelector('[data-advanced-filters]');
+        if (!panel) return;
         panel.hidden = !panel.hidden;
         panel.classList.toggle('is-open', !panel.hidden);
         event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));

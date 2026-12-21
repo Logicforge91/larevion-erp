@@ -4,9 +4,10 @@ namespace App\Repositories;
 
 use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
+use App\Repositories\Contracts\TenantRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
-class TenantRepository
+class TenantRepository implements TenantRepositoryInterface
 {
     public function paginate(int $perPage = 25, ?string $status = null, ?string $plan = null, ?string $search = null): LengthAwarePaginator
     {

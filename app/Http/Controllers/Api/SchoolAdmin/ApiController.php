@@ -19,6 +19,6 @@ abstract class ApiController extends Controller
     {
         $payload = ['success' => true, 'message' => $message, 'data' => $data === [] ? null : $data];
 
-        return response()->json(array_merge($payload, $data), $status);
+        return response()->json($payload, $status);
     }
 }

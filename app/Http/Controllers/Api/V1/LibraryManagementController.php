@@ -40,8 +40,8 @@ class LibraryManagementController extends Controller
             'outstanding_fines' => BookLoan::query()
                 ->where('school_id', $school->getKey())
                 ->where('fine_waived', false)
-                ->selectRaw('COALESCE(SUM(fine_amount - fine_paid_amount), 0) as total')
-                ->value('total'),
+                ->get(['fine_amount', 'fine_paid_amount'])
+                ->sum(fn (BookLoan $loan): float => max(0, (float) $loan->fine_amount - (float) $loan->fine_paid_amount)),
             'fine_per_day' => $this->library->finePerDay($school),
         ]]);
     }

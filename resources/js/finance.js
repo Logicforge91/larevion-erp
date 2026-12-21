@@ -3,9 +3,42 @@ import { debounce } from './api-client.js';
 (() => {
         const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
 
-        document.querySelectorAll('[data-finance-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.financeToast)));
+        const handleFinanceAction = (button) => {
+            const message = (button.dataset.financeToast ?? '').toLowerCase();
+            const label = button.textContent.toLowerCase();
+            const createTypes = [
+                ['account', 'account'],
+                ['expense', 'expense'],
+                ['income', 'income'],
+                ['invoice', 'invoice'],
+                ['refund', 'refund'],
+                ['scholarship', 'scholarship'],
+                ['structure', 'structure'],
+            ];
+            const createType = createTypes.find(([needle]) => message.includes(`${needle} form`) || message.includes(`${needle} application`) || label.includes(`add ${needle}`) || label.includes(`create ${needle}`) || label.includes(`generate ${needle}`) || label.includes(`new ${needle}`));
+            if (createType) {
+                openCreateAction(createType[1]).catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('export') || message.includes('download')) {
+                downloadFinanceData(button);
+                return;
+            }
+            if (message.includes('filter')) {
+                button.closest('.finance-content')?.querySelector('select, input[type="search"]')?.focus();
+                return;
+            }
+            const row = button.closest('tr');
+            if (row) {
+                openFinanceRowDetails(row);
+                return;
+            }
+            toast('This finance action is not available for the current workspace.', 'warning');
+        };
+
+        document.querySelectorAll('[data-finance-toast]').forEach((button) => button.addEventListener('click', () => handleFinanceAction(button)));
         document.querySelectorAll('[data-finance-print]').forEach((button) => button.addEventListener('click', () => window.print()));
-        document.querySelectorAll('[data-finance-download]').forEach((button) => button.addEventListener('click', () => { toast('Receipt PDF prepared for download'); window.setTimeout(() => window.print(), 250); }));
+        document.querySelectorAll('[data-finance-download]').forEach((button) => button.addEventListener('click', () => window.setTimeout(() => window.print(), 250)));
 
         const schoolId = document.body.dataset.schoolId;
         const apiBase = schoolId ? `/api/v1/schools/${schoolId}` : null;
@@ -38,7 +71,7 @@ import { debounce } from './api-client.js';
             const modal = document.createElement('div');
             modal.className = 'ui-modal is-open';
             modal.setAttribute('aria-hidden', 'false');
-            modal.innerHTML = `<div class="ui-modal__backdrop" data-finance-modal-close></div><div class="ui-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="finance-action-title"><div class="ui-modal__header"><div><p class="eyebrow">Finance action</p><h2 id="finance-action-title"></h2></div><button class="ui-button ui-button--icon" type="button" data-finance-modal-close aria-label="Close form">Ã—</button></div>${content}</div>`;
+            modal.innerHTML = `<div class="ui-modal__backdrop" data-finance-modal-close></div><div class="ui-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="finance-action-title"><div class="ui-modal__header"><div><p class="eyebrow">Finance action</p><h2 id="finance-action-title"></h2></div><button class="ui-button ui-button--icon" type="button" data-finance-modal-close aria-label="Close form">×</button></div>${content}</div>`;
             modal.querySelector('h2').textContent = title;
             modal.querySelectorAll('[data-finance-modal-close]').forEach((button) => button.addEventListener('click', () => closeModal(modal)));
             document.body.appendChild(modal);
@@ -63,6 +96,193 @@ import { debounce } from './api-client.js';
                 button.removeAttribute('aria-busy');
                 button.textContent = originalLabel;
             };
+        };
+
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#039;', '"': '&quot;' }[character]));
+        const today = () => new Date().toISOString().slice(0, 10);
+        const listData = (payload) => Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : []);
+        const optionMarkup = (options) => options.map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`).join('');
+
+        const openCreateForm = ({ title, path, fields, transform = (values) => values, successMessage }) => {
+            const content = `<form class="finance-form" data-finance-create-form>${fields.map((field) => {
+                const required = field.required ? ' required' : '';
+                const value = field.value ?? '';
+                if (field.type === 'select') {
+                    return `<label>${escapeHtml(field.label)}<select name="${escapeHtml(field.name)}"${required}><option value="">Select ${escapeHtml(field.label.toLowerCase())}</option>${optionMarkup(field.options ?? [])}</select></label>`;
+                }
+                if (field.type === 'textarea') {
+                    return `<label>${escapeHtml(field.label)}<textarea name="${escapeHtml(field.name)}" rows="3"${required} placeholder="${escapeHtml(field.placeholder ?? '')}">${escapeHtml(value)}</textarea></label>`;
+                }
+
+                return `<label>${escapeHtml(field.label)}<input name="${escapeHtml(field.name)}" type="${escapeHtml(field.type ?? 'text')}" value="${escapeHtml(value)}"${field.min !== undefined ? ` min="${escapeHtml(field.min)}"` : ''}${field.step !== undefined ? ` step="${escapeHtml(field.step)}"` : ''}${required} placeholder="${escapeHtml(field.placeholder ?? '')}"></label>`;
+            }).join('')}<p class="form-error" data-finance-form-error hidden></p><div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-finance-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">Save</button></div></form>`;
+            const modal = createModal(title, content);
+            const form = modal.querySelector('[data-finance-create-form]');
+            const error = form.querySelector('[data-finance-form-error]');
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const submit = form.querySelector('button[type="submit"]');
+                const restoreSubmit = setButtonLoading(submit, 'Saving…');
+                error.hidden = true;
+                try {
+                    await apiRequest(path, { method: 'POST', body: JSON.stringify(transform(Object.fromEntries(new FormData(form)))) });
+                    closeModal(modal);
+                    toast(successMessage, 'success');
+                    window.setTimeout(() => window.location.reload(), 650);
+                } catch (requestError) {
+                    error.textContent = requestError.message;
+                    error.hidden = false;
+                    restoreSubmit();
+                }
+            });
+            form.querySelector('input, select, textarea')?.focus();
+        };
+
+        const openCreateAction = async (type) => {
+            if (type === 'account') {
+                const groups = listData(await apiRequest('/finance/account-groups'));
+                openCreateForm({
+                    title: 'Add account',
+                    path: '/finance/accounts',
+                    fields: [
+                        { name: 'account_group_id', label: 'Account group', type: 'select', required: true, options: groups.map((group) => ({ value: group.id, label: `${group.name} (${group.code})` })) },
+                        { name: 'name', label: 'Account name', required: true, placeholder: 'Example: School bank account' },
+                        { name: 'code', label: 'Account code', required: true, placeholder: 'Example: 1100' },
+                        { name: 'description', label: 'Description', type: 'textarea' },
+                    ],
+                    successMessage: 'Account saved successfully.',
+                });
+                return;
+            }
+
+            if (type === 'expense' || type === 'income') {
+                const [categories, accounts, years] = await Promise.all([
+                    apiRequest(`/finance/${type === 'expense' ? 'expense' : 'income'}-categories`),
+                    apiRequest('/finance/accounts?is_active=1&per_page=100'),
+                    apiRequest('/finance/financial-years?status=open'),
+                ]);
+                const categoryRows = listData(categories);
+                const accountRows = listData(accounts);
+                const yearRows = listData(years);
+                const currentYear = yearRows.find((year) => year.is_current) ?? yearRows[0];
+                const periods = currentYear ? listData(await apiRequest(`/finance/periods?financial_year_id=${encodeURIComponent(currentYear.id)}`)) : [];
+                const prefix = type === 'expense' ? 'EXP' : 'INC';
+                const categoryName = type === 'expense' ? 'Expense category' : 'Income category';
+                const accountName = type === 'expense' ? 'Credit account' : 'Debit account';
+                const formFields = [
+                    { name: type === 'expense' ? 'expense_category_id' : 'income_category_id', label: categoryName, type: 'select', required: true, options: categoryRows.map((category) => ({ value: category.id, label: `${category.name} (${category.code})` })) },
+                    { name: type === 'expense' ? 'credit_account_id' : 'debit_account_id', label: accountName, type: 'select', required: true, options: accountRows.map((account) => ({ value: account.id, label: `${account.code} · ${account.name}` })) },
+                    { name: type === 'expense' ? 'expense_account_id' : 'income_account_id', label: 'Posting account', type: 'select', options: accountRows.map((account) => ({ value: account.id, label: `${account.code} · ${account.name}` })) },
+                    { name: 'financial_year_id', label: 'Financial year', type: 'select', required: true, options: yearRows.map((year) => ({ value: year.id, label: year.name })) },
+                    { name: 'accounting_period_id', label: 'Accounting period', type: 'select', required: true, options: periods.map((period) => ({ value: period.id, label: period.name })) },
+                    { name: `${type}_number`, label: `${type === 'expense' ? 'Expense' : 'Income'} number`, required: true, value: `${prefix}-${Date.now()}` },
+                    { name: type === 'expense' ? 'vendor_name' : 'source', label: type === 'expense' ? 'Vendor name' : 'Income source' },
+                    { name: 'description', label: 'Description', type: 'textarea', required: true },
+                    { name: 'amount', label: 'Amount', type: 'number', required: true, min: '0.01', step: '0.01' },
+                    { name: type === 'expense' ? 'expense_date' : 'income_date', label: 'Date', type: 'date', required: true, value: today() },
+                    { name: 'status', label: 'Status', type: 'select', options: [{ value: 'draft', label: 'Draft' }, { value: 'approved', label: 'Approved' }, { value: 'posted', label: 'Posted' }] },
+                ];
+                openCreateForm({ title: type === 'expense' ? 'Add expense' : 'Add income', path: `/finance/${type === 'expense' ? 'expenses' : 'income'}`, fields: formFields, successMessage: `${type === 'expense' ? 'Expense' : 'Income'} saved successfully.` });
+                return;
+            }
+
+            if (type === 'invoice') {
+                const students = listData(await apiRequest('/students?per_page=100&status=active'));
+                openCreateForm({
+                    title: 'Generate invoice',
+                    path: '/fee-invoices',
+                    fields: [
+                        { name: 'student_id', label: 'Student', type: 'select', required: true, options: students.map((student) => ({ value: student.id, label: `${student.first_name ?? ''} ${student.last_name ?? ''} · ${student.admission_number ?? ''}`.trim() })) },
+                        { name: 'invoice_number', label: 'Invoice number', required: true, value: `INV-${Date.now()}` },
+                        { name: 'due_date', label: 'Due date', type: 'date', required: true, value: today() },
+                        { name: 'subtotal', label: 'Subtotal', type: 'number', required: true, min: '0', step: '0.01' },
+                        { name: 'discount', label: 'Discount', type: 'number', min: '0', step: '0.01', value: '0' },
+                        { name: 'status', label: 'Status', type: 'select', options: [{ value: 'issued', label: 'Issued' }, { value: 'draft', label: 'Draft' }] },
+                    ],
+                    successMessage: 'Invoice created successfully.',
+                });
+                return;
+            }
+
+            if (type === 'refund') {
+                const payments = listData(await apiRequest('/payments?per_page=100'));
+                openCreateForm({
+                    title: 'New refund request',
+                    path: '/refund-requests',
+                    fields: [
+                        { name: 'payment_id', label: 'Payment', type: 'select', required: true, options: payments.map((payment) => ({ value: payment.id, label: `${payment.payment_number ?? payment.id} · ${payment.amount ?? ''}` })) },
+                        { name: 'amount', label: 'Refund amount', type: 'number', required: true, min: '0.01', step: '0.01' },
+                        { name: 'reason', label: 'Reason', type: 'textarea', required: true },
+                    ],
+                    successMessage: 'Refund request submitted successfully.',
+                });
+                return;
+            }
+
+            if (type === 'scholarship') {
+                const [students, years] = await Promise.all([apiRequest('/students?per_page=100&status=active'), apiRequest('/academic/years')]);
+                openCreateForm({
+                    title: 'Add scholarship',
+                    path: '/scholarships',
+                    fields: [
+                        { name: 'student_id', label: 'Student', type: 'select', required: true, options: listData(students).map((student) => ({ value: student.id, label: `${student.first_name ?? ''} ${student.last_name ?? ''} · ${student.admission_number ?? ''}`.trim() })) },
+                        { name: 'academic_year_id', label: 'Academic year', type: 'select', required: true, options: listData(years).map((year) => ({ value: year.id, label: year.name })) },
+                        { name: 'name', label: 'Scholarship name', required: true },
+                        { name: 'eligibility_criteria', label: 'Eligibility criteria', type: 'textarea' },
+                        { name: 'discount_type', label: 'Discount type', type: 'select', required: true, options: [{ value: 'fixed', label: 'Fixed amount' }, { value: 'percent', label: 'Percentage' }] },
+                        { name: 'discount_value', label: 'Discount value', type: 'number', required: true, min: '0', step: '0.01' },
+                        { name: 'status', label: 'Status', type: 'select', options: [{ value: 'pending', label: 'Pending' }, { value: 'approved', label: 'Approved' }] },
+                    ],
+                    successMessage: 'Scholarship saved successfully.',
+                });
+                return;
+            }
+
+            if (type === 'structure') {
+                const [years, types] = await Promise.all([apiRequest('/academic/years'), apiRequest('/fee-types')]);
+                openCreateForm({
+                    title: 'Create fee structure',
+                    path: '/fee-structures',
+                    transform: (values) => ({ ...values, items: [{ fee_type_id: values.fee_type_id, name: values.item_name, amount: values.item_amount }] }),
+                    fields: [
+                        { name: 'academic_year_id', label: 'Academic year', type: 'select', required: true, options: listData(years).map((year) => ({ value: year.id, label: year.name })) },
+                        { name: 'name', label: 'Structure name', required: true },
+                        { name: 'code', label: 'Structure code', required: true },
+                        { name: 'billing_cycle', label: 'Billing cycle', type: 'select', required: true, options: [{ value: 'monthly', label: 'Monthly' }, { value: 'term', label: 'Term' }, { value: 'annual', label: 'Annual' }] },
+                        { name: 'fee_type_id', label: 'Fee type', type: 'select', required: true, options: listData(types).map((feeType) => ({ value: feeType.id, label: feeType.name })) },
+                        { name: 'item_name', label: 'Fee item name', required: true },
+                        { name: 'item_amount', label: 'Fee item amount', type: 'number', required: true, min: '0', step: '0.01' },
+                        { name: 'status', label: 'Status', type: 'select', options: [{ value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }] },
+                    ],
+                    successMessage: 'Fee structure saved successfully.',
+                });
+            }
+        };
+
+        const downloadFinanceData = (button) => {
+            const container = button.closest('.finance-table-card, .finance-report-list, .finance-content');
+            const table = container?.querySelector('table');
+            const rows = table ? [...table.querySelectorAll('tr')] : [...(container?.querySelectorAll('.finance-report-list > div') ?? [])];
+            if (rows.length === 0) {
+                toast('There are no finance records available to export.', 'warning');
+                return;
+            }
+            const values = rows.map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean));
+            const csv = values.map((row) => row.map((value) => `"${value.replace(/"/g, '""')}"`).join(',')).join('\n');
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            link.download = `${document.body.dataset.financeScreen ?? 'finance'}-${today()}.csv`;
+            link.click();
+            URL.revokeObjectURL(link.href);
+            toast('Finance data exported.', 'success');
+        };
+
+        const openFinanceRowDetails = (row) => {
+            const headerNodes = row.closest('table')?.querySelectorAll('thead th') ?? [];
+            const headers = [...headerNodes].map((cell) => cell.textContent.replace(/\s+/g, ' ').trim());
+            const values = [...row.querySelectorAll('td')].map((cell) => cell.textContent.replace(/\s+/g, ' ').trim());
+            const details = headers.map((header, index) => header && values[index] ? `<div class="finance-detail-row"><strong>${escapeHtml(header)}</strong><span>${escapeHtml(values[index])}</span></div>` : '').join('');
+            createModal('Finance record details', `<div class="finance-detail-list">${details || '<p class="modal-copy">No detail fields are available for this record.</p>'}</div>`);
         };
 
         const renderInvoiceLoading = (state) => {

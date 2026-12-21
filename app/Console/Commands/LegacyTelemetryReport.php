@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AuditLog;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -25,7 +25,7 @@ class LegacyTelemetryReport extends Command
             return self::SUCCESS;
         }
 
-        $query = DB::table('audit_logs')->where('action', 'auth.compatibility_redirect');
+        $query = AuditLog::query()->where('action', 'auth.compatibility_redirect');
 
         if ($days = $this->option('days')) {
             $query->where('created_at', '>=', now()->subDays((int) $days));

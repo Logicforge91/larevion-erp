@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\SchoolAdmin;
 
+use App\Http\Requests\Api\SchoolAdmin\StudentFilterRequest;
 use App\Http\Requests\Api\SchoolAdmin\StudentRequest;
 use App\Http\Resources\StudentResource;
 use App\Models\AcademicClass;
@@ -16,7 +17,7 @@ use Illuminate\Http\Request;
 
 class StudentController extends ApiController
 {
-    public function index(Request $request, School $school, PermissionService $permissions, GuardianService $guardians)
+    public function index(StudentFilterRequest $request, School $school, PermissionService $permissions, GuardianService $guardians)
     {
         $query = $school->students()->select(['id', 'school_id', 'branch_id', 'academic_year_id', 'admission_number', 'first_name', 'last_name', 'date_of_birth', 'gender', 'class_name', 'section', 'roll_number', 'status', 'guardian_name', 'guardian_phone', 'guardian_email', 'created_at']);
         if ($request->user()->role === 'parent') {
@@ -90,9 +91,11 @@ class StudentController extends ApiController
         return $school->students()->findOrFail($student);
     }
 
-    private function applyFilters($query, Request $request): void
+    private function applyFilters($query, StudentFilterRequest $request): void
     {
-        if ($search = $request->string('search')->trim()->value()) {
+        $validated = $request->validated();
+
+        if ($search = data_get($validated, 'search')) {
             $query->where(function ($studentQuery) use ($search): void {
                 $studentQuery->where('first_name', 'like', "%{$search}%")
                     ->orWhere('last_name', 'like', "%{$search}%")
@@ -100,13 +103,13 @@ class StudentController extends ApiController
             });
         }
         foreach (['branch_id', 'academic_year_id', 'class_name', 'section', 'status'] as $filter) {
-            if ($request->filled($filter)) {
-                $query->where($filter, $request->input($filter));
+            if (data_get($validated, $filter) !== null) {
+                $query->where($filter, data_get($validated, $filter));
             }
         }
     }
 
-    private function perPage(Request $request): int
+    private function perPage(StudentFilterRequest $request): int
     {
         return $this->apiPerPage($request, 25, 100, 10);
     }

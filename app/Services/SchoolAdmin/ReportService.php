@@ -69,15 +69,15 @@ class ReportService
         $query = Student::query()->where('school_id', $school->getKey());
         $this->applyStudentFilters($query, $filters);
 
-        $totals = $query->selectRaw("COUNT(*) as students, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active, SUM(CASE WHEN status IN ('inactive', 'transferred', 'alumni') THEN 1 ELSE 0 END) as inactive")->first();
+        $students = $query->get(['status']);
 
         return [
             'category' => 'student-reports',
             'filters' => $filters,
             'totals' => [
-                'students' => (int) $totals->students,
-                'active' => (int) $totals->active,
-                'inactive' => (int) $totals->inactive,
+                'students' => $students->count(),
+                'active' => $students->where('status', 'active')->count(),
+                'inactive' => $students->whereIn('status', ['inactive', 'transferred', 'alumni'])->count(),
             ],
         ];
     }
@@ -91,15 +91,20 @@ class ReportService
                 ->where('session_type', 'student'));
 
         $this->applyAttendanceFilters($query, $filters);
-        $totals = $query->selectRaw("COUNT(*) as records, SUM(CASE WHEN UPPER(status) IN ('PRESENT', 'LATE') THEN 1 ELSE 0 END) as present, SUM(CASE WHEN UPPER(status) = 'ABSENT' THEN 1 ELSE 0 END) as absent, SUM(CASE WHEN UPPER(status) IN ('ON_LEAVE', 'LEAVE') THEN 1 ELSE 0 END) as leave_count")->first();
-        $total = (int) $totals->records;
-        $present = (int) $totals->present;
+        $attendance = $query->get(['status']);
+        $total = $attendance->count();
+        $present = $attendance->filter(fn ($record): bool => in_array(strtoupper((string) $record->status), ['PRESENT', 'LATE'], true))->count();
 
         return [
             'category' => 'attendance-reports',
             'date_range' => [$from->toDateString(), $to->toDateString()],
             'filters' => $filters,
-            'totals' => ['records' => $total, 'present' => $present, 'absent' => (int) $totals->absent, 'leave' => (int) $totals->leave_count],
+            'totals' => [
+                'records' => $total,
+                'present' => $present,
+                'absent' => $attendance->filter(fn ($record): bool => strtoupper((string) $record->status) === 'ABSENT')->count(),
+                'leave' => $attendance->filter(fn ($record): bool => in_array(strtoupper((string) $record->status), ['ON_LEAVE', 'LEAVE'], true))->count(),
+            ],
             'attendance_rate' => $total > 0 ? round(($present / $total) * 100, 1) : 0,
         ];
     }
@@ -111,13 +116,18 @@ class ReportService
             ->whereBetween('due_date', [$from->toDateString(), $to->toDateString()]);
 
         $this->applyFinanceFilters($query, $filters);
-        $totals = $query->selectRaw('COUNT(*) as invoices, COALESCE(SUM(total), 0) as billed, COALESCE(SUM(amount_paid), 0) as collected')->first();
+        $invoices = $query->get(['total', 'amount_paid']);
 
         return [
             'category' => 'financial-reports',
             'date_range' => [$from->toDateString(), $to->toDateString()],
             'filters' => $filters,
-            'totals' => ['invoices' => (int) $totals->invoices, 'billed' => (float) $totals->billed, 'collected' => (float) $totals->collected, 'outstanding' => (float) $totals->billed - (float) $totals->collected],
+            'totals' => [
+                'invoices' => $invoices->count(),
+                'billed' => (float) $invoices->sum(fn ($invoice): float => (float) $invoice->total),
+                'collected' => (float) $invoices->sum(fn ($invoice): float => (float) $invoice->amount_paid),
+                'outstanding' => (float) $invoices->sum(fn ($invoice): float => (float) $invoice->total - (float) $invoice->amount_paid),
+            ],
         ];
     }
 

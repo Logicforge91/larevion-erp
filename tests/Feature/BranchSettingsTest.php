@@ -8,6 +8,7 @@ use App\Models\TenantMembership;
 use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class BranchSettingsTest extends TestCase
@@ -54,8 +55,9 @@ class BranchSettingsTest extends TestCase
             ->assertOk()
             ->assertSee('North Campus')
             ->assertSee('NORTH')
-            ->assertSee('Edit branch')
-            ->assertRouteIs('school-admin.branches.show');
+            ->assertSee('Edit branch');
+
+        $this->assertTrue(Route::currentRouteNamed('school-admin.branches.show'));
     }
 
     public function test_branch_record_page_is_scoped_to_the_current_school(): void

@@ -729,7 +729,7 @@ class OperationsController extends Controller
             'columns' => $columns,
             'rows' => $rows,
             'fields' => $this->fields($module, $screen),
-            'detailBlocks' => $this->detailBlocks($module, $screen),
+            'detailBlocks' => $this->detailBlocks($module, $screen, $rows),
             'reportCategories' => [],
             'reportFilters' => [],
             'settingsSections' => $this->settingsSections($canViewRoles, $canViewPermissions),
@@ -805,9 +805,11 @@ class OperationsController extends Controller
         return OperationsRegistry::fields($module, $screen);
     }
 
-    private function detailBlocks(string $module, string $screen): array
+    private function detailBlocks(string $module, string $screen, array|Paginator $rows): array
     {
-        return OperationsRegistry::detailBlocks($module, $screen);
+        $record = $rows instanceof Paginator ? ($rows->items()[0] ?? null) : ($rows[0] ?? null);
+
+        return OperationsRegistry::detailBlocks($module, $screen, is_array($record) ? $record : null);
     }
 
     private function usesGenericRecords(string $module, string $screen): bool
@@ -884,8 +886,14 @@ class OperationsController extends Controller
 
     private function authorizeUserManagement(Request $request, string $permission): void
     {
-        abort_unless($request->user(), 401);
-        abort_unless(in_array($request->user()->role, ['school_admin', 'school_owner', 'super_admin'], true), 403);
-        abort_unless(app(PermissionService::class)->allowsForAction($request->user(), $permission), 403, 'Permission denied.');
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $permissions = app(PermissionService::class);
+        $hasManagementRole = collect(['school_admin', 'school_owner', 'super_admin'])
+            ->contains(fn (string $role): bool => $permissions->hasRoleForTenant($user, $role));
+
+        abort_unless($hasManagementRole, 403);
+        abort_unless($permissions->allowsForAction($user, $permission), 403, 'Permission denied.');
     }
 }

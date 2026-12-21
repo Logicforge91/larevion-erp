@@ -23,12 +23,57 @@ use App\Models\VendorProduct;
 use App\Models\VendorSettlement;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class MarketplaceOrderService
 {
+    /**
+     * @return Collection<int, VendorProduct>
+     */
+    public function availableProducts(School $school, int $limit = 12): Collection
+    {
+        if (! $school->exists) {
+            return collect();
+        }
+
+        return VendorProduct::query()
+            ->where('status', 'active')
+            ->whereIn('approval_status', ['active', 'approved'])
+            ->where('stock_quantity', '>', 0)
+            ->where('is_school_eligible', true)
+            ->whereHas('vendor', fn (Builder $query): Builder => $query->where('status', 'active'))
+            ->with([
+                'vendor',
+                'schoolMappings' => fn ($query) => $query->where('school_id', $school->getKey())->where('status', 'active'),
+            ])
+            ->where(function (Builder $query) use ($school): void {
+                $query->whereDoesntHave('schoolMappings')
+                    ->orWhereHas('schoolMappings', function (Builder $mappingQuery) use ($school): void {
+                        $mappingQuery->where('school_id', $school->getKey())
+                            ->where('status', 'active')
+                            ->whereHas('vendor.schoolAssignments', fn (Builder $assignmentQuery): Builder => $assignmentQuery
+                                ->where('school_id', $school->getKey())
+                                ->where('status', 'active'));
+                    });
+            })
+            ->orderBy('name')
+            ->limit(max(1, $limit))
+            ->get();
+    }
+
+    public function priceMinorForSchool(VendorProduct $product, School $school): int
+    {
+        $mapping = $product->relationLoaded('schoolMappings')
+            ? $product->schoolMappings->firstWhere('status', 'active')
+            : $product->schoolMappings()->where('school_id', $school->getKey())->where('status', 'active')->first();
+
+        return Money::toMinor($mapping?->price ?? $product->price);
+    }
+
     public function cart(User $buyer, School $school): Cart
     {
         return Cart::query()->firstOrCreate([
@@ -37,7 +82,7 @@ class MarketplaceOrderService
             'status' => 'active',
         ], [
             'tenant_id' => $school->tenant_id,
-            'currency' => 'INR',
+            'currency' => strtoupper((string) ($school->currency ?: 'INR')),
         ]);
     }
 
@@ -300,7 +345,7 @@ class MarketplaceOrderService
                 $inventory = Inventory::query()->lockForUpdate()->find($reservation->inventory_id);
                 if ($inventory) {
                     $inventory->decrement('quantity_reserved', min($reservation->quantity, $inventory->quantity_reserved));
-                    $inventory->product()->update(['stock_quantity' => DB::raw('stock_quantity + '.(int) $reservation->quantity)]);
+                    $inventory->product()->first()?->increment('stock_quantity', (int) $reservation->quantity);
                 }
                 $reservation->update(['status' => 'released']);
             }
@@ -348,7 +393,7 @@ class MarketplaceOrderService
             $inventory = Inventory::query()->lockForUpdate()->find($reservation->inventory_id);
             if ($inventory) {
                 $inventory->decrement('quantity_reserved', min($reservation->quantity, $inventory->quantity_reserved));
-                $inventory->product()->update(['stock_quantity' => DB::raw('stock_quantity + '.(int) $reservation->quantity)]);
+                $inventory->product()->first()?->increment('stock_quantity', (int) $reservation->quantity);
             }
             $reservation->update(['status' => 'released']);
         }
@@ -379,7 +424,15 @@ class MarketplaceOrderService
             $query->whereNull('starts_at')->orWhere('starts_at', '<=', now());
         })->where(function ($query): void {
             $query->whereNull('ends_at')->orWhere('ends_at', '>=', now());
-        })->orderByRaw('CASE WHEN vendor_id IS NULL THEN 1 ELSE 0 END')->orderBy('priority')->first();
+        })->get()->sort(function (CommissionRule $left, CommissionRule $right): int {
+            $leftVendorPriority = $left->vendor_id === null ? 1 : 0;
+            $rightVendorPriority = $right->vendor_id === null ? 1 : 0;
+            if ($leftVendorPriority !== $rightVendorPriority) {
+                return $leftVendorPriority <=> $rightVendorPriority;
+            }
+
+            return (int) $left->priority <=> (int) $right->priority;
+        })->first();
 
         return (float) ($rule?->rate ?? $product->vendor?->commission_rate ?? 0);
     }

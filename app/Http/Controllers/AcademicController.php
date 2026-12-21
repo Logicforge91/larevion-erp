@@ -15,6 +15,7 @@ use App\Models\SubjectAllocation;
 use App\Models\User;
 use App\Support\SchoolWorkspace;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
@@ -57,10 +58,13 @@ class AcademicController extends Controller
         $enrollmentCounts = $school->exists && in_array($screen, ['classes', 'sections'], true)
             ? $school->students()
                 ->where('status', 'active')
-                ->select('class_name', 'section')
-                ->selectRaw('COUNT(*) as student_count')
-                ->groupBy('class_name', 'section')
                 ->get()
+                ->groupBy(fn (Student $student): string => serialize([$student->class_name, $student->section]))
+                ->map(fn (Collection $students): object => (object) [
+                    'class_name' => $students->first()?->class_name,
+                    'section' => $students->first()?->section,
+                    'student_count' => $students->count(),
+                ])
             : collect();
         $activeStudentsByClass = $enrollmentCounts
             ->groupBy('class_name')
@@ -71,7 +75,7 @@ class AcademicController extends Controller
         $currentYear = $years->firstWhere('is_current', true);
         $promotionQuery = $school->exists
             ? $school->students()
-            : Student::query()->whereRaw('1 = 0');
+            : Student::query()->whereKey([]);
         $promotionStudents = $screen === 'promotion'
             ? $promotionQuery
                 ->select(['id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section', 'status', 'metadata'])
@@ -85,8 +89,16 @@ class AcademicController extends Controller
             ? $promotionQuery->clone()->where('status', 'active')->count()
             : 0;
         $promotionTotal = $promotionStudents instanceof LengthAwarePaginator ? $promotionStudents->total() : 0;
+        $classRows = $this->classes($classes, $activeStudentsByClass);
+        $sectionRows = $this->sections($sections, $activeStudentsByClassAndSection);
+        $subjectRows = $screen === 'subjects' ? $this->subjects($subjects, $school) : [];
+        $allocationRows = $screen === 'allocation' ? $this->allocations($school) : [];
         $academicYear = $currentYear?->name ?? 'No academic year configured';
         $calendarMonth = now()->startOfMonth();
+        $calendarLeadingBlanks = array_fill(0, max($calendarMonth->dayOfWeekIso - 1, 0), null);
+        $calendarDays = collect(range(1, $calendarMonth->daysInMonth))
+            ->map(fn (int $day): array => ['number' => $day, 'is_today' => $day === now()->day])
+            ->all();
         $calendarEvents = $screen === 'calendar' && $school->exists
             ? AcademicHoliday::query()->where('school_id', $school->getKey())->whereDate('ends_on', '>=', today())->with('branch:id,name')->orderBy('starts_on')->limit(50)->get()->map(fn (AcademicHoliday $event): array => [
                 'id' => $event->id,
@@ -115,9 +127,9 @@ class AcademicController extends Controller
 
             'years' => $this->years($years),
             'terms' => $screen === 'terms' ? $this->terms($school) : [],
-            'classes' => $this->classes($classes, $activeStudentsByClass),
-            'sections' => $this->sections($sections, $activeStudentsByClassAndSection),
-            'subjects' => $screen === 'subjects' ? $this->subjects($subjects, $school) : [],
+            'classes' => $classRows,
+            'sections' => $sectionRows,
+            'subjects' => $subjectRows,
             'academicYearsForSetup' => $academicYearsForSetup->map(fn (AcademicYear $year): array => ['id' => $year->id, 'name' => $year->name])->values()->all(),
             'academicClassesForSetup' => $school->exists && in_array($screen, ['sections', 'allocation', 'curriculum'], true)
                 ? $school->academicClasses()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'academic_year_id'])
@@ -126,7 +138,13 @@ class AcademicController extends Controller
                 ? $school->subjects()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code'])
                 : collect(),
             'teachers' => $teachers,
-            'allocations' => $screen === 'allocation' ? $this->allocations($school) : [],
+            'allocations' => $allocationRows,
+            'allocationClassOptions' => collect($allocationRows)->pluck('class')->filter()->unique()->sort()->values()->all(),
+            'allocationUpdatedAt' => $school->exists && $screen === 'allocation' && ($updatedAt = SubjectAllocation::query()->where('school_id', $school->getKey())->max('updated_at'))
+                ? Carbon::parse($updatedAt)->format('d M Y H:i')
+                : 'No allocation data yet',
+            'sectionClassOptions' => collect($sectionRows)->pluck('class')->filter()->unique()->sort()->values()->all(),
+            'subjectTypeOptions' => collect($subjectRows)->pluck('type')->map(fn (string $type): string => strtolower($type))->filter()->unique()->sort()->values()->all(),
             'curriculum' => $this->curriculum($curriculumRecords, $school),
             'curriculumSummary' => $this->curriculumSummary($curriculumRecords),
             'calendarEvents' => $calendarEvents,
@@ -137,7 +155,23 @@ class AcademicController extends Controller
             'currentAcademicYearId' => $currentYear?->id,
             'academicYearOptions' => $years->pluck('name')->values()->all(),
             'academicYearsForTerms' => $years->whereIn('status', ['open', 'active'])->map(fn (AcademicYear $year): array => ['id' => $year->id, 'name' => $year->name])->values()->all(),
-            'calendarMonth' => ['label' => $calendarMonth->format('F Y'), 'days' => $calendarMonth->daysInMonth, 'year' => $academicYear],
+            'calendarMonth' => [
+                'label' => $calendarMonth->format('F Y'),
+                'days' => $calendarMonth->daysInMonth,
+                'year' => $calendarMonth->format('Y'),
+                'academic_year' => $academicYear,
+                'iso' => $calendarMonth->toDateString(),
+            ],
+            'calendarLeadingBlanks' => $calendarLeadingBlanks,
+            'calendarDays' => $calendarDays,
+            'academicClientData' => [
+                'screen' => $screen,
+                'classes' => $classRows,
+                'sections' => $sectionRows,
+                'subjects' => $subjectRows,
+                'allocations' => $allocationRows,
+                'calendarEvents' => $calendarEvents,
+            ],
             'academicStats' => [
                 'currentYear' => $academicYear,
                 'activeTerms' => $currentYear?->terms_count ?? 0,
@@ -260,6 +294,7 @@ class AcademicController extends Controller
             'subject' => $allocation->subject?->name ?? '—',
             'code' => $allocation->subject?->code ?? '—',
             'teacher' => $allocation->teacher?->name ?? 'Not assigned',
+            'teacher_initials' => $this->initials($allocation->teacher?->name ?? 'Not assigned'),
             'periods' => $allocation->periods_per_week.' / week',
             'status' => $allocation->teacher_id ? 'Allocated' : 'Needs review',
             'tone' => $allocation->teacher_id ? 'approved' : 'pending',
@@ -308,6 +343,7 @@ class AcademicController extends Controller
     {
         return [
             'name' => $student->full_name,
+            'initials' => $this->initials($student->full_name),
             'admission' => $student->admission_number,
             'class' => trim(($student->class_name ?? '').($student->section ? '-'.$student->section : '')) ?: 'Unassigned',
             'attendance' => '—',
@@ -318,15 +354,21 @@ class AcademicController extends Controller
 
     private function allocationSummary(School $school): array
     {
-        $summary = $school->exists
-            ? SubjectAllocation::query()
-                ->where('school_id', $school->getKey())
-                ->selectRaw('COUNT(*) as total, COUNT(teacher_id) as complete')
-                ->first()
-            : null;
-        $total = (int) ($summary->total ?? 0);
-        $complete = (int) ($summary->complete ?? 0);
+        $allocations = $school->exists
+            ? SubjectAllocation::query()->where('school_id', $school->getKey())->get(['teacher_id'])
+            : collect();
+        $total = $allocations->count();
+        $complete = $allocations->whereNotNull('teacher_id')->count();
 
         return ['total' => $total, 'complete' => $complete, 'rate' => $total > 0 ? round(($complete / $total) * 100) : 0];
+    }
+
+    private function initials(string $name): string
+    {
+        return collect(explode(' ', trim($name)))
+            ->filter()
+            ->map(fn (string $part): string => strtoupper($part[0]))
+            ->take(2)
+            ->implode('') ?: '—';
     }
 }

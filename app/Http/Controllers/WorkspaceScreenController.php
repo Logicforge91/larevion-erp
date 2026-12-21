@@ -7,18 +7,23 @@ use App\Models\AcademicHoliday;
 use App\Models\AcademicSection;
 use App\Models\AdmissionApplication;
 use App\Models\Assignment;
+use App\Models\Book;
+use App\Models\BookLoan;
 use App\Models\Course;
 use App\Models\Curriculum;
 use App\Models\Exam;
 use App\Models\LeaveApplication;
 use App\Models\Lesson;
 use App\Models\LessonPlan;
+use App\Models\MessageDelivery;
+use App\Models\Order;
 use App\Models\ParentMeeting;
 use App\Models\ReportCard;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Models\StudentResult;
+use App\Models\StudentTransportAllocation;
 use App\Models\SubjectAllocation;
 use App\Models\TeacherEmploymentRecord;
 use App\Models\TeacherQualification;
@@ -27,9 +32,11 @@ use App\Models\User;
 use App\Models\WorkspaceRecord;
 use App\Services\AdmissionManagementService;
 use App\Services\GuardianService;
+use App\Services\MarketplaceOrderService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Support\AdmissionFormConfiguration;
 use App\Support\CurrencySymbol;
+use App\Support\Money;
 use App\Support\Percentage;
 use App\Support\SchoolWorkspace;
 use App\Support\WorkspaceRegistry;
@@ -53,6 +60,7 @@ class WorkspaceScreenController extends Controller
         private readonly SchoolWorkspace $workspace,
         private readonly AdmissionFormConfiguration $admissionFormConfiguration,
         private readonly GuardianService $guardians,
+        private readonly MarketplaceOrderService $marketplace,
 
     ) {}
 
@@ -403,10 +411,10 @@ class WorkspaceScreenController extends Controller
             ],
             'examination' => $this->examinationData($student),
             'homework' => $this->homeworkData($student),
-            'transport' => ['route' => '—', 'vehicle' => '—', 'driver' => '—', 'attendant' => '—', 'pickup' => '—', 'dropoff' => '—', 'status' => 'No route assigned', 'lastUpdated' => '—', 'stops' => []],
+            'transport' => $this->parentTransportData($student),
             'leave' => auth()->user()?->role === 'parent' ? $this->parentLeaveData($student) : ['balance' => '—', 'requests' => []],
             'communication' => auth()->user()?->role === 'parent' ? $this->parentCommunicationData($student) : ['notices' => [], 'messages' => [], 'meeting' => ['date' => '—', 'time' => '—', 'teacher' => '—', 'status' => '—']],
-            'marketplace' => ['products' => [], 'cartCount' => '0 items', 'cartTotal' => $currency.'0.00', 'order' => '—'],
+            'marketplace' => $this->parentMarketplaceData($school, $currency),
             'profile' => ['contact' => $this->profileContact(), 'preferences' => []],
         ];
     }
@@ -422,6 +430,96 @@ class WorkspaceScreenController extends Controller
             ->where('student_id', $student->getKey());
 
         return $this->leaveHistory($requests);
+    }
+
+    /**
+     * @return array{route: string, vehicle: string, driver: string, attendant: string, pickup: string, dropoff: string, status: string, lastUpdated: string, stops: list<array{name: string, time: string, status: string}>}
+     */
+    private function parentTransportData(?Student $student): array
+    {
+        $empty = [
+            'route' => '—',
+            'vehicle' => '—',
+            'driver' => '—',
+            'attendant' => '—',
+            'pickup' => '—',
+            'dropoff' => '—',
+            'status' => 'No route assigned',
+            'lastUpdated' => '—',
+            'stops' => [],
+        ];
+
+        if (! $student) {
+            return $empty;
+        }
+
+        $allocation = StudentTransportAllocation::query()
+            ->where('school_id', $student->school_id)
+            ->where('student_id', $student->getKey())
+            ->where('status', StudentTransportAllocation::STATUS_ACTIVE)
+            ->with(['transportRoute.vehicle', 'transportRoute.driver', 'transportRoute.stops', 'routeStop'])
+            ->latest('starts_on')
+            ->latest('id')
+            ->first();
+
+        if (! $allocation?->transportRoute) {
+            return $empty;
+        }
+
+        $route = $allocation->transportRoute;
+        $stopTime = static function ($stop): string {
+            return collect([$stop->pickup_time, $stop->drop_time])
+                ->filter()
+                ->map(fn ($time): string => substr((string) $time, 0, 5))
+                ->implode(' / ') ?: '—';
+        };
+
+        return [
+            'route' => $route->name ?: ($route->code ?: '—'),
+            'vehicle' => $route->vehicle?->registration_number ?: '—',
+            'driver' => $route->driver?->name ?: '—',
+            'attendant' => '—',
+            'pickup' => $allocation->pickup_address ?: ($allocation->routeStop?->name ?: '—'),
+            'dropoff' => $allocation->drop_address ?: ($route->end_point ?: '—'),
+            'status' => ucfirst(str_replace('_', ' ', (string) $allocation->status)),
+            'lastUpdated' => $allocation->updated_at?->format('d M Y, h:i A') ?: '—',
+            'stops' => $route->stops->map(fn ($stop): array => [
+                'name' => $stop->name,
+                'time' => $stopTime($stop),
+                'status' => ucfirst(str_replace('_', ' ', (string) $allocation->status)),
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * @return array{products: list<array{name: string, detail: string, price: string, tone: string}>, cartCount: string, cartTotal: string, order: string}
+     */
+    private function parentMarketplaceData(School $school, string $currency): array
+    {
+        $user = auth()->user();
+        if (! $user || $user->role !== 'parent' || ! $school->exists) {
+            return ['products' => [], 'cartCount' => '0 items', 'cartTotal' => $currency.'0.00', 'order' => '—'];
+        }
+
+        $products = $this->marketplace->availableProducts($school, 8);
+        $cart = $this->marketplace->cart($user, $school)->load('items');
+        $latestOrder = Order::query()
+            ->where('school_id', $school->getKey())
+            ->where('buyer_user_id', $user->getKey())
+            ->latest('id')
+            ->first();
+
+        return [
+            'products' => $products->map(fn ($product): array => [
+                'name' => $product->name,
+                'detail' => $product->category ?: ($product->vendor?->business_name ?: 'School catalogue'),
+                'price' => $currency.number_format((float) Money::fromMinor($this->marketplace->priceMinorForSchool($product, $school)), 2),
+                'tone' => 'blue',
+            ])->all(),
+            'cartCount' => (string) $cart->items->sum('quantity').' items',
+            'cartTotal' => $currency.number_format((float) Money::fromMinor((int) $cart->items->sum(fn ($item): int => $item->unit_price_minor * $item->quantity)), 2),
+            'order' => $latestOrder?->order_number ?: '—',
+        ];
     }
 
     private function leaveHistory(Builder $query): array
@@ -474,6 +572,16 @@ class WorkspaceScreenController extends Controller
                 ->orderBy('scheduled_at')
                 ->first()
             : null;
+        $messages = $student && auth()->id()
+            ? MessageDelivery::query()
+                ->where('school_id', $student->school_id)
+                ->where('recipient_user_id', auth()->id())
+                ->with('message.sender')
+                ->latest('sent_at')
+                ->latest('id')
+                ->limit(10)
+                ->get()
+            : collect();
 
         return [
             'notices' => $notices->map(fn (WorkspaceRecord $notice): array => [
@@ -482,7 +590,13 @@ class WorkspaceScreenController extends Controller
                 'copy' => $notice->notes ?: $notice->detail ?: 'School announcement',
                 'tone' => 'blue',
             ])->all(),
-            'messages' => [],
+            'messages' => $messages->map(fn (MessageDelivery $delivery): array => [
+                'from' => $delivery->message?->sender?->name ?: 'School',
+                'role' => $delivery->message?->sender?->role ? Str::headline($delivery->message->sender->role) : 'School communication',
+                'subject' => $delivery->message?->subject ?: 'School message',
+                'time' => ($delivery->sent_at ?: $delivery->created_at)?->format('d M Y, h:i A') ?: '—',
+                'unread' => $delivery->status !== MessageDelivery::STATUS_READ,
+            ])->all(),
             'meeting' => [
                 'date' => $meeting?->scheduled_at?->format('d M Y') ?? '—',
                 'time' => $meeting?->scheduled_at?->format('h:i A') ?? '—',
@@ -699,8 +813,8 @@ class WorkspaceScreenController extends Controller
             ],
             'courses' => ['courses' => $learningData['courses']], 'study-materials' => ['filters' => ['All', 'Documents', 'Videos'], 'materials' => $learningData['materials']],
             'online-examination' => ['exam' => ['name' => 'No active examination', 'questions' => 0, 'duration' => '—', 'attempts' => 0], 'questions' => []],
-            'results' => $this->resultsData($student), 'library' => ['search' => 'Search by title, author or ISBN', 'summary' => [], 'books' => [], 'issued' => []],
-            'calendar' => $this->calendarData($student), 'notifications' => ['filters' => ['All', 'Unread', 'School', 'Learning'], 'notifications' => []],
+            'results' => $this->resultsData($student), 'library' => $this->studentLibraryData($student),
+            'calendar' => $this->calendarData($student), 'notifications' => $this->studentNotifications(),
             'profile' => ['details' => $this->studentProfileDetails($student), 'access' => 'Your profile is read-only. Contact the school office to request a correction.'],
         ];
     }
@@ -752,6 +866,75 @@ class WorkspaceScreenController extends Controller
         }
 
         return ['courses' => $courseCards->all(), 'materials' => $materials->all()];
+    }
+
+    /**
+     * @return array{search: string, summary: list<array<string, mixed>>, books: list<array<string, mixed>>, issued: list<array<string, mixed>>}
+     */
+    private function studentLibraryData(?Student $student): array
+    {
+        $empty = ['search' => 'Search by title, author or ISBN', 'summary' => [], 'books' => [], 'issued' => []];
+
+        if (! $student) {
+            return $empty;
+        }
+
+        $books = Book::query()
+            ->where('school_id', $student->school_id)
+            ->where('is_active', true)
+            ->withCount('availableCopies')
+            ->orderBy('title')
+            ->limit(100)
+            ->get();
+        $loans = BookLoan::query()
+            ->where('school_id', $student->school_id)
+            ->where('borrower_type', BookLoan::BORROWER_STUDENT)
+            ->where('borrower_id', $student->getKey())
+            ->whereIn('status', BookLoan::ACTIVE_STATUSES)
+            ->with('book')
+            ->latest('issued_at')
+            ->get();
+
+        return [
+            'search' => 'Search by title, author or ISBN',
+            'summary' => [
+                ['value' => (string) $books->count(), 'label' => 'Catalogue books'],
+                ['value' => (string) $loans->count(), 'label' => 'Issued books'],
+            ],
+            'books' => $books->map(fn (Book $book): array => [
+                'category' => $book->category ?: 'Uncategorised',
+                'title' => $book->title,
+                'author' => $book->author ?: 'Author not recorded',
+                'availability' => $book->available_copies_count > 0 ? 'Available' : 'Checked out',
+                'tone' => $book->available_copies_count > 0 ? 'green' : 'orange',
+            ])->all(),
+            'issued' => $loans->map(fn (BookLoan $loan): array => [
+                'title' => $loan->book?->title ?: '—',
+                'issued' => $loan->issued_at?->format('d M Y') ?: '—',
+                'due' => $loan->due_at?->format('d M Y') ?: '—',
+                'status' => Str::headline((string) $loan->status),
+            ])->all(),
+        ];
+    }
+
+    /**
+     * @return array{filters: list<string>, notifications: list<array{title: string, copy: string, time: string, unread: bool, tone: string, icon: string}>}
+     */
+    private function studentNotifications(): array
+    {
+        $notifications = auth()->user()?->notifications()->latest()->limit(20)->get() ?? collect();
+
+        return [
+            'filters' => ['All', 'Unread', 'School', 'Learning'],
+            'notifications' => $notifications->map(fn ($notification): array => [
+                'title' => (string) data_get($notification->data, 'title', 'Notification'),
+                'copy' => (string) data_get($notification->data, 'body', data_get($notification->data, 'message', 'School update')),
+                'time' => $notification->created_at?->diffForHumans() ?: '—',
+                'unread' => $notification->read_at === null,
+                'tone' => (string) data_get($notification->data, 'tone', 'blue'),
+                'icon' => (string) data_get($notification->data, 'icon', 'bell'),
+            ])->all(),
+        ];
     }
 
     private function timetableData(?Student $student): array
@@ -1090,6 +1273,12 @@ class WorkspaceScreenController extends Controller
             $classNames = $classes->pluck('name')->filter()->unique()->values();
             $students = $school->students()->whereIn('class_name', $classNames)->orderBy('class_name')->orderBy('first_name')->get();
             $studentCounts = $students->groupBy('class_name')->map->count();
+            $attendanceByStudent = StudentAttendance::query()
+                ->whereIn('student_id', $students->pluck('id'))
+                ->whereHas('session', fn (Builder $query) => $query->whereDate('session_date', today())->where('session_type', 'student'))
+                ->latest('id')
+                ->get()
+                ->keyBy('student_id');
             $curriculums = Curriculum::query()
                 ->where('school_id', $school->getKey())
                 ->whereIn('academic_class_id', $classIds)
@@ -1138,7 +1327,28 @@ class WorkspaceScreenController extends Controller
             return [
                 'my-classes' => ['classes' => $classCards],
                 'student-list' => ['students' => $students->map(fn (Student $student): array => ['initials' => $this->initials($student->full_name), 'name' => $student->full_name, 'class' => $student->class_name, 'roll' => $student->roll_number ?: '—', 'attendance' => '—', 'status' => ucfirst($student->status ?: 'active'), 'tone' => $student->status === 'inactive' ? 'danger' : 'approved'])->all()],
-                'attendance' => ['selectedClass' => $classNames->first() ?: '', 'date' => now()->format('d F Y'), 'summary' => $this->attendanceSummary(), 'students' => $students->map(fn (Student $student): array => ['name' => $student->full_name, 'roll' => $student->roll_number ?: '—', 'status' => 'Present', 'tone' => 'green'])->all()],
+                'attendance' => ['selectedClass' => $classNames->first() ?: '', 'date' => now()->format('d F Y'), 'summary' => $this->teacherAttendanceSummary($attendanceByStudent), 'students' => $students->map(function (Student $student) use ($attendanceByStudent): array {
+                    $record = $attendanceByStudent->get($student->getKey());
+                    $status = match (strtoupper((string) $record?->status)) {
+                        'PRESENT' => 'Present',
+                        'LATE' => 'Late',
+                        'ABSENT' => 'Absent',
+                        'ON_LEAVE' => 'Leave',
+                        default => 'Not marked',
+                    };
+
+                    return [
+                        'name' => $student->full_name,
+                        'roll' => $student->roll_number ?: '—',
+                        'status' => $status,
+                        'tone' => match ($status) {
+                            'Present' => 'green',
+                            'Absent' => 'red',
+                            'Late', 'Leave' => 'orange',
+                            default => 'blue',
+                        },
+                    ];
+                })->all()],
                 'homework' => ['assignments' => $assignments->map(fn (Assignment $assignment): array => ['id' => $assignment->id, 'title' => $assignment->title, 'class' => $assignment->academicClass?->name ?: 'Assigned class', 'due' => $assignment->due_at?->format('d M Y, h:i A') ?: '—', 'submitted' => (string) $assignment->submissions_count, 'status' => ucfirst($assignment->status), 'tone' => $assignment->status === 'published' ? 'blue' : 'orange'])->all(), 'contexts' => $contexts],
                 'lesson-planning' => ['plans' => $plans->map(fn (LessonPlan $plan): array => ['date' => $plan->plan_date?->format('d M') ?: '—', 'lesson' => $plan->title, 'class' => $plan->academicClass?->name ?: 'Assigned class', 'progress' => ucfirst($plan->status), 'tone' => $plan->status === 'completed' ? 'green' : 'blue'])->all(), 'syllabus' => $syllabus, 'contexts' => $contexts],
                 'profile' => [
@@ -1169,7 +1379,25 @@ class WorkspaceScreenController extends Controller
 
     private function studentRecord(?Student $student, $school): array
     {
-        return ['name' => $student?->full_name ?: '—', 'admission' => $student?->admission_number ?: '—', 'class' => $student?->class_name ?: '—', 'section' => $student?->section ?: '—', 'roll' => $student?->roll_number ?: '—', 'academicYear' => $student?->academicYear?->name ?: '—', 'status' => $student?->status ? ucfirst($student->status) : '—', 'dateOfBirth' => optional($student?->date_of_birth)->format('d F Y') ?: '—', 'gender' => $student?->gender ?: '—', 'bloodGroup' => $student?->blood_group ?: '—', 'admissionDate' => optional($student?->admission_date)->format('d F Y') ?: '—', 'school' => $school?->name ?: '—', 'branch' => $student?->branch?->name ?: '—', 'classTeacher' => '—', 'guardian' => $student?->guardian_name ?: '—'];
+        return ['name' => $student?->full_name ?: '—', 'admission' => $student?->admission_number ?: '—', 'class' => $student?->class_name ?: '—', 'section' => $student?->section ?: '—', 'roll' => $student?->roll_number ?: '—', 'academicYear' => $student?->academicYear?->name ?: '—', 'status' => $student?->status ? ucfirst($student->status) : '—', 'dateOfBirth' => optional($student?->date_of_birth)->format('d F Y') ?: '—', 'gender' => $student?->gender ?: '—', 'bloodGroup' => $student?->blood_group ?: '—', 'admissionDate' => optional($student?->admission_date)->format('d F Y') ?: '—', 'school' => $school?->name ?: '—', 'branch' => $student?->branch?->name ?: '—', 'classTeacher' => $this->classTeacherForStudent($student) ?: '—', 'guardian' => $student?->guardian_name ?: '—'];
+    }
+
+    private function classTeacherForStudent(?Student $student): ?string
+    {
+        if (! $student?->class_name || ! $student->section || ! $student->academic_year_id) {
+            return null;
+        }
+
+        return AcademicSection::query()
+            ->where('school_id', $student->school_id)
+            ->where('name', $student->section)
+            ->whereHas('academicClass', fn (Builder $query) => $query
+                ->where('name', $student->class_name)
+                ->where('academic_year_id', $student->academic_year_id))
+            ->with('classTeacher:id,name')
+            ->first()
+            ?->classTeacher
+            ?->name;
     }
 
     private function studentProfileDetails(?Student $student): array
@@ -1202,6 +1430,15 @@ class WorkspaceScreenController extends Controller
     private function attendanceSummary(): array
     {
         return [['value' => '0', 'label' => 'Present', 'tone' => 'green'], ['value' => '0', 'label' => 'Absent', 'tone' => 'danger'], ['value' => '0', 'label' => 'Leave', 'tone' => 'orange']];
+    }
+
+    private function teacherAttendanceSummary(Collection $attendance): array
+    {
+        return [
+            ['value' => (string) $attendance->filter(fn ($record): bool => strtoupper((string) $record->status) === 'PRESENT')->count(), 'label' => 'Present', 'tone' => 'green'],
+            ['value' => (string) $attendance->filter(fn ($record): bool => strtoupper((string) $record->status) === 'ABSENT')->count(), 'label' => 'Absent', 'tone' => 'danger'],
+            ['value' => (string) $attendance->filter(fn ($record): bool => strtoupper((string) $record->status) === 'ON_LEAVE')->count(), 'label' => 'Leave', 'tone' => 'orange'],
+        ];
     }
 
     private function initials(string $name): string

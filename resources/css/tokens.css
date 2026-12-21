@@ -66,7 +66,6 @@
     --ui-control-padding-x: 12px;
     --ui-control-border: var(--ui-line-strong);
     --ui-control-background: var(--ui-surface);
-    --ui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 40%, transparent);
     --ui-space-1: 4px;
     --ui-space-2: 8px;
     --ui-space-3: 12px;

@@ -1,4 +1,4 @@
-document.getElementById('leave-request').addEventListener('submit', async function (event) {
+document.getElementById('leave-request')?.addEventListener('submit', async function (event) {
         event.preventDefault();
         const button = this.querySelector('button');
         const status = this.querySelector('[role="status"]');
