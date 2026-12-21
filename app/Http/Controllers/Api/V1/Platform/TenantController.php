@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\V1\Platform;
 use App\Http\Controllers\Controller;
 use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
-use App\Repositories\TenantRepository;
+use App\Repositories\Contracts\TenantRepositoryInterface;
 use App\Services\TenantProvisioningService;
 use App\Services\TenantService;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
 
 class TenantController extends Controller
 {
-    public function index(Request $request, TenantRepository $tenants): JsonResponse
+    public function index(Request $request, TenantRepositoryInterface $tenants): JsonResponse
     {
         Gate::authorize('viewAny', Tenant::class);
         $filters = $request->validate([
@@ -52,7 +52,7 @@ class TenantController extends Controller
         ])], 201);
     }
 
-    public function show(Tenant $tenant, TenantRepository $tenants): JsonResponse
+    public function show(Tenant $tenant, TenantRepositoryInterface $tenants): JsonResponse
     {
         Gate::authorize('view', $tenant);
 
@@ -78,11 +78,12 @@ class TenantController extends Controller
         $updatedTenant = $service->update($tenant, $data);
 
         return response()->json([
+            'success' => true,
             'data' => $updatedTenant->load([
                 'domains' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
                 'features' => fn ($query) => $query->withoutGlobalScope(TenantScope::class),
             ]),
-            'verification_challenges' => $updatedTenant->domains()->withoutGlobalScope(TenantScope::class)->whereNull('verified_at')->whereNotNull('verification_token')->get(['id', 'domain', 'verification_token']),
+            'meta' => ['verification_challenges' => $updatedTenant->domains()->withoutGlobalScope(TenantScope::class)->whereNull('verified_at')->whereNotNull('verification_token')->get(['id', 'domain', 'verification_token'])],
         ]);
     }
 

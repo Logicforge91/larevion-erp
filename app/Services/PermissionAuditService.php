@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\DB;
+use App\Models\RolePermissionAudit;
 
 class PermissionAuditService
 {
@@ -10,7 +10,7 @@ class PermissionAuditService
 
     public function record(?int $tenantId, ?int $actorId, string $action, array $changes = []): void
     {
-        DB::table('role_permission_audits')->insert(['tenant_id' => $tenantId, 'actor_id' => $actorId, 'action' => $action, 'changes' => json_encode($changes, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+        RolePermissionAudit::query()->create(['tenant_id' => $tenantId, 'actor_id' => $actorId, 'action' => $action, 'changes' => $changes]);
         $this->activities->recordByIdentifiers($actorId, $action, null, null, $changes, null, $tenantId);
     }
 }

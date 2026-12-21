@@ -2,11 +2,75 @@
 
 namespace App\Services;
 
+use App\Models\AcademicClass;
+use App\Models\AcademicSection;
+use App\Models\AcademicTerm;
+use App\Models\AcademicYear;
+use App\Models\AccountGroup;
+use App\Models\AccountingPeriod;
+use App\Models\AdmissionApplication;
+use App\Models\AdmissionEnquiry;
+use App\Models\AttendanceCorrection;
+use App\Models\AttendanceNotificationLog;
+use App\Models\AttendancePolicy;
+use App\Models\AttendanceRecord;
+use App\Models\AttendanceSession;
+use App\Models\AuditLog;
+use App\Models\BankAccount;
+use App\Models\BankReconciliation;
+use App\Models\BankTransaction;
+use App\Models\Branch;
+use App\Models\Budget;
+use App\Models\ChartOfAccount;
+use App\Models\EmployeeAttendance;
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
+use App\Models\FeeAdjustment;
+use App\Models\FeeCategory;
+use App\Models\FeeCreditNote;
+use App\Models\FeeDiscount;
+use App\Models\FeeInstallment;
+use App\Models\FeeInvoice;
+use App\Models\FeeInvoiceItem;
+use App\Models\FeePenalty;
+use App\Models\FeeStructure;
+use App\Models\FeeStructureItem;
+use App\Models\FeeTransaction;
+use App\Models\FeeType;
+use App\Models\FinancialYear;
+use App\Models\IncomeCategory;
+use App\Models\IncomeRecord;
+use App\Models\JournalEntry;
+use App\Models\JournalEntryLine;
+use App\Models\LeaveApplication;
+use App\Models\MarketplaceOrder;
+use App\Models\Payment;
+use App\Models\PaymentAllocation;
+use App\Models\PaymentAttempt;
+use App\Models\PaymentGatewayAccount;
+use App\Models\PaymentReceipt;
+use App\Models\PaymentReconciliation;
+use App\Models\PaymentTransaction;
+use App\Models\PaymentWebhookEvent;
+use App\Models\Refund;
+use App\Models\RefundRequest;
+use App\Models\Scholarship;
 use App\Models\School;
+use App\Models\SchoolApproval;
+use App\Models\SchoolBranding;
+use App\Models\SchoolContact;
+use App\Models\SchoolDocument;
+use App\Models\SchoolSetting;
 use App\Models\Scopes\TenantScope;
+use App\Models\Student;
+use App\Models\StudentAttendance;
+use App\Models\StudentFeeAssignment;
+use App\Models\Subject;
+use App\Models\SubjectAllocation;
 use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Support\TenantContext;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -76,7 +140,7 @@ class TenantService
 
     public function export(Tenant $tenant): StreamedResponse
     {
-        $schoolIds = DB::table('schools')->where('tenant_id', $tenant->id)->select('id');
+        $schoolIds = School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->pluck('id');
         $schoolTables = [
             'users', 'departments', 'school_contacts', 'school_documents', 'school_approvals', 'school_branding', 'branches', 'academic_years', 'academic_terms', 'academic_classes', 'academic_sections', 'subjects', 'subject_allocations',
             'students', 'admission_applications', 'admission_enquiries', 'attendance_records', 'attendance_sessions', 'student_attendance',
@@ -89,19 +153,20 @@ class TenantService
             'income_records', 'bank_accounts', 'bank_reconciliations', 'bank_transactions', 'budgets', 'school_settings', 'audit_logs', 'marketplace_orders',
         ];
 
-        $availableTables = array_values(array_filter($schoolTables, fn (string $table): bool => Schema::hasTable($table)));
+        $modelMap = $this->backupModelMap();
+        $availableTables = array_values(array_filter($schoolTables, fn (string $table): bool => Schema::hasTable($table) && isset($modelMap[$table])));
 
-        return response()->streamDownload(function () use ($schoolIds, $availableTables, $tenant): void {
+        return response()->streamDownload(function () use ($schoolIds, $availableTables, $tenant, $modelMap): void {
             $output = fopen('php://output', 'w');
             fwrite($output, '{"tenant":'.json_encode($tenant->only(['id', 'name', 'slug', 'status']), JSON_THROW_ON_ERROR).',"schools":');
-            $this->writeRows($output, DB::table('schools')->whereIn('id', $schoolIds)->orderBy('id')->cursor());
+            $this->writeRows($output, School::withoutGlobalScope(TenantScope::class)->whereIn('id', $schoolIds)->orderBy('id')->cursor());
             fwrite($output, ',"tenant_data":{');
             foreach (['tenant_domains', 'tenant_memberships', 'tenant_settings', 'tenant_features', 'tenant_usage'] as $index => $table) {
                 if ($index > 0) {
                     fwrite($output, ',');
                 }
                 fwrite($output, json_encode(str_replace('tenant_', '', $table), JSON_THROW_ON_ERROR).':');
-                $this->writeRows($output, DB::table($table)->where('tenant_id', $tenant->id)->orderBy('id')->cursor());
+                $this->writeRows($output, $modelMap[$table]::withoutGlobalScopes()->where('tenant_id', $tenant->id)->orderBy('id')->cursor());
             }
             fwrite($output, '},"data":{');
             foreach ($availableTables as $index => $table) {
@@ -109,11 +174,91 @@ class TenantService
                     fwrite($output, ',');
                 }
                 fwrite($output, json_encode($table, JSON_THROW_ON_ERROR).':');
-                $this->writeRows($output, DB::table($table)->whereIn('school_id', $schoolIds)->cursor());
+                $this->writeRows($output, $modelMap[$table]::withoutGlobalScopes()->whereIn('school_id', $schoolIds)->orderBy('id')->cursor());
             }
             fwrite($output, '}}');
             fclose($output);
         }, $tenant->slug.'-export.json');
+    }
+
+    /**
+     * @return array<string, class-string<Model>>
+     */
+    private function backupModelMap(): array
+    {
+        return [
+            'schools' => School::class,
+            'users' => User::class,
+            'departments' => Department::class,
+            'school_contacts' => SchoolContact::class,
+            'school_documents' => SchoolDocument::class,
+            'school_approvals' => SchoolApproval::class,
+            'school_branding' => SchoolBranding::class,
+            'branches' => Branch::class,
+            'academic_years' => AcademicYear::class,
+            'academic_terms' => AcademicTerm::class,
+            'academic_classes' => AcademicClass::class,
+            'academic_sections' => AcademicSection::class,
+            'subjects' => Subject::class,
+            'subject_allocations' => SubjectAllocation::class,
+            'students' => Student::class,
+            'admission_applications' => AdmissionApplication::class,
+            'admission_enquiries' => AdmissionEnquiry::class,
+            'attendance_records' => AttendanceRecord::class,
+            'attendance_sessions' => AttendanceSession::class,
+            'student_attendance' => StudentAttendance::class,
+            'employee_attendance' => EmployeeAttendance::class,
+            'attendance_corrections' => AttendanceCorrection::class,
+            'attendance_policies' => AttendancePolicy::class,
+            'leave_applications' => LeaveApplication::class,
+            'attendance_notification_logs' => AttendanceNotificationLog::class,
+            'fee_categories' => FeeCategory::class,
+            'fee_types' => FeeType::class,
+            'fee_structures' => FeeStructure::class,
+            'fee_structure_items' => FeeStructureItem::class,
+            'fee_installments' => FeeInstallment::class,
+            'student_fee_assignments' => StudentFeeAssignment::class,
+            'fee_invoices' => FeeInvoice::class,
+            'fee_invoice_items' => FeeInvoiceItem::class,
+            'fee_transactions' => FeeTransaction::class,
+            'fee_discounts' => FeeDiscount::class,
+            'scholarships' => Scholarship::class,
+            'fee_adjustments' => FeeAdjustment::class,
+            'fee_penalties' => FeePenalty::class,
+            'fee_credit_notes' => FeeCreditNote::class,
+            'payment_gateway_accounts' => PaymentGatewayAccount::class,
+            'payments' => Payment::class,
+            'payment_attempts' => PaymentAttempt::class,
+            'payment_transactions' => PaymentTransaction::class,
+            'payment_allocations' => PaymentAllocation::class,
+            'payment_webhook_events' => PaymentWebhookEvent::class,
+            'payment_receipts' => PaymentReceipt::class,
+            'refund_requests' => RefundRequest::class,
+            'refunds' => Refund::class,
+            'payment_reconciliations' => PaymentReconciliation::class,
+            'financial_years' => FinancialYear::class,
+            'account_groups' => AccountGroup::class,
+            'chart_of_accounts' => ChartOfAccount::class,
+            'accounting_periods' => AccountingPeriod::class,
+            'journal_entries' => JournalEntry::class,
+            'journal_entry_lines' => JournalEntryLine::class,
+            'income_categories' => IncomeCategory::class,
+            'expense_categories' => ExpenseCategory::class,
+            'expenses' => Expense::class,
+            'income_records' => IncomeRecord::class,
+            'bank_accounts' => BankAccount::class,
+            'bank_reconciliations' => BankReconciliation::class,
+            'bank_transactions' => BankTransaction::class,
+            'budgets' => Budget::class,
+            'school_settings' => SchoolSetting::class,
+            'audit_logs' => AuditLog::class,
+            'marketplace_orders' => MarketplaceOrder::class,
+            'tenant_domains' => TenantDomain::class,
+            'tenant_memberships' => TenantMembership::class,
+            'tenant_settings' => TenantSetting::class,
+            'tenant_features' => TenantFeature::class,
+            'tenant_usage' => TenantUsage::class,
+        ];
     }
 
     /** @param resource $output */

@@ -103,6 +103,7 @@
   align-items: center;
   gap: 35px;
   margin: 0 auto;
+  overflow: clip;
   padding: 56px 0 84px;
 }
 

@@ -11,7 +11,9 @@ use App\Models\Expense;
 use App\Models\LeaveApplication;
 use App\Models\RefundRequest;
 use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\User;
+use App\Models\UserRole;
 use App\Models\Vendor;
 use App\Notifications\ApprovalRequestNotification;
 use Illuminate\Database\Eloquent\Builder;
@@ -340,11 +342,10 @@ class ApprovalWorkflowService
         if ($type === 'user') {
             $query->whereKey((int) $value);
         } elseif ($type === 'role') {
-            $roleUserIds = DB::table('user_roles')
-                ->join('roles', 'roles.id', '=', 'user_roles.role_id')
-                ->where('roles.slug', $value)
+            $roleUserIds = UserRole::withoutGlobalScope(TenantScope::class)
+                ->whereHas('role', fn ($roleQuery) => $roleQuery->where('slug', $value))
                 ->when($approvalRequest->tenant_id, fn ($roles) => $roles->where('user_roles.tenant_id', $approvalRequest->tenant_id))
-                ->pluck('user_roles.user_id');
+                ->pluck('user_id');
             $query->where(fn (Builder $users): Builder => $users->where('role', $value)->orWhereIn('id', $roleUserIds));
         } elseif ($type === 'permission') {
             $query = $query->get()->filter(fn (User $user): bool => $this->permissions->allowsAnyScope($user, $value))->values();
@@ -364,7 +365,7 @@ class ApprovalWorkflowService
         $schoolId = $subject instanceof School ? (int) $subject->getKey() : ($subject->getAttribute('school_id') ? (int) $subject->getAttribute('school_id') : null);
         $tenantId = $subject->getAttribute('tenant_id') ? (int) $subject->getAttribute('tenant_id') : null;
         if ($tenantId === null && $schoolId !== null) {
-            $tenantId = DB::table('schools')->where('id', $schoolId)->value('tenant_id');
+            $tenantId = School::withoutGlobalScope(TenantScope::class)->whereKey($schoolId)->value('tenant_id');
         }
         $tenantId ??= $this->tenants->tenantIdForUser($requester);
 
@@ -413,7 +414,7 @@ class ApprovalWorkflowService
             return $query->where('school_id', $approvalRequest->school_id);
         }
         if ($approvalRequest->tenant_id !== null) {
-            return $query->whereIn('school_id', DB::table('schools')->where('tenant_id', $approvalRequest->tenant_id)->select('id'));
+            return $query->whereIn('school_id', School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $approvalRequest->tenant_id)->select('id'));
         }
 
         return $query;

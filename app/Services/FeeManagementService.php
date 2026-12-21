@@ -156,7 +156,7 @@ class FeeManagementService
     public function generateInvoice(School $school, array $data, ?int $actorId = null): FeeInvoice
     {
         return DB::transaction(function () use ($school, $data): FeeInvoice {
-            DB::table('schools')->whereKey($school->getKey())->lockForUpdate()->first();
+            School::query()->whereKey($school->getKey())->lockForUpdate()->firstOrFail();
             if (! empty($data['idempotency_key'])) {
                 $existing = $school->feeInvoices()->where('idempotency_key', $data['idempotency_key'])->first();
                 if ($existing) {
@@ -416,19 +416,18 @@ class FeeManagementService
     {
         $activeQuery = $this->activeInvoiceQuery($school);
         $openQuery = $this->openInvoiceQuery($school);
-        $totals = (clone $activeQuery)->selectRaw('COUNT(*) as invoices, COALESCE(SUM(total), 0) as billed, COALESCE(SUM(amount_paid), 0) as collected, COALESCE(SUM(total - amount_paid), 0) as outstanding')->first();
-        $openStudents = (clone $openQuery)->distinct('student_id')->count('student_id');
-        $openInvoices = (clone $openQuery)->count();
-        $overdue = (clone $activeQuery)->whereColumn('amount_paid', '<', 'total')->whereDate('due_date', '<', today())->selectRaw('COUNT(*) as invoices, COALESCE(SUM(total - amount_paid), 0) as amount')->first();
+        $activeInvoices = (clone $activeQuery)->get(['total', 'amount_paid', 'student_id', 'due_date']);
+        $openInvoicesCollection = (clone $openQuery)->get(['student_id']);
+        $overdueInvoices = $activeInvoices->filter(fn ($invoice): bool => (float) $invoice->amount_paid < (float) $invoice->total && $invoice->due_date?->isBefore(today()));
 
         return [
-            'invoices' => $openInvoices,
-            'students' => $openStudents,
-            'billed' => Money::fromMinor(Money::toMinor((string) $totals->billed)),
-            'collected' => Money::fromMinor(Money::toMinor((string) $totals->collected)),
-            'outstanding' => Money::fromMinor(Money::toMinor((string) $totals->outstanding)),
-            'overdue_invoices' => (int) $overdue->invoices,
-            'overdue' => Money::fromMinor(Money::toMinor((string) $overdue->amount)),
+            'invoices' => $openInvoicesCollection->count(),
+            'students' => $openInvoicesCollection->pluck('student_id')->unique()->count(),
+            'billed' => Money::fromMinor(Money::toMinor((string) $activeInvoices->sum(fn ($invoice): float => (float) $invoice->total))),
+            'collected' => Money::fromMinor(Money::toMinor((string) $activeInvoices->sum(fn ($invoice): float => (float) $invoice->amount_paid))),
+            'outstanding' => Money::fromMinor(Money::toMinor((string) $activeInvoices->sum(fn ($invoice): float => (float) $invoice->total - (float) $invoice->amount_paid))),
+            'overdue_invoices' => $overdueInvoices->count(),
+            'overdue' => Money::fromMinor(Money::toMinor((string) $overdueInvoices->sum(fn ($invoice): float => (float) $invoice->total - (float) $invoice->amount_paid))),
         ];
     }
 

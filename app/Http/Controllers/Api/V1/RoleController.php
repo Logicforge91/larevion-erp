@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicClass;
+use App\Models\Branch;
 use App\Models\Role;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
@@ -81,8 +83,8 @@ class RoleController extends Controller
         $data = $request->validate(['scopes' => ['present', 'array'], 'scopes.*.type' => ['required', 'in:branch,class,resource'], 'scopes.*.id' => ['required', 'integer', 'min:1']]);
         foreach ($data['scopes'] as $scope) {
             if ($scope['type'] === 'branch' || $scope['type'] === 'class') {
-                $table = $scope['type'] === 'branch' ? 'branches' : 'academic_classes';
-                abort_unless(DB::table($table)->where('id', $scope['id'])->whereIn('school_id', $tenant->schools()->select('id'))->exists(), 422, 'The scope is outside this tenant.');
+                $scopeModel = $scope['type'] === 'branch' ? Branch::class : AcademicClass::class;
+                abort_unless($scopeModel::query()->whereKey($scope['id'])->whereIn('school_id', $tenant->schools()->select('id'))->exists(), 422, 'The scope is outside this tenant.');
             }
         }
         DB::transaction(function () use ($role, $data): void {

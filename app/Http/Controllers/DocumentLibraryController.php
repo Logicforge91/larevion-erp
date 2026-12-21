@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\GeneratePaymentReceiptPdfJob;
 use App\Jobs\IdCardGenerationJob;
+use App\Models\AcademicClass;
 use App\Models\Certificate;
 use App\Models\Document;
 use App\Models\DocumentTemplate;
@@ -20,7 +21,6 @@ use App\Support\SchoolWorkspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -38,7 +38,7 @@ class DocumentLibraryController extends Controller
         abort_unless($permissions->allowsForAction($request->user(), __CLASS__.'::index / documents view') || $permissions->allowsForAction($request->user(), __CLASS__.'::index / certificates view'), 403);
         $query = Document::query()->where('school_id', $school->id)->with(['student:id,first_name,last_name,admission_number'])->latest();
         if (! $permissions->allowsForAction($request->user(), __CLASS__.'::index / documents view')) {
-            $query->whereRaw('1 = 0');
+            $query->whereKey([]);
         } elseif (! app(PermissionService::class)->hasPlatformAccess($request->user())) {
             $branchIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::index / documents view', 'branch');
             if ($branchIds !== null) {
@@ -50,7 +50,7 @@ class DocumentLibraryController extends Controller
             }
             $classIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::index / documents view', 'class');
             if ($classIds !== null) {
-                $classNames = DB::table('academic_classes')->where('school_id', $school->id)->whereIn('id', $classIds)->pluck('name');
+                $classNames = AcademicClass::query()->where('school_id', $school->id)->whereIn('id', $classIds)->pluck('name');
                 $query->whereHas('student', fn ($studentQuery) => $studentQuery->whereIn('class_name', $classNames));
             }
         }

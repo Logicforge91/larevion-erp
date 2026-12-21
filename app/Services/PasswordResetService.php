@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Auth\SessionTokenService;
+use App\Models\PasswordResetToken;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
@@ -18,15 +19,14 @@ class PasswordResetService
     public function send(string $email): string
     {
         $normalizedEmail = mb_strtolower(trim($email));
-        $user = User::withoutGlobalScope(TenantScope::class)->whereRaw('LOWER(email) = ?', [$normalizedEmail])->first();
+        $user = User::withoutGlobalScope(TenantScope::class)->whereLike('email', $normalizedEmail)->first();
         if (! $user) {
             $this->audit->record('auth.password_reset.requested', null, null, ['account_found' => false]);
 
             return Password::RESET_LINK_SENT;
         }
 
-        $table = config('auth.passwords.users.table');
-        $recentToken = DB::table($table)->where('email', $user->getEmailForPasswordReset())
+        $recentToken = PasswordResetToken::query()->where('email', $user->getEmailForPasswordReset())
             ->where('created_at', '>=', now()->subSeconds((int) config('auth.passwords.users.throttle', 60)))
             ->exists();
         if ($recentToken) {
@@ -47,17 +47,15 @@ class PasswordResetService
      */
     public function reset(array $data): string
     {
-        $table = config('auth.passwords.users.table');
-
-        return DB::transaction(function () use ($data, $table): string {
-            $user = User::withoutGlobalScope(TenantScope::class)->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($data['email']))])->lockForUpdate()->first();
+        return DB::transaction(function () use ($data): string {
+            $user = User::withoutGlobalScope(TenantScope::class)->whereLike('email', mb_strtolower(trim($data['email'])))->lockForUpdate()->first();
             if (! $user) {
                 $this->audit->record('auth.password_reset.failed', null, null, ['reason' => 'invalid_user']);
 
                 return Password::INVALID_USER;
             }
 
-            $record = DB::table($table)->where('email', $user->getEmailForPasswordReset())->lockForUpdate()->first();
+            $record = PasswordResetToken::query()->where('email', $user->getEmailForPasswordReset())->lockForUpdate()->first();
             if (! $record || now()->subMinutes((int) config('auth.passwords.users.expire', 60))->greaterThan($record->created_at) || ! Hash::check($data['token'], $record->token)) {
                 $this->audit->record('auth.password_reset.failed', $user, null, ['reason' => 'invalid_or_expired_token']);
 
@@ -66,7 +64,7 @@ class PasswordResetService
 
             $user->forceFill(['password' => $data['password'], 'remember_token' => Str::random(60)])->save();
             app(SessionTokenService::class)->revokeAll($user);
-            DB::table($table)->where('email', $user->getEmailForPasswordReset())->delete();
+            $record->delete();
             event(new PasswordReset($user));
             $this->audit->record('auth.password_reset.completed', $user, null);
 

@@ -196,6 +196,12 @@
                 </span>
                 <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-arrow"/></svg>
             </a>
+            @if ($showLogout)
+                <form method="POST" action="{{ route('account.logout', [], false) }}" data-confirm="Sign out of your account?">
+                    @csrf
+                    <button class="ex-sidebar__logout" type="submit">Sign out</button>
+                </form>
+            @endif
         </div>
     @endif
 

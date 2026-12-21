@@ -2,7 +2,7 @@ import '../css/workspace-feedback.css';
 import './components/workspace-theme';
 import { showToast, toastResponse } from './workspace-toasts';
 import { readApiResponse } from './api-errors';
-import { apiGet, apiRequest, debounce, invalidateApiCache } from './api-client';
+import { apiGet, apiRequest, invalidateApiCache } from './api-client';
 import { initPortalExperience } from './features/portal-experience.js';
 import { initPublicNavigation } from './features/public-navigation.js';
 
@@ -175,13 +175,12 @@ const createFeedbackLayer = () => {
         toast: showToast,
         toastResponse,
         readApiResponse,
-        debounce,
     };
 };
 
 const feedback = createFeedbackLayer();
 window.EdunexaUI = feedback;
-window.EdunexaApi = { get: apiGet, request: apiRequest, invalidate: invalidateApiCache, debounce };
+window.EdunexaApi = { get: apiGet, request: apiRequest, invalidate: invalidateApiCache };
 
 const draftStoragePrefix = 'edunexa-form-draft:v1:';
 const draftFieldTypes = new Set(['submit', 'button', 'reset', 'file', 'password', 'hidden']);

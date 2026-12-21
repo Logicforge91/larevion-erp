@@ -13,6 +13,7 @@ use App\Models\LeaveApplication;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentAttendance;
+use App\Models\StudentGuardian;
 use App\Models\User;
 use App\Notifications\StudentAbsenceNotification;
 use App\Services\GuardianService;
@@ -628,21 +629,20 @@ class AttendanceManagementController extends Controller
     private function notifyParent(School $school, Student $student, StudentAttendance $attendance): void
     {
         $attendance->loadMissing(['session']);
-        $guardians = DB::table('student_guardians')
-            ->join('guardians', 'guardians.id', '=', 'student_guardians.guardian_id')
-            ->leftJoin('users', 'users.id', '=', 'guardians.user_id')
-            ->where('student_guardians.student_id', $student->id)
-            ->where('student_guardians.school_id', $school->id)
-            ->where('student_guardians.authorized_for_portal', true)
-            ->where('student_guardians.receives_academic_notices', true)
-            ->get(['guardians.email', 'guardians.user_id', 'users.email as user_email']);
+        $guardians = StudentGuardian::query()
+            ->where('student_id', $student->id)
+            ->where('school_id', $school->id)
+            ->where('authorized_for_portal', true)
+            ->where('receives_academic_notices', true)
+            ->with(['guardian:id,email,user_id', 'guardian.user:id,email'])
+            ->get();
         $addresses = collect();
         foreach ($guardians as $guardian) {
-            if ($guardian->email) {
-                $addresses->push($guardian->email);
+            if ($guardian->guardian?->email) {
+                $addresses->push($guardian->guardian->email);
             }
-            if ($guardian->user_email) {
-                $addresses->push($guardian->user_email);
+            if ($guardian->guardian?->user?->email) {
+                $addresses->push($guardian->guardian->user->email);
             }
         }
         foreach ($addresses->unique() as $address) {

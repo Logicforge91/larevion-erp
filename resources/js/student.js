@@ -65,5 +65,48 @@ import { debounce } from './api-client.js';
         document.querySelectorAll('[data-student-tab]').forEach((tab) => tab.addEventListener('click', () => activateTab(tab.dataset.studentTab)));
         document.querySelectorAll('[data-student-tab-link]').forEach((link) => link.addEventListener('click', () => activateTab(link.dataset.studentTabLink)));
         document.querySelector('[data-print-student]')?.addEventListener('click', () => window.print());
-        document.querySelector('[data-edit-student]')?.addEventListener('click', () => toast('Student editing mode enabled'));
+        const studentData = window.studentManagementData || {};
+        const editStudent = async (button) => {
+            if (!studentData.id || !studentData.schoolId) {
+                toast('This student record is not available for editing.', 'error');
+                return;
+            }
+
+            const values = await window.EdunexaUI?.form({
+                heading: 'Edit student',
+                fields: [
+                    { name: 'first_name', label: 'First name', value: studentData.firstName, required: true },
+                    { name: 'last_name', label: 'Last name', value: studentData.lastName },
+                    { name: 'date_of_birth', label: 'Date of birth', value: studentData.dateOfBirth, type: 'date' },
+                    { name: 'gender', label: 'Gender', value: studentData.gender },
+                    { name: 'blood_group', label: 'Blood group', value: studentData.bloodGroup },
+                    { name: 'guardian_name', label: 'Guardian name', value: studentData.guardianName },
+                    { name: 'guardian_phone', label: 'Guardian phone', value: studentData.guardianPhone },
+                    { name: 'guardian_email', label: 'Guardian email', value: studentData.guardianEmail, type: 'email' },
+                ],
+            });
+            if (!values) return;
+
+            button.disabled = true;
+            try {
+                const response = await fetch('/api/v1/schools/' + studentData.schoolId + '/students/' + studentData.id, {
+                    method: 'PATCH',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                    },
+                    body: JSON.stringify(values),
+                });
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(payload.message || 'Student update failed.');
+                toast('Student updated successfully.', 'success');
+                window.setTimeout(() => window.location.reload(), 450);
+            } catch (error) {
+                toast(error.message, 'error');
+                button.disabled = false;
+            }
+        };
+        document.querySelectorAll('[data-edit-student]').forEach((button) => button.addEventListener('click', () => editStudent(button)));
     })();

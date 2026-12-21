@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\SchoolAdmin;
 
 use App\Http\Requests\Api\SchoolAdmin\FeeInvoiceRequest;
 use App\Http\Requests\Api\SchoolAdmin\FeePaymentRequest;
+use App\Http\Requests\Api\SchoolAdmin\FinanceFilterRequest;
 use App\Http\Resources\FeeInvoiceResource;
 use App\Models\FeeInvoice;
 use App\Models\Payment;
@@ -20,31 +21,32 @@ use Illuminate\Support\Facades\DB;
 
 class FinanceController extends ApiController
 {
-    public function index(Request $request, School $school, GuardianService $guardians)
+    public function index(FinanceFilterRequest $request, School $school, GuardianService $guardians)
     {
         $query = $school->feeInvoices()->with('student:id,admission_number,first_name,last_name');
         if ($request->user()?->role === 'parent') {
             $query->whereIn('student_id', $guardians->accessibleStudents($school, $request->user())->select('students.id'));
         }
+        $validated = $request->validated();
         foreach (['branch_id', 'academic_year_id', 'student_id', 'status'] as $filter) {
-            if ($request->filled($filter)) {
-                $query->where($filter, $request->input($filter));
+            if (data_get($validated, $filter) !== null) {
+                $query->where($filter, data_get($validated, $filter));
             }
         }
-        if ($request->filled('date_from')) {
-            $query->whereDate('due_date', '>=', $request->input('date_from'));
+        if (data_get($validated, 'date_from') !== null) {
+            $query->whereDate('due_date', '>=', data_get($validated, 'date_from'));
         }
-        if ($request->filled('date_to')) {
-            $query->whereDate('due_date', '<=', $request->input('date_to'));
+        if (data_get($validated, 'date_to') !== null) {
+            $query->whereDate('due_date', '<=', data_get($validated, 'date_to'));
         }
-        if ($search = $request->string('search')->trim()->value()) {
+        if ($search = data_get($validated, 'search')) {
             $query->where(function ($invoiceQuery) use ($search): void {
                 $invoiceQuery->where('invoice_number', 'like', "%{$search}%")
                     ->orWhereHas('student', fn ($studentQuery) => $studentQuery->where('admission_number', 'like', "%{$search}%")->orWhere('first_name', 'like', "%{$search}%")->orWhere('last_name', 'like', "%{$search}%"));
             });
         }
 
-        return FeeInvoiceResource::collection($query->latest('due_date')->paginate(min(max($request->integer('per_page', 25), 10), 100)));
+        return FeeInvoiceResource::collection($query->latest('due_date')->paginate($this->perPage($request)));
     }
 
     public function store(FeeInvoiceRequest $request, School $school, AuditService $audit, PermissionService $permissions): JsonResponse
@@ -67,7 +69,7 @@ class FinanceController extends ApiController
         $data['branch_id'] ??= $student->branch_id;
 
         $invoice = DB::transaction(function () use ($school, $data): FeeInvoice {
-            DB::table('schools')->whereKey($school->getKey())->lockForUpdate()->first();
+            School::query()->whereKey($school->getKey())->lockForUpdate()->firstOrFail();
 
             if (! empty($data['idempotency_key'])) {
                 $existing = $school->feeInvoices()->where('idempotency_key', $data['idempotency_key'])->first();
@@ -161,5 +163,10 @@ class FinanceController extends ApiController
             'partial' => 'partially_paid',
             default => $status,
         };
+    }
+
+    private function perPage(Request $request): int
+    {
+        return $this->apiPerPage($request, 25, 100, 10);
     }
 }

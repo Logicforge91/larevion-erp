@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Models\FailedJob;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
@@ -36,7 +36,7 @@ class ReportFailedJobs extends Command
             : (int) config('queue.failed.monitor_threshold', 25);
         $since = now()->subHours($hours);
 
-        $rows = DB::table('failed_jobs')
+        $rows = FailedJob::query()
             ->where('failed_at', '>=', $since)
             ->orderByDesc('failed_at')
             ->limit(10000)

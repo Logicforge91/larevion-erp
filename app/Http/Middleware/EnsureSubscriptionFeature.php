@@ -4,13 +4,14 @@ namespace App\Http\Middleware;
 
 use App\Models\Branch;
 use App\Models\School;
+use App\Models\Student;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Services\PermissionService;
 use App\Services\SubscriptionService;
 use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureSubscriptionFeature
@@ -39,9 +40,9 @@ class EnsureSubscriptionFeature
             $metric = substr($feature, 6);
             $schoolIds = $tenant->schools()->pluck('id');
             $current = match ($metric) {
-                'students' => DB::table('students')->whereIn('school_id', $schoolIds)->count(),
+                'students' => Student::query()->whereIn('school_id', $schoolIds)->count(),
                 'branches' => Branch::query()->whereIn('school_id', $schoolIds)->count(),
-                'users' => DB::table('users')->whereIn('school_id', $schoolIds)->count(),
+                'users' => User::query()->whereIn('school_id', $schoolIds)->count(),
                 default => abort(500, 'Unknown subscription limit.'),
             };
             $subscriptions->assertWithinLimit($tenant, $metric, (int) $current);

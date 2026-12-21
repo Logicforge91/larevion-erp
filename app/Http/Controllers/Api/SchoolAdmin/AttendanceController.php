@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\SchoolAdmin;
 
+use App\Http\Requests\Api\SchoolAdmin\AttendanceFilterRequest;
 use App\Http\Requests\Api\SchoolAdmin\AttendanceRequest;
 use App\Http\Resources\AttendanceResource;
 use App\Models\AttendanceRecord;
@@ -9,40 +10,40 @@ use App\Models\School;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AttendanceController extends ApiController
 {
-    public function index(Request $request, School $school)
+    public function index(AttendanceFilterRequest $request, School $school)
     {
         $query = $school->attendanceRecords()->with('student:id,admission_number,first_name,last_name,class_name,section');
+        $validated = $request->validated();
         foreach (['branch_id', 'academic_year_id', 'status', 'workflow_status', 'period'] as $filter) {
-            if ($request->filled($filter)) {
-                $query->where($filter, $request->input($filter));
+            if (data_get($validated, $filter) !== null) {
+                $query->where($filter, data_get($validated, $filter));
             }
         }
-        if ($request->filled('attendance_date')) {
-            $query->whereDate('attendance_date', $request->input('attendance_date'));
+        if (data_get($validated, 'attendance_date') !== null) {
+            $query->whereDate('attendance_date', data_get($validated, 'attendance_date'));
         }
-        if ($request->filled('date_from')) {
-            $query->whereDate('attendance_date', '>=', $request->input('date_from'));
+        if (data_get($validated, 'date_from') !== null) {
+            $query->whereDate('attendance_date', '>=', data_get($validated, 'date_from'));
         }
-        if ($request->filled('date_to')) {
-            $query->whereDate('attendance_date', '<=', $request->input('date_to'));
+        if (data_get($validated, 'date_to') !== null) {
+            $query->whereDate('attendance_date', '<=', data_get($validated, 'date_to'));
         }
-        if ($request->filled('class_name') || $request->filled('section')) {
-            $query->whereHas('student', function ($studentQuery) use ($request): void {
-                if ($request->filled('class_name')) {
-                    $studentQuery->where('class_name', $request->input('class_name'));
+        if (data_get($validated, 'class_name') !== null || data_get($validated, 'section') !== null) {
+            $query->whereHas('student', function ($studentQuery) use ($validated): void {
+                if (data_get($validated, 'class_name') !== null) {
+                    $studentQuery->where('class_name', data_get($validated, 'class_name'));
                 }
-                if ($request->filled('section')) {
-                    $studentQuery->where('section', $request->input('section'));
+                if (data_get($validated, 'section') !== null) {
+                    $studentQuery->where('section', data_get($validated, 'section'));
                 }
             });
         }
 
-        return AttendanceResource::collection($query->latest('attendance_date')->paginate(min(max($request->integer('per_page', 50), 10), 100)));
+        return AttendanceResource::collection($query->latest('attendance_date')->paginate(min(max($validated['per_page'] ?? 50, 10), 100)));
     }
 
     public function store(AttendanceRequest $request, School $school, AuditService $audit, PermissionService $permissions): AttendanceResource

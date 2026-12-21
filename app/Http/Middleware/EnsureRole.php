@@ -3,11 +3,11 @@
 namespace App\Http\Middleware;
 
 use App\Models\Scopes\TenantScope;
+use App\Models\UserRole;
 use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureRole
@@ -26,11 +26,10 @@ class EnsureRole
 
         $hasLegacyRole = $user && in_array($user->role, $roles, true);
         $tenantId = app(TenantContext::class)->id();
-        $hasAssignedRole = $user && $tenantId && DB::table('user_roles')
-            ->join('roles', 'roles.id', '=', 'user_roles.role_id')
-            ->where('user_roles.tenant_id', $tenantId)
-            ->where('user_roles.user_id', $user->getKey())
-            ->whereIn('roles.slug', $roles)
+        $hasAssignedRole = $user && $tenantId && UserRole::query()
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $user->getKey())
+            ->whereHas('role', fn ($roleQuery) => $roleQuery->whereIn('slug', $roles))
             ->exists();
         $hasMembershipRole = $user && $tenantId && $user->tenantMemberships()
             ->withoutGlobalScope(TenantScope::class)

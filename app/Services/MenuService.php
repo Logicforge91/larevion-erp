@@ -5,11 +5,14 @@ namespace App\Services;
 use App\Models\MenuItem;
 use App\Models\Role;
 use App\Models\RoleMenuItem;
+use App\Models\RoutePermissionRequirement;
+use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Support\TenantCache;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -54,11 +57,11 @@ class MenuService
     /** @return array{nav: array, quickActions: array} */
     public function getWorkspaceNavigation(string $role, Request $request): array
     {
-        $user = $request->user() ?? auth()->user();
+        $user = $request->user() ?? Auth::user();
         $platformWorkspace = $role === 'super_admin'
             && $user
             && app(AuthorizationService::class)->hasPlatformAccess($user);
-        abort_unless($user && ($user->role === $role || $platformWorkspace), 403);
+        abort_unless($user && ($platformWorkspace || app(PermissionService::class)->hasRoleForTenant($user, $role)), 403);
 
         $menuItems = $this->getMenuItemsForRole($role, $user);
         $groups = ['nav' => [], 'quick_actions' => []];
@@ -99,7 +102,7 @@ class MenuService
             : app(PermissionService::class)->allowedNavigationPermissions($user, $required);
 
         foreach ($groups as $group => $items) {
-            $groups[$group] = $this->buildLinks($items, $request, $allowed);
+            $groups[$group] = $this->buildLinks($items, $request, $allowed, WorkspaceRegistry::edunexaKeyForRole($role));
         }
 
         if (in_array($role, self::CANONICAL_NAVIGATION_ROLES, true)) {
@@ -254,79 +257,68 @@ class MenuService
         $isSuperAdmin = $role === 'super_admin' || (is_object($user) && app(SuperAdminService::class)->isSuperAdmin($user));
 
         if ($isSuperAdmin) {
-            $superAdminRole = Role::whereNull('tenant_id')->where('slug', 'super_admin')->first();
+            $superAdminRole = Role::withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->where('slug', 'super_admin')->first();
             if (! $superAdminRole) {
                 return [];
             }
 
             $items = RoleMenuItem::query()
+                ->with(['menuItem.permission'])
                 ->where('role_id', $superAdminRole->id)
-                ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
-                ->leftJoin('permissions', 'permissions.id', '=', 'workspace_menu_items.permission_id')
-                ->where('workspace_menu_items.is_active', true)
                 ->orderBy('role_menu_items.position')
-                ->orderBy('workspace_menu_items.sort_order')
-                ->get([
-                    'workspace_menu_items.*',
-                    'role_menu_items.placement',
-                    'role_menu_items.position',
-                    'role_menu_items.is_primary',
-                    'permissions.name as permission',
-                ]);
+                ->get()
+                ->filter(fn (RoleMenuItem $assignment): bool => $assignment->menuItem?->is_active === true)
+                ->sortBy(fn (RoleMenuItem $assignment): int => (int) ($assignment->menuItem?->sort_order ?? 0))
+                ->values();
 
             return $items->map(function ($item) {
                 return [
-                    'label' => $item->label,
-                    'icon' => $item->icon,
-                    'route' => $item->route,
-                    'params' => is_string($item->params ?? null) ? (json_decode($item->params, true) ?: []) : ($item->params ?? []),
-                    'permission' => $item->permission,
-                    'permission_id' => $item->permission_id,
+                    'label' => $item->menuItem->label,
+                    'icon' => $item->menuItem->icon,
+                    'route' => $item->menuItem->route,
+                    'params' => $item->menuItem->params ?? [],
+                    'permission' => $item->menuItem->permission?->name,
+                    'permission_id' => $item->menuItem->permission_id,
                     'placement' => $item->placement,
                     'position' => $item->position,
                     'primary' => (bool) $item->is_primary,
-                    'section' => $item->section,
-                    'parent_label' => $item->parent_label,
-                    'item_key' => $item->item_key,
-                    'portal' => $item->portal,
+                    'section' => $item->menuItem->section,
+                    'parent_label' => $item->menuItem->parent_label,
+                    'item_key' => $item->menuItem->item_key,
+                    'portal' => $item->menuItem->portal,
                 ];
             })->toArray();
         }
 
-        $roleModel = Role::whereNull('tenant_id')->where('slug', $role)->first();
+        $roleModel = Role::withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->where('slug', $role)->first();
         if (! $roleModel) {
             return [];
         }
 
-        $items = RoleMenuItem::where('role_id', $roleModel->id)
-            ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
-            ->leftJoin('permissions', 'permissions.id', '=', 'workspace_menu_items.permission_id')
-            ->where('workspace_menu_items.is_active', true)
+        $items = RoleMenuItem::query()
+            ->with(['menuItem.permission'])
+            ->where('role_id', $roleModel->id)
             ->orderBy('role_menu_items.position')
-            ->orderBy('workspace_menu_items.sort_order')
-            ->get([
-                'workspace_menu_items.*',
-                'role_menu_items.placement',
-                'role_menu_items.position',
-                'role_menu_items.is_primary',
-                'permissions.name as permission',
-            ]);
+            ->get()
+            ->filter(fn (RoleMenuItem $assignment): bool => $assignment->menuItem?->is_active === true)
+            ->sortBy(fn (RoleMenuItem $assignment): int => (int) ($assignment->menuItem?->sort_order ?? 0))
+            ->values();
 
         return $items->map(function ($item) {
             return [
-                'label' => $item->label,
-                'icon' => $item->icon,
-                'route' => $item->route,
-                'params' => is_string($item->params ?? null) ? (json_decode($item->params, true) ?: []) : ($item->params ?? []),
-                'permission' => $item->permission,
-                'permission_id' => $item->permission_id,
+                'label' => $item->menuItem->label,
+                'icon' => $item->menuItem->icon,
+                'route' => $item->menuItem->route,
+                'params' => $item->menuItem->params ?? [],
+                'permission' => $item->menuItem->permission?->name,
+                'permission_id' => $item->menuItem->permission_id,
                 'placement' => $item->placement,
                 'position' => $item->position,
                 'primary' => (bool) $item->is_primary,
-                'section' => $item->section,
-                'parent_label' => $item->parent_label,
-                'item_key' => $item->item_key,
-                'portal' => $item->portal,
+                'section' => $item->menuItem->section,
+                'parent_label' => $item->menuItem->parent_label,
+                'item_key' => $item->menuItem->item_key,
+                'portal' => $item->menuItem->portal,
             ];
         })->toArray();
     }
@@ -346,14 +338,17 @@ class MenuService
     {
         $endpoint = $route->methods()[0].' '.$route->uri();
 
-        return $this->routePermissionCache[$endpoint] ??= DB::table('route_permission_requirements')
-            ->join('permissions', 'permissions.id', '=', 'route_permission_requirements.permission_id')
+        return $this->routePermissionCache[$endpoint] ??= RoutePermissionRequirement::query()
+            ->with('permission:id,name')
             ->where('endpoint', $endpoint)
-            ->pluck('permissions.name')
+            ->get()
+            ->pluck('permission.name')
+            ->filter()
+            ->values()
             ->all();
     }
 
-    private function buildLinks(array $items, Request $request, array $allowed): array
+    private function buildLinks(array $items, Request $request, array $allowed, ?string $workspaceKey = null): array
     {
         $links = [];
 
@@ -374,9 +369,9 @@ class MenuService
             // Seeded dashboard items already declare it; other items get
             // it appended here so nav URLs are consistent app-wide.
             $hrefParams = $params;
-            $workspaceKey = WorkspaceRegistry::workspaceKeyForUser($request->user());
-            if ($workspaceKey !== null && ! array_key_exists('workspace', $hrefParams)) {
-                $hrefParams['workspace'] = $workspaceKey;
+            $linkWorkspaceKey = $request->query('workspace') ?: $workspaceKey ?: WorkspaceRegistry::workspaceKeyForUser($request->user());
+            if ($linkWorkspaceKey !== null && ! array_key_exists('workspace', $hrefParams)) {
+                $hrefParams['workspace'] = $linkWorkspaceKey;
             }
             $item['href'] = route($item['route'], $hrefParams, false);
             $item['isActive'] = $request->routeIs($item['route']);
@@ -389,7 +384,7 @@ class MenuService
                         $actual = $request->query($key);
                     }
                     if ($actual === null && $key === 'workspace') {
-                        $actual = $workspaceKey;
+                        $actual = $linkWorkspaceKey;
                     }
                     if ($actual !== $value) {
                         $item['isActive'] = false;
@@ -405,7 +400,7 @@ class MenuService
 
     public function getPortalNavigation(string $portal, Request $request): array
     {
-        $user = $request->user();
+        $user = $request->user() ?? Auth::user();
         if (! $user) {
             return [];
         }
@@ -413,29 +408,32 @@ class MenuService
         $role = $user->role;
         $isSuperAdmin = app(SuperAdminService::class)->isSuperAdmin($user);
 
-        $rows = DB::table('role_menu_items as assignments')
-            ->join('roles', 'roles.id', '=', 'assignments.role_id')
-            ->join('workspace_menu_items as items', 'items.id', '=', 'assignments.menu_item_id')
-            ->leftJoin('permissions', 'permissions.id', '=', 'items.permission_id')
-            ->when(! $isSuperAdmin, fn ($q) => $q->whereNull('roles.tenant_id')->where('roles.slug', $role))
-            ->when($isSuperAdmin, fn ($q) => $q->where('roles.slug', 'super_admin'))
-            ->where('assignments.placement', $portal)
-            ->where('items.portal', $portal)
-            ->where('items.is_active', true)
-            ->orderBy('assignments.position')
-            ->orderBy('items.sort_order')
-            ->get(['items.*', 'permissions.name as permission']);
+        $rows = RoleMenuItem::query()
+            ->with(['role' => fn ($query) => $query->withoutGlobalScope(TenantScope::class), 'menuItem.permission'])
+            ->where('placement', $portal)
+            ->whereHas('role', fn ($query) => $query->withoutGlobalScope(TenantScope::class)
+                ->whereNull('tenant_id')
+                ->where('slug', $isSuperAdmin ? 'super_admin' : $role))
+            ->whereHas('menuItem', fn ($query) => $query->where('portal', $portal)->where('is_active', true))
+            ->orderBy('position')
+            ->get()
+            ->sortBy(fn (RoleMenuItem $assignment): int => (int) ($assignment->menuItem?->sort_order ?? 0))
+            ->values();
 
         $items = [];
         $required = [];
         foreach ($rows as $row) {
-            $rowParams = is_string($row->params ?? null) ? (json_decode($row->params, true) ?: []) : ($row->params ?? []);
+            $item = $row->menuItem;
+            if (! $item) {
+                continue;
+            }
+            $rowParams = $item->params ?? [];
 
             // Same DB-only rule as the workspace sidebar: the item's own
             // permission plus the endpoint's route_permission_requirements.
             $itemPermissions = [];
-            if (! empty($row->permission)) {
-                $itemPermissions[] = $row->permission;
+            if (! empty($item->permission?->name)) {
+                $itemPermissions[] = $item->permission->name;
             }
             $route = Route::getRoutes()->getByName($row->route);
             if ($route && $this->routeUsesPermissionMiddleware($route)) {
@@ -444,16 +442,16 @@ class MenuService
             array_push($required, ...$itemPermissions);
 
             $items[] = [
-                'label' => $row->label,
-                'route' => $row->route,
+                'label' => $item->label,
+                'route' => $item->route,
                 'params' => $rowParams,
-                'permission' => $row->permission,
+                'permission' => $item->permission?->name,
                 'requiredPermissions' => $itemPermissions,
-                'icon' => $row->icon,
-                'key' => $row->item_key,
-                'section' => $row->section,
-                'parent' => $row->parent_label,
-                'screen' => $rowParams['screen'] ?? ($portal === 'vendor' ? 'overview' : $row->item_key),
+                'icon' => $item->icon,
+                'key' => $item->item_key,
+                'section' => $item->section,
+                'parent' => $item->parent_label,
+                'screen' => $rowParams['screen'] ?? ($portal === 'vendor' ? 'overview' : $item->item_key),
             ];
         }
 
@@ -528,55 +526,49 @@ class MenuService
         $isSuperAdmin = $role === 'super_admin';
 
         if ($isSuperAdmin) {
-            $superAdminRole = Role::whereNull('tenant_id')->where('slug', 'super_admin')->first();
+            $superAdminRole = Role::withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->where('slug', 'super_admin')->first();
             if (! $superAdminRole) {
                 return [];
             }
 
             $items = RoleMenuItem::query()
+                ->with('menuItem')
                 ->where('role_id', $superAdminRole->id)
                 ->where('placement', $placement)
-                ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
-                ->where('workspace_menu_items.is_active', true)
                 ->orderBy('role_menu_items.position')
-                ->orderBy('workspace_menu_items.sort_order')
-                ->get([
-                    'workspace_menu_items.*',
-                    'role_menu_items.placement',
-                    'role_menu_items.position',
-                    'role_menu_items.is_primary',
-                ]);
+                ->get()
+                ->filter(fn (RoleMenuItem $assignment): bool => $assignment->menuItem?->is_active === true)
+                ->sort($this->compareMenuAssignments(...))
+                ->values();
         } else {
-            $roleModel = Role::whereNull('tenant_id')->where('slug', $role)->first();
+            $roleModel = Role::withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->where('slug', $role)->first();
             if (! $roleModel) {
                 return [];
             }
 
-            $items = RoleMenuItem::where('role_id', $roleModel->id)
+            $items = RoleMenuItem::query()
+                ->with('menuItem')
+                ->where('role_id', $roleModel->id)
                 ->where('placement', $placement)
-                ->join('workspace_menu_items', 'workspace_menu_items.id', '=', 'role_menu_items.menu_item_id')
-                ->where('workspace_menu_items.is_active', true)
                 ->orderBy('role_menu_items.position')
-                ->orderBy('workspace_menu_items.sort_order')
-                ->get([
-                    'workspace_menu_items.*',
-                    'role_menu_items.placement',
-                    'role_menu_items.position',
-                    'role_menu_items.is_primary',
-                ]);
+                ->get()
+                ->filter(fn (RoleMenuItem $assignment): bool => $assignment->menuItem?->is_active === true)
+                ->sort($this->compareMenuAssignments(...))
+                ->values();
         }
 
         $menuTree = [];
         $itemMap = [];
 
-        foreach ($items as $item) {
+        foreach ($items as $assignment) {
+            $item = $assignment->menuItem;
             $itemMap[$item->id] = [
                 'id' => $item->id,
                 'label' => $item->label,
                 'icon' => $item->icon,
                 'route' => $item->route,
                 'params' => $item->params ?? [],
-                'primary' => (bool) $item->is_primary,
+                'primary' => (bool) $assignment->is_primary,
                 'section' => $item->section,
                 'parent_label' => $item->parent_label,
                 'item_key' => $item->item_key,
@@ -585,7 +577,8 @@ class MenuService
             ];
         }
 
-        foreach ($items as $item) {
+        foreach ($items as $assignment) {
+            $item = $assignment->menuItem;
             if ($item->parent_id && isset($itemMap[$item->parent_id])) {
                 $itemMap[$item->parent_id]['children'][] = $itemMap[$item->id];
             } else {
@@ -594,5 +587,14 @@ class MenuService
         }
 
         return $menuTree;
+    }
+
+    private function compareMenuAssignments(RoleMenuItem $left, RoleMenuItem $right): int
+    {
+        if ($left->position !== $right->position) {
+            return (int) $left->position <=> (int) $right->position;
+        }
+
+        return (int) ($left->menuItem?->sort_order ?? 0) <=> (int) ($right->menuItem?->sort_order ?? 0);
     }
 }

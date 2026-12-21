@@ -26,7 +26,7 @@ class TenantScope implements Scope
             }
 
             if ($model instanceof School || in_array('school_id', $model->getFillable(), true) || in_array('tenant_id', $model->getFillable(), true)) {
-                $builder->whereRaw('1 = 0');
+                $builder->whereKey([]);
             }
 
             return;

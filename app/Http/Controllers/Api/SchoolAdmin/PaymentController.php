@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\SchoolAdmin;
 
 use App\Http\Requests\Api\SchoolAdmin\InitiatePaymentRequest;
 use App\Http\Requests\Api\SchoolAdmin\OfflinePaymentRequest;
+use App\Http\Requests\Api\SchoolAdmin\PaymentFilterRequest;
 use App\Http\Requests\Api\SchoolAdmin\PaymentGatewayAccountRequest;
 use App\Http\Requests\Api\SchoolAdmin\PaymentReconciliationMatchRequest;
 use App\Http\Requests\Api\SchoolAdmin\PaymentReconciliationRequest;
@@ -28,20 +29,21 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PaymentController extends ApiController
 {
-    public function index(Request $request, School $school, GuardianService $guardians): AnonymousResourceCollection
+    public function index(PaymentFilterRequest $request, School $school, GuardianService $guardians): AnonymousResourceCollection
     {
         $query = $school->payments()->with(['student:id,admission_number,first_name,last_name', 'invoice:id,invoice_number,total,amount_paid,status', 'receipt']);
         if ($request->user()?->role === 'parent') {
             $query->whereIn('student_id', $guardians->accessibleStudents($school, $request->user())->select('students.id'));
         }
 
+        $validated = $request->validated();
         foreach (['status', 'payment_method', 'student_id', 'fee_invoice_id'] as $filter) {
-            if ($request->filled($filter)) {
-                $query->where($filter, $request->input($filter));
+            if (data_get($validated, $filter) !== null) {
+                $query->where($filter, data_get($validated, $filter));
             }
         }
 
-        if ($search = $request->string('search')->trim()->value()) {
+        if ($search = data_get($validated, 'search')) {
             $query->where(function ($paymentQuery) use ($search): void {
                 $paymentQuery->where('payment_number', 'like', "%{$search}%")
                     ->orWhere('transaction_reference', 'like', "%{$search}%")

@@ -43,6 +43,8 @@ class NormalizeApiResponse
                 : ['success' => true] + $payload;
         }
 
+        $payload = self::normalizePagination($payload);
+
         $fields = ApiResponse::requestedFields($request->query('fields'));
         if ($fields !== [] && array_key_exists('data', $payload)) {
             $payload['data'] = self::projectFields($payload['data'], $fields);
@@ -74,6 +76,37 @@ class NormalizeApiResponse
         }
 
         return ApiResponse::onlyFields($data, $fields);
+    }
+
+    /**
+     * Move top-level Laravel paginator keys under `meta` so every
+     * paginated response shares one envelope shape:
+     * {success, data, meta: {current_page, per_page, ...}}
+     */
+    private static function normalizePagination(array $payload): array
+    {
+        if (array_key_exists('meta', $payload)) {
+            return $payload;
+        }
+
+        $paginationKeys = [
+            'current_page', 'per_page', 'from', 'to', 'total', 'last_page',
+            'first_page_url', 'last_page_url', 'next_page_url', 'prev_page_url', 'path',
+        ];
+
+        $meta = [];
+        foreach ($paginationKeys as $key) {
+            if (array_key_exists($key, $payload)) {
+                $meta[$key] = $payload[$key];
+                unset($payload[$key]);
+            }
+        }
+
+        if ($meta !== []) {
+            $payload['meta'] = $meta;
+        }
+
+        return $payload;
     }
 
     private function handleConditionalGet(Request $request, JsonResponse $response): Response

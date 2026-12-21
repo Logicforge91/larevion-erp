@@ -6,11 +6,16 @@ use App\Events\TenantProvisioned;
 use App\Models\AcademicTerm;
 use App\Models\AcademicYear;
 use App\Models\Branch;
+use App\Models\Role;
 use App\Models\School;
+use App\Models\SchoolSetting;
+use App\Models\SchoolSubscription;
 use App\Models\Scopes\TenantScope;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
+use App\Models\TenantFeature;
 use App\Models\TenantMembership;
+use App\Models\TenantSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -47,7 +52,13 @@ class TenantProvisioningService
             $tenant->domains()->create(['domain' => $slug.'.'.parse_url(config('app.url'), PHP_URL_HOST), 'is_primary' => true, 'verified_at' => now()]);
             $school->update(['tenant_id' => $tenant->id, 'status' => 'approved']);
             $this->provisionSchoolDefaults($tenant, $school);
-            DB::table('school_subscriptions')->insert(['school_id' => $school->id, 'tenant_id' => $tenant->id, 'plan_code' => $plan->code, 'status' => 'pending_activation', 'limits' => json_encode($limits), 'created_at' => now(), 'updated_at' => now()]);
+            SchoolSubscription::query()->create([
+                'school_id' => $school->id,
+                'tenant_id' => $tenant->id,
+                'plan_code' => $plan->code,
+                'status' => 'pending_activation',
+                'limits' => $limits,
+            ]);
             app(SubscriptionService::class)->provisionPending($tenant, $school, $plan);
             $this->ensureDefaultFeatures($tenant);
             $this->ensureDefaultRoles($tenant);
@@ -93,15 +104,13 @@ class TenantProvisioningService
                 'status' => 'active',
             ]);
             $this->provisionSchoolDefaults($tenant, $school);
-            DB::table('school_subscriptions')->insert([
+            SchoolSubscription::query()->create([
                 'school_id' => $school->id,
                 'tenant_id' => $tenant->id,
                 'plan_code' => $plan->code,
                 'status' => 'active',
-                'limits' => json_encode($limits),
+                'limits' => $limits,
                 'starts_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
             ]);
             $subscriptions = app(SubscriptionService::class);
             $this->ensureDefaultFeatures($tenant);
@@ -116,39 +125,42 @@ class TenantProvisioningService
 
     private function ensureDefaultFeatures(Tenant $tenant): void
     {
-        $now = now();
-        $features = collect(['admissions', 'students', 'attendance', 'finance', 'marketplace'])
-            ->map(fn (string $feature): array => [
-                'tenant_id' => $tenant->getKey(),
-                'feature' => $feature,
-                'enabled' => true,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ])
-            ->all();
-
-        DB::table('tenant_features')->upsert($features, ['tenant_id', 'feature'], ['updated_at']);
+        foreach (['admissions', 'students', 'attendance', 'finance', 'marketplace'] as $feature) {
+            TenantFeature::withoutGlobalScope(TenantScope::class)->updateOrCreate(
+                ['tenant_id' => $tenant->getKey(), 'feature' => $feature],
+                ['enabled' => true],
+            );
+        }
     }
 
     private function provisionSchoolDefaults(Tenant $tenant, School $school): void
     {
-        $now = now();
         $school->branding()->withoutGlobalScope(TenantScope::class)->firstOrCreate([], [
             'primary_color' => '#1d4ed8',
             'secondary_color' => '#0f172a',
         ]);
 
-        DB::table('school_settings')->upsert([
-            ['school_id' => $school->id, 'key' => 'profile.name', 'value' => json_encode($school->name), 'is_sensitive' => false, 'created_at' => $now, 'updated_at' => $now],
-            ['school_id' => $school->id, 'key' => 'general.timezone', 'value' => json_encode($school->timezone), 'is_sensitive' => false, 'created_at' => $now, 'updated_at' => $now],
-            ['school_id' => $school->id, 'key' => 'general.currency', 'value' => json_encode($school->currency), 'is_sensitive' => false, 'created_at' => $now, 'updated_at' => $now],
-        ], ['school_id', 'key'], ['value', 'updated_at']);
-        DB::table('tenant_settings')->upsert([
-            ['tenant_id' => $tenant->id, 'key' => 'branding.primary_color', 'value' => json_encode('#1d4ed8'), 'is_sensitive' => false, 'created_at' => $now, 'updated_at' => $now],
-            ['tenant_id' => $tenant->id, 'key' => 'branding.secondary_color', 'value' => json_encode('#0f172a'), 'is_sensitive' => false, 'created_at' => $now, 'updated_at' => $now],
-            ['tenant_id' => $tenant->id, 'key' => 'general.timezone', 'value' => json_encode($school->timezone), 'is_sensitive' => false, 'created_at' => $now, 'updated_at' => $now],
-            ['tenant_id' => $tenant->id, 'key' => 'general.currency', 'value' => json_encode($school->currency), 'is_sensitive' => false, 'created_at' => $now, 'updated_at' => $now],
-        ], ['tenant_id', 'key'], ['value', 'updated_at']);
+        foreach ([
+            'profile.name' => $school->name,
+            'general.timezone' => $school->timezone,
+            'general.currency' => $school->currency,
+        ] as $key => $value) {
+            SchoolSetting::withoutGlobalScope(TenantScope::class)->updateOrCreate(
+                ['school_id' => $school->id, 'key' => $key],
+                ['value' => $value, 'is_sensitive' => false],
+            );
+        }
+        foreach ([
+            'branding.primary_color' => '#1d4ed8',
+            'branding.secondary_color' => '#0f172a',
+            'general.timezone' => $school->timezone,
+            'general.currency' => $school->currency,
+        ] as $key => $value) {
+            TenantSetting::withoutGlobalScope(TenantScope::class)->updateOrCreate(
+                ['tenant_id' => $tenant->id, 'key' => $key],
+                ['value' => $value, 'is_sensitive' => false],
+            );
+        }
 
         $startYear = now()->month >= 4 ? now()->year : now()->year - 1;
         $academicYear = AcademicYear::withoutGlobalScope(TenantScope::class)->firstOrCreate(
@@ -180,31 +192,22 @@ class TenantProvisioningService
     private function ensureDefaultRoles(Tenant $tenant): void
     {
         $roleSlugs = ['school_admin', 'school_owner', 'principal', 'teacher', 'accountant', 'hr', 'librarian', 'transport_manager', 'student', 'parent'];
-        $globalRoles = DB::table('roles')->whereNull('tenant_id')->whereIn('slug', $roleSlugs)->get();
+        $globalRoles = Role::withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->whereIn('slug', $roleSlugs)->get();
 
         foreach ($globalRoles as $globalRole) {
-            $tenantRoleId = DB::table('roles')->where('tenant_id', $tenant->id)->where('slug', $globalRole->slug)->value('id');
-            if (! $tenantRoleId) {
-                $tenantRoleId = DB::table('roles')->insertGetId([
+            $tenantRole = Role::withoutGlobalScope(TenantScope::class)->firstOrCreate(
+                ['tenant_id' => $tenant->id, 'slug' => $globalRole->slug],
+                [
                     'tenant_id' => $tenant->id,
                     'name' => $globalRole->name,
                     'slug' => $globalRole->slug,
                     'is_system' => true,
                     'description' => $globalRole->description,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
+                ],
+            );
 
-            $permissionIds = DB::table('role_permissions')->where('role_id', $globalRole->id)->pluck('permission_id');
-            foreach ($permissionIds as $permissionId) {
-                DB::table('role_permissions')->insertOrIgnore([
-                    'role_id' => $tenantRoleId,
-                    'permission_id' => $permissionId,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
+            $permissionIds = $globalRole->permissions()->pluck('permissions.id');
+            $tenantRole->permissions()->syncWithoutDetaching($permissionIds);
         }
     }
 }

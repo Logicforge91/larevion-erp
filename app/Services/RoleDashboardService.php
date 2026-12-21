@@ -118,10 +118,7 @@ class RoleDashboardService
             $schoolsByStatusQuery = School::withoutGlobalScope(TenantScope::class)
                 ->when($filters['date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('created_at', '>=', $date))
                 ->when($filters['date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('created_at', '<=', $date));
-            $schoolsByStatus = $schoolsByStatusQuery
-                ->selectRaw('status, COUNT(*) as aggregate_count')
-                ->groupBy('status')
-                ->pluck('aggregate_count', 'status');
+            $schoolsByStatus = $schoolsByStatusQuery->get(['status'])->countBy('status');
             $pendingVendors = Vendor::query()->where('status', 'pending')->count();
             $suspendedSchools = (int) ($schoolsByStatus['suspended'] ?? $schoolsByStatus['inactive'] ?? 0);
 
@@ -171,9 +168,8 @@ class RoleDashboardService
             $classNames = $allocations->pluck('academicClass.name')->filter()->unique()->values();
             $studentsByClass = $school->students()
                 ->whereIn('class_name', $classNames)
-                ->selectRaw('class_name, COUNT(*) as aggregate_count')
-                ->groupBy('class_name')
-                ->pluck('aggregate_count', 'class_name');
+                ->get(['class_name'])
+                ->countBy('class_name');
             $todayEntries = TimetableEntry::query()
                 ->where('school_id', $school->getKey())
                 ->where('teacher_id', $user->getKey())
@@ -517,10 +513,7 @@ class RoleDashboardService
             $maxTrend = max(1, (int) collect($trend)->max('rate'));
 
             $classes = $school->academicClasses()->withCount('sections')->orderBy('name')->limit(12)->get();
-            $studentsByClass = $school->students()
-                ->selectRaw('class_name, COUNT(*) as aggregate_count')
-                ->groupBy('class_name')
-                ->pluck('aggregate_count', 'class_name');
+            $studentsByClass = $school->students()->get(['class_name'])->countBy('class_name');
             $classRows = $classes->map(function (AcademicClass $class) use ($studentsByClass, &$details): array {
                 $id = 'class-'.$class->getKey();
                 $count = (int) $studentsByClass->get($class->name, 0);
@@ -629,11 +622,9 @@ class RoleDashboardService
                         ->orWhere(fn (Builder $inner) => $inner->whereNull('paid_at')->whereBetween('created_at', [$monthStart, now()->endOfMonth()]));
                 })
                 ->sum('amount');
-            $summary = $school->feeInvoices()
-                ->selectRaw('COUNT(*) as invoice_count, COALESCE(SUM(amount_paid),0) as collected, COALESCE(SUM(CASE WHEN total > amount_paid THEN total - amount_paid ELSE 0 END),0) as outstanding')
-                ->first();
-            $collectedAll = (float) ($summary?->collected ?? 0);
-            $outstanding = (float) ($summary?->outstanding ?? 0);
+            $summary = $school->feeInvoices()->get(['amount_paid', 'total']);
+            $collectedAll = (float) $summary->sum(fn (FeeInvoice $invoice): float => (float) $invoice->amount_paid);
+            $outstanding = (float) $summary->sum(fn (FeeInvoice $invoice): float => max(0, (float) $invoice->total - (float) $invoice->amount_paid));
             $overdue = $school->feeInvoices()->where('status', 'overdue')->count();
             $pendingRefunds = RefundRequest::query()->where('school_id', $school->getKey())->where('status', 'pending')->count();
             $collectionRate = ($collectedAll + $outstanding) > 0 ? round(($collectedAll / ($collectedAll + $outstanding)) * 100) : 0;
@@ -647,7 +638,7 @@ class RoleDashboardService
                 ]),
                 $this->metric('report', 'orange', $currency.number_format($outstanding, 2), 'Outstanding', 'Open invoice balances', $details, 'metric-outstanding', [
                     'Outstanding balance' => $currency.number_format($outstanding, 2),
-                    'Invoices on record' => (int) ($summary?->invoice_count ?? 0),
+                    'Invoices on record' => $summary->count(),
                     'Overdue invoices' => $overdue,
                 ]),
                 $this->metric('warning', 'red', (string) $overdue, 'Overdue invoices', 'Past their due date', $details, 'metric-overdue', [
@@ -897,11 +888,9 @@ class RoleDashboardService
             $currency = $this->currencySymbol($school);
             $summaryQuery = $school->feeInvoices();
             $this->applyDashboardFilters($summaryQuery, $filters);
-            $summary = $summaryQuery
-                ->selectRaw('COALESCE(SUM(amount_paid),0) as collected, COALESCE(SUM(CASE WHEN total > amount_paid THEN total - amount_paid ELSE 0 END),0) as outstanding')
-                ->first();
-            $collected = (float) ($summary?->collected ?? 0);
-            $outstanding = (float) ($summary?->outstanding ?? 0);
+            $summary = $summaryQuery->get(['amount_paid', 'total']);
+            $collected = (float) $summary->sum(fn (FeeInvoice $invoice): float => (float) $invoice->amount_paid);
+            $outstanding = (float) $summary->sum(fn (FeeInvoice $invoice): float => max(0, (float) $invoice->total - (float) $invoice->amount_paid));
             $pendingLeaveQuery = LeaveApplication::query()->where('school_id', $school->getKey())->where('status', 'pending');
             $this->applyDashboardFilters($pendingLeaveQuery, $filters, false);
             $pendingLeave = $pendingLeaveQuery->count();
@@ -974,21 +963,15 @@ class RoleDashboardService
             $currency = $this->currencySymbol($school);
             $summaryQuery = $school->feeInvoices();
             $this->applyDashboardFilters($summaryQuery, $filters);
-            $summary = $summaryQuery
-                ->selectRaw('COALESCE(SUM(amount_paid),0) as collected, COALESCE(SUM(CASE WHEN total > amount_paid THEN total - amount_paid ELSE 0 END),0) as outstanding')
-                ->first();
+            $summary = $summaryQuery->get(['amount_paid', 'total']);
+            $collected = (float) $summary->sum(fn (FeeInvoice $invoice): float => (float) $invoice->amount_paid);
+            $outstanding = (float) $summary->sum(fn (FeeInvoice $invoice): float => max(0, (float) $invoice->total - (float) $invoice->amount_paid));
             $studentsByBranchQuery = $school->students();
             $this->applyDashboardFilters($studentsByBranchQuery, $filters);
-            $studentsByBranch = $studentsByBranchQuery
-                ->selectRaw('branch_id, COUNT(*) as aggregate_count')
-                ->groupBy('branch_id')
-                ->pluck('aggregate_count', 'branch_id');
+            $studentsByBranch = $studentsByBranchQuery->get(['branch_id'])->countBy('branch_id');
             $applicationsByBranchQuery = $school->admissionApplications();
             $this->applyDashboardFilters($applicationsByBranchQuery, $filters);
-            $applicationsByBranch = $applicationsByBranchQuery
-                ->selectRaw('branch_id, COUNT(*) as aggregate_count')
-                ->groupBy('branch_id')
-                ->pluck('aggregate_count', 'branch_id');
+            $applicationsByBranch = $applicationsByBranchQuery->get(['branch_id'])->countBy('branch_id');
 
             $details = [];
             $branchesQuery = $school->branches()->where('is_active', true)->orderBy('name');
@@ -1026,8 +1009,8 @@ class RoleDashboardService
                 'branches' => $branches,
                 'activity' => [],
                 'finance' => [
-                    'collected' => $currency.number_format((float) ($summary?->collected ?? 0), 2),
-                    'outstanding' => $currency.number_format((float) ($summary?->outstanding ?? 0), 2),
+                    'collected' => $currency.number_format($collected, 2),
+                    'outstanding' => $currency.number_format($outstanding, 2),
                 ],
                 'canBranch' => true,
             ];

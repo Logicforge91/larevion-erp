@@ -252,7 +252,10 @@
 
         document.querySelectorAll('[data-exam-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.examToast)));
         document.querySelectorAll('[data-exam-print]').forEach((button) => button.addEventListener('click', () => window.print()));
-        document.querySelectorAll('[data-download-report-card]').forEach((button) => button.addEventListener('click', () => { toast('Report card PDF prepared for download'); window.setTimeout(() => window.print(), 250); }));
+        document.querySelectorAll('[data-download-report-card]').forEach((button) => button.addEventListener('click', () => {
+            const pdfUrl = button.dataset.reportCardPdf;
+            if (pdfUrl) window.location.assign(pdfUrl);
+        }));
 
         document.querySelectorAll('[data-publish-action]').forEach((button) => button.addEventListener('click', async () => {
             const examId = button.dataset.examId;

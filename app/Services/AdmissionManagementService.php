@@ -9,6 +9,7 @@ use App\Events\StudentAdmitted;
 use App\Models\AcademicClass;
 use App\Models\AdmissionApplication;
 use App\Models\AdmissionAssessment;
+use App\Models\AdmissionNumberSequence;
 use App\Models\AdmissionWaitingList;
 use App\Models\ApplicationDocument;
 use App\Models\School;
@@ -565,15 +566,12 @@ class AdmissionManagementService
     {
         $year = (int) now()->format('Y');
         $column = $kind === 'student' ? 'last_student_number' : 'last_application_number';
-        DB::table('admission_number_sequences')->upsert([[
-            'school_id' => $school->id,
-            'year' => $year,
-            'last_application_number' => $kind === 'application' ? 1 : 0,
-            'last_student_number' => $kind === 'student' ? 1 : 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]], ['school_id', 'year'], [$column => DB::raw($column.' + 1'), 'updated_at' => now()]);
-        $number = DB::table('admission_number_sequences')->where('school_id', $school->id)->where('year', $year)->lockForUpdate()->value($column);
+        $sequence = AdmissionNumberSequence::query()->where('school_id', $school->id)->where('year', $year)->lockForUpdate()->first();
+        if (! $sequence) {
+            $sequence = AdmissionNumberSequence::query()->create(['school_id' => $school->id, 'year' => $year]);
+        }
+        $sequence->increment($column);
+        $number = $sequence->fresh()->getAttribute($column);
         $prefix = $kind === 'student' ? 'STU' : 'ADM';
 
         return $prefix.'-'.$year.'-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);

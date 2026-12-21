@@ -7,6 +7,7 @@ use App\Models\LeaveApplication;
 use App\Models\School;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Notifications\ApprovalRequestNotification;
 use App\Services\ApprovalWorkflowService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,7 +62,7 @@ class ApprovalWorkflowTest extends TestCase
         $this->assertSame('pending', $approval->status);
         $this->assertTrue($service->canAct($principal, $approval));
         $this->assertFalse($service->canAct($requester, $approval));
-        Notification::assertSentTo($principal);
+        Notification::assertSentTo($principal, ApprovalRequestNotification::class);
 
         $updated = $service->act($approval, $principal, 'approve', 'Approved by principal.');
 

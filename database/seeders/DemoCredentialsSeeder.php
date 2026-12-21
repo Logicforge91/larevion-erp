@@ -19,14 +19,21 @@ class DemoCredentialsSeeder extends Seeder
     {
         if (! app()->environment(['local', 'testing'])) {
             $this->command->info('Skipping: not local/testing environment');
+
             return;
         }
 
         $credentials = config('portals.demo_credentials', []);
-        $this->command->info("Found " . count($credentials) . " demo credentials");
+        $this->command->info('Found '.count($credentials).' demo credentials');
 
         foreach ($credentials as $moduleKey => $cred) {
-            $module = config('portals.modules.' . $moduleKey, []);
+            if (! is_array($cred) || blank($cred['email'] ?? null) || blank($cred['password'] ?? null)) {
+                $this->command->warn("Skipping {$moduleKey}: DEMO credentials are not configured.");
+
+                continue;
+            }
+
+            $module = config('portals.modules.'.$moduleKey, []);
             $role = is_array($module) ? ($module['role'] ?? $moduleKey) : $moduleKey;
             $label = is_array($module) ? ($module['label'] ?? ucfirst($moduleKey)) : ucfirst($moduleKey);
 
@@ -36,10 +43,10 @@ class DemoCredentialsSeeder extends Seeder
                 'email' => $cred['email'],
             ]);
 
-            $this->command->info("  User exists: " . ($user->exists ? 'yes' : 'no'));
+            $this->command->info('  User exists: '.($user->exists ? 'yes' : 'no'));
 
             $user->forceFill([
-                'name' => $label . ' Demo',
+                'name' => $label.' Demo',
                 'email_verified_at' => now(),
                 'password' => Hash::make($cred['password']),
                 'role' => $role,
