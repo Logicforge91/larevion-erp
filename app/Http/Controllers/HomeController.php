@@ -10,6 +10,7 @@ use App\Services\AuthorizationService;
 use App\Services\PermissionService;
 use App\Services\SiteContentService;
 use App\Services\SubscriptionService;
+use App\Support\CurrencySymbol;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,11 +97,13 @@ class HomeController extends Controller
 
     /**
      * Dedicated feature detail pages (/features/{slug}) — one landing page
-     * per homepage feature card, rendered from the site-content config.
+     * per homepage feature card, rendered from the site-content settings
+     * layer so platform administrators can update feature copy without a
+     * deployment.
      */
-    public function feature(string $slug): View
+    public function feature(string $slug, SiteContentService $content): View
     {
-        $features = (array) config('site-content.features', []);
+        $features = $content->features();
         abort_unless(array_key_exists($slug, $features), 404);
 
         $slugs = array_keys($features);
@@ -215,7 +218,7 @@ class HomeController extends Controller
         ]);
     }
 
-    public function sitemap(): Response
+    public function sitemap(SiteContentService $content): Response
     {
         $paths = [
             '/',
@@ -233,7 +236,7 @@ class HomeController extends Controller
             '/status',
         ];
 
-        foreach (array_keys((array) config('site-content.features', [])) as $slug) {
+        foreach ($content->featureSlugs() as $slug) {
             $paths[] = '/features/'.$slug;
         }
 
@@ -258,6 +261,8 @@ class HomeController extends Controller
         $students = null;
         $attendanceRate = null;
         $feesCollected = null;
+        $feesCurrency = null;
+        $feesHaveMixedCurrencies = false;
         $bars = [];
         $tasks = [];
 
@@ -291,8 +296,22 @@ class HomeController extends Controller
                 ])->all();
             }
 
-            if (Schema::hasTable('fee_invoices')) {
-                $feesCollected = (float) FeeInvoice::withoutGlobalScope(TenantScope::class)->sum('amount_paid');
+            if (Schema::hasTable('fee_invoices') && Schema::hasColumn('fee_invoices', 'currency')) {
+                $currencies = FeeInvoice::withoutGlobalScope(TenantScope::class)
+                    ->whereNotNull('currency')
+                    ->where('currency', '<>', '')
+                    ->distinct()
+                    ->pluck('currency')
+                    ->map(fn (mixed $currency): string => strtoupper(trim((string) $currency)))
+                    ->filter()
+                    ->values();
+
+                if ($currencies->count() === 1) {
+                    $feesCurrency = $currencies->first();
+                    $feesCollected = (float) FeeInvoice::withoutGlobalScope(TenantScope::class)->sum('amount_paid');
+                } else {
+                    $feesHaveMixedCurrencies = $currencies->count() > 1;
+                }
             }
 
             if (Schema::hasTable('admission_applications')) {
@@ -325,23 +344,29 @@ class HomeController extends Controller
             'previewStats' => [
                 ['label' => 'Students', 'value' => $students !== null ? number_format($students) : '—'],
                 ['label' => 'Attendance', 'value' => $attendanceRate !== null ? $attendanceRate.'%' : '—'],
-                ['label' => 'Fees collected', 'value' => $feesCollected !== null ? $this->formatCompactMoney($feesCollected) : '—'],
+                ['label' => 'Fees collected', 'value' => $feesHaveMixedCurrencies ? 'Multiple currencies' : ($feesCollected !== null && $feesCurrency !== null ? $this->formatCompactMoney($feesCollected, $feesCurrency) : '—')],
             ],
             'previewBars' => $bars,
             'previewTasks' => $tasks !== [] ? $tasks : ['Live school activity will appear here'],
         ];
     }
 
-    private function formatCompactMoney(float $amount): string
+    private function formatCompactMoney(float $amount, string $currency): string
     {
-        if ($amount >= 10000000) {
-            return '₹'.number_format($amount / 10000000, 1).' Cr';
+        $symbol = CurrencySymbol::forCode($currency);
+
+        if ($amount >= 1000000000) {
+            return $symbol.number_format($amount / 1000000000, 1).'B';
         }
 
-        if ($amount >= 100000) {
-            return '₹'.number_format($amount / 100000, 1).'L';
+        if ($amount >= 1000000) {
+            return $symbol.number_format($amount / 1000000, 1).'M';
         }
 
-        return '₹'.number_format($amount, 0);
+        if ($amount >= 1000) {
+            return $symbol.number_format($amount / 1000, 1).'K';
+        }
+
+        return $symbol.number_format($amount, 0);
     }
 }
