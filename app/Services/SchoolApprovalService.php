@@ -8,6 +8,7 @@ use App\Events\SchoolSuspended;
 use App\Events\TenantProvisioned;
 use App\Models\School;
 use App\Models\SchoolDocument;
+use App\Models\SchoolSubscription;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +72,7 @@ class SchoolApprovalService
         $tenant = $school->tenant;
         abort_unless($tenant && ! in_array($tenant->status, ['terminated', 'pending_activation'], true), 409, 'The tenant cannot be activated before the owner accepts the invitation.');
         $tenant->forceFill(['status' => $status, 'suspension_reason' => $status === 'suspended' ? 'platform' : null])->save();
-        DB::table('school_subscriptions')->where('school_id', $school->id)->update(['status' => $status, 'updated_at' => now()]);
+        SchoolSubscription::query()->where('school_id', $school->id)->update(['status' => $status]);
         $school->forceFill(['status' => $status])->save();
         event($status === 'active' ? new SchoolActivated($school) : new SchoolSuspended($school));
 

@@ -17,6 +17,7 @@ use App\Models\School;
 use App\Support\CurrencySymbol;
 use App\Support\Money;
 use App\Support\SchoolWorkspace;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -55,6 +56,9 @@ class FinanceController extends Controller
         $outstandingInvoices = $openInvoices->count();
         $overdueInvoices = $activeInvoices->filter(fn (FeeInvoice $invoice): bool => $this->isOverdue($invoice))->count();
         $financeSnapshot = $this->financeSnapshot($school, $screen);
+        $refunds = $financeSnapshot['refunds'];
+        $scholarships = $this->scholarships($school);
+        $receipt = $this->receipt($transactions->first(), $school);
 
         return view('finance.index', [
             'school' => $school,
@@ -80,9 +84,11 @@ class FinanceController extends Controller
             'feeCategories' => $this->feeCategories($school), 'feeStructures' => $this->feeStructures($school),
             'collectionRows' => $this->collectionRows($activeInvoices, $school),
             'invoices' => $this->invoices($invoices, $school),
-            'receipt' => $this->receipt($transactions->first(), $school),
+            'receipt' => $receipt,
+            'receiptDateValue' => $this->receiptDateValue($receipt['date'] ?? null),
+            'schoolInitials' => $this->initials($school->name),
             'outstandingRows' => $this->outstandingRows($activeInvoices, $school),
-            'refunds' => $financeSnapshot['refunds'], 'scholarships' => $this->scholarships($school), 'scholarshipDiscountTotal' => $this->scholarshipDiscountTotal($school), 'incomeRows' => $financeSnapshot['incomeRows'], 'expenseRows' => $financeSnapshot['expenseRows'],
+            'refunds' => $refunds, 'refundSummary' => $this->reviewSummary($refunds), 'scholarships' => $scholarships, 'scholarshipSummary' => $this->reviewSummary($scholarships), 'scholarshipDiscountTotal' => $this->scholarshipDiscountTotal($school), 'incomeRows' => $financeSnapshot['incomeRows'], 'expenseRows' => $financeSnapshot['expenseRows'],
             'accounts' => $financeSnapshot['accounts'], 'ledgerRows' => $financeSnapshot['ledgerRows'], 'reconciliationRows' => $financeSnapshot['reconciliationRows'], 'reportRows' => $financeSnapshot['reportRows'],
         ]);
     }
@@ -315,6 +321,25 @@ class FinanceController extends Controller
             ['name' => 'General ledger', 'description' => 'Posted journal entries by account.', 'updated' => $updated, 'format' => 'CSV', 'tone' => 'orange'],
             ['name' => 'Bank reconciliation', 'description' => 'Matched and unmatched payment records.', 'updated' => $updated, 'format' => 'CSV', 'tone' => 'purple'],
         ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array{approved: int, pending: int, without_documents: int, total: int}
+     */
+    private function reviewSummary(array $rows): array
+    {
+        return [
+            'approved' => collect($rows)->whereIn('tone', ['approved', 'active'])->count(),
+            'pending' => collect($rows)->where('tone', 'pending')->count(),
+            'without_documents' => collect($rows)->filter(fn (array $row): bool => ((int) ($row['documents'] ?? 0)) === 0)->count(),
+            'total' => count($rows),
+        ];
+    }
+
+    private function receiptDateValue(?string $date): string
+    {
+        return filled($date) && $date !== '—' ? Carbon::parse($date)->format('Y-m-d') : '';
     }
 
     private function transactions($transactions, School $school): array

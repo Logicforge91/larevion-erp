@@ -2,11 +2,11 @@
 
 namespace App\Auth;
 
+use App\Models\LoginAttempt;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Services\AuthenticationAuditService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -100,8 +100,8 @@ class UnifiedAuthenticator
     {
         $normalizedLogin = mb_strtolower(trim($login));
         $normalizedSchoolSlug = mb_strtolower(trim((string) $schoolSlug));
-        $recentFailures = DB::table('login_attempts')
-            ->whereRaw('LOWER(login) = ?', [$normalizedLogin])
+        $recentFailures = LoginAttempt::query()
+            ->whereLike('login', $normalizedLogin)
             ->where('ip_address', $request->ip())
             ->where('successful', false)
             ->where('created_at', '>=', now()->subMinutes(15))
@@ -111,15 +111,15 @@ class UnifiedAuthenticator
         }
 
         $userQuery = User::withoutGlobalScope(TenantScope::class)
-            ->where(fn ($query) => $query->whereRaw('LOWER(email) = ?', [$normalizedLogin])->orWhereRaw('LOWER(username) = ?', [$normalizedLogin]))
+            ->where(fn ($query) => $query->whereLike('email', $normalizedLogin)->orWhereLike('username', $normalizedLogin))
             ->when($normalizedSchoolSlug !== '', fn ($query) => $query->whereHas('school', fn ($schoolQuery) => $schoolQuery
                 ->withoutGlobalScope(TenantScope::class)
-                ->whereRaw('LOWER(slug) = ?', [$normalizedSchoolSlug])
+                ->whereLike('slug', $normalizedSchoolSlug)
                 ->where('status', 'active')));
         $user = $userQuery->first();
         $valid = $user && $this->accounts->isActive($user) && Hash::check($password, $user->password);
 
-        DB::table('login_attempts')->insert([
+        LoginAttempt::query()->create([
             'login' => $normalizedLogin,
             'ip_address' => $request->ip(),
             'successful' => (bool) $valid,

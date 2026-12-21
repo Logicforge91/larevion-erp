@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Scopes\TenantScope;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\UserRole;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -47,7 +49,7 @@ class RoleService
     {
         $this->assertTenantRole($tenant, $role);
         abort_if($role->is_system, 403, 'System role permissions cannot be changed.');
-        $ids = DB::table('permissions')->whereIn('name', $permissionNames)->pluck('id');
+        $ids = Permission::query()->whereIn('name', $permissionNames)->pluck('id');
         abort_unless($ids->count() === count(array_unique($permissionNames)), 422, 'Unknown permissions cannot be assigned.');
         $before = $role->permissions()->pluck('name')->all();
         DB::transaction(function () use ($role, $ids): void {
@@ -68,9 +70,17 @@ class RoleService
         abort_unless($roles->count() === count(array_unique($roleIds)), 422, 'A role is unavailable in this tenant.');
         abort_if(! app(PermissionService::class)->hasPlatformAccess($actor) && $roles->contains(fn (Role $role): bool => $role->slug === 'super_admin'), 403, 'Only a platform administrator can assign the platform role.');
         DB::transaction(function () use ($tenant, $user, $roles, $actor): void {
-            DB::table('user_roles')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->delete();
+            UserRole::withoutGlobalScope(TenantScope::class)
+                ->where('tenant_id', $tenant->id)
+                ->where('user_id', $user->id)
+                ->delete();
             foreach ($roles as $role) {
-                DB::table('user_roles')->insert(['tenant_id' => $tenant->id, 'user_id' => $user->id, 'role_id' => $role->id, 'assigned_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]);
+                UserRole::withoutGlobalScope(TenantScope::class)->create([
+                    'tenant_id' => $tenant->id,
+                    'user_id' => $user->id,
+                    'role_id' => $role->id,
+                    'assigned_by' => $actor->id,
+                ]);
             }
         });
         app(PermissionAuditService::class)->record($tenant->id, $actor->id, 'user.roles.updated', ['user_id' => $user->id, 'role_ids' => $roles->modelKeys()]);

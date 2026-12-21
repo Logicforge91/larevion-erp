@@ -415,10 +415,10 @@ class VendorController extends Controller
             }
 
             if ($screen === 'categories') {
-                return $vendor->products()->select('category')->selectRaw('COUNT(*) as products_count, SUM(stock_quantity) as stock_units')->groupBy('category')->orderBy('category')->get()->map(fn ($category): array => [
-                    'name' => $category->category,
-                    'detail' => (string) $category->products_count,
-                    'owner' => number_format((int) $category->stock_units),
+                return $vendor->products()->orderBy('category')->get(['category', 'stock_quantity'])->groupBy('category')->map(fn ($products, $category): array => [
+                    'name' => $category,
+                    'detail' => (string) $products->count(),
+                    'owner' => number_format((int) $products->sum('stock_quantity')),
                     'updated' => '—',
                     'status' => 'Active',
                 ])->all();
@@ -477,9 +477,8 @@ class VendorController extends Controller
 
         if ($module === 'schools' && $screen === 'assigned-schools') {
             $mappingCounts = $vendor->productSchoolMappings()->withoutGlobalScope(TenantScope::class)
-                ->selectRaw('school_id, COUNT(*) as mapping_count')
-                ->groupBy('school_id')
-                ->pluck('mapping_count', 'school_id');
+                ->get(['school_id'])
+                ->countBy('school_id');
 
             return $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(20)->get()->map(fn (VendorSchoolAssignment $assignment): array => [
                 'name' => $assignment->school->name,

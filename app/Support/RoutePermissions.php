@@ -2,8 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\RoutePermissionRequirement;
 use Illuminate\Routing\Route;
-use Illuminate\Support\Facades\DB;
 
 class RoutePermissions
 {
@@ -18,11 +18,11 @@ class RoutePermissions
      */
     public static function requirements(array $endpoints): array
     {
-        return DB::table('route_permission_requirements')
-            ->join('permissions', 'permissions.id', '=', 'route_permission_requirements.permission_id')
+        return RoutePermissionRequirement::query()
+            ->with('permission:id,name')
             ->whereIn('endpoint', array_unique($endpoints))
-            ->get(['endpoint', 'permissions.name'])
-            ->mapToGroups(fn (object $row): array => [$row->endpoint => $row->name])
+            ->get()
+            ->mapToGroups(fn (RoutePermissionRequirement $requirement): array => [$requirement->endpoint => $requirement->permission?->name])
             ->toArray();
     }
 }

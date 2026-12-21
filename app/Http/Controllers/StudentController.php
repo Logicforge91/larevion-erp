@@ -97,7 +97,12 @@ class StudentController extends Controller
 
     public function show(string $admissionNumber): View
     {
-        return $this->render('profile', ['student' => $this->profile($this->workspace->current(), $admissionNumber)]);
+        $student = $this->profile($this->workspace->current(), $admissionNumber);
+
+        return $this->render('profile', [
+            'student' => $student,
+            'studentManagementData' => $this->studentManagementData($student),
+        ]);
     }
 
     private function render(string $screen, array $extra = []): View
@@ -237,6 +242,10 @@ class StudentController extends Controller
         $latestResult = $publishedResults->first();
 
         return [
+            'id' => $record->getKey(),
+            'school_id' => $school->getKey(),
+            'first_name' => $record->first_name,
+            'last_name' => $record->last_name,
             'name' => $record->full_name,
             'initials' => $this->initials($record->full_name),
             'admission_number' => $record->admission_number,
@@ -247,6 +256,7 @@ class StudentController extends Controller
             'status' => ucfirst($record->status),
             'tone' => $this->statusTone($record->status),
             'date_of_birth' => $this->date($record->date_of_birth),
+            'date_of_birth_value' => $record->date_of_birth?->format('Y-m-d') ?: '',
             'gender' => $record->gender ?: '—',
             'blood_group' => $record->blood_group ?: '—',
             'admission_date' => $this->date($record->admission_date),
@@ -321,6 +331,26 @@ class StudentController extends Controller
                 'copy' => data_get($log->metadata, 'description', 'Student record updated.'),
                 'user' => $log->user?->name ?: 'System',
             ])->all(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $student
+     * @return array<string, mixed>
+     */
+    private function studentManagementData(array $student): array
+    {
+        return [
+            'id' => $student['id'] ?? null,
+            'schoolId' => $student['school_id'] ?? null,
+            'firstName' => $student['first_name'] ?? '',
+            'lastName' => $student['last_name'] ?? '',
+            'dateOfBirth' => $student['date_of_birth_value'] ?? '',
+            'gender' => ($student['gender'] ?? '—') !== '—' ? $student['gender'] : '',
+            'bloodGroup' => ($student['blood_group'] ?? '—') !== '—' ? $student['blood_group'] : '',
+            'guardianName' => $student['guardians'][0]['name'] ?? '',
+            'guardianPhone' => ($student['phone'] ?? '—') !== '—' ? $student['phone'] : '',
+            'guardianEmail' => ($student['email'] ?? '—') !== '—' ? $student['email'] : '',
         ];
     }
 
@@ -406,7 +436,12 @@ class StudentController extends Controller
     private function emptyProfile(string $admissionNumber): array
     {
         return [
+            'id' => null,
+            'school_id' => null,
+            'first_name' => '',
+            'last_name' => '',
             'name' => 'Student record', 'initials' => '—', 'admission_number' => $admissionNumber,
+            'date_of_birth_value' => '',
             'class' => 'Unassigned', 'section' => '—', 'roll_number' => '—', 'academic_year' => '—',
             'status' => 'Unavailable', 'tone' => 'inactive', 'date_of_birth' => '—', 'gender' => '—',
             'blood_group' => '—', 'admission_date' => '—', 'phone' => '—', 'email' => '—', 'address' => '—',

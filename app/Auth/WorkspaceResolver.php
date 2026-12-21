@@ -3,9 +3,11 @@
 namespace App\Auth;
 
 use App\Http\Controllers\OperationsController;
+use App\Models\Scopes\TenantScope;
+use App\Models\TenantMembership;
 use App\Models\User;
+use App\Models\UserRole;
 use App\Support\WorkspaceRegistry;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The one role -> workspace resolver, used after authentication.
@@ -65,12 +67,13 @@ class WorkspaceResolver
 
         $tenantId = $this->tenants->tenantIdForUser($user);
         if ($tenantId) {
-            $slugs = DB::table('user_roles')
-                ->join('roles', 'roles.id', '=', 'user_roles.role_id')
-                ->where('user_roles.tenant_id', $tenantId)
-                ->where('user_roles.user_id', $user->getKey())
-                ->pluck('roles.slug')
-                ->merge(DB::table('tenant_memberships')
+            $slugs = UserRole::withoutGlobalScope(TenantScope::class)
+                ->with('role')
+                ->where('tenant_id', $tenantId)
+                ->where('user_id', $user->getKey())
+                ->get()
+                ->pluck('role.slug')
+                ->merge(TenantMembership::withoutGlobalScope(TenantScope::class)
                     ->where('tenant_id', $tenantId)
                     ->where('user_id', $user->getKey())
                     ->where('status', 'active')

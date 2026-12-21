@@ -2,11 +2,11 @@
 
 namespace App\Listeners;
 
+use App\Models\AttendanceNotificationLog;
 use App\Notifications\StudentAbsenceNotification;
 use App\Support\TenantContext;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Events\NotificationSent;
-use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class RecordStudentAbsenceNotificationDelivery
@@ -30,7 +30,7 @@ class RecordStudentAbsenceNotificationDelivery
                 'updated_at' => now(),
             ];
 
-        DB::table('attendance_notification_logs')
+        AttendanceNotificationLog::query()
             ->where('id', $event->notification->notificationLogId)
             ->where('tenant_id', $tenantId)
             ->update($attributes);

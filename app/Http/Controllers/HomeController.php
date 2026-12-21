@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdmissionApplication;
+use App\Models\AttendanceSession;
 use App\Models\FeeInvoice;
+use App\Models\MenuItem;
 use App\Models\Scopes\TenantScope;
 use App\Models\Student;
+use App\Models\StudentAttendance;
 use App\Models\SupportTicket;
 use App\Services\AuthorizationService;
 use App\Services\PermissionService;
@@ -204,9 +208,9 @@ class HomeController extends Controller
 
         try {
             $workspacesOperational = $databaseOperational
-                && Schema::hasTable('workspace_menu_items')
-                && Schema::hasTable('permissions')
-                && DB::table('workspace_menu_items')->exists();
+            && Schema::hasTable('workspace_menu_items')
+            && Schema::hasTable('permissions')
+            && MenuItem::query()->exists();
         } catch (Throwable) {
             $workspacesOperational = false;
         }
@@ -273,15 +277,20 @@ class HomeController extends Controller
 
             if (Schema::hasTable('student_attendance') && Schema::hasTable('attendance_sessions')) {
                 $since = now()->subDays(30)->toDateString();
-                $rows = DB::table('student_attendance as attendance')
-                    ->join('attendance_sessions as sessions', 'sessions.id', '=', 'attendance.attendance_session_id')
-                    ->where('sessions.session_date', '>=', $since)
-                    ->selectRaw('sessions.session_date as session_date, COUNT(*) as total, SUM(CASE WHEN UPPER(attendance.status) IN (?, ?) THEN 1 ELSE 0 END) as present', ['present', 'late'])
-                    ->groupBy('sessions.session_date')
-                    ->orderByDesc('sessions.session_date')
-                    ->limit(4)
+                $rows = StudentAttendance::withoutGlobalScope(TenantScope::class)
+                    ->with(['session' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)->select(['id', 'session_date'])])
+                    ->whereHas('session', fn ($query) => $query->withoutGlobalScope(TenantScope::class)->where('session_date', '>=', $since))
                     ->get()
-                    ->reverse()
+                    ->groupBy(fn (StudentAttendance $attendance): string => $attendance->session?->session_date?->toDateString() ?: '')
+                    ->filter(fn ($records, string $date): bool => $date !== '')
+                    ->map(fn ($records, string $date): object => (object) [
+                        'session_date' => $date,
+                        'total' => $records->count(),
+                        'present' => $records->filter(fn (StudentAttendance $attendance): bool => in_array(strtolower((string) $attendance->status), ['present', 'late'], true))->count(),
+                    ])
+                    ->sortByDesc('session_date')
+                    ->take(4)
+                    ->sortBy('session_date')
                     ->values();
 
                 $total = (int) $rows->sum('total');
@@ -315,7 +324,7 @@ class HomeController extends Controller
             }
 
             if (Schema::hasTable('admission_applications')) {
-                $pendingAdmissions = DB::table('admission_applications')
+                $pendingAdmissions = AdmissionApplication::withoutGlobalScope(TenantScope::class)
                     ->whereIn('status', ['submitted', 'under_review', 'pending'])
                     ->count();
                 if ($pendingAdmissions > 0) {
@@ -324,7 +333,7 @@ class HomeController extends Controller
             }
 
             if (Schema::hasTable('attendance_sessions')) {
-                $sessionsToday = DB::table('attendance_sessions')->whereDate('session_date', now()->toDateString())->count();
+                $sessionsToday = AttendanceSession::withoutGlobalScope(TenantScope::class)->whereDate('session_date', now()->toDateString())->count();
                 $tasks[] = $sessionsToday > 0 ? $sessionsToday.' attendance registers today' : 'Attendance register';
             }
 

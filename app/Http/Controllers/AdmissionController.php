@@ -256,7 +256,7 @@ class AdmissionController extends Controller
     {
         $enquiries = $school->exists ? $school->admissionEnquiries()->count() : 0;
         $statusCounts = $school->exists
-            ? $school->admissionApplications()->selectRaw('status, COUNT(*) as aggregate_count')->groupBy('status')->pluck('aggregate_count', 'status')
+            ? $school->admissionApplications()->get(['status'])->countBy('status')
             : collect();
         $applications = (int) $statusCounts->sum();
         $underReview = (int) ($statusCounts['submitted'] ?? 0) + (int) ($statusCounts['under_review'] ?? 0);
@@ -282,7 +282,7 @@ class AdmissionController extends Controller
     {
         $enquiryCount = $school->exists ? $school->admissionEnquiries()->count() : 0;
         $statusCounts = $school->exists
-            ? $school->admissionApplications()->selectRaw('status, COUNT(*) as aggregate_count')->groupBy('status')->pluck('aggregate_count', 'status')
+            ? $school->admissionApplications()->get(['status'])->countBy('status')
             : collect();
         $classCount = $school->exists ? $school->academicClasses()->count() : 0;
 
@@ -357,9 +357,8 @@ class AdmissionController extends Controller
         $classes = $school->academicClasses()->withCount('sections')->get();
         $enrolledByClass = $classes->isEmpty() ? collect() : $school->students()
             ->whereIn('class_name', $classes->pluck('name'))
-            ->selectRaw('class_name, COUNT(*) as aggregate_count')
-            ->groupBy('class_name')
-            ->pluck('aggregate_count', 'class_name');
+            ->get(['class_name'])
+            ->countBy('class_name');
 
         return $classes->map(function (AcademicClass $class) use ($enrolledByClass): array {
             $enrolled = (int) ($enrolledByClass[$class->name] ?? 0);

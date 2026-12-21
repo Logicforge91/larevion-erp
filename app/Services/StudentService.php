@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AdmissionNumberSequence;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
@@ -78,15 +79,12 @@ class StudentService
     private function nextAdmissionNumber(School $school): string
     {
         $year = (int) now()->format('Y');
-        DB::table('admission_number_sequences')->upsert([[
-            'school_id' => $school->id,
-            'year' => $year,
-            'last_application_number' => 0,
-            'last_student_number' => 1,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]], ['school_id', 'year'], ['last_student_number' => DB::raw('last_student_number + 1'), 'updated_at' => now()]);
-        $number = DB::table('admission_number_sequences')->where('school_id', $school->id)->where('year', $year)->lockForUpdate()->value('last_student_number');
+        $sequence = AdmissionNumberSequence::query()->where('school_id', $school->id)->where('year', $year)->lockForUpdate()->first();
+        if (! $sequence) {
+            $sequence = AdmissionNumberSequence::query()->create(['school_id' => $school->id, 'year' => $year]);
+        }
+        $sequence->increment('last_student_number');
+        $number = $sequence->fresh()->last_student_number;
 
         return 'STU-'.$year.'-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
     }
