@@ -26,7 +26,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorProduct;
 use App\Models\VendorSettlement;
-use App\Repositories\TenantRepository;
+use App\Repositories\Contracts\TenantRepositoryInterface;
 use App\Services\ApprovalWorkflowService;
 use App\Services\AuditActivityService;
 use App\Services\PermissionService;
@@ -44,7 +44,7 @@ class SuperAdminScreenDataService
 {
     public function __construct(
         private readonly SchoolWorkspace $workspace,
-        private readonly TenantRepository $tenants,
+        private readonly TenantRepositoryInterface $tenants,
         private readonly PermissionService $permissionService,
         private readonly AuditActivityService $activities,
         private readonly ApprovalWorkflowService $approvalWorkflows,

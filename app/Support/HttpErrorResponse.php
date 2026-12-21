@@ -45,6 +45,10 @@ class HttpErrorResponse
 
         $headers = $response->headers->all();
         unset($headers['content-type'], $headers['content-length']);
+        $requestId = $request->attributes->get('request_id');
+        if (is_string($requestId) && $requestId !== '') {
+            $headers['x-request-id'] = $requestId;
+        }
         $reference = $status >= 500 && ! $exception instanceof HttpExceptionInterface ? self::reference($request) : null;
         if ($reference !== null) {
             $headers['x-error-reference'] = $reference;
@@ -83,6 +87,7 @@ class HttpErrorResponse
             'message' => Str::limit($exception->getMessage(), 500, ''),
             'status' => $status,
             'reference' => $request instanceof Request ? self::reference($request) : null,
+            'request_id' => $request instanceof Request ? $request->attributes->get('request_id') : null,
             'route' => $request instanceof Request ? $request->route()?->getName() : null,
             'method' => $request instanceof Request ? $request->method() : null,
         ]);
