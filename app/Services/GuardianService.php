@@ -46,7 +46,7 @@ class GuardianService
         $query = $school->students()->getQuery();
 
         if ($user->role !== 'parent' || (int) $user->school_id !== (int) $school->getKey()) {
-            return $query->whereRaw('1 = 0');
+            return $query->whereKey([]);
         }
 
         return $query->whereHas('guardians', function (Builder $guardianLinkQuery) use ($school, $user): void {

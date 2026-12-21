@@ -8,6 +8,8 @@ use App\Http\Requests\Api\SchoolAdmin\StudentManagementRequest;
 use App\Http\Resources\StudentResource;
 use App\Jobs\ExportStudentsJob;
 use App\Jobs\ImportStudentsJob;
+use App\Models\AcademicClass;
+use App\Models\Document;
 use App\Models\FileAccessLog;
 use App\Models\School;
 use App\Models\Student;
@@ -28,7 +30,6 @@ use App\Services\SubscriptionService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -59,7 +60,7 @@ class StudentManagementController extends Controller
             }
             $classIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::index / students view', 'class');
             if ($classIds !== null) {
-                $classNames = DB::table('academic_classes')->where('school_id', $school->id)->whereIn('id', $classIds)->pluck('name');
+                $classNames = AcademicClass::query()->where('school_id', $school->id)->whereIn('id', $classIds)->pluck('name');
                 $query->whereIn('class_name', $classNames);
             }
         }
@@ -193,15 +194,14 @@ class StudentManagementController extends Controller
         $student = $this->authorizedStudent($request, $school, $id);
         $record = $student->documents()->findOrFail($document);
         abort_unless(Storage::disk($record->disk)->exists($record->path), 404);
-        DB::table('file_access_logs')->insert([
+        FileAccessLog::query()->create([
             'tenant_id' => $school->tenant_id,
             'school_id' => $school->id,
-            'document_id' => DB::table('documents')->where('legacy_student_document_id', $record->id)->value('id'),
+            'document_id' => Document::query()->where('legacy_student_document_id', $record->id)->value('id'),
             'actor_id' => $request->user()->id,
             'action' => 'download',
             'ip_address' => $request->ip(),
             'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
-            'created_at' => now(),
         ]);
 
         return Storage::disk($record->disk)->download($record->path, $record->original_name);
@@ -378,7 +378,7 @@ class StudentManagementController extends Controller
                 $candidate = new Student($validated + ['school_id' => $school->id]);
                 abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::import / students create', $candidate, 'branch'), 403, 'Import contains a branch outside your permitted scope.');
                 $tenant = $context->get();
-                $subscriptions->assertWithinLimit($tenant, 'students', DB::table('students')->whereIn('school_id', $tenant->schools()->pluck('id'))->count());
+                $subscriptions->assertWithinLimit($tenant, 'students', Student::query()->whereIn('school_id', $tenant->schools()->pluck('id'))->count());
                 $students->create($school, $validated, $request->user());
                 $created++;
             } catch (Throwable $exception) {
@@ -407,7 +407,7 @@ class StudentManagementController extends Controller
             }
             $classIds = $permissions->scopeIdsForAction($request->user(), __CLASS__.'::export / students export', 'class');
             if ($classIds !== null) {
-                $query->whereIn('class_name', DB::table('academic_classes')->where('school_id', $school->id)->whereIn('id', $classIds)->pluck('name'));
+                $query->whereIn('class_name', AcademicClass::query()->where('school_id', $school->id)->whereIn('id', $classIds)->pluck('name'));
             }
         }
         if (! app()->environment('testing') && config('queue.default') !== 'sync') {

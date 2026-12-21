@@ -26,7 +26,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -488,11 +487,9 @@ class UnifiedDashboardController extends Controller
             $countsQuery = School::withoutGlobalScope(TenantScope::class)
                 ->when($filters['date_from'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '>=', $date))
                 ->when($filters['date_to'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '<=', $date));
-            $counts = $countsQuery->toBase()
-                ->selectRaw("COUNT(*) AS total, COUNT(CASE WHEN status IN ('active','approved') THEN 1 END) AS active")
-                ->first();
-            $schoolCount = (int) ($counts->total ?? 0);
-            $activeSchools = (int) ($counts->active ?? 0);
+            $schools = $countsQuery->get(['status']);
+            $schoolCount = $schools->count();
+            $activeSchools = $schools->whereIn('status', ['active', 'approved'])->count();
             $pendingApprovalsQuery = SchoolApproval::withoutGlobalScope(TenantScope::class)
                 ->whereIn('status', ['pending', 'submitted', 'under_review']);
             $this->applyDateFilter($pendingApprovalsQuery, $filters);
@@ -547,26 +544,21 @@ class UnifiedDashboardController extends Controller
                 $pastDueQuery = Subscription::withoutGlobalScope(TenantScope::class)->where('status', 'past_due');
                 $this->applyDateFilter($pastDueQuery, $filters);
                 $pastDueCount = $pastDueQuery->count();
-                $subscriptionsQuery = DB::table('subscriptions')
-                    ->join('subscription_plans', 'subscription_plans.id', '=', 'subscriptions.subscription_plan_id')
-                    ->whereIn('subscriptions.status', ['active', 'trialing'])
-                    ->when($filters['date_from'] ?? null, fn ($query, $date) => $query->whereDate('subscriptions.created_at', '>=', $date))
-                    ->when($filters['date_to'] ?? null, fn ($query, $date) => $query->whereDate('subscriptions.created_at', '<=', $date))
-                    ->groupBy('subscription_plans.currency')
-                    ->selectRaw('subscription_plans.currency AS currency, SUM(subscription_plans.monthly_price) AS mrr_cents');
-                $mrrByCurrency = $subscriptionsQuery->get()
-                    ->pluck('mrr_cents', 'currency')
-                    ->map(fn ($cents): int => (int) $cents)
-                    ->all();
-                $distribution = DB::table('subscriptions')
-                    ->join('subscription_plans', 'subscription_plans.id', '=', 'subscriptions.subscription_plan_id')
-                    ->whereIn('subscriptions.status', ['active', 'trialing'])
-                    ->when($filters['date_from'] ?? null, fn ($query, $date) => $query->whereDate('subscriptions.created_at', '>=', $date))
-                    ->when($filters['date_to'] ?? null, fn ($query, $date) => $query->whereDate('subscriptions.created_at', '<=', $date))
-                    ->groupBy('subscription_plans.id', 'subscription_plans.name')
-                    ->selectRaw('subscription_plans.name AS label, COUNT(*) AS aggregate_count')
-                    ->orderByDesc('aggregate_count')
+                $subscriptions = Subscription::withoutGlobalScope(TenantScope::class)
+                    ->with('plan')
+                    ->whereIn('status', ['active', 'trialing'])
+                    ->when($filters['date_from'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '>=', $date))
+                    ->when($filters['date_to'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '<=', $date))
                     ->get();
+                $mrrByCurrency = $subscriptions
+                    ->groupBy(fn (Subscription $subscription): string => (string) $subscription->plan?->currency)
+                    ->map(fn (Collection $items): int => (int) $items->sum(fn (Subscription $subscription): int => (int) ($subscription->plan?->monthly_price ?? 0)))
+                    ->all();
+                $distribution = $subscriptions
+                    ->groupBy(fn (Subscription $subscription): string => (string) $subscription->plan?->name)
+                    ->map(fn (Collection $items, string $label): object => (object) ['label' => $label, 'aggregate_count' => $items->count()])
+                    ->sortByDesc('aggregate_count')
+                    ->values();
                 $distributionMax = (int) ($distribution->max('aggregate_count') ?: 1);
                 $planDistribution = $distribution->map(fn ($row): array => [
                     'label' => (string) $row->label,

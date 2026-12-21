@@ -69,7 +69,7 @@ class FinanceController extends ApiController
         $data['branch_id'] ??= $student->branch_id;
 
         $invoice = DB::transaction(function () use ($school, $data): FeeInvoice {
-            DB::table('schools')->whereKey($school->getKey())->lockForUpdate()->first();
+            School::query()->whereKey($school->getKey())->lockForUpdate()->firstOrFail();
 
             if (! empty($data['idempotency_key'])) {
                 $existing = $school->feeInvoices()->where('idempotency_key', $data['idempotency_key'])->first();

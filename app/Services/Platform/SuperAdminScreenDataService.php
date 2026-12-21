@@ -8,12 +8,15 @@ use App\Models\Branch;
 use App\Models\CommissionRule;
 use App\Models\FeatureFlag;
 use App\Models\MarketplaceOrder;
+use App\Models\MenuItem;
 use App\Models\OrderReturn;
 use App\Models\Permission;
 use App\Models\PlatformTransaction;
 use App\Models\ProductCategory;
 use App\Models\RefundRequest;
 use App\Models\Role;
+use App\Models\RoleMenuItem;
+use App\Models\RoutePermissionRequirement;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
 use App\Models\Subscription;
@@ -32,7 +35,6 @@ use App\Services\AuditActivityService;
 use App\Services\PermissionService;
 use App\Support\SchoolWorkspace;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -420,12 +422,12 @@ class SuperAdminScreenDataService
         $editRole = $moduleRows->find($request->integer('edit_role'));
         $editRole?->load('permissions');
         $canEditMenus = $editRole && $editRole->tenant_id === null;
-        $menuOptions = $canEditMenus ? DB::table('workspace_menu_items')->orderBy('label')->get() : collect();
-        $assignedMenus = $canEditMenus ? DB::table('role_menu_items')->where('role_id', $editRole->id)->orderBy('position')->get()->groupBy('placement') : collect();
-        $endpoints = DB::table('route_permission_requirements')->distinct()->orderBy('endpoint')->pluck('endpoint');
+        $menuOptions = $canEditMenus ? MenuItem::query()->orderBy('label')->get() : collect();
+        $assignedMenus = $canEditMenus ? RoleMenuItem::query()->where('role_id', $editRole->id)->orderBy('position')->get()->groupBy('placement') : collect();
+        $endpoints = RoutePermissionRequirement::query()->orderBy('endpoint')->pluck('endpoint')->unique()->values();
         $endpoint = $request->query('endpoint');
         $endpointPermissions = $endpoints->containsStrict($endpoint)
-            ? DB::table('route_permission_requirements')->where('endpoint', $endpoint)->pluck('permission_id')
+            ? RoutePermissionRequirement::query()->where('endpoint', $endpoint)->pluck('permission_id')
             : collect();
         $editPermission = $permissions->find($request->integer('edit_permission'));
         $accessSection = $module === 'roles-permissions' ? 'roles' : $module;

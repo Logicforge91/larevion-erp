@@ -67,20 +67,14 @@ class SchoolDirectoryService
      */
     public function query(array $filters): Builder
     {
-        $latestPlan = Subscription::withoutGlobalScope(TenantScope::class)
-            ->join('subscription_plans', 'subscription_plans.id', '=', 'subscriptions.subscription_plan_id')
-            ->whereColumn('subscriptions.school_id', 'schools.id')
-            ->select('subscription_plans.name')
-            ->latest('subscriptions.id')
-            ->limit(1);
-
         $query = School::withoutGlobalScope(TenantScope::class)
-            ->select('schools.*')
-            ->addSelect(['directory_plan_name' => $latestPlan])
             ->with([
                 'branches' => fn ($relation) => $relation
                     ->withoutGlobalScope(TenantScope::class)
                     ->select(['id', 'school_id', 'name']),
+                'subscriptions' => fn ($relation) => $relation
+                    ->withoutGlobalScope(TenantScope::class)
+                    ->with('plan'),
             ])
             ->withCount([
                 'students' => fn ($relation) => $relation->withoutGlobalScope(TenantScope::class),
@@ -121,7 +115,7 @@ class SchoolDirectoryService
 
         return match ($sort) {
             'students' => $query->orderBy('students_count', $direction)->orderByDesc('schools.id'),
-            'plan' => $query->orderBy('directory_plan_name', $direction)->orderByDesc('schools.id'),
+            'plan' => $query->orderBy('name', $direction)->orderByDesc('id'),
             'status' => $query->orderBy('schools.status', $direction)->orderByDesc('schools.id'),
             'updated' => $query->orderBy('schools.updated_at', $direction)->orderByDesc('schools.id'),
             default => $query->orderBy('schools.name', $direction)->orderByDesc('schools.id'),
@@ -177,7 +171,7 @@ class SchoolDirectoryService
             'address' => $school->address,
             'branch' => $school->branches->pluck('name')->join(', ') ?: '—',
             'students' => number_format((int) $school->students_count),
-            'plan' => $school->directory_plan_name ?: '—',
+            'plan' => $school->subscriptions->sortByDesc('id')->first()?->plan?->name ?: '—',
             'status' => $school->status ?: 'inactive',
             'updated' => $school->updated_at?->format('d M Y, H:i') ?: '—',
             'updated_timestamp' => $school->updated_at?->getTimestamp() ?? 0,

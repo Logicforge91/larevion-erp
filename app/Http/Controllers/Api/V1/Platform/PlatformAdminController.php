@@ -7,15 +7,18 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Platform\AuditLogIndexRequest;
 use App\Http\Resources\AuditLogResource;
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\CommissionRule;
 use App\Models\PlatformTransaction;
 use App\Models\School;
 use App\Models\Scopes\TenantScope;
+use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPayment;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Models\Vendor;
 use App\Services\AuditActivityService;
 use App\Services\AuthorizationService;
@@ -25,7 +28,6 @@ use App\Services\SubscriptionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class PlatformAdminController extends Controller
@@ -48,9 +50,9 @@ class PlatformAdminController extends Controller
                 'active' => Tenant::query()->where('status', 'active')->count(),
                 'suspended' => Tenant::query()->where('status', 'suspended')->count(),
             ],
-            'users' => DB::table('users')->count(),
-            'students' => DB::table('students')->count(),
-            'branches' => DB::table('branches')->count(),
+            'users' => User::withoutGlobalScope(TenantScope::class)->count(),
+            'students' => Student::withoutGlobalScope(TenantScope::class)->count(),
+            'branches' => Branch::withoutGlobalScope(TenantScope::class)->count(),
             'vendors' => [
                 'total' => Vendor::query()->count(),
                 'pending' => Vendor::query()->where('status', 'pending')->count(),
@@ -59,7 +61,7 @@ class PlatformAdminController extends Controller
             'subscriptions' => [
                 'active' => (clone $activeSubscriptions)->count(),
                 'past_due' => Subscription::withoutGlobalScope(TenantScope::class)->where('status', 'past_due')->count(),
-                'monthly_recurring_revenue' => (clone $activeSubscriptions)->join('subscription_plans', 'subscription_plans.id', '=', 'subscriptions.subscription_plan_id')->sum('subscription_plans.monthly_price'),
+                'monthly_recurring_revenue' => (clone $activeSubscriptions)->with('plan')->get()->sum(fn (Subscription $subscription): int => (int) ($subscription->plan?->monthly_price ?? 0)),
             ],
             'billing' => [
                 'open_invoices' => SubscriptionInvoice::query()->where('status', 'open')->count(),

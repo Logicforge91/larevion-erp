@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class MarketplaceController extends Controller
@@ -91,10 +92,17 @@ class MarketplaceController extends Controller
         } elseif (! in_array($screen, $catalogueScreens, true)) {
             $query = empty($cartProductIds) ? $query->whereKey([]) : $query->whereKey($cartProductIds);
         } elseif ($screen === 'product-details') {
+            if ($request->filled('product_id')) {
+                $query->whereKey($request->integer('product_id'));
+            }
+
             $query->limit(1);
+        } elseif ($screen === 'vendor-storefront' && $request->filled('vendor_id')) {
+            $query->where('vendor_id', $request->integer('vendor_id'));
         }
 
         $productModels = $query->get();
+        abort_if($screen === 'product-details' && $request->filled('product_id') && $productModels->isEmpty(), 404, 'Product not found.');
         $products = $productModels->map(fn (VendorProduct $product): array => $this->productCard($product))->all();
         $currencySymbol = CurrencySymbol::forSchool($catalogueSchool);
         $cartItems = $cart?->items->map(function ($item) use ($catalogueSchool, $currencySymbol): array {
@@ -105,6 +113,8 @@ class MarketplaceController extends Controller
         })->values()->all() ?? $productModels->whereIn('id', $cartProductIds)->map(fn (VendorProduct $product): array => [
             'product' => $this->productCard($product), 'quantity' => 0, 'lineTotal' => $currencySymbol.'0.00', 'lineTotalMinor' => 0,
         ])->values()->all();
+        $branchNames = $school->exists ? $school->branches()->where('is_active', true)->orderBy('name')->pluck('name') : collect();
+        $academicYear = $school->exists ? $school->academicYears()->where('is_current', true)->value('name') : null;
         $categories = $productModels->groupBy('category')->map(fn ($items, $category): array => ['name' => $category, 'description' => 'School-ready products', 'count' => $items->count(), 'tone' => 'purple', 'icon' => 'store'])->values()->all();
         $orders = $request->user()?->id && $school->exists
             ? Order::query()->where('school_id', $school->id)->where('buyer_user_id', $request->user()->id)->latest()->limit(10)->get()->map(fn (Order $order): array => ['number' => $order->order_number, 'status' => ucfirst($order->status), 'amount' => CurrencySymbol::forSchool($school).number_format($order->total_minor / 100, 2)])->all()
@@ -125,6 +135,8 @@ class MarketplaceController extends Controller
             'screenConfig' => $screens[$screen],
             'navigationGroups' => $navigationGroups,
             'school' => $school,
+            'marketplaceBranchLabel' => $branchNames->count() === 1 ? $branchNames->first() : ($branchNames->isNotEmpty() ? 'All branches' : 'No branches configured'),
+            'marketplaceAcademicYear' => $academicYear ?: 'No academic year configured',
             'products' => $products,
             'categories' => $categories,
             'storeCategories' => $categories,
@@ -132,7 +144,8 @@ class MarketplaceController extends Controller
             'orders' => $orders,
             'cartItems' => $cartItems,
             'cartTotal' => Money::fromMinor(collect($cartItems)->sum(fn (array $item): int => $item['lineTotalMinor'])),
-            'vendor' => ['name' => 'Vendor storefronts', 'initials' => 'VS', 'rating' => 'New', 'reviews' => '0', 'products' => (string) count($products), 'schools' => '0', 'response' => '—', 'description' => 'Products from active marketplace vendors.'],
+            'currencySymbol' => $currencySymbol,
+            'vendor' => $this->storefront($productModels, $products),
             'stats' => $this->stats($school, $catalogueSchool),
             'activeProduct' => $products[0] ?? ['name' => 'No product selected', 'category' => '—', 'vendor' => '—', 'price' => '—', 'regular' => '—', 'rating' => 'New', 'reviews' => '0 reviews', 'sku' => '—', 'availability' => '—', 'imageTone' => 'purple', 'tag' => 'No listing'],
         ]);
@@ -194,6 +207,7 @@ class MarketplaceController extends Controller
             'id' => $product->id,
             'name' => $product->name,
             'category' => $product->category,
+            'vendor_id' => $product->vendor_id,
             'vendor' => $product->vendor->business_name,
             'price' => CurrencySymbol::forSchool($school).number_format((float) Money::fromMinor($this->priceMinor($product)), 2),
             'regular' => '',
@@ -204,6 +218,24 @@ class MarketplaceController extends Controller
             'imageTone' => 'purple',
             'tag' => 'School-ready',
             'detail' => $product->vendor->business_name.' · '.$product->sku,
+        ];
+    }
+
+    private function storefront(Collection $productModels, array $products): array
+    {
+        $vendor = $productModels->first()?->vendor;
+        $name = $vendor?->business_name ?: 'Vendor storefronts';
+
+        return [
+            'id' => $vendor?->getKey(),
+            'name' => $name,
+            'initials' => str($name)->explode(' ')->map(fn (string $part): string => str($part)->substr(0, 1))->take(2)->implode('') ?: 'VS',
+            'rating' => 'New',
+            'reviews' => '0',
+            'products' => (string) count($products),
+            'schools' => '0',
+            'response' => '—',
+            'description' => $vendor ? 'Products from this active marketplace vendor.' : 'Products from active marketplace vendors.',
         ];
     }
 

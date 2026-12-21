@@ -48,6 +48,7 @@ use App\Models\SalaryStructure;
 use App\Models\School;
 use App\Models\SchoolAsset;
 use App\Models\SchoolEvent;
+use App\Models\Scopes\TenantScope;
 use App\Models\StockMovement;
 use App\Models\Student;
 use App\Models\StudentMedicalRecord;
@@ -58,6 +59,7 @@ use App\Models\SupportTicketReply;
 use App\Models\TransportDriver;
 use App\Models\TransportRoute;
 use App\Models\User;
+use App\Models\UserRole;
 use App\Models\Vehicle;
 use App\Models\VehicleMaintenance;
 use App\Models\VisitorPass;
@@ -65,7 +67,6 @@ use App\Models\WorkspaceRecord;
 use App\Services\LibraryService;
 use App\Services\PermissionService;
 use Illuminate\Contracts\Pagination\Paginator;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -458,7 +459,12 @@ class ScreenRowsService
                     'can_disable' => $canManageUsers
                         && ! auth()->user()->is($user)
                         && ($user->role !== 'school_admin' || app(PermissionService::class)->hasPlatformAccess(auth()->user())),
-                    'role_ids' => DB::table('user_roles')->where('tenant_id', $school->tenant_id)->where('user_id', $user->id)->pluck('role_id')->map(fn ($id): int => (int) $id)->all(),
+                    'role_ids' => UserRole::withoutGlobalScope(TenantScope::class)
+                        ->where('tenant_id', $school->tenant_id)
+                        ->where('user_id', $user->id)
+                        ->pluck('role_id')
+                        ->map(fn ($id): int => (int) $id)
+                        ->all(),
                     'role_slug' => $user->role,
                 ]),
                 $module === 'settings' && $screen === 'branches' => $school->branches()->latest('name')->limit(100)->get()->map(fn ($branch): array => [

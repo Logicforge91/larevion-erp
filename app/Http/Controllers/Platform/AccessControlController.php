@@ -3,9 +3,16 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Models\MenuItem;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\RoleMenuItem;
+use App\Models\RoutePermissionRequirement;
 use App\Models\Scopes\TenantScope;
+use App\Models\TenantMembership;
+use App\Models\User;
+use App\Models\UserPermission;
+use App\Models\UserRole;
 use App\Services\AuthorizationService;
 use App\Services\PlatformAuditService;
 use Illuminate\Http\RedirectResponse;
@@ -53,16 +60,19 @@ class AccessControlController extends Controller
             $role = Role::withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->lockForUpdate()->findOrFail($id);
             $portal = in_array($data['placement'], ['nav', 'quick_actions'], true) ? null : $data['placement'];
             $itemIds = $data['items'] ?? [];
-            abort_unless(DB::table('workspace_menu_items')->where('portal', $portal)->whereIn('id', $itemIds)->count() === count($itemIds), 422);
-            $query = DB::table('role_menu_items')->where('role_id', $id)->where('placement', $data['placement']);
+            abort_unless(MenuItem::query()->where('portal', $portal)->whereIn('id', $itemIds)->count() === count($itemIds), 422);
+            $query = RoleMenuItem::query()->where('role_id', $id)->where('placement', $data['placement']);
             $existing = $query->orderBy('position')->get()->keyBy('menu_item_id');
             $selected = $data['items'] ?? [];
             $ordered = array_merge(array_intersect($existing->keys()->all(), $selected), array_diff($selected, $existing->keys()->all()));
             $query->delete();
             foreach ($ordered as $position => $itemId) {
-                DB::table('role_menu_items')->insert([
-                    'role_id' => $id, 'placement' => $data['placement'], 'menu_item_id' => $itemId,
-                    'position' => $position, 'is_primary' => (bool) $existing->get($itemId)?->is_primary,
+                RoleMenuItem::query()->create([
+                    'role_id' => $id,
+                    'placement' => $data['placement'],
+                    'menu_item_id' => $itemId,
+                    'position' => $position,
+                    'is_primary' => (bool) $existing->get($itemId)?->is_primary,
                 ]);
             }
             $audit->record($request, 'platform.role.menus.updated', $role, ['placement' => $data['placement'], 'before' => $existing->keys()->all(), 'after' => $ordered]);
@@ -77,7 +87,9 @@ class AccessControlController extends Controller
         DB::transaction(function () use ($request, $id, $audit): void {
             $role = Role::withoutGlobalScope(TenantScope::class)->lockForUpdate()->findOrFail($id);
             abort_if($role->is_system || $role->slug === 'super_admin', 403);
-            abort_if(DB::table('user_roles')->where('role_id', $id)->exists() || DB::table('users')->where('role', $role->slug)->exists() || DB::table('tenant_memberships')->where('role', $role->slug)->exists(), 422, 'Reassign users before deleting this role.');
+            abort_if(UserRole::withoutGlobalScope(TenantScope::class)->where('role_id', $id)->exists()
+                || User::withoutGlobalScope(TenantScope::class)->where('role', $role->slug)->exists()
+                || TenantMembership::withoutGlobalScope(TenantScope::class)->where('role', $role->slug)->exists(), 422, 'Reassign users before deleting this role.');
             $audit->record($request, 'platform.role.deleted', $role);
             $role->delete();
         });
@@ -115,7 +127,7 @@ class AccessControlController extends Controller
             'permission_id' => ['present', 'nullable', 'integer', 'exists:permissions,id'],
         ]);
         DB::transaction(function () use ($request, $audit, $data): void {
-            DB::table('workspace_menu_items')->where('id', $data['item_id'])->update(['permission_id' => $data['permission_id']]);
+            MenuItem::query()->findOrFail($data['item_id'])->update(['permission_id' => $data['permission_id']]);
             $audit->record($request, 'platform.menu.permission.updated', null, $data);
         });
 
@@ -131,12 +143,12 @@ class AccessControlController extends Controller
             'permissions.*' => ['required', 'integer', 'distinct', 'exists:permissions,id'],
         ]);
         DB::transaction(function () use ($data, $request, $audit): void {
-            $query = DB::table('route_permission_requirements')->where('endpoint', $data['endpoint']);
+            $query = RoutePermissionRequirement::query()->where('endpoint', $data['endpoint']);
             $before = $query->lockForUpdate()->pluck('permission_id')->all();
             abort_if($before === [], 409);
             $query->delete();
             foreach ($data['permissions'] as $id) {
-                DB::table('route_permission_requirements')->insert(['endpoint' => $data['endpoint'], 'permission_id' => $id]);
+                RoutePermissionRequirement::query()->create(['endpoint' => $data['endpoint'], 'permission_id' => $id]);
             }
             $audit->record($request, 'platform.endpoint.permissions.updated', null, ['endpoint' => $data['endpoint'], 'before' => $before, 'after' => $data['permissions']]);
         }, 3);
@@ -149,7 +161,10 @@ class AccessControlController extends Controller
         $this->authorizePlatformManagement($request);
         DB::transaction(function () use ($request, $id, $audit): void {
             $permission = Permission::query()->lockForUpdate()->findOrFail($id);
-            abort_if(DB::table('workspace_menu_items')->where('permission_id', $id)->exists() || DB::table('route_permission_requirements')->where('permission_id', $id)->exists() || DB::table('role_permissions')->where('permission_id', $id)->exists() || DB::table('user_permissions')->where('permission_id', $id)->exists(), 422, 'Remove endpoint mappings, grants and overrides before deleting this permission.');
+            abort_if(MenuItem::query()->where('permission_id', $id)->exists()
+                || RoutePermissionRequirement::query()->where('permission_id', $id)->exists()
+                || $permission->roles()->exists()
+                || UserPermission::withoutGlobalScope(TenantScope::class)->where('permission_id', $id)->exists(), 422, 'Remove endpoint mappings, grants and overrides before deleting this permission.');
             $audit->record($request, 'platform.permission.deleted', $permission);
             $permission->delete();
         });

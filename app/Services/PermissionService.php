@@ -3,16 +3,26 @@
 namespace App\Services;
 
 use App\Auth\TenantResolutionService;
+use App\Models\AcademicClass;
+use App\Models\AcademicSection;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\RoleScope;
+use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\Student;
+use App\Models\StudentGuardian;
+use App\Models\SubjectAllocation;
+use App\Models\TenantMembership;
+use App\Models\TimetableEntry;
 use App\Models\User;
+use App\Models\UserPermission;
+use App\Models\UserRole;
 use App\Support\RoutePermissions;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 class PermissionService
 {
@@ -46,7 +56,11 @@ class PermissionService
             return $this->platformAccessMemo[$key] = true;
         }
 
-        return $this->platformAccessMemo[$key] = DB::table('roles')->whereNull('tenant_id')->where('slug', $user->role)->where('full_platform_access', true)->exists();
+        return $this->platformAccessMemo[$key] = Role::withoutGlobalScope(TenantScope::class)
+            ->whereNull('tenant_id')
+            ->where('slug', $user->role)
+            ->where('full_platform_access', true)
+            ->exists();
     }
 
     private function permissionId(string $permission): ?int
@@ -122,7 +136,7 @@ class PermissionService
             return false;
         }
         $resourceSchoolId = $resource->getAttribute('school_id');
-        if ($resourceSchoolId && ! DB::table('schools')->where('id', $resourceSchoolId)->where('tenant_id', $tenantId)->exists()) {
+        if ($resourceSchoolId && ! School::withoutGlobalScope(TenantScope::class)->whereKey($resourceSchoolId)->where('tenant_id', $tenantId)->exists()) {
             return false;
         }
         if ($resource->getAttribute('tenant_id') && (int) $resource->getAttribute('tenant_id') !== $tenantId) {
@@ -150,7 +164,11 @@ class PermissionService
         if (! $permissionId) {
             return false;
         }
-        $override = DB::table('user_permissions')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('permission_id', $permissionId)->value('allowed');
+        $override = UserPermission::withoutGlobalScope(TenantScope::class)
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $user->id)
+            ->where('permission_id', $permissionId)
+            ->value('allowed');
         if ($override !== null) {
             return (bool) $override;
         }
@@ -165,7 +183,7 @@ class PermissionService
         }
         $classId = $resource->getAttribute('academic_class_id') ?? $resource->getAttribute('class_id');
         if (! $classId && $className && $schoolId) {
-            $classId = DB::table('academic_classes')->where('school_id', $schoolId)->where('name', $className)->value('id');
+            $classId = AcademicClass::query()->where('school_id', $schoolId)->where('name', $className)->value('id');
         }
         $scopeValues = [
             'school' => $schoolId ?? $user->school_id,
@@ -175,7 +193,7 @@ class PermissionService
         ];
         $ownerId = $resource->getAttribute('user_id') ?? $resource->getAttribute('created_by') ?? $resource->getAttribute('owner_id');
         foreach ($this->grantingRoleIds($user, $permission, (int) $tenantId) as $roleId) {
-            $scopes = DB::table('role_scopes')->where('role_id', $roleId)->get(['scope_type', 'scope_id']);
+            $scopes = RoleScope::query()->where('role_id', $roleId)->get(['scope_type', 'scope_id']);
             if ($scopes->isEmpty()) {
                 return true;
             }
@@ -185,7 +203,7 @@ class PermissionService
                     return true;
                 }
 
-                return $group->contains(fn (object $scope): bool => $scope->scope_id === null || (isset($scopeValues[$type]) && (int) $scopeValues[$type] === (int) $scope->scope_id));
+                return $group->contains(fn (RoleScope $scope): bool => $scope->scope_id === null || (isset($scopeValues[$type]) && (int) $scopeValues[$type] === (int) $scope->scope_id));
             })) {
                 return true;
             }
@@ -225,18 +243,18 @@ class PermissionService
             return;
         }
 
-        $classIds = DB::table('timetable_entries')
+        $classIds = TimetableEntry::query()
             ->where('school_id', $schoolId)
             ->where('teacher_id', $user->getKey())
             ->pluck('academic_class_id')
-            ->merge(DB::table('subject_allocations')->where('school_id', $schoolId)->where('teacher_id', $user->getKey())->pluck('academic_class_id'))
-            ->merge(DB::table('academic_sections')->where('school_id', $schoolId)->where('class_teacher_id', $user->getKey())->pluck('academic_class_id'))
+            ->merge(SubjectAllocation::query()->where('school_id', $schoolId)->where('teacher_id', $user->getKey())->pluck('academic_class_id'))
+            ->merge(AcademicSection::query()->where('school_id', $schoolId)->where('class_teacher_id', $user->getKey())->pluck('academic_class_id'))
             ->unique()
             ->values();
-        $classNames = DB::table('academic_classes')->where('school_id', $schoolId)->whereIn('id', $classIds)->pluck('name');
+        $classNames = AcademicClass::query()->where('school_id', $schoolId)->whereIn('id', $classIds)->pluck('name');
 
         if ($classNames->isEmpty()) {
-            $query->whereRaw('1 = 0');
+            $query->whereKey([]);
 
             return;
         }
@@ -276,13 +294,12 @@ class PermissionService
             return $this->roleMemo[$key] = false;
         }
 
-        return $this->roleMemo[$key] = DB::table('user_roles')
-            ->join('roles', 'roles.id', '=', 'user_roles.role_id')
-            ->where('user_roles.tenant_id', $tenantId)
-            ->where('user_roles.user_id', $user->getKey())
-            ->where('roles.slug', $role)
+        return $this->roleMemo[$key] = UserRole::withoutGlobalScope(TenantScope::class)
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $user->getKey())
+            ->whereHas('role', fn ($roleQuery) => $roleQuery->where('slug', $role))
             ->exists()
-            || DB::table('tenant_memberships')
+            || TenantMembership::withoutGlobalScope(TenantScope::class)
                 ->where('tenant_id', $tenantId)
                 ->where('user_id', $user->getKey())
                 ->where('role', $role)
@@ -314,7 +331,7 @@ class PermissionService
 
         $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
         if ($tenantId) {
-            $override = DB::table('user_permissions')
+            $override = UserPermission::withoutGlobalScope(TenantScope::class)
                 ->where('tenant_id', $tenantId)
                 ->where('user_id', $user->id)
                 ->where('permission_id', $permissionId)
@@ -330,10 +347,7 @@ class PermissionService
             ->pluck('id');
 
         return $roleIds->isNotEmpty()
-            && DB::table('role_permissions')
-                ->whereIn('role_id', $roleIds)
-                ->where('permission_id', $permissionId)
-                ->exists();
+            && Permission::query()->whereKey($permissionId)->whereHas('roles', fn ($roleQuery) => $roleQuery->whereIn('roles.id', $roleIds))->exists();
     }
 
     /**
@@ -369,43 +383,40 @@ class PermissionService
         }
 
         $tenantId = app(TenantResolutionService::class)->tenantIdForUser($user);
-        $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
+        $legacyRoleId = Role::withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->where('slug', $user->role)->value('id');
         $roleIds = $tenantId ? $this->roleIdsForTenant($user, (int) $tenantId) : collect();
         if ($legacyRoleId && ! $roleIds->contains($legacyRoleId)) {
             $roleIds->push($legacyRoleId);
         }
 
-        $grants = DB::table('role_permissions')
-            ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
-            ->whereIn('role_permissions.role_id', $roleIds)
-            ->whereIn('permissions.name', $permissions);
-
+        $roles = Role::withoutGlobalScope(TenantScope::class)
+            ->with(['permissions' => fn ($query) => $query->whereIn('name', $permissions), 'scopes'])
+            ->whereIn('id', $roleIds)
+            ->get();
         if (! $tenantId) {
-            return $grants->distinct()->pluck('permissions.name')->all();
+            return $roles->flatMap(fn (Role $role): Collection => $role->permissions->pluck('name'))
+                ->unique()
+                ->values()
+                ->all();
         }
 
-        $granted = $grants->leftJoin('role_scopes', 'role_scopes.role_id', '=', 'role_permissions.role_id')
-            ->where(function ($query) use ($user): void {
-                $query->whereNull('role_scopes.role_id')
-                    ->orWhereIn('role_scopes.scope_type', ['branch', 'class', 'resource'])
-                    ->orWhere(function ($query) use ($user): void {
-                        $query->where('role_scopes.scope_type', 'school')
-                            ->where(function ($query) use ($user): void {
-                                $query->whereNull('role_scopes.scope_id');
-                                if ($user->school_id !== null) {
-                                    $query->orWhere('role_scopes.scope_id', $user->school_id);
-                                }
-                            });
-                    });
-            })
-            ->distinct()->pluck('permissions.name')->flip();
+        $granted = $roles->filter(function (Role $role) use ($user): bool {
+            if ($role->scopes->isEmpty()) {
+                return true;
+            }
 
-        $overrides = DB::table('user_permissions')
-            ->join('permissions', 'permissions.id', '=', 'user_permissions.permission_id')
-            ->where('user_permissions.tenant_id', $tenantId)
-            ->where('user_permissions.user_id', $user->id)
-            ->whereIn('permissions.name', $permissions)
-            ->pluck('user_permissions.allowed', 'permissions.name');
+            return $role->scopes->contains(fn (RoleScope $scope): bool => $scope->scope_type !== 'school'
+                || $scope->scope_id === null
+                || ($user->school_id !== null && (int) $scope->scope_id === (int) $user->school_id));
+        })->flatMap(fn (Role $role): Collection => $role->permissions->pluck('name'))->flip();
+
+        $overrides = UserPermission::withoutGlobalScope(TenantScope::class)
+            ->with('permission:id,name')
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $user->id)
+            ->whereHas('permission', fn ($query) => $query->whereIn('name', $permissions))
+            ->get()
+            ->mapWithKeys(fn (UserPermission $override): array => [$override->permission->name => $override->allowed]);
 
         return array_values(array_filter($permissions, fn (string $permission): bool => $overrides->has($permission)
             ? (bool) $overrides->get($permission)
@@ -431,29 +442,35 @@ class PermissionService
             return false;
         }
         if (! $tenantId) {
-            $legacyRoleId = Role::query()->whereNull('tenant_id')->where('slug', $user->role)->value('id');
+            $legacyRoleId = Role::withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->where('slug', $user->role)->value('id');
 
-            return (bool) $legacyRoleId && DB::table('role_permissions')
-                ->where('role_id', $legacyRoleId)
-                ->where('permission_id', $permissionId)
+            return (bool) $legacyRoleId && Permission::query()->whereKey($permissionId)
+                ->whereHas('roles', fn ($roleQuery) => $roleQuery->whereKey($legacyRoleId))
                 ->exists();
         }
-        $override = DB::table('user_permissions')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('permission_id', $permissionId)->value('allowed');
+        $override = UserPermission::withoutGlobalScope(TenantScope::class)
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $user->id)
+            ->where('permission_id', $permissionId)
+            ->value('allowed');
         if ($override !== null) {
             return (bool) $override;
         }
         $roleIds = $this->roleIdsForTenant($user, $tenantId);
-        $grantingRoleIds = DB::table('role_permissions')->where('permission_id', $permissionId)->whereIn('role_id', $roleIds)->pluck('role_id');
+        $grantingRoleIds = Role::withoutGlobalScope(TenantScope::class)
+            ->whereIn('id', $roleIds)
+            ->whereHas('permissions', fn ($permissionQuery) => $permissionQuery->whereKey($permissionId))
+            ->pluck('id');
         foreach ($grantingRoleIds as $roleId) {
-            $scopes = DB::table('role_scopes')->where('role_id', $roleId)->get(['scope_type', 'scope_id']);
+            $scopes = RoleScope::query()->where('role_id', $roleId)->get(['scope_type', 'scope_id']);
             if ($scopes->isEmpty()) {
                 return true;
             }
-            if ($scopeType === null && $scopes->contains(fn (object $scope): bool => $scope->scope_type === 'school'
+            if ($scopeType === null && $scopes->contains(fn (RoleScope $scope): bool => $scope->scope_type === 'school'
                 && ($scope->scope_id === null || ($user->school_id !== null && (int) $scope->scope_id === (int) $user->school_id)))) {
                 return true;
             }
-            if ($scopeType !== null && $scopes->contains(fn (object $scope): bool => $scope->scope_type === $scopeType && ($scope->scope_id === null || (int) $scope->scope_id === $scopeId))) {
+            if ($scopeType !== null && $scopes->contains(fn (RoleScope $scope): bool => $scope->scope_type === $scopeType && ($scope->scope_id === null || (int) $scope->scope_id === $scopeId))) {
                 return true;
             }
         }
@@ -505,24 +522,31 @@ class PermissionService
         if (! $tenantId || ! $permissionId) {
             return [];
         }
-        $override = DB::table('user_permissions')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('permission_id', $permissionId)->value('allowed');
+        $override = UserPermission::withoutGlobalScope(TenantScope::class)
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $user->id)
+            ->where('permission_id', $permissionId)
+            ->value('allowed');
         if ($override !== null) {
             return $override ? null : [];
         }
         $roleIds = $this->roleIdsForTenant($user, $tenantId);
-        $grantingRoleIds = DB::table('role_permissions')->where('permission_id', $permissionId)->whereIn('role_id', $roleIds)->pluck('role_id');
+        $grantingRoleIds = Role::withoutGlobalScope(TenantScope::class)
+            ->whereIn('id', $roleIds)
+            ->whereHas('permissions', fn ($permissionQuery) => $permissionQuery->whereKey($permissionId))
+            ->pluck('id');
         if ($grantingRoleIds->isEmpty()) {
             return [];
         }
         $allowedIds = [];
         foreach ($grantingRoleIds as $roleId) {
-            $scopes = DB::table('role_scopes')->where('role_id', $roleId)->get(['scope_type', 'scope_id']);
+            $scopes = RoleScope::query()->where('role_id', $roleId)->get(['scope_type', 'scope_id']);
             if ($scopes->isEmpty()) {
                 return null;
             }
             $matchingScopes = $scopes->where('scope_type', $scopeType);
             if ($scopeType === 'school') {
-                $matchingScopes = $matchingScopes->filter(fn (object $scope): bool => $scope->scope_id === null
+                $matchingScopes = $matchingScopes->filter(fn (RoleScope $scope): bool => $scope->scope_id === null
                     || ($user->school_id !== null && (int) $scope->scope_id === (int) $user->school_id));
             }
             if ($matchingScopes->isEmpty()) {
@@ -546,7 +570,11 @@ class PermissionService
         if (! $permissionId) {
             return false;
         }
-        $override = DB::table('user_permissions')->where('tenant_id', $tenantId)->where('user_id', $user->id)->where('permission_id', $permissionId)->value('allowed');
+        $override = UserPermission::withoutGlobalScope(TenantScope::class)
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $user->id)
+            ->where('permission_id', $permissionId)
+            ->value('allowed');
 
         return $override !== null ? (bool) $override : $this->grantingRoleIds($user, $permission, $tenantId) !== [];
     }
@@ -562,7 +590,14 @@ class PermissionService
         $permissionId = $this->permissionId($permission);
         $roleIds = $this->roleIdsForTenant($user, $tenantId);
 
-        return $this->grantingRolesMemo[$key] = $permissionId ? DB::table('role_permissions')->where('permission_id', $permissionId)->whereIn('role_id', $roleIds)->pluck('role_id')->map(fn ($id): int => (int) $id)->all() : [];
+        return $this->grantingRolesMemo[$key] = $permissionId
+            ? Role::withoutGlobalScope(TenantScope::class)
+                ->whereIn('id', $roleIds)
+                ->whereHas('permissions', fn ($permissionQuery) => $permissionQuery->whereKey($permissionId))
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->all()
+            : [];
     }
 
     private function allowsForTenant(User $user, int $tenantId, string $permission): bool
@@ -578,7 +613,7 @@ class PermissionService
         return $this->allowsAnyScope($user, $permission);
     }
 
-    private function studentForResource(Model $resource): ?object
+    private function studentForResource(Model $resource): ?Student
     {
         $studentId = $resource instanceof Student
             ? $resource->getKey()
@@ -588,23 +623,23 @@ class PermissionService
             return null;
         }
 
-        return DB::table('students')->where('id', $studentId)->first(['id', 'user_id', 'school_id', 'branch_id', 'class_name', 'section']);
+        return Student::withoutGlobalScope(TenantScope::class)->find($studentId, ['id', 'user_id', 'school_id', 'branch_id', 'class_name', 'section']);
     }
 
-    private function canAccessStudentResource(User $user, object $student, int $tenantId): bool
+    private function canAccessStudentResource(User $user, Student $student, int $tenantId): bool
     {
         if ($this->hasRole($user, 'student', $tenantId)) {
             return (int) $student->user_id === (int) $user->getKey();
         }
 
         if ($this->hasRole($user, 'parent', $tenantId)) {
-            return DB::table('student_guardians')
-                ->join('guardians', 'guardians.id', '=', 'student_guardians.guardian_id')
-                ->where('student_guardians.student_id', $student->id)
-                ->where('student_guardians.school_id', $student->school_id)
-                ->where('student_guardians.authorized_for_portal', true)
-                ->where('guardians.school_id', $student->school_id)
-                ->where('guardians.user_id', $user->getKey())
+            return StudentGuardian::query()
+                ->where('student_id', $student->id)
+                ->where('school_id', $student->school_id)
+                ->where('authorized_for_portal', true)
+                ->whereHas('guardian', fn ($guardianQuery) => $guardianQuery
+                    ->where('school_id', $student->school_id)
+                    ->where('user_id', $user->getKey()))
                 ->exists();
         }
 
@@ -612,27 +647,27 @@ class PermissionService
             return true;
         }
 
-        $classId = DB::table('academic_classes')
+        $classId = AcademicClass::query()
             ->where('school_id', $student->school_id)
             ->where('name', $student->class_name)
             ->value('id');
         if (! $classId) {
             return false;
         }
-        $sectionId = DB::table('academic_sections')
+        $sectionId = AcademicSection::query()
             ->where('school_id', $student->school_id)
             ->where('academic_class_id', $classId)
             ->where('name', $student->section)
             ->value('id');
 
-        return DB::table('timetable_entries')
+        return TimetableEntry::query()
             ->where('school_id', $student->school_id)
             ->where('teacher_id', $user->getKey())
             ->where('academic_class_id', $classId)
             ->where(fn ($query) => $query->whereNull('section_id')->when($sectionId, fn ($sectionQuery) => $sectionQuery->orWhere('section_id', $sectionId)))
             ->exists()
-            || DB::table('subject_allocations')->where('school_id', $student->school_id)->where('teacher_id', $user->getKey())->where('academic_class_id', $classId)->exists()
-            || ($sectionId && DB::table('academic_sections')->where('id', $sectionId)->where('class_teacher_id', $user->getKey())->exists());
+            || SubjectAllocation::query()->where('school_id', $student->school_id)->where('teacher_id', $user->getKey())->where('academic_class_id', $classId)->exists()
+            || ($sectionId && AcademicSection::query()->whereKey($sectionId)->where('class_teacher_id', $user->getKey())->exists());
     }
 
     private function hasRole(User $user, string $role, int $tenantId): bool
@@ -643,18 +678,18 @@ class PermissionService
     /** @return Collection<int, int> */
     private function roleIdsForTenant(User $user, int $tenantId): Collection
     {
-        $roleIds = DB::table('user_roles')
+        $roleIds = UserRole::withoutGlobalScope(TenantScope::class)
             ->where('tenant_id', $tenantId)
             ->where('user_id', $user->id)
             ->pluck('role_id');
-        $membershipRoles = DB::table('tenant_memberships')
+        $membershipRoles = TenantMembership::withoutGlobalScope(TenantScope::class)
             ->where('tenant_id', $tenantId)
             ->where('user_id', $user->id)
             ->where('status', 'active')
             ->pluck('role');
 
         if ($membershipRoles->isNotEmpty()) {
-            $roleIds = $roleIds->merge(DB::table('roles')
+            $roleIds = $roleIds->merge(Role::withoutGlobalScope(TenantScope::class)
                 ->where(fn ($query) => $query
                     ->whereNull('tenant_id')
                     ->orWhere('tenant_id', $tenantId))
@@ -662,7 +697,7 @@ class PermissionService
                 ->pluck('id'));
         }
 
-        $legacyRoleId = DB::table('roles')->whereNull('tenant_id')->where('slug', $user->role)->value('id');
+        $legacyRoleId = Role::withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->where('slug', $user->role)->value('id');
         if ($legacyRoleId) {
             $roleIds->push($legacyRoleId);
         }

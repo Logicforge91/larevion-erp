@@ -449,7 +449,7 @@ class PaymentManagementService
 
     private function createPendingPayment(School $school, array $context, array $attributes): Payment
     {
-        DB::table('schools')->where('id', $school->getKey())->lockForUpdate()->first();
+        School::query()->whereKey($school->getKey())->lockForUpdate()->firstOrFail();
         $payment = $school->payments()->create(array_merge($context, $attributes, [
             'payment_number' => $this->nextNumber($school, 'PAY'),
             'amount_minor' => $context['amount_minor'],
@@ -531,7 +531,7 @@ class PaymentManagementService
             'confirmed_by' => $data['confirmed_by'] ?? $payment->confirmed_by,
             'confirmed_at' => now(),
         ]);
-        $tenantId = DB::table('schools')->where('id', $payment->school_id)->value('tenant_id');
+        $tenantId = School::withoutGlobalScopes()->whereKey($payment->school_id)->value('tenant_id');
         SendFeePaymentNotifications::dispatch($payment->getKey(), $tenantId ? (int) $tenantId : null)->afterCommit();
 
         return $payment->refresh()->load(['student', 'invoice', 'receipt', 'allocations', 'transactions']);
@@ -602,7 +602,7 @@ class PaymentManagementService
 
     private function nextNumber(School $school, string $prefix): string
     {
-        DB::table('schools')->where('id', $school->getKey())->lockForUpdate()->first();
+        School::query()->whereKey($school->getKey())->lockForUpdate()->firstOrFail();
         $lastNumber = match ($prefix) {
             'PAY' => Payment::withoutGlobalScopes()->where('school_id', $school->getKey())->latest('id')->value('payment_number'),
             'RCT' => PaymentReceipt::withoutGlobalScopes()->where('school_id', $school->getKey())->latest('id')->value('receipt_number'),

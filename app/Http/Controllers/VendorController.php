@@ -382,7 +382,7 @@ class VendorController extends Controller
         };
         $tones = ['indigo', 'green', 'orange', 'blue'];
 
-        return array_map(fn ($value, $index): array => ['label' => $labels[$index], 'value' => $index < 3 && $module === 'finance' ? '₹'.number_format((float) $value, 2) : number_format((float) $value), 'hint' => 'Current vendor account', 'tone' => $tones[$index], 'icon' => 'report'], $values, array_keys($values));
+        return array_map(fn ($value, $index): array => ['label' => $labels[$index], 'value' => number_format((float) $value, 2), 'hint' => 'Current vendor account', 'tone' => $tones[$index], 'icon' => 'report'], $values, array_keys($values));
     }
 
     private function columns(string $module, string $screen): array
@@ -415,10 +415,10 @@ class VendorController extends Controller
             }
 
             if ($screen === 'categories') {
-                return $vendor->products()->select('category')->selectRaw('COUNT(*) as products_count, SUM(stock_quantity) as stock_units')->groupBy('category')->orderBy('category')->get()->map(fn ($category): array => [
-                    'name' => $category->category,
-                    'detail' => (string) $category->products_count,
-                    'owner' => number_format((int) $category->stock_units),
+                return $vendor->products()->orderBy('category')->get(['category', 'stock_quantity'])->groupBy('category')->map(fn ($products, $category): array => [
+                    'name' => $category,
+                    'detail' => (string) $products->count(),
+                    'owner' => number_format((int) $products->sum('stock_quantity')),
                     'updated' => '—',
                     'status' => 'Active',
                 ])->all();
@@ -426,7 +426,7 @@ class VendorController extends Controller
 
             $query = $vendor->products()->orderBy('name');
 
-            return $query->get()->map(fn (VendorProduct $product): array => ['name' => $product->name, 'detail' => $product->sku.' · '.$product->category, 'owner' => '₹'.number_format((float) $product->price, 2), 'updated' => number_format($product->stock_quantity).' units', 'status' => ucfirst($product->status)])->all();
+            return $query->get()->map(fn (VendorProduct $product): array => ['name' => $product->name, 'detail' => $product->sku.' · '.$product->category, 'owner' => number_format((float) $product->price, 2), 'updated' => number_format($product->stock_quantity).' units', 'status' => ucfirst($product->status)])->all();
         }
 
         if ($module === 'orders' || $module === 'finance' || $module === 'dashboard') {
@@ -477,9 +477,8 @@ class VendorController extends Controller
 
         if ($module === 'schools' && $screen === 'assigned-schools') {
             $mappingCounts = $vendor->productSchoolMappings()->withoutGlobalScope(TenantScope::class)
-                ->selectRaw('school_id, COUNT(*) as mapping_count')
-                ->groupBy('school_id')
-                ->pluck('mapping_count', 'school_id');
+                ->get(['school_id'])
+                ->countBy('school_id');
 
             return $vendor->schoolAssignments()->withoutGlobalScope(TenantScope::class)->with(['school' => fn ($query) => $query->withoutGlobalScope(TenantScope::class)])->latest()->limit(20)->get()->map(fn (VendorSchoolAssignment $assignment): array => [
                 'name' => $assignment->school->name,
@@ -499,7 +498,7 @@ class VendorController extends Controller
                 'name' => $mapping->product->name,
                 'detail' => $mapping->school->name,
                 'owner' => $mapping->branch?->name ?: 'All branches',
-                'updated' => $mapping->price ?: 'Product price',
+                'updated' => $mapping->price ? CurrencySymbol::forSchool($mapping->school).number_format((float) $mapping->price, 2) : 'Product price',
                 'status' => ucfirst($mapping->status),
             ])->all();
         }
@@ -514,8 +513,8 @@ class VendorController extends Controller
                 ['name' => 'sku', 'label' => 'SKU', 'type' => 'text', 'required' => true],
                 ['name' => 'name', 'label' => 'Product name', 'type' => 'text', 'required' => true],
                 ['name' => 'category', 'label' => 'Category', 'type' => 'text', 'required' => true],
-                ['name' => 'price', 'label' => 'Selling price (₹)', 'type' => 'number', 'step' => '0.01', 'required' => true],
-                ['name' => 'cost', 'label' => 'Unit cost (₹)', 'type' => 'number', 'step' => '0.01'],
+                ['name' => 'price', 'label' => 'Selling price', 'type' => 'number', 'step' => '0.01', 'required' => true],
+                ['name' => 'cost', 'label' => 'Unit cost', 'type' => 'number', 'step' => '0.01'],
                 ['name' => 'stock_quantity', 'label' => 'Opening stock', 'type' => 'number', 'required' => true],
                 ['name' => 'low_stock_threshold', 'label' => 'Low stock alert at', 'type' => 'number', 'required' => true],
                 ['name' => 'description', 'label' => 'Description', 'type' => 'textarea'],

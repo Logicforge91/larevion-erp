@@ -53,13 +53,13 @@ class TimetableService
             ->groupBy(fn (TeacherAvailability $record): string => $record->teacher_id.':'.$record->day_of_week);
         $studentCounts = $this->studentCounts($timetable, $entries);
         $workingDays = $this->workingDays($timetable->school_id);
-        $allocations = DB::table('subject_allocations')
+        $allocations = SubjectAllocation::query()
             ->where('school_id', $timetable->school_id)
             ->whereIn('academic_class_id', $entries->pluck('academic_class_id')->unique()->values())
             ->whereIn('subject_id', $entries->pluck('subject_id')->unique()->values())
             ->whereIn('teacher_id', $entries->pluck('teacher_id')->filter()->unique()->values())
             ->get(['academic_class_id', 'subject_id', 'teacher_id'])
-            ->mapWithKeys(fn (object $allocation): array => [
+            ->mapWithKeys(fn (SubjectAllocation $allocation): array => [
                 $allocation->academic_class_id.'|'.$allocation->subject_id.'|'.$allocation->teacher_id => true,
             ]);
 
@@ -420,7 +420,7 @@ class TimetableService
         abort_unless($this->scopedQuery(Period::query(), $timetable->branch_id)->where('school_id', $schoolId)->whereKey($data['period_id'])->where('is_active', true)->where('is_break', false)->exists(), 422, 'Period is invalid or inactive.');
         abort_unless(User::query()->where('school_id', $schoolId)->whereKey($data['teacher_id'])->where('role', 'teacher')->where('is_active', true)->exists(), 422, 'Teacher is invalid for this school.');
         abort_unless(Subject::query()->where('school_id', $schoolId)->whereKey($data['subject_id'])->where('is_active', true)->exists(), 422, 'Subject is invalid for this school.');
-        abort_unless(DB::table('subject_allocations')->where('school_id', $schoolId)->where('academic_class_id', $data['academic_class_id'])->where('subject_id', $data['subject_id'])->where('teacher_id', $data['teacher_id'])->exists(), 422, 'Teacher must be allocated to the selected class subject.');
+        abort_unless(SubjectAllocation::query()->where('school_id', $schoolId)->where('academic_class_id', $data['academic_class_id'])->where('subject_id', $data['subject_id'])->where('teacher_id', $data['teacher_id'])->exists(), 422, 'Teacher must be allocated to the selected class subject.');
         if ($data['classroom_id'] ?? null) {
             abort_unless($this->scopedQuery(Classroom::query(), $timetable->branch_id)->where('school_id', $schoolId)->whereKey($data['classroom_id'])->where('is_active', true)->exists(), 422, 'Classroom is invalid for this school.');
         }
@@ -545,7 +545,7 @@ class TimetableService
             return [];
         }
 
-        $counts = DB::table('students')
+        $counts = Student::query()
             ->where('school_id', $timetable->school_id)
             ->where('academic_year_id', $timetable->academic_year_id)
             ->where('status', 'active')
@@ -555,9 +555,13 @@ class TimetableService
                     $branchQuery->whereNull('branch_id')->orWhere('branch_id', $timetable->branch_id);
                 });
             })
-            ->select('class_name', 'section', DB::raw('COUNT(*) as aggregate'))
-            ->groupBy('class_name', 'section')
-            ->get();
+            ->get(['class_name', 'section'])
+            ->groupBy(fn (Student $student): string => $student->class_name.'|'.$student->section)
+            ->map(fn (Collection $students): object => (object) [
+                'class_name' => $students->first()?->class_name,
+                'section' => $students->first()?->section,
+                'aggregate' => $students->count(),
+            ]);
         $result = [];
 
         foreach ($counts as $count) {

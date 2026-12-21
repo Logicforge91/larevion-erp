@@ -59,15 +59,25 @@ class TimetableController extends Controller
             ->where('school_id', $school->id)
             ->where('academic_year_id', $year->id)
             ->whereIn('status', ['draft', 'published'])
-            ->when(in_array($screen, ['teacher', 'substitution'], true), fn ($query) => $query->where('status', 'published'), fn ($query) => $query->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', ['draft']))
+            ->when(in_array($screen, ['teacher', 'substitution'], true), fn ($query) => $query->where('status', 'published'))
             ->where(function ($query) use ($branchId): void {
                 $query->whereNull('branch_id');
                 if ($branchId) {
                     $query->orWhere('branch_id', $branchId);
                 }
             })
-            ->when($branchId, fn ($query) => $query->orderByRaw('CASE WHEN branch_id = ? THEN 0 ELSE 1 END', [$branchId]))
-            ->orderByDesc('updated_at')
+            ->get()
+            ->sort(function (Timetable $left, Timetable $right) use ($screen, $branchId): int {
+                $leftPriority = (in_array($screen, ['teacher', 'substitution'], true) || $left->status === 'published' ? 0 : 1)
+                    + (($branchId !== null && (int) $left->branch_id === $branchId) ? 0 : 1);
+                $rightPriority = (in_array($screen, ['teacher', 'substitution'], true) || $right->status === 'published' ? 0 : 1)
+                    + (($branchId !== null && (int) $right->branch_id === $branchId) ? 0 : 1);
+                if ($leftPriority !== $rightPriority) {
+                    return $leftPriority <=> $rightPriority;
+                }
+
+                return $right->updated_at <=> $left->updated_at;
+            })
             ->first() : null;
         $entries = $timetable ? TimetableEntry::query()->where('timetable_id', $timetable->id)->when($teacherId, fn ($query) => $query->where('teacher_id', $teacherId), fn ($query) => $query->where('academic_class_id', $class?->id)->when($sectionId, fn ($sectionQuery) => $sectionQuery->where('section_id', $sectionId)))->with(['period', 'subject', 'teacher:id,name', 'classroom', 'section'])->get() : collect();
         $dayLabels = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];

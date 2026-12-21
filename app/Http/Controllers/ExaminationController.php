@@ -74,7 +74,8 @@ class ExaminationController extends Controller
                 'points' => $grade->grade_point ?? '—',
                 'remark' => ucfirst((string) ($grade->result_status ?: 'pass')),
             ])->all() ?? [],
-            'verificationRows' => $this->verificationRows($markRecords),
+            'verificationRows' => $verificationRows = $this->verificationRows($markRecords),
+            'verificationSummary' => $this->verificationSummary($verificationRows),
             'publishBatches' => $exams->filter(fn (Exam $exam): bool => in_array($exam->status, ['marks_verified', 'calculated', 'results_calculated', 'approved', 'published'], true))->map(fn (Exam $exam): array => [
                 'id' => $exam->getKey(),
                 'exam' => $exam->name,
@@ -276,6 +277,9 @@ class ExaminationController extends Controller
         $result = $reportCard->studentResult;
 
         return [
+            'pdf_url' => $student && $reportCard->exists
+                ? route('api.v1.examinations.student-report-card-pdf', ['id' => $student->getKey(), 'reportCard' => $reportCard->getKey()])
+                : null,
             'student' => $student?->full_name ?: '—',
             'admission' => $student?->admission_number ?: '—',
             'class' => $this->classLabel($student?->class_name, $student?->section),
@@ -312,7 +316,24 @@ class ExaminationController extends Controller
 
     private function emptyReportCard(): array
     {
-        return ['student' => 'No student selected', 'admission' => '—', 'class' => '—', 'term' => '—', 'overall' => '—', 'grade' => '—', 'rank' => '—', 'attendance' => '—', 'marks' => [], 'principalRemark' => 'No published result is available.'];
+        return ['pdf_url' => null, 'student' => 'No student selected', 'admission' => '—', 'class' => '—', 'term' => '—', 'overall' => '—', 'grade' => '—', 'rank' => '—', 'attendance' => '—', 'marks' => [], 'principalRemark' => 'No published result is available.'];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{pending: int, verified: int, rejected: int, completion: int}
+     */
+    private function verificationSummary(array $rows): array
+    {
+        $total = count($rows);
+        $verified = count(array_filter($rows, fn (array $row): bool => $row['verification_status'] === 'verified'));
+
+        return [
+            'pending' => count(array_filter($rows, fn (array $row): bool => $row['verification_status'] === 'pending')),
+            'verified' => $verified,
+            'rejected' => count(array_filter($rows, fn (array $row): bool => $row['verification_status'] === 'rejected')),
+            'completion' => $total > 0 ? (int) round($verified * 100 / $total) : 0,
+        ];
     }
 
     private function initials(string $name): string

@@ -345,7 +345,7 @@ class MarketplaceOrderService
                 $inventory = Inventory::query()->lockForUpdate()->find($reservation->inventory_id);
                 if ($inventory) {
                     $inventory->decrement('quantity_reserved', min($reservation->quantity, $inventory->quantity_reserved));
-                    $inventory->product()->update(['stock_quantity' => DB::raw('stock_quantity + '.(int) $reservation->quantity)]);
+                    $inventory->product()->first()?->increment('stock_quantity', (int) $reservation->quantity);
                 }
                 $reservation->update(['status' => 'released']);
             }
@@ -393,7 +393,7 @@ class MarketplaceOrderService
             $inventory = Inventory::query()->lockForUpdate()->find($reservation->inventory_id);
             if ($inventory) {
                 $inventory->decrement('quantity_reserved', min($reservation->quantity, $inventory->quantity_reserved));
-                $inventory->product()->update(['stock_quantity' => DB::raw('stock_quantity + '.(int) $reservation->quantity)]);
+                $inventory->product()->first()?->increment('stock_quantity', (int) $reservation->quantity);
             }
             $reservation->update(['status' => 'released']);
         }
@@ -424,7 +424,15 @@ class MarketplaceOrderService
             $query->whereNull('starts_at')->orWhere('starts_at', '<=', now());
         })->where(function ($query): void {
             $query->whereNull('ends_at')->orWhere('ends_at', '>=', now());
-        })->orderByRaw('CASE WHEN vendor_id IS NULL THEN 1 ELSE 0 END')->orderBy('priority')->first();
+        })->get()->sort(function (CommissionRule $left, CommissionRule $right): int {
+            $leftVendorPriority = $left->vendor_id === null ? 1 : 0;
+            $rightVendorPriority = $right->vendor_id === null ? 1 : 0;
+            if ($leftVendorPriority !== $rightVendorPriority) {
+                return $leftVendorPriority <=> $rightVendorPriority;
+            }
+
+            return (int) $left->priority <=> (int) $right->priority;
+        })->first();
 
         return (float) ($rule?->rate ?? $product->vendor?->commission_rate ?? 0);
     }

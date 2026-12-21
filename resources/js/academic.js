@@ -26,6 +26,89 @@ import { debounce } from './api-client.js';
         }));
 
         const academicData = window.schoolAdminAcademicData || {};
+        const calendarGrid = document.querySelector('[data-calendar-grid]');
+        let calendarView = 'month';
+        let renderCalendar = () => {};
+        if (calendarGrid) {
+            const calendarLabel = document.querySelector('[data-calendar-label]');
+            const calendarEvents = academicData.calendarEvents || [];
+            const currentCalendarMonth = new Date(`${calendarGrid.dataset.calendarMonth}T00:00:00`);
+            const today = new Date();
+            const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+            const eventsForDay = (key) => calendarEvents.filter((event) => event.starts_on && event.ends_on && key >= event.starts_on && key <= event.ends_on);
+            renderCalendar = () => {
+                const weekdays = [...calendarGrid.querySelectorAll(':scope > span')].slice(0, 7);
+                calendarGrid.replaceChildren(...weekdays);
+                const firstDay = new Date(currentCalendarMonth.getFullYear(), currentCalendarMonth.getMonth(), 1);
+                const leadingBlanks = calendarView === 'month' ? (firstDay.getDay() + 6) % 7 : 0;
+                const dates = [];
+                if (calendarView === 'month') {
+                    const daysInMonth = new Date(currentCalendarMonth.getFullYear(), currentCalendarMonth.getMonth() + 1, 0).getDate();
+                    for (let day = 1; day <= daysInMonth; day += 1) {
+                        dates.push(new Date(currentCalendarMonth.getFullYear(), currentCalendarMonth.getMonth(), day));
+                    }
+                } else if (calendarView === 'week') {
+                    const weekStart = new Date(currentCalendarMonth);
+                    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+                    for (let day = 0; day < 7; day += 1) {
+                        const date = new Date(weekStart);
+                        date.setDate(weekStart.getDate() + day);
+                        dates.push(date);
+                    }
+                } else {
+                    dates.push(new Date(currentCalendarMonth));
+                }
+                for (let index = 0; index < leadingBlanks; index += 1) {
+                    const blank = document.createElement('span');
+                    blank.setAttribute('aria-hidden', 'true');
+                    calendarGrid.append(blank);
+                }
+                for (const date of dates) {
+                    const key = dateKey(date);
+                    const events = eventsForDay(key);
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.setAttribute('aria-label', `${date.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}${events.length ? `: ${events.map((event) => event.title).join(', ')}` : ''}`);
+                    button.classList.toggle('is-today', key === dateKey(today));
+                    button.innerHTML = `<b>${date.getDate()}</b>`;
+                    if (events.length) {
+                        button.title = events.map((event) => `${event.title} · ${event.type}`).join('\n');
+                        button.dataset.eventCount = String(events.length);
+                    }
+                    button.addEventListener('click', () => toast(events.length ? events.map((event) => `${event.title} · ${event.type}`).join(' | ') : 'No calendar events recorded for this day.'));
+                    calendarGrid.append(button);
+                }
+                calendarGrid.dataset.view = calendarView;
+                if (calendarLabel) {
+                    if (calendarView === 'month') {
+                        calendarLabel.textContent = currentCalendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+                    } else if (calendarView === 'week') {
+                        const start = dates[0];
+                        const end = dates[dates.length - 1];
+                        calendarLabel.textContent = `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+                    } else {
+                        calendarLabel.textContent = currentCalendarMonth.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+                    }
+                }
+            };
+            document.querySelector('[data-academic-calendar-nav="previous"]')?.addEventListener('click', () => {
+                if (calendarView === 'month') currentCalendarMonth.setMonth(currentCalendarMonth.getMonth() - 1);
+                if (calendarView === 'week') currentCalendarMonth.setDate(currentCalendarMonth.getDate() - 7);
+                if (calendarView === 'day') currentCalendarMonth.setDate(currentCalendarMonth.getDate() - 1);
+                renderCalendar();
+            });
+            document.querySelector('[data-academic-calendar-nav="next"]')?.addEventListener('click', () => {
+                if (calendarView === 'month') currentCalendarMonth.setMonth(currentCalendarMonth.getMonth() + 1);
+                if (calendarView === 'week') currentCalendarMonth.setDate(currentCalendarMonth.getDate() + 7);
+                if (calendarView === 'day') currentCalendarMonth.setDate(currentCalendarMonth.getDate() + 1);
+                renderCalendar();
+            });
+            document.querySelector('[data-academic-calendar-today]')?.addEventListener('click', () => {
+                currentCalendarMonth.setTime(today.getTime());
+                renderCalendar();
+            });
+            renderCalendar();
+        }
         const rowIndex = (button) => {
             const row = button.closest('tr[data-academic-row]');
             if (!row) return -1;
@@ -329,9 +412,8 @@ import { debounce } from './api-client.js';
 
         document.querySelectorAll('[data-calendar-view]').forEach((button) => button.addEventListener('click', () => {
             document.querySelectorAll('[data-calendar-view]').forEach((item) => item.classList.toggle('is-active', item === button));
-            const grid = document.querySelector('[data-calendar-grid]');
-            if (grid) grid.dataset.view = button.dataset.calendarView;
-            toast(`${button.textContent} calendar view selected`);
+            calendarView = button.dataset.calendarView || 'month';
+            renderCalendar();
         }));
 
         const selectAll = document.querySelector('[data-promotion-select-all]');

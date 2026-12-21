@@ -518,7 +518,7 @@ class AcademicManagementController extends Controller
     public function holidays(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
-        $query = DB::table('academic_holidays')->where('school_id', $school->id)->orderBy('starts_on');
+        $query = AcademicHoliday::query()->where('school_id', $school->id)->orderBy('starts_on');
         if ($request->filled('from')) {
             $query->where('ends_on', '>=', $request->date('from'));
         }
@@ -534,10 +534,10 @@ class AcademicManagementController extends Controller
         $school = $this->school($request, $context);
         $data = $request->validate(['academic_year_id' => ['nullable', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $school->id)], 'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->id)], 'name' => ['required', 'string', 'max:150'], 'starts_on' => ['required', 'date'], 'ends_on' => ['required', 'date', 'after_or_equal:starts_on'], 'type' => ['sometimes', Rule::in(['holiday', 'event', 'exam', 'working_day'])], 'description' => ['nullable', 'string', 'max:5000']]);
         $service->assertYearOpen($school, isset($data['academic_year_id']) ? (int) $data['academic_year_id'] : null);
-        $id = DB::table('academic_holidays')->insertGetId($data + ['school_id' => $school->id, 'type' => 'holiday', 'created_at' => now(), 'updated_at' => now()]);
-        $audit->record($school, 'academic_holiday.created', AcademicHoliday::class, $id);
+        $holiday = AcademicHoliday::query()->create($data + ['school_id' => $school->id, 'type' => 'holiday']);
+        $audit->record($school, 'academic_holiday.created', AcademicHoliday::class, $holiday->getKey());
 
-        return response()->json(['data' => DB::table('academic_holidays')->find($id)], 201);
+        return response()->json(['data' => $holiday], 201);
     }
 
     public function updateHoliday(Request $request, string $id, TenantContext $context, AcademicManagementService $service, AuditService $audit): JsonResponse
@@ -577,7 +577,7 @@ class AcademicManagementController extends Controller
     {
         $school = $this->school($request, $context);
         $years = $school->academicYears()->with('terms')->get();
-        $holidays = DB::table('academic_holidays')->where('school_id', $school->id)->when($request->filled('from'), fn ($query) => $query->where('ends_on', '>=', $request->date('from')))->when($request->filled('to'), fn ($query) => $query->where('starts_on', '<=', $request->date('to')))->orderBy('starts_on')->get();
+        $holidays = AcademicHoliday::query()->where('school_id', $school->id)->when($request->filled('from'), fn ($query) => $query->where('ends_on', '>=', $request->date('from')))->when($request->filled('to'), fn ($query) => $query->where('starts_on', '<=', $request->date('to')))->orderBy('starts_on')->get();
 
         return response()->json(['data' => ['years' => $years, 'holidays' => $holidays]]);
     }
