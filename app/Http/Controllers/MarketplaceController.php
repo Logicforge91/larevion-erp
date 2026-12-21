@@ -188,12 +188,14 @@ class MarketplaceController extends Controller
 
     private function productCard(VendorProduct $product): array
     {
+        $school = $this->workspace->current();
+
         return [
             'id' => $product->id,
             'name' => $product->name,
             'category' => $product->category,
             'vendor' => $product->vendor->business_name,
-            'price' => '₹'.number_format((float) Money::fromMinor($this->priceMinor($product)), 2),
+            'price' => CurrencySymbol::forSchool($school).number_format((float) Money::fromMinor($this->priceMinor($product)), 2),
             'regular' => '',
             'rating' => 'New',
             'reviews' => '0',

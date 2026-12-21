@@ -15,6 +15,8 @@ use App\Policies\ApprovalRequestPolicy;
 use App\Policies\StudentPolicy;
 use App\Policies\TenantPolicy;
 use App\Policies\TransportPolicy;
+use App\Repositories\Contracts\TenantRepositoryInterface;
+use App\Repositories\TenantRepository;
 use App\Services\ConfigurationService;
 use App\Services\SuperAdminService;
 use App\Support\WorkspaceRegistry;
@@ -27,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ConfigurationService::class);
+        $this->app->bind(TenantRepositoryInterface::class, TenantRepository::class);
     }
 
     public function boot(): void

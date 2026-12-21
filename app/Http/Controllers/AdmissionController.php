@@ -187,13 +187,10 @@ class AdmissionController extends Controller
 
         return collect($this->formConfiguration->sections($school))->map(function (array $section) use ($classOptions, $sectionOptions): array {
             $section['fields'] = collect($section['fields'])->map(function (array $field) use ($classOptions, $sectionOptions): array {
-                if ($field['name'] === 'class' && $classOptions !== []) {
+                if ($field['name'] === 'class') {
                     $field['options'] = $classOptions;
                 }
-                if ($field['name'] === 'class' && $classOptions === []) {
-                    $field['options'] = [];
-                }
-                if ($field['name'] === 'section' && $sectionOptions !== []) {
+                if ($field['name'] === 'section') {
                     $field['options'] = $sectionOptions;
                 }
 
