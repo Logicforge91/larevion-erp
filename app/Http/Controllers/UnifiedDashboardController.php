@@ -584,15 +584,16 @@ class UnifiedDashboardController extends Controller
         $tickets = (int) ($payload['openTickets'] ?? 0);
         $schoolName = $scoped ? (string) $school->name : null;
         $mrrCents = 0;
-        $mrrCurrency = 'INR';
+        $mrrCurrency = null;
         foreach ($mrrByCurrency as $currency => $cents) {
             if ($cents > $mrrCents) {
                 $mrrCents = $cents;
                 $mrrCurrency = (string) $currency;
             }
         }
-        $mrrSymbol = CurrencySymbol::forCode($mrrCurrency);
-        $mrrFormatted = $mrrSymbol.number_format($mrrCents / 100);
+        $mrrFormatted = $mrrCurrency
+            ? CurrencySymbol::forCode($mrrCurrency).number_format($mrrCents / 100)
+            : '—';
 
         $payload['metrics'] = $scoped ? [
             ['icon' => 'student', 'tone' => 'blue', 'value' => number_format($scopedStudents), 'label' => 'Students', 'hint' => 'In '.$schoolName, 'detailId' => 'metric-students'],
@@ -603,7 +604,7 @@ class UnifiedDashboardController extends Controller
             ['icon' => 'school', 'tone' => 'blue', 'value' => number_format($schoolCount), 'label' => 'Total schools', 'hint' => $activeSchools.' active on the platform'.($newSchools30d ? ' · +'.$newSchools30d.' new (30d)' : ''), 'detailId' => 'metric-schools'],
             ['icon' => 'store', 'tone' => 'purple', 'value' => number_format($activeVendors), 'label' => 'Active vendors', 'hint' => 'Approved vendors on the marketplace', 'detailId' => 'metric-vendors'],
             ['icon' => 'chart', 'tone' => 'teal', 'value' => number_format($activeSubscriptions), 'label' => 'Subscriptions', 'hint' => number_format($trialCount).' trials running · '.number_format($pastDueCount).' past due', 'detailId' => 'metric-subscriptions'],
-            ['icon' => 'calculator', 'tone' => 'green', 'value' => $mrrFormatted, 'label' => 'Revenue', 'hint' => 'Monthly recurring revenue · '.$mrrCurrency, 'detailId' => 'metric-mrr'],
+            ['icon' => 'calculator', 'tone' => 'green', 'value' => $mrrFormatted, 'label' => 'Revenue', 'hint' => $mrrCurrency ? 'Monthly recurring revenue · '.$mrrCurrency : 'No subscription revenue recorded', 'detailId' => 'metric-mrr'],
             ['icon' => 'check', 'tone' => 'orange', 'value' => number_format($pendingApprovals), 'label' => 'Pending approvals', 'hint' => 'School onboarding reviews', 'detailId' => 'metric-approvals'],
             ['icon' => 'question', 'tone' => 'red', 'value' => number_format($tickets), 'label' => 'Support tickets', 'hint' => 'Open platform support tickets', 'detailId' => 'metric-tickets'],
         ];
