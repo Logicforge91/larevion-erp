@@ -60,6 +60,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleMaintenance;
 use App\Models\VisitorPass;
+use App\Services\CertificateService;
 use App\Services\CommunicationService;
 use App\Services\LibraryService;
 use App\Services\PayrollService;
@@ -709,6 +710,9 @@ class ScreenDataService
                 'certTemplates' => collect(),
                 'certificates' => collect(),
                 'certStudents' => collect(),
+                'certificateTypes' => CertificateService::TYPES,
+                'activeTemplates' => collect(),
+                'idCardTemplates' => collect(),
             ];
         }
 
@@ -721,12 +725,18 @@ class ScreenDataService
                 'certTemplates' => $certTemplates,
                 'certificates' => $certificates,
                 'certStudents' => $certStudents,
+                'certificateTypes' => CertificateService::TYPES,
+                'activeTemplates' => $certTemplates->where('type', 'certificate')->where('status', 'active')->values(),
+                'idCardTemplates' => $certTemplates->where('type', 'id-card')->values(),
             ];
         } catch (Throwable) {
             return [
                 'certTemplates' => collect(),
                 'certificates' => collect(),
                 'certStudents' => collect(),
+                'certificateTypes' => CertificateService::TYPES,
+                'activeTemplates' => collect(),
+                'idCardTemplates' => collect(),
             ];
         }
     }

@@ -1,6 +1,5 @@
 (() => {
         const workspace = document.querySelector('[data-examination-workspace]');
-        if (!workspace) return;
 
         const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
 
@@ -68,6 +67,60 @@
                 window.setTimeout(() => { window.location.href = workspace.dataset.afterCreateUrl || '/examinations'; }, 350);
             } catch (error) {
                 toast(error.message, 'error');
+                setBusy(submit, false);
+            }
+        });
+
+        document.querySelector('[data-exam-grading-form]')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const submit = event.submitter || form.querySelector('[type="submit"]');
+            const error = form.querySelector('[data-grade-form-error]');
+            const values = Object.fromEntries(new FormData(form));
+            const minimum = Number(values.minimum_percentage);
+            const maximum = Number(values.maximum_percentage);
+            if (!values.grade || !Number.isFinite(minimum) || !Number.isFinite(maximum) || minimum > maximum) {
+                if (error) {
+                    error.textContent = 'Enter a grade and a valid minimum/maximum range.';
+                    error.hidden = false;
+                }
+                return;
+            }
+            const existingGrades = [...document.querySelectorAll('[data-grade-row]')].map((row, index) => ({
+                minimum_percentage: Number(row.dataset.minimum),
+                maximum_percentage: Number(row.dataset.maximum),
+                grade: row.dataset.grade,
+                grade_point: Number.isFinite(Number(row.dataset.points)) ? Number(row.dataset.points) : null,
+                result_status: row.dataset.resultStatus === 'fail' ? 'fail' : 'pass',
+                sort_order: index,
+            }));
+            const grades = [...existingGrades, {
+                minimum_percentage: minimum,
+                maximum_percentage: maximum,
+                grade: values.grade,
+                grade_point: values.grade_point === '' ? null : Number(values.grade_point),
+                result_status: values.result_status || 'pass',
+                sort_order: existingGrades.length,
+            }];
+            setBusy(submit, true);
+            if (error) error.hidden = true;
+            try {
+                await request('/api/v1/grading-systems', 'POST', {
+                    name: `${workspace?.dataset.academicYear || 'School'} grading scale`,
+                    code: `${slugify(workspace?.dataset.academicYear || 'school')}-grading-${Date.now().toString().slice(-8)}`.slice(0, 40),
+                    pass_percentage: 40,
+                    is_default: true,
+                    grades,
+                });
+                toast('Grading scale saved.', 'success');
+                window.setTimeout(() => window.location.reload(), 350);
+            } catch (requestError) {
+                if (error) {
+                    error.textContent = requestError.message;
+                    error.hidden = false;
+                } else {
+                    toast(requestError.message, 'error');
+                }
                 setBusy(submit, false);
             }
         });

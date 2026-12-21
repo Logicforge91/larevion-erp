@@ -39,6 +39,7 @@ use App\Models\MessageDelivery;
 use App\Models\MessageTemplate;
 use App\Models\MessMenu;
 use App\Models\NotificationDeliveryLog;
+use App\Models\OnboardingTask;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\PickupChangeRequest;
@@ -409,11 +410,15 @@ class ScreenRowsService
                     'updated' => optional($designation->updated_at)->format('d M Y') ?: '—',
                     'status' => $designation->is_active ? 'Active' : 'Inactive',
                 ])->all(),
-                $module === 'hr' && $screen === 'onboarding' => EmployeeOnboarding::query()->where('school_id', $school->getKey())->with(['user', 'mentor'])->withCount('tasks')->latest('start_date')->limit(100)->get()->map(fn (EmployeeOnboarding $onboarding): array => [
+                $module === 'hr' && $screen === 'onboarding' => EmployeeOnboarding::query()->where('school_id', $school->getKey())->with(['user', 'mentor'])->withCount([
+                    'tasks',
+                    'tasks as required_tasks_count' => fn ($query) => $query->where('is_required', true),
+                    'tasks as completed_required_tasks_count' => fn ($query) => $query->where('is_required', true)->where('status', OnboardingTask::STATUS_COMPLETED),
+                ])->latest('start_date')->limit(100)->get()->map(fn (EmployeeOnboarding $onboarding): array => [
                     'id' => $onboarding->id,
                     'name' => $onboarding->user?->name ?? 'Employee',
                     'detail' => 'Starts '.($onboarding->start_date?->format('d M Y') ?: '—').($onboarding->mentor ? ' · Mentor '.$onboarding->mentor->name : ''),
-                    'owner' => $onboarding->tasks_count.' tasks · '.$onboarding->completedRequiredTasks().'/'.$onboarding->requiredTasksTotal().' required done',
+                    'owner' => $onboarding->tasks_count.' tasks · '.$onboarding->completed_required_tasks_count.'/'.$onboarding->required_tasks_count.' required done',
                     'updated' => optional($onboarding->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst(str_replace('_', ' ', $onboarding->status)),
                 ])->all(),
@@ -425,7 +430,7 @@ class ScreenRowsService
                     'updated' => optional($opening->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($opening->status),
                 ])->all(),
-                $module === 'hr' && $screen === 'offboarding' => EmployeeOffboarding::query()->where('school_id', $school->getKey())->with('user')->latest('last_working_day')->limit(100)->get()->map(fn (EmployeeOffboarding $offboarding): array => [
+                $module === 'hr' && $screen === 'offboarding' => EmployeeOffboarding::query()->where('school_id', $school->getKey())->with('user.department')->latest('last_working_day')->limit(100)->get()->map(fn (EmployeeOffboarding $offboarding): array => [
                     'id' => $offboarding->id,
                     'name' => $offboarding->user?->name ?? 'Employee',
                     'detail' => $offboarding->reason.' · Last day '.($offboarding->last_working_day?->format('d M Y') ?: '—'),
@@ -449,24 +454,7 @@ class ScreenRowsService
                     'updated' => $leave->starts_on?->format('d M Y') ?: '—',
                     'status' => ucfirst($leave->status),
                 ])->all(),
-                $module === 'settings' && $screen === 'users' => $school->users()->whereIn('role', self::STAFF_USER_ROLES)->orderBy('name')->paginate(25)->through(fn (User $user): array => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'detail' => $user->email,
-                    'owner' => ucfirst(str_replace('_', ' ', $user->role)),
-                    'updated' => $user->last_login_at?->format('d M Y H:i') ?: 'Never',
-                    'status' => $user->is_active ? 'Active' : 'Disabled',
-                    'can_disable' => $canManageUsers
-                        && ! auth()->user()->is($user)
-                        && ($user->role !== 'school_admin' || app(PermissionService::class)->hasPlatformAccess(auth()->user())),
-                    'role_ids' => UserRole::withoutGlobalScope(TenantScope::class)
-                        ->where('tenant_id', $school->tenant_id)
-                        ->where('user_id', $user->id)
-                        ->pluck('role_id')
-                        ->map(fn ($id): int => (int) $id)
-                        ->all(),
-                    'role_slug' => $user->role,
-                ]),
+                $module === 'settings' && $screen === 'users' => $this->settingsUsers($school, $canManageUsers),
                 $module === 'settings' && $screen === 'branches' => $school->branches()->latest('name')->limit(100)->get()->map(fn ($branch): array => [
                     'id' => $branch->id,
                     'name' => $branch->name,
@@ -774,6 +762,43 @@ class ScreenRowsService
 
             return [];
         }
+    }
+
+    /** Build the settings users table with one role-assignment query per page. */
+    private function settingsUsers(School $school, bool $canManageUsers): Paginator
+    {
+        $users = $school->users()
+            ->whereIn('role', self::STAFF_USER_ROLES)
+            ->orderBy('name')
+            ->paginate(25);
+        $userIds = collect($users->items())
+            ->map(fn (User $user): int => (int) $user->getKey())
+            ->all();
+        $roleIdsByUser = $userIds === []
+            ? collect()
+            : UserRole::withoutGlobalScope(TenantScope::class)
+                ->where('tenant_id', $school->tenant_id)
+                ->whereIn('user_id', $userIds)
+                ->get(['user_id', 'role_id'])
+                ->groupBy('user_id')
+                ->map(fn ($assignments): array => $assignments->pluck('role_id')->map(fn ($id): int => (int) $id)->all());
+        $actor = auth()->user();
+        $canManageSchoolAdministrators = $actor instanceof User && app(PermissionService::class)->hasPlatformAccess($actor);
+
+        return $users->through(fn (User $user): array => [
+            'id' => $user->id,
+            'name' => $user->name,
+            'detail' => $user->email,
+            'owner' => ucfirst(str_replace('_', ' ', $user->role)),
+            'updated' => $user->last_login_at?->format('d M Y H:i') ?: 'Never',
+            'status' => $user->is_active ? 'Active' : 'Disabled',
+            'can_disable' => $canManageUsers
+                && $actor instanceof User
+                && ! $actor->is($user)
+                && ($user->role !== 'school_admin' || $canManageSchoolAdministrators),
+            'role_ids' => $roleIdsByUser->get($user->getKey(), []),
+            'role_slug' => $user->role,
+        ]);
     }
 
     /** @return list<array<string, mixed>> */

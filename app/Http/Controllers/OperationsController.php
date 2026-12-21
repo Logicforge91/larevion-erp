@@ -78,6 +78,25 @@ class OperationsController extends Controller
     /** Maximum entries per homepage content group, shared by form and public page. */
     private const HOMEPAGE_LIMITS = ['testimonials' => 3, 'faqs' => 4, 'admissions_timeline' => 4];
 
+    /** @var array<string, string> */
+    private const CREATE_ACTION_ROUTES = [
+        'communication|announcements' => 'school-admin.communication.announcements.store',
+        'communication|compose' => 'school-admin.communication.messages.store',
+        'events|create-event' => 'school-admin.events.events.store',
+        'front-office|visitors' => 'school-admin.front-office.visitor-passes.store',
+        'health|student-profile' => 'school-admin.health.medical-records.store',
+        'help-desk|tickets' => 'school-admin.help-desk.tickets.store',
+        'help-desk|create-ticket' => 'school-admin.help-desk.tickets.store',
+        'hostel|allocation' => 'school-admin.hostel.allocations.store',
+        'hr|create-employee' => 'school-admin.users.store',
+        'hr|designations' => 'school-admin.hr.designations.store',
+        'inventory|items' => 'school-admin.inventory.items.store',
+        'library|catalogue' => 'school-admin.library.books.store',
+        'library|add-book' => 'school-admin.library.books.store',
+        'library|issue' => 'school-admin.library.loans.issue',
+        'payroll|salary-structure' => 'school-admin.payroll.structures.store',
+    ];
+
     public function __construct(private readonly SchoolWorkspace $workspace) {}
 
     public static function modules(): array
@@ -724,6 +743,7 @@ class OperationsController extends Controller
             'moduleConfig' => $config,
             'screenConfig' => $config['screens'][$screen],
             'screenKind' => $config['screens'][$screen]['kind'] ?? 'list',
+            'createActionRoute' => $this->createActionRoute($module, $screen),
             'stats' => $this->stats($module, $rows, $rowsTotals),
             'rowsTotal' => $rowsTotals[0] ?? ($rows instanceof Paginator ? $rows->total() : count($rows)),
             'columns' => $columns,
@@ -775,6 +795,13 @@ class OperationsController extends Controller
     private function moduleConfig(string $module): array
     {
         return OperationsRegistry::moduleConfig($module);
+    }
+
+    private function createActionRoute(string $module, string $screen): ?string
+    {
+        $routeName = self::CREATE_ACTION_ROUTES[$module.'|'.$screen] ?? null;
+
+        return $routeName === null ? null : route($routeName, [], false);
     }
 
     private function stats(string $module, array|Paginator $rows, ?array $totals = null): array
