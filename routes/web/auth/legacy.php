@@ -55,7 +55,7 @@ $redirectTo = function (Request $request, string $module, string $kind): Redirec
 };
 
 foreach ($legacyModules as $prefix => [$module, $hasRegister]) {
-    Route::match(['GET', 'HEAD', 'POST'], "/{$prefix}/login", fn (Request $request) => $redirectTo($request, $module, 'login'))
+    Route::match(['GET', 'HEAD'], "/{$prefix}/login", fn (Request $request) => $redirectTo($request, $module, 'login'))
         ->name("{$prefix}.login");
     Route::post("/{$prefix}/login", fn (Request $request) => $redirectTo($request, $module, 'login'))
         ->middleware('throttle:login')

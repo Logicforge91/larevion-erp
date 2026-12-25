@@ -358,7 +358,7 @@ class OperationsController extends Controller
                 'password' => $data['password'],
                 'is_active' => true,
             ]);
-            TenantMembership::query()->create(['tenant_id' => $tenant->id, 'user_id' => $user->id, 'role' => $data['role'], 'status' => 'active']);
+            TenantMembership::query()->create(['tenant_id' => $tenant->getKey(), 'user_id' => $user->getKey(), 'role' => $data['role'], 'status' => 'active']);
             $role = Role::query()->withoutGlobalScope(TenantScope::class)->whereNull('tenant_id')->where('slug', $data['role'])->firstOrFail();
             $this->roles->assign($tenant, $user, [$role->id], $request->user());
         });
@@ -671,7 +671,7 @@ class OperationsController extends Controller
         abort_unless($this->permissions->allowsForAction($request->user(), __CLASS__.'::updateRolePermissions / roles manage'), 403, 'Permission denied.');
         $school = $this->workspace->current();
         $tenant = Tenant::query()->findOrFail($school->tenant_id);
-        $role = Role::query()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->findOrFail($role->getKey());
+        $role = Role::query()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->getKey())->findOrFail($role->getKey());
         $data = $request->validate(['permissions' => ['present', 'array'], 'permissions.*' => ['required', 'string', 'distinct']]);
         $this->roles->syncPermissions($tenant, $role, $data['permissions'], $request->user());
 
@@ -898,6 +898,12 @@ class OperationsController extends Controller
         }
 
         $sections[] = ['key' => 'users', 'title' => 'User management', 'description' => 'Invite and manage staff workspace accounts.', 'status' => 'Live', 'icon' => 'users'];
+        $sections[] = ['key' => 'payment', 'title' => 'Payment settings', 'description' => 'Configure gateways and signed payment callbacks.', 'status' => 'Live', 'icon' => 'credit-card'];
+        $sections[] = ['key' => 'documents', 'title' => 'Document templates', 'description' => 'Version templates for certificates, receipts, and payslips.', 'status' => 'Live', 'icon' => 'document'];
+        $sections[] = ['key' => 'custom-fields', 'title' => 'Custom fields', 'description' => 'Define typed fields for student, employee, and invoice records.', 'status' => 'Live', 'icon' => 'settings'];
+        $sections[] = ['key' => 'subscription', 'title' => 'Subscription', 'description' => 'Review plan entitlements, features, and usage limits.', 'status' => 'Live', 'icon' => 'chart'];
+        $sections[] = ['key' => 'data-management', 'title' => 'Data management', 'description' => 'Queue imports, exports, backups, and review background tasks.', 'status' => 'Protected', 'icon' => 'download'];
+        $sections[] = ['key' => 'integrations', 'title' => 'Integrations', 'description' => 'Manage external connections and signed webhook events.', 'status' => 'Protected', 'icon' => 'link'];
         $sections[] = ['key' => 'audit-logs', 'title' => 'Audit logs', 'description' => 'Review configuration and access changes.', 'status' => 'Recorded', 'icon' => 'report'];
 
         return $sections;

@@ -37,16 +37,19 @@ use Illuminate\View\View;
 
 class SuperAdminController extends Controller
 {
+    /** @var list<string> */
+    private const MODULES = [
+        'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
+        'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
+        'users', 'roles', 'permissions', 'roles-permissions', 'approval-workflows', 'support-tickets', 'notifications', 'audit-logs', 'reports', 'system-settings', 'settings',
+    ];
+
     public function __construct(private readonly SchoolWorkspace $workspace, private readonly DashboardShell $shell, private readonly PortalNavigation $portalNavigation) {}
 
     /** @return list<string> Platform module slugs served at /{module}?workspace=platform. */
     public static function modules(): array
     {
-        return [
-            'create-school', 'school-details', 'branches', 'school-approvals', 'tenants', 'plans', 'subscriptions', 'invoices', 'transactions', 'coupons',
-            'vendors', 'vendor-approvals', 'categories', 'commissions', 'settlements', 'products', 'orders', 'returns', 'refunds',
-            'users', 'roles', 'permissions', 'roles-permissions', 'approval-workflows', 'support-tickets', 'notifications', 'audit-logs', 'reports', 'system-settings', 'settings',
-        ];
+        return self::MODULES;
     }
 
     public function storeSchool(Request $request, SchoolOnboardingService $onboarding, PlatformAuditService $audit): RedirectResponse

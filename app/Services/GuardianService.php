@@ -15,7 +15,15 @@ class GuardianService
     public function attach(School $school, Student $student, array $data): StudentGuardian
     {
         return DB::transaction(function () use ($school, $student, $data): StudentGuardian {
-            $student = $school->students()->lockForUpdate()->findOrFail($student->id);
+            Student::query()
+                ->where('school_id', $school->getKey())
+                ->whereKey($student->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+            $student = Student::query()
+                ->where('school_id', $school->getKey())
+                ->whereKey($student->getKey())
+                ->firstOrFail();
             abort_unless(! ($data['authorized_for_portal'] ?? false) || ! empty($data['user_id']), 422, 'A guardian must have a verified school user account before portal access is enabled.');
             $guardian = null;
             if (! empty($data['user_id'])) {
@@ -31,10 +39,48 @@ class GuardianService
                 $student->guardians()->where('is_primary', true)->update(['is_primary' => false]);
             }
 
-            return $student->guardians()->updateOrCreate(
-                ['guardian_id' => $guardian->id],
+            return StudentGuardian::query()->updateOrCreate(
+                ['school_id' => $school->getKey(), 'student_id' => $student->getKey(), 'guardian_id' => $guardian->getKey()],
                 collect($data)->only(['relationship', 'is_primary', 'authorized_for_portal', 'receives_academic_notices', 'receives_financial_notices'])->all() + ['school_id' => $school->id],
             )->load('guardian');
+        });
+    }
+
+    public function update(School $school, Student $student, StudentGuardian $link, array $data): StudentGuardian
+    {
+        return DB::transaction(function () use ($school, $student, $link, $data): StudentGuardian {
+            Student::query()
+                ->where('school_id', $school->getKey())
+                ->whereKey($student->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+            $student = Student::query()
+                ->where('school_id', $school->getKey())
+                ->whereKey($student->getKey())
+                ->firstOrFail();
+            $link = StudentGuardian::query()
+                ->where('student_id', $student->getKey())
+                ->whereKey($link->getKey())
+                ->with('guardian')
+                ->firstOrFail();
+
+            $guardian = $link->getRelationValue('guardian');
+            abort_unless(! ($data['authorized_for_portal'] ?? false) || ($guardian instanceof Guardian && filled($guardian->getAttribute('user_id'))), 422, 'A guardian must have a verified school user account before portal access is enabled.');
+
+            if (! empty($data['is_primary'])) {
+                $student->guardians()->where('id', '!=', $link->getKey())->where('is_primary', true)->update(['is_primary' => false]);
+            }
+
+            abort_unless($guardian instanceof Guardian, 404, 'Guardian record not found.');
+            $guardian->update([
+                'name' => $data['name'],
+                'email' => $data['email'] ?? null,
+                'phone' => $data['phone'] ?? null,
+                'national_id' => $data['national_id'] ?? $guardian->getAttribute('national_id'),
+            ]);
+            $link->update(collect($data)->only(['relationship', 'is_primary', 'authorized_for_portal', 'receives_academic_notices', 'receives_financial_notices'])->all());
+
+            return $link->fresh('guardian');
         });
     }
 
@@ -43,7 +89,7 @@ class GuardianService
      */
     public function accessibleStudents(School $school, User $user): Builder
     {
-        $query = $school->students()->getQuery();
+        $query = Student::query()->where('school_id', $school->getKey());
 
         if ($user->role !== 'parent' || (int) $user->school_id !== (int) $school->getKey()) {
             return $query->whereKey([]);
@@ -78,7 +124,13 @@ class GuardianService
 
     public function forStudent(School $school, Student $student): mixed
     {
-        return $school->students()->findOrFail($student->id)->guardians()->with('guardian')->get();
+        return Student::query()
+            ->where('school_id', $school->getKey())
+            ->whereKey($student->getKey())
+            ->firstOrFail()
+            ->guardians()
+            ->with('guardian')
+            ->get();
     }
 
     public function siblings(School $school, Student $student, ?User $viewer = null): mixed
@@ -95,9 +147,9 @@ class GuardianService
         }
 
         return $school->students()
-            ->where('id', '!=', $student->id)
+            ->where('id', '!=', $student->getKey())
             ->whereHas('guardians', fn ($query) => $query->whereIn('guardian_id', $guardianIds))
-            ->when($viewer?->role === 'parent', fn ($query) => $query->whereHas('guardians', fn ($guardianQuery) => $guardianQuery->where('authorized_for_portal', true)->whereHas('guardian', fn ($userQuery) => $userQuery->where('user_id', $viewer->id))))
+            ->when($viewer?->role === 'parent', fn ($query) => $query->whereHas('guardians', fn ($guardianQuery) => $guardianQuery->where('authorized_for_portal', true)->whereHas('guardian', fn ($userQuery) => $userQuery->where('user_id', $viewer->getKey()))))
             ->get(['id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section', 'status']);
     }
 }
