@@ -1,5 +1,8 @@
 <?php
 
+use App\Support\ApiRouteNameStandardizer;
+use Illuminate\Support\Facades\Route;
+
 /**
  * API route modules share the existing middleware and URL contract while keeping
  * learning, platform, and school administration concerns isolated.
@@ -26,3 +29,5 @@ require __DIR__.'/api/help-desk.php';
 require __DIR__.'/api/approvals.php';
 require __DIR__.'/api/notifications.php';
 require __DIR__.'/api/background-tasks.php';
+
+ApiRouteNameStandardizer::apply(Route::getRoutes());

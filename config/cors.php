@@ -1,5 +1,12 @@
 <?php
 
+use App\CorsOriginPolicy;
+
+$allowedOrigins = CorsOriginPolicy::resolve(
+    env('CORS_ALLOWED_ORIGINS'),
+    (string) env('APP_ENV', 'production'),
+);
+
 return [
 
     /*
@@ -7,10 +14,9 @@ return [
     | Cross-Origin Resource Sharing (CORS)
     |--------------------------------------------------------------------------
     |
-    | EduNexa APIs are token-authenticated (no credentialed browser CORS),
-    | so wildcard origins are acceptable by default, but the policy is now
-    | explicit here instead of relying on framework defaults. Restrict
-    | CORS_ALLOWED_ORIGINS to your portal domains in production.
+    | EduNexa APIs are token-authenticated (no credentialed browser CORS).
+    | Local and testing environments may use a wildcard for convenience, but
+    | production requires an explicit comma-separated origin allowlist.
     |
     */
 
@@ -18,7 +24,7 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => array_values(array_filter(array_map('trim', explode(',', (string) env('CORS_ALLOWED_ORIGINS', '*'))))),
+    'allowed_origins' => $allowedOrigins,
 
     'allowed_origins_patterns' => [],
 

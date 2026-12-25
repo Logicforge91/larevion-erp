@@ -251,7 +251,8 @@ class WorkspaceScreenController extends Controller
 
         if ($role === 'student') {
             return Student::query()
-                ->with(['school', 'branch', 'academicYear'])
+                ->select(['id', 'user_id', 'school_id', 'branch_id', 'academic_year_id', 'admission_number', 'first_name', 'last_name', 'date_of_birth', 'gender', 'blood_group', 'admission_date', 'class_name', 'section', 'roll_number', 'status', 'guardian_name'])
+                ->with(['school:id,name', 'branch:id,name', 'academicYear:id,name'])
                 ->where('user_id', $user->getAuthIdentifier())
                 ->orderBy('first_name')
                 ->orderBy('last_name')
@@ -262,7 +263,8 @@ class WorkspaceScreenController extends Controller
         $school = $this->workspace->current();
 
         return $this->guardians->accessibleStudents($school, $user)
-            ->with(['school', 'branch', 'academicYear'])
+            ->select(['id', 'user_id', 'school_id', 'branch_id', 'academic_year_id', 'admission_number', 'first_name', 'last_name', 'date_of_birth', 'gender', 'blood_group', 'admission_date', 'class_name', 'section', 'roll_number', 'status', 'guardian_name'])
+            ->with(['school:id,name', 'branch:id,name', 'academicYear:id,name'])
             ->orderBy('first_name')
             ->orderBy('last_name')
             ->orderBy('id')
@@ -357,6 +359,7 @@ class WorkspaceScreenController extends Controller
                     ->whereBetween('session_date', [now()->startOfMonth(), now()->endOfMonth()])
                     ->where('session_type', 'student')
                     ->whereIn('workflow_status', ['submitted', 'approved']))
+                ->select(['id', 'student_id', 'attendance_session_id', 'status', 'remarks'])
                 ->with('session:id,session_date,period')
                 ->get()
                 ->map(fn (StudentAttendance $record): object => (object) [
@@ -372,9 +375,14 @@ class WorkspaceScreenController extends Controller
                 ])
             : collect();
         if ($student && $attendance->isEmpty()) {
-            $attendance = $student->attendanceRecords()->whereBetween('attendance_date', [now()->startOfMonth(), now()->endOfMonth()])->get();
+            $attendance = $student->attendanceRecords()->select(['id', 'student_id', 'attendance_date', 'period', 'status', 'remarks'])->whereBetween('attendance_date', [now()->startOfMonth(), now()->endOfMonth()])->get();
         }
-        $invoices = $student?->feeInvoices()->with('transactions')->latest('due_date')->get() ?? collect();
+        $invoices = $student?->feeInvoices()
+            ->select(['id', 'student_id', 'invoice_number', 'due_date', 'total', 'amount_paid', 'status', 'items'])
+            ->with(['transactions:id,fee_invoice_id,reference,paid_at,created_at,amount'])
+            ->latest('due_date')
+            ->limit(50)
+            ->get() ?? collect();
         $school = $student?->school ?: $this->workspace->current();
         $present = $attendance->where('status', 'present')->count();
         $absent = $attendance->where('status', 'absent')->count();
@@ -557,6 +565,7 @@ class WorkspaceScreenController extends Controller
                 ->where(fn (Builder $query) => $query
                     ->whereNull('effective_date')
                     ->orWhereDate('effective_date', '<=', today()))
+                ->select(['id', 'name', 'detail', 'effective_date', 'status', 'notes', 'created_at'])
                 ->latest('effective_date')
                 ->latest('id')
                 ->limit(10)
@@ -576,7 +585,8 @@ class WorkspaceScreenController extends Controller
             ? MessageDelivery::query()
                 ->where('school_id', $student->school_id)
                 ->where('recipient_user_id', auth()->id())
-                ->with('message.sender')
+                ->select(['id', 'communication_message_id', 'status', 'sent_at', 'created_at'])
+                ->with(['message:id,subject,sender_id', 'message.sender:id,name,role'])
                 ->latest('sent_at')
                 ->latest('id')
                 ->limit(10)
@@ -622,6 +632,7 @@ class WorkspaceScreenController extends Controller
                     }
                 })
                 ->latest()
+                ->limit(50)
                 ->get()
                 ->map(fn (AdmissionApplication $application): array => [
                     'number' => $application->application_number,
@@ -882,6 +893,7 @@ class WorkspaceScreenController extends Controller
         $books = Book::query()
             ->where('school_id', $student->school_id)
             ->where('is_active', true)
+            ->select(['id', 'school_id', 'title', 'author', 'category', 'is_active'])
             ->withCount('availableCopies')
             ->orderBy('title')
             ->limit(100)
@@ -891,8 +903,10 @@ class WorkspaceScreenController extends Controller
             ->where('borrower_type', BookLoan::BORROWER_STUDENT)
             ->where('borrower_id', $student->getKey())
             ->whereIn('status', BookLoan::ACTIVE_STATUSES)
+            ->select(['id', 'school_id', 'book_copy_id', 'borrower_type', 'borrower_id', 'issued_at', 'due_at', 'status'])
             ->with('book')
             ->latest('issued_at')
+            ->limit(50)
             ->get();
 
         return [
@@ -1022,6 +1036,7 @@ class WorkspaceScreenController extends Controller
             ->where('status', 'published')
             ->with(['subject', 'attachments' => fn ($query) => $query->whereNull('submission_id'), 'submissions' => fn ($query) => $query->where('student_id', $student->id)->with(['attachments', 'evaluation' => fn ($evaluationQuery) => $evaluationQuery->where('status', 'published')])])
             ->orderBy('due_at')
+            ->limit(100)
             ->get()
             ->map(fn (Assignment $assignment) => [
                 'id' => $assignment->id,
@@ -1261,21 +1276,24 @@ class WorkspaceScreenController extends Controller
             $allocations = SubjectAllocation::query()
                 ->where('school_id', $school->getKey())
                 ->where('teacher_id', $user->getKey())
-                ->with(['academicClass', 'subject'])
+                ->select(['id', 'academic_class_id', 'subject_id'])
+                ->with(['academicClass:id,name,academic_year_id', 'subject:id,name'])
                 ->get();
             $classTeacherSections = AcademicSection::query()
                 ->where('school_id', $school->getKey())
                 ->where('class_teacher_id', $user->getKey())
-                ->with('academicClass')
+                ->select(['id', 'academic_class_id', 'room'])
+                ->with('academicClass:id,name,academic_year_id')
                 ->get();
             $classIds = $allocations->pluck('academic_class_id')->merge($classTeacherSections->pluck('academic_class_id'))->unique()->values();
-            $classes = AcademicClass::query()->where('school_id', $school->getKey())->whereIn('id', $classIds)->with('sections:id,academic_class_id,name')->get()->keyBy('id');
+            $classes = AcademicClass::query()->where('school_id', $school->getKey())->whereIn('id', $classIds)->select(['id', 'name', 'academic_year_id'])->with('sections:id,academic_class_id,name')->get()->keyBy('id');
             $classNames = $classes->pluck('name')->filter()->unique()->values();
-            $students = $school->students()->whereIn('class_name', $classNames)->orderBy('class_name')->orderBy('first_name')->get();
+            $students = $school->students()->select(['id', 'school_id', 'class_name', 'section', 'first_name', 'last_name', 'roll_number', 'status'])->whereIn('class_name', $classNames)->orderBy('class_name')->orderBy('first_name')->get();
             $studentCounts = $students->groupBy('class_name')->map->count();
             $attendanceByStudent = StudentAttendance::query()
                 ->whereIn('student_id', $students->pluck('id'))
                 ->whereHas('session', fn (Builder $query) => $query->whereDate('session_date', today())->where('session_type', 'student'))
+                ->select(['id', 'student_id', 'status'])
                 ->latest('id')
                 ->get()
                 ->keyBy('student_id');
@@ -1310,12 +1328,12 @@ class WorkspaceScreenController extends Controller
                     'tone' => ['purple', 'blue', 'green', 'orange'][$class->getKey() % 4],
                 ];
             })->values()->all();
-            $assignments = Assignment::query()->where('school_id', $school->getKey())->where(function (Builder $query) use ($user): void {
+            $assignments = Assignment::query()->select(['id', 'school_id', 'academic_class_id', 'title', 'due_at', 'status'])->where('school_id', $school->getKey())->where(function (Builder $query) use ($user): void {
                 $query->where('teacher_id', $user->getKey())->orWhere('created_by', $user->getKey());
-            })->with('academicClass')->withCount('submissions')->latest('id')->get();
-            $plans = LessonPlan::query()->where('school_id', $school->getKey())->where('teacher_id', $user->getKey())->with(['academicClass', 'subject'])->whereBetween('plan_date', [now()->startOfWeek(), now()->endOfWeek()])->orderBy('plan_date')->get();
-            $qualifications = $user->teacherQualifications()->latest('completed_year')->latest('id')->get();
-            $employmentRecords = $user->employmentRecords()->with('department')->latest('started_on')->latest('id')->get();
+            })->with('academicClass:id,name')->withCount('submissions')->latest('id')->limit(50)->get();
+            $plans = LessonPlan::query()->select(['id', 'school_id', 'academic_class_id', 'subject_id', 'title', 'plan_date', 'status'])->where('school_id', $school->getKey())->where('teacher_id', $user->getKey())->with(['academicClass:id,name', 'subject:id,name'])->whereBetween('plan_date', [now()->startOfWeek(), now()->endOfWeek()])->orderBy('plan_date')->limit(50)->get();
+            $qualifications = $user->teacherQualifications()->select(['id', 'teacher_id', 'qualification', 'institution', 'specialization', 'completed_year', 'document_name'])->latest('completed_year')->latest('id')->limit(20)->get();
+            $employmentRecords = $user->employmentRecords()->select(['id', 'teacher_id', 'department_id', 'job_title', 'started_on', 'ended_on', 'status'])->with('department:id,name')->latest('started_on')->latest('id')->limit(20)->get();
             $contexts = $allocations->map(fn (SubjectAllocation $allocation): array => [
                 'class_id' => $allocation->academic_class_id,
                 'class' => $allocation->academicClass?->name ?: 'Assigned class',

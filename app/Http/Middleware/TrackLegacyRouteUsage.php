@@ -52,8 +52,14 @@ class TrackLegacyRouteUsage
         $path = trim($request->path(), '/');
         $segments = $path === '' ? [] : explode('/', $path);
 
-        if (count($segments) === 1 && in_array($segments[0], config('legacy.exact_uris', []), true)) {
+        if (in_array($path, config('legacy.exact_uris', []), true)) {
             return true;
+        }
+
+        foreach (config('legacy.deprecated_path_prefixes', []) as $prefix) {
+            if (str_starts_with($path, trim((string) $prefix, '/').'/')) {
+                return true;
+            }
         }
 
         return count($segments) === 2

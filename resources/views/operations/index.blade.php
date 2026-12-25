@@ -7,12 +7,6 @@
 erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 @endsection
 @section('content')
-@php
-    $rowSearchText = static fn (array $row): string => strtolower(implode(' ', array_map(
-        static fn (mixed $value): string => (string) $value,
-        \Illuminate\Support\Arr::flatten($row),
-    )));
-@endphp
 @switch($module)
 @case('settings')
 <div id="main-content" class="content operations-content operations-content--settings">
@@ -228,7 +222,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     </form>
     <div class="operations-table-wrap"><table class="data-table operations-table" data-operations-table><thead><tr><th><input type="checkbox" data-operations-select-all aria-label="Select all records"></th><th data-operations-column="name">Record</th><th data-operations-column="detail">Details</th><th data-operations-column="owner">Owner</th><th data-operations-column="effective_date">Effective date</th><th data-operations-column="updated">Updated</th><th data-operations-column="status">Status</th><th>Actions</th></tr></thead><tbody>
         @forelse($rows as $row)
-            <tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ $rowSearchText($row) }}" data-status="{{ $row['raw_status'] ?? strtolower(str_replace(' ', '_', $row['status'] ?? ''))}}">
+            <tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-status="{{ $row['raw_status'] ?? strtolower(str_replace(' ', '_', $row['status'] ?? ''))}}">
                 <td><input type="checkbox" value="{{ $row['id'] }}" data-operations-select aria-label="Select {{ $row['name'] }}"></td>
                 <td data-operations-column="name"><strong>{{ $row['name'] }}</strong>@if(!empty($row['notes']))<small>{{ $row['notes'] }}</small>@endif</td>
                 <td data-operations-column="detail">{{ $row['detail'] ?? '—' }}</td>
@@ -324,32 +318,6 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 @case('help-desk')
 @case('timetable')
 @case('transport')
-    @php
-        $moduleConfig = \App\Support\OperationsRegistry::moduleConfig($module);
-        $screenConfig = $moduleConfig['screens'][$screen] ?? ['title' => ucfirst($screen), 'kind' => 'list'];
-        $genericCrud = !isset($moduleConfig['screens'][$screen]);
-        $screenKind = $screenConfig['kind'] ?? 'list';
-        $recordStatuses = $genericCrud ? ['draft' => 'Draft', 'active' => 'Active', 'archived' => 'Archived'] : [];
-        $columns = $moduleConfig['columns'][$screen] ?? [['key' => 'name', 'label' => 'Record'], ['key' => 'detail', 'label' => 'Detail'], ['key' => 'owner', 'label' => 'Owner'], ['key' => 'effective_date', 'label' => 'Effective date'], ['key' => 'status', 'label' => 'Status']];
-        $createActionRoutes = [
-            'communication|announcements' => route('school-admin.communication.announcements.store', [], false),
-            'communication|compose' => route('school-admin.communication.messages.store', [], false),
-            'events|create-event' => route('school-admin.events.events.store', [], false),
-            'front-office|visitors' => route('school-admin.front-office.visitor-passes.store', [], false),
-            'health|student-profile' => route('school-admin.health.medical-records.store', [], false),
-            'help-desk|tickets' => route('school-admin.help-desk.tickets.store', [], false),
-            'help-desk|create-ticket' => route('school-admin.help-desk.tickets.store', [], false),
-            'hostel|allocation' => route('school-admin.hostel.allocations.store', [], false),
-            'hr|create-employee' => route('school-admin.users.store', [], false),
-            'hr|designations' => route('school-admin.hr.designations.store', [], false),
-            'inventory|items' => route('school-admin.inventory.items.store', [], false),
-            'library|catalogue' => route('school-admin.library.books.store', [], false),
-            'library|add-book' => route('school-admin.library.books.store', [], false),
-            'library|issue' => route('school-admin.library.loans.issue', [], false),
-            'payroll|salary-structure' => route('school-admin.payroll.structures.store', [], false),
-        ];
-        $createActionRoute = $createActionRoutes[$module.'|'.$screen] ?? null;
-    @endphp
     @if ($genericCrud || $screenKind === 'list' || $screenKind === 'form' || $screenKind === 'detail' || $screenKind === 'workflow' || $screenKind === 'calendar')
         <div class="operations-wrapper">
         <div class="operations-header">
@@ -363,13 +331,6 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         </div>
         <div class="operations-content">
         @if ($module === 'certificates' || $module === 'id-cards')
-            @php
-                $certTemplates = $certTemplates ?? collect();
-                $certStudents = $certStudents ?? collect();
-                $certificates = $certificates ?? collect();
-                $certificateTypes = $certificateTypes ?? ['character', 'transfer', 'completion'];
-                $activeTemplates = $activeTemplates ?? $certTemplates->where('type', 'certificate')->where('status', 'active');
-            @endphp
             @if ($module === 'certificates')
                 @if ($screen === 'templates')
                     <section class="module-card operations-form-card" id="certificates-templates-form">
@@ -465,11 +426,6 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                 @endif
 
             @elseif ($module === 'id-cards')
-                @php
-                    $certTemplates = $certTemplates ?? collect();
-                    $certStudents = $certStudents ?? collect();
-                    $idCardTemplates = $certTemplates->where('type', 'id-card');
-                @endphp
                 @if ($screen === 'templates')
                     <section class="module-card operations-form-card" id="id-cards-templates-form">
                         <div class="module-card__heading"><div><h2>ID card template builder</h2><p>ID card templates share the document template store with type "id-card".</p></div></div>
@@ -576,7 +532,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
     </form>
     <div class="operations-table-wrap"><table class="data-table operations-table" data-operations-table><thead><tr><th><input type="checkbox" data-operations-select-all aria-label="Select all records"></th><th data-operations-column="name">Record</th><th data-operations-column="detail">Details</th><th data-operations-column="owner">Owner</th><th data-operations-column="effective_date">Effective date</th><th data-operations-column="updated">Updated</th><th data-operations-column="status">Status</th><th>Actions</th></tr></thead><tbody>
         @forelse($rows as $row)
-            <tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ $rowSearchText($row) }}" data-status="{{ $row['raw_status'] ?? strtolower(str_replace(' ', '_', $row['status'] ?? ''))}}">
+            <tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-status="{{ $row['raw_status'] ?? strtolower(str_replace(' ', '_', $row['status'] ?? ''))}}">
                 <td><input type="checkbox" value="{{ $row['id'] }}" data-operations-select aria-label="Select {{ $row['name'] }}"></td>
                 <td data-operations-column="name"><strong>{{ $row['name'] }}</strong>@if(!empty($row['notes']))<small>{{ $row['notes'] }}</small>@endif</td>
                 <td data-operations-column="detail">{{ $row['detail'] ?? '—' }}</td>
@@ -748,7 +704,7 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
                     </form>
                 @endif
                 <div class="operations-list-meta"><strong><span data-operations-count>{{ $rowsTotal }}</span> records</strong>@if($module === 'reports' && $screen === 'student-reports')<span>{{ $rowsTotal }} reports match</span>@elseif($module === 'library' && $screen === 'catalogue')<span>{{ $rowsTotal }} titles</span>@else<span>Live school data · filters and exports respect this view</span>@endif<span data-operations-selection>0 selected</span></div>
-                <div class="operations-table-wrap"><table class="data-table operations-table" data-operations-table><thead><tr><th><input type="checkbox" data-operations-select-all aria-label="Select all records"></th>@foreach ($columns as $column)<th data-operations-column="{{ $column['key'] }}">{{ $column['label'] }}</th>@endforeach<th>Actions</th></tr></thead><tbody>@forelse ($rows as $row)<tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-search="{{ $rowSearchText($row) }}" data-status="{{ strtolower($row['status'] ?? '') }}"><td><input type="checkbox" data-operations-select aria-label="Select record"></td>@foreach ($columns as $column)<td data-operations-column="{{ $column['key'] }}">{{ $row[$column['key']] ?? '—' }}</td>@endforeach<td>@if($module === 'communication' && $screen === 'announcements' && !empty($row['id']))<form method="POST" action="{{ route('school-admin.communication.announcements.archive', ['announcement' => $row['id']]) }}" class="operations-row-actions" data-confirm="Archive this announcement?">@csrf<button class="operations-row-button operations-row-button--danger" type="submit">Archive</button></form>@elseif($module === 'hr' && $screen === 'employee-list' && !empty($row['id']))@if($row['can_disable'] ?? false)<form method="POST" action="{{ route('school-admin.users.status', ['user' => $row['id']]) }}" class="operations-row-actions">@csrf @method('PATCH')<input type="hidden" name="is_active" value="{{ $row['status'] === 'Disabled' ? 1 : 0 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Disabled' ? 'Enable login' : 'Disable login' }}</button></form>@else<span class="operations-row-button">Current account</span>@endif @else<div class="operations-row-actions"><button class="operations-row-button" type="button" data-operations-view>View</button></div>@endif</td></tr> @empty <tr><td colspan="{{ count($columns) + 2 }}">No records found.</td></tr> @endforelse</tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records found</strong><span>Live records will appear here after data is added.</span></div></div>
+                <div class="operations-table-wrap"><table class="data-table operations-table" data-operations-table><thead><tr><th><input type="checkbox" data-operations-select-all aria-label="Select all records"></th>@foreach ($columns as $column)<th data-operations-column="{{ $column['key'] }}">{{ $column['label'] }}</th>@endforeach<th>Actions</th></tr></thead><tbody>@forelse ($rows as $row)<tr data-operations-row data-record-detail="{{ \Illuminate\Support\Js::from($row) }}" data-status="{{ strtolower($row['status'] ?? '') }}"><td><input type="checkbox" data-operations-select aria-label="Select record"></td>@foreach ($columns as $column)<td data-operations-column="{{ $column['key'] }}">{{ $row[$column['key']] ?? '—' }}</td>@endforeach<td>@if($module === 'communication' && $screen === 'announcements' && !empty($row['id']))<form method="POST" action="{{ route('school-admin.communication.announcements.archive', ['announcement' => $row['id']]) }}" class="operations-row-actions" data-confirm="Archive this announcement?">@csrf<button class="operations-row-button operations-row-button--danger" type="submit">Archive</button></form>@elseif($module === 'hr' && $screen === 'employee-list' && !empty($row['id']))@if($row['can_disable'] ?? false)<form method="POST" action="{{ route('school-admin.users.status', ['user' => $row['id']]) }}" class="operations-row-actions">@csrf @method('PATCH')<input type="hidden" name="is_active" value="{{ $row['status'] === 'Disabled' ? 1 : 0 }}"><button class="operations-row-button" type="submit">{{ $row['status'] === 'Disabled' ? 'Enable login' : 'Disable login' }}</button></form>@else<span class="operations-row-button">Current account</span>@endif @else<div class="operations-row-actions"><button class="operations-row-button" type="button" data-operations-view>View</button></div>@endif</td></tr> @empty <tr><td colspan="{{ count($columns) + 2 }}">No records found.</td></tr> @endforelse</tbody></table><div class="operations-empty" data-operations-empty @if(count($rows)) hidden @endif><strong>No records found</strong><span>Live records will appear here after data is added.</span></div></div>
                 <div class="operations-list-footer"><span>Showing <strong data-operations-footer-count>{{ count($rows) }}</strong> of {{ $rowsTotal }} records</span><div><label class="operations-page-size">Rows <select data-operations-page-size aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select></label><button class="operations-page-button" type="button" data-operations-prev disabled aria-label="Previous page">‹</button><button class="operations-page-button is-current" type="button" data-operations-page>1</button><button class="operations-page-button" type="button" data-operations-next disabled aria-label="Next page">›</button></div></div>
                 @if ($rows instanceof \Illuminate\Contracts\Pagination\Paginator)
                     <div class="operations-pagination">{{ $rows->withQueryString()->links() }}</div>
@@ -760,46 +716,24 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
 </div>
 @endswitch
 
-@push('scripts')
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const forms = document.querySelectorAll('[data-unsaved-form]');
-        forms.forEach(function (form) {
-            let dirty = false;
-            const inputs = form.querySelectorAll('input, select, textarea');
-            inputs.forEach(function (input) {
-                input.addEventListener('input', function () {
-                    dirty = true;
-                });
-                input.addEventListener('change', function () {
-                    dirty = true;
-                });
-            });
-            form.addEventListener('submit', function () {
-                dirty = false;
-            });
-            window.addEventListener('beforeunload', function (e) {
-                if (dirty) {
-                    e.preventDefault();
-                    e.returnValue = '';
-                }
-            });
-        });
-    });
-</script>
+@push('vite')
+    @vite('resources/js/operations.js')
 @endpush
 
-<dialog>
-<div>
-    <span class="rd-dialog__eyebrow" data-record-eyebrow>Record</span>
-    <h2 id="operations-record-dialog-title" data-record-title>Record details</h2>
-</div>
-<button type="button" class="rd-dialog__close" data-record-close aria-label="Close record details"><svg class="icon icon-sm"><use href="#icon-close" /></svg></button>
-</div>
-<dl class="rd-detail-rows" data-record-rows></dl>
-<div class="rd-dialog__actions">
-    <button type="button" class="ui-button ui-button--outline" data-record-close>Close</button>
-</div>
+<dialog class="rd-dialog" id="operations-record-dialog" aria-labelledby="operations-record-dialog-title">
+    <div class="rd-dialog__panel">
+        <div class="rd-dialog__head">
+            <div>
+                <span class="rd-dialog__eyebrow" data-record-eyebrow>Record</span>
+                <h2 id="operations-record-dialog-title" data-record-title>Record details</h2>
+            </div>
+            <button type="button" class="rd-dialog__close" data-record-close aria-label="Close record details"><svg class="icon icon-sm"><use href="#icon-close" /></svg></button>
+        </div>
+        <dl class="rd-detail-rows" data-record-rows></dl>
+        <div class="rd-dialog__actions">
+            <button type="button" class="ui-button ui-button--outline" data-record-close>Close</button>
+        </div>
+    </div>
 </dialog>
 
 @endsection

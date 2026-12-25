@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Platform\AccessControlController;
+use App\Http\Controllers\Platform\PerformanceController;
 use App\Http\Controllers\Platform\SubscriptionController;
 use App\Http\Controllers\Platform\SubscriptionPlanController;
 use App\Http\Controllers\Platform\SystemMaintenanceController;
@@ -69,6 +70,10 @@ Route::post('/vendor-school-assignments/{assignment}/approve', [VendorController
 Route::post('/vendor-school-assignments/{assignment}/reject', [VendorController::class, 'rejectSchoolAssignment'])
     ->middleware(['auth', 'platform.permission'])
     ->name('super-admin.vendor-school-assignments.reject');
+
+Route::get('/system/performance', [PerformanceController::class, 'index'])
+    ->middleware(['auth', 'super.admin'])
+    ->name('super-admin.performance');
 
 Route::middleware(['auth', 'platform.permission'])->group(function (): void {
     Route::post('/tables/{table}/saved-filters', [TablePreferenceController::class, 'store'])

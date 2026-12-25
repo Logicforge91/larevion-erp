@@ -1,0 +1,9 @@
+@import "./components/operations.css";
+@import "./components/module.css";
+@import "./components/listing.css";
+@import "./components/data.css";
+@import "./components/management.css";
+@import "./components/school-admin.css";
+@import "./components/admin.css";
+@import "./components/super-admin.css";
+@import "./components/tenant.css";

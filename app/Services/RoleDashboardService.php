@@ -192,17 +192,16 @@ class RoleDashboardService
                 ];
             })->values()->all();
 
-            $assignments = Assignment::query()
+            $assignmentScope = Assignment::query()
                 ->where('school_id', $school->getKey())
-                ->where(fn (Builder $query) => $query->where('teacher_id', $user->getKey())->orWhere('created_by', $user->getKey()))
+                ->where(fn (Builder $query) => $query->where('teacher_id', $user->getKey())->orWhere('created_by', $user->getKey()));
+            $assignments = (clone $assignmentScope)
                 ->with('academicClass')
                 ->withCount('submissions')
                 ->latest('id')
                 ->limit(6)
                 ->get();
-            $pendingTasks = Assignment::query()
-                ->where('school_id', $school->getKey())
-                ->where(fn (Builder $query) => $query->where('teacher_id', $user->getKey())->orWhere('created_by', $user->getKey()))
+            $pendingTasks = (clone $assignmentScope)
                 ->whereIn('status', ['draft', 'published'])
                 ->count();
             $evaluatedCount = AssignmentSubmission::query()
@@ -622,9 +621,11 @@ class RoleDashboardService
                         ->orWhere(fn (Builder $inner) => $inner->whereNull('paid_at')->whereBetween('created_at', [$monthStart, now()->endOfMonth()]));
                 })
                 ->sum('amount');
-            $summary = $school->feeInvoices()->get(['amount_paid', 'total']);
-            $collectedAll = (float) $summary->sum(fn (FeeInvoice $invoice): float => (float) $invoice->amount_paid);
-            $outstanding = (float) $summary->sum(fn (FeeInvoice $invoice): float => max(0, (float) $invoice->total - (float) $invoice->amount_paid));
+            $summary = $school->feeInvoices()
+                ->selectRaw('COALESCE(SUM(amount_paid), 0) AS collected_all, COALESCE(SUM(CASE WHEN total > amount_paid THEN total - amount_paid ELSE 0 END), 0) AS outstanding, COUNT(*) AS invoice_count')
+                ->first();
+            $collectedAll = (float) ($summary?->collected_all ?? 0);
+            $outstanding = (float) ($summary?->outstanding ?? 0);
             $overdue = $school->feeInvoices()->where('status', 'overdue')->count();
             $pendingRefunds = RefundRequest::query()->where('school_id', $school->getKey())->where('status', 'pending')->count();
             $collectionRate = ($collectedAll + $outstanding) > 0 ? round(($collectedAll / ($collectedAll + $outstanding)) * 100) : 0;
@@ -638,7 +639,7 @@ class RoleDashboardService
                 ]),
                 $this->metric('report', 'orange', $currency.number_format($outstanding, 2), 'Outstanding', 'Open invoice balances', $details, 'metric-outstanding', [
                     'Outstanding balance' => $currency.number_format($outstanding, 2),
-                    'Invoices on record' => $summary->count(),
+                    'Invoices on record' => (int) ($summary?->invoice_count ?? 0),
                     'Overdue invoices' => $overdue,
                 ]),
                 $this->metric('warning', 'red', (string) $overdue, 'Overdue invoices', 'Past their due date', $details, 'metric-overdue', [
@@ -1029,20 +1030,33 @@ class RoleDashboardService
         }
 
         try {
-            $records = WorkspaceRecord::query()->where('school_id', $school->getKey())->where('module', 'library')->get();
-            $catalogue = $records->whereIn('screen', ['catalogue', 'add-book', 'book-copies'])->count();
-            $issued = $records->where('screen', 'issue')->whereIn('status', ['active', 'pending', 'approved', 'issued'])->count();
-            $overdueRecords = $records->where('screen', 'overdue')
-                ->merge($records->where('status', 'overdue'))
-                ->unique('id');
-            $overdue = $overdueRecords->count();
-            $returned = $records->where('screen', 'return')->whereIn('status', ['completed', 'closed', 'active', 'returned'])->count();
+            $recordCounts = WorkspaceRecord::query()
+                ->where('school_id', $school->getKey())
+                ->where('module', 'library')
+                ->selectRaw("SUM(CASE WHEN screen IN ('catalogue', 'add-book', 'book-copies') THEN 1 ELSE 0 END) AS catalogue_count, SUM(CASE WHEN screen = 'book-copies' THEN 1 ELSE 0 END) AS copies_count, SUM(CASE WHEN screen = 'issue' AND status IN ('active', 'pending', 'approved', 'issued') THEN 1 ELSE 0 END) AS issued_count, SUM(CASE WHEN screen = 'overdue' OR status = 'overdue' THEN 1 ELSE 0 END) AS overdue_count, SUM(CASE WHEN screen = 'return' AND status IN ('completed', 'closed', 'active', 'returned') THEN 1 ELSE 0 END) AS returned_count")
+                ->first();
+            $catalogue = (int) ($recordCounts?->catalogue_count ?? 0);
+            $issued = (int) ($recordCounts?->issued_count ?? 0);
+            $overdue = (int) ($recordCounts?->overdue_count ?? 0);
+            $returned = (int) ($recordCounts?->returned_count ?? 0);
+            $overdueRecords = WorkspaceRecord::query()
+                ->where('school_id', $school->getKey())
+                ->where('module', 'library')
+                ->where(fn (Builder $query): Builder => $query->where('screen', 'overdue')->orWhere('status', 'overdue'))
+                ->select(['id', 'screen', 'name', 'detail', 'owner', 'effective_date', 'status', 'notes', 'created_at', 'updated_at'])
+                ->latest('updated_at')->latest('id')->limit(8)->get();
+            $circulationRecords = WorkspaceRecord::query()
+                ->where('school_id', $school->getKey())
+                ->where('module', 'library')
+                ->whereIn('screen', ['issue', 'return'])
+                ->select(['id', 'screen', 'name', 'detail', 'owner', 'effective_date', 'status', 'notes', 'created_at', 'updated_at'])
+                ->latest('updated_at')->latest('id')->limit(8)->get();
 
             $details = [];
             $metrics = [
                 $this->metric('book', 'amber', (string) $catalogue, 'Catalogue records', 'Books and resources', $details, 'metric-catalogue', [
                     'Catalogue records' => $catalogue,
-                    'Book copies screens' => $records->where('screen', 'book-copies')->count(),
+                    'Book copies screens' => (int) ($recordCounts?->copies_count ?? 0),
                 ]),
                 $this->metric('arrow', 'blue', (string) $issued, 'Currently issued', 'Open loans', $details, 'metric-issued', [
                     'Open issues' => $issued,
@@ -1056,8 +1070,6 @@ class RoleDashboardService
             ];
 
             $overdueList = $overdueRecords
-                ->sortByDesc('updated_at')
-                ->take(8)
                 ->map(function (WorkspaceRecord $record) use (&$details): array {
                     $id = 'book-'.$record->getKey();
                     $details[$id] = $this->recordDetail($record, 'Library record');
@@ -1065,9 +1077,7 @@ class RoleDashboardService
                     return $this->recordRow($record, $id);
                 })->values()->all();
 
-            $circulation = $records->whereIn('screen', ['issue', 'return'])
-                ->sortByDesc('updated_at')
-                ->take(8)
+            $circulation = $circulationRecords
                 ->map(function (WorkspaceRecord $record) use (&$details): array {
                     $id = 'book-'.$record->getKey();
                     $details[$id] = $details[$id] ?? $this->recordDetail($record, 'Library record');
@@ -1102,11 +1112,28 @@ class RoleDashboardService
         }
 
         try {
-            $records = WorkspaceRecord::query()->where('school_id', $school->getKey())->where('module', 'transport')->get();
-            $routes = $records->where('screen', 'route-builder')->count();
-            $vehicles = $records->where('screen', 'vehicles')->count();
-            $drivers = $records->where('screen', 'drivers')->count();
-            $attention = $records->where('screen', 'maintenance')->count() + $records->whereIn('status', ['pending', 'reported'])->count();
+            $recordCounts = WorkspaceRecord::query()
+                ->where('school_id', $school->getKey())
+                ->where('module', 'transport')
+                ->selectRaw("SUM(CASE WHEN screen = 'route-builder' THEN 1 ELSE 0 END) AS route_count, SUM(CASE WHEN screen = 'vehicles' THEN 1 ELSE 0 END) AS vehicle_count, SUM(CASE WHEN screen = 'vehicles' AND status = 'active' THEN 1 ELSE 0 END) AS active_vehicle_count, SUM(CASE WHEN screen = 'drivers' THEN 1 ELSE 0 END) AS driver_count, SUM(CASE WHEN screen = 'maintenance' THEN 1 ELSE 0 END) AS maintenance_count, SUM(CASE WHEN status IN ('pending', 'reported') THEN 1 ELSE 0 END) AS pending_count")
+                ->first();
+            $routes = (int) ($recordCounts?->route_count ?? 0);
+            $vehicles = (int) ($recordCounts?->vehicle_count ?? 0);
+            $drivers = (int) ($recordCounts?->driver_count ?? 0);
+            $maintenance = (int) ($recordCounts?->maintenance_count ?? 0);
+            $pending = (int) ($recordCounts?->pending_count ?? 0);
+            $attention = $maintenance + $pending;
+            $routeRecords = WorkspaceRecord::query()
+                ->where('school_id', $school->getKey())
+                ->where('module', 'transport')
+                ->where('screen', 'route-builder')
+                ->select(['id', 'screen', 'name', 'detail', 'owner', 'effective_date', 'status', 'notes', 'created_at', 'updated_at'])
+                ->latest('updated_at')->latest('id')->limit(8)->get();
+            $activityRecords = WorkspaceRecord::query()
+                ->where('school_id', $school->getKey())
+                ->where('module', 'transport')
+                ->select(['id', 'screen', 'name', 'detail', 'owner', 'effective_date', 'status', 'notes', 'created_at', 'updated_at'])
+                ->latest('updated_at')->latest('id')->limit(8)->get();
 
             $details = [];
             $metrics = [
@@ -1115,20 +1142,18 @@ class RoleDashboardService
                 ]),
                 $this->metric('school', 'green', (string) $vehicles, 'Vehicles', 'Fleet records', $details, 'metric-vehicles', [
                     'Vehicles on record' => $vehicles,
-                    'Active vehicles' => $records->where('screen', 'vehicles')->where('status', 'active')->count(),
+                    'Active vehicles' => (int) ($recordCounts?->active_vehicle_count ?? 0),
                 ]),
                 $this->metric('users', 'purple', (string) $drivers, 'Drivers', 'Driver records', $details, 'metric-drivers', [
                     'Drivers on record' => $drivers,
                 ]),
                 $this->metric('warning', 'orange', (string) $attention, 'Needs attention', 'Maintenance and pending items', $details, 'metric-attention', [
-                    'Maintenance records' => $records->where('screen', 'maintenance')->count(),
-                    'Pending records' => $records->whereIn('status', ['pending', 'reported'])->count(),
+                    'Maintenance records' => $maintenance,
+                    'Pending records' => $pending,
                 ]),
             ];
 
-            $routeRows = $records->where('screen', 'route-builder')
-                ->sortByDesc('updated_at')
-                ->take(8)
+            $routeRows = $routeRecords
                 ->map(function (WorkspaceRecord $record) use (&$details): array {
                     $id = 'route-'.$record->getKey();
                     $details[$id] = $this->recordDetail($record, 'Transport route');
@@ -1136,8 +1161,7 @@ class RoleDashboardService
                     return $this->recordRow($record, $id);
                 })->values()->all();
 
-            $activity = $records->sortByDesc('updated_at')
-                ->take(8)
+            $activity = $activityRecords
                 ->map(function (WorkspaceRecord $record) use (&$details): array {
                     $id = 'transport-'.$record->getKey();
                     $details[$id] = $details[$id] ?? $this->recordDetail($record, 'Transport record');
@@ -1175,7 +1199,8 @@ class RoleDashboardService
             ->where('school_id', $student->school_id)
             ->where('status', 'published')
             ->whereHas('enrollments', fn (Builder $query) => $query->where('student_id', $student->getKey())->whereIn('status', ['active', 'completed']))
-            ->with(['lessons' => fn (Builder $query) => $query->where('status', 'published')->with(['progress' => fn (Builder $progress) => $progress->where('student_id', $student->getKey())])])
+            ->select(['id', 'school_id', 'title'])
+            ->with(['lessons' => fn (Builder $query) => $query->select(['id', 'course_id', 'status'])->where('status', 'published')->with(['progress' => fn (Builder $progress) => $progress->select(['id', 'lesson_id', 'student_id', 'progress_percent'])->where('student_id', $student->getKey())])])
             ->orderBy('title')
             ->limit(12)
             ->get();
@@ -1214,6 +1239,7 @@ class RoleDashboardService
         $records = StudentAttendance::query()
             ->where('school_id', $school->getKey())
             ->whereHas('session', fn (Builder $q) => $q->where('session_type', 'student')->whereIn('workflow_status', ['submitted', 'approved'])->whereBetween('session_date', [$days->first(), now()->endOfDay()]))
+            ->select(['id', 'attendance_session_id', 'status'])
             ->with('session:id,session_date')
             ->get()
             ->groupBy(fn (StudentAttendance $record) => $record->session?->session_date?->format('Y-m-d'));
@@ -1255,7 +1281,9 @@ class RoleDashboardService
             $query->where('screen', $screen);
         }
 
-        return $query->latest('updated_at')->limit($limit)->get()
+        return $query
+            ->select(['id', 'screen', 'name', 'detail', 'owner', 'effective_date', 'status', 'notes', 'created_at', 'updated_at'])
+            ->latest('updated_at')->limit($limit)->get()
             ->map(function (WorkspaceRecord $record) use (&$details): array {
                 $id = 'notice-'.$record->getKey();
                 if ($details !== null) {
