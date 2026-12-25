@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Scopes\TenantScope;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Database\Factories\NotificationDeliveryLogFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
@@ -10,6 +12,30 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property int|null $tenant_id
+ * @property int|null $school_id
+ * @property int|null $user_id
+ * @property string|null $notification_id
+ * @property string|null $idempotency_key
+ * @property string $channel
+ * @property string $category
+ * @property string|null $template_key
+ * @property string|null $recipient
+ * @property string|null $subject
+ * @property string $message
+ * @property string|null $provider
+ * @property string|null $provider_message_id
+ * @property array<string, mixed>|null $payload
+ * @property string $status
+ * @property string|null $failure_reason
+ * @property CarbonImmutable|Carbon|null $queued_at
+ * @property CarbonImmutable|Carbon|null $sent_at
+ * @property CarbonImmutable|Carbon|null $failed_at
+ * @property CarbonImmutable|Carbon $created_at
+ * @property CarbonImmutable|Carbon $updated_at
+ */
 #[Fillable([
     'tenant_id', 'school_id', 'user_id', 'notification_id', 'idempotency_key', 'channel', 'category', 'template_key',
     'recipient', 'subject', 'message', 'provider', 'provider_message_id', 'payload', 'status',

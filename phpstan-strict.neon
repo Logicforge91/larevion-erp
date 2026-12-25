@@ -1,8 +1,0 @@
-parameters:
-    level: 9
-    paths:
-        - app
-        - database/factories
-        - database/seeders
-    parallel:
-        maximumNumberOfProcesses: 1

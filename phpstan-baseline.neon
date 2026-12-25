@@ -13813,30 +13813,6 @@ parameters:
 			path: app/Services/NotificationCenterService.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$channel\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Services/NotificationProviderService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$message\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Services/NotificationProviderService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$recipient\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Services/NotificationProviderService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$subject\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Services/NotificationProviderService.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\Student\:\:\$class_name\.$#'
 			identifier: property.notFound
 			count: 1

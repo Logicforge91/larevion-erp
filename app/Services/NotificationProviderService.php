@@ -15,40 +15,45 @@ class NotificationProviderService
     /** @return array{provider: string, message_id: string|null} */
     public function send(NotificationDeliveryLog $delivery): array
     {
-        if (blank($delivery->recipient)) {
-            throw new RuntimeException("Recipient {$delivery->channel} address is missing.");
+        $recipient = (string) $delivery->getAttribute('recipient');
+        $channel = (string) $delivery->getAttribute('channel');
+        $message = (string) $delivery->getAttribute('message');
+
+        if (blank($recipient)) {
+            throw new RuntimeException("Recipient {$channel} address is missing.");
         }
 
-        if ($delivery->channel === 'email') {
-            Mail::html($delivery->message, function ($message) use ($delivery): void {
-                $message->to($delivery->recipient)->subject($delivery->subject ?: config('app.name', 'EduNexa').' notification');
+        if ($channel === 'email') {
+            Mail::html($message, function ($mailMessage) use ($delivery, $recipient): void {
+                $subject = (string) $delivery->getAttribute('subject');
+                $mailMessage->to($recipient)->subject($subject !== '' ? $subject : config('app.name', 'EduNexa').' notification');
             });
 
             return ['provider' => 'mail', 'message_id' => null];
         }
 
-        $configuration = (array) config("services.notifications.{$delivery->channel}", []);
+        $configuration = (array) config("services.notifications.{$channel}", []);
         $driver = (string) ($configuration['driver'] ?? 'log');
 
         if ($driver === 'log') {
             if (app()->environment('production') && ! (bool) config('services.notifications.allow_log_driver', false)) {
-                throw new RuntimeException("Notification provider for {$delivery->channel} is configured with the log driver in production.");
+                throw new RuntimeException("Notification provider for {$channel} is configured with the log driver in production.");
             }
 
             Log::info('Notification delivery recorded by log provider.', [
                 'delivery_id' => $delivery->getKey(),
-                'channel' => $delivery->channel,
-                'recipient' => $delivery->recipient,
+                'channel' => $channel,
+                'recipient' => $recipient,
             ]);
 
             return ['provider' => 'log', 'message_id' => null];
         }
 
         return match ($driver) {
-            'twilio' => $this->sendWithTwilio($delivery, $configuration),
+            'twilio' => $this->sendWithTwilio($delivery, $configuration, $recipient, $message),
             'meta', 'meta_whatsapp', 'whatsapp_cloud' => $this->sendWithMetaWhatsApp($delivery, $configuration),
-            'http' => $this->sendWithGenericHttp($delivery, $configuration),
-            default => throw new RuntimeException("Notification provider for {$delivery->channel} is not configured.")
+            'http' => $this->sendWithGenericHttp($delivery, $configuration, $channel, $recipient, $message),
+            default => throw new RuntimeException("Notification provider for {$channel} is not configured.")
         };
     }
 
@@ -56,7 +61,7 @@ class NotificationProviderService
      * @param  array<string, mixed>  $configuration
      * @return array{provider: string, message_id: string|null}
      */
-    private function sendWithTwilio(NotificationDeliveryLog $delivery, array $configuration): array
+    private function sendWithTwilio(NotificationDeliveryLog $delivery, array $configuration, string $recipient, string $message): array
     {
         $accountSid = trim((string) ($configuration['account_sid'] ?? ''));
         $authToken = trim((string) ($configuration['auth_token'] ?? ''));
@@ -73,8 +78,8 @@ class NotificationProviderService
         }
 
         $payload = [
-            'To' => $delivery->recipient,
-            'Body' => $delivery->message,
+            'To' => $recipient,
+            'Body' => $message,
         ];
         if ($messagingServiceSid !== '') {
             $payload['MessagingServiceSid'] = $messagingServiceSid;
@@ -139,12 +144,12 @@ class NotificationProviderService
     private function metaWhatsAppPayload(NotificationDeliveryLog $delivery, array $configuration): array
     {
         $templateName = trim((string) ($configuration['template_name'] ?? ''));
-        $templateParameters = data_get($delivery->payload, 'template_parameters', []);
+        $templateParameters = data_get($delivery->getAttribute('payload'), 'template_parameters', []);
 
         if ($templateName !== '' && is_array($templateParameters)) {
             return [
                 'messaging_product' => 'whatsapp',
-                'to' => $delivery->recipient,
+                'to' => (string) $delivery->getAttribute('recipient'),
                 'type' => 'template',
                 'template' => [
                     'name' => $templateName,
@@ -162,11 +167,11 @@ class NotificationProviderService
 
         return [
             'messaging_product' => 'whatsapp',
-            'to' => $delivery->recipient,
+            'to' => (string) $delivery->getAttribute('recipient'),
             'type' => 'text',
             'text' => [
                 'preview_url' => false,
-                'body' => $delivery->message,
+                'body' => (string) $delivery->getAttribute('message'),
             ],
         ];
     }
@@ -175,10 +180,10 @@ class NotificationProviderService
      * @param  array<string, mixed>  $configuration
      * @return array{provider: string, message_id: string|null}
      */
-    private function sendWithGenericHttp(NotificationDeliveryLog $delivery, array $configuration): array
+    private function sendWithGenericHttp(NotificationDeliveryLog $delivery, array $configuration, string $channel, string $recipient, string $message): array
     {
         if (blank($configuration['endpoint'] ?? null)) {
-            throw new RuntimeException("Notification provider for {$delivery->channel} is not configured.");
+            throw new RuntimeException("Notification provider for {$channel} is not configured.");
         }
 
         $request = $this->httpRequest()->asJson();
@@ -187,12 +192,12 @@ class NotificationProviderService
         }
 
         $response = $request->post((string) $configuration['endpoint'], [
-            'to' => $delivery->recipient,
+            'to' => $recipient,
             'from' => $configuration['from'] ?? null,
-            'subject' => $delivery->subject,
-            'message' => $delivery->message,
-            'channel' => $delivery->channel,
-            'metadata' => $delivery->payload ?? [],
+            'subject' => $delivery->getAttribute('subject'),
+            'message' => $message,
+            'channel' => $channel,
+            'metadata' => $delivery->getAttribute('payload') ?? [],
         ]);
 
         $this->assertSuccessfulResponse($response, 'Notification provider');
