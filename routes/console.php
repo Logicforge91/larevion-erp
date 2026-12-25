@@ -56,3 +56,12 @@ Schedule::command('db:backup --include-files')
 Schedule::command('app:cache-clear')
     ->dailyAt('03:00')->name('app.cache-refresh')
     ->onOneServer()->withoutOverlapping(30);
+
+// Performance observability: keep the metric store bounded and emit a
+// structured alert when the recent request window crosses its thresholds.
+Schedule::command('app:performance-report --minutes=60')
+    ->everyFifteenMinutes()->name('performance.report')
+    ->onOneServer()->withoutOverlapping(10);
+Schedule::command('app:prune-performance-metrics')
+    ->dailyAt('03:30')->name('performance.prune')
+    ->onOneServer()->withoutOverlapping(30);

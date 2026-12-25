@@ -67,7 +67,7 @@
             })();
         </script>
         @if ($hasViteAssets)
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
+            @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/public-school.css'])
         @endif
     </head>
     <body class="public-school-site public-school-site--2026">

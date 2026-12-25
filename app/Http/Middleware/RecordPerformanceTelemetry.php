@@ -2,13 +2,16 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\PerformanceTelemetryService;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class RecordPerformanceTelemetry
 {
+    public function __construct(private readonly PerformanceTelemetryService $telemetry) {}
+
     /**
      * @param  Closure(Request): (Response)  $next
      */
@@ -17,36 +20,39 @@ class RecordPerformanceTelemetry
         $request->attributes->set('db_query_count', 0);
         $request->attributes->set('db_query_time_ms', 0.0);
         $request->attributes->set('db_query_signatures', []);
+        $request->attributes->set('slow_queries', []);
         $startedAt = hrtime(true);
+        $response = null;
+        $failed = false;
 
-        $response = $next($request);
-        $requestDuration = (hrtime(true) - $startedAt) / 1_000_000;
-        $queryCount = (int) $request->attributes->get('db_query_count', 0);
+        try {
+            $response = $next($request);
+        } catch (Throwable $exception) {
+            $failed = true;
+
+            throw $exception;
+        } finally {
+            $requestDuration = (hrtime(true) - $startedAt) / 1_000_000;
+            $this->setPerformanceHeaders($request, $response);
+            $this->telemetry->record($request, $response, $requestDuration, $failed);
+        }
+
+        return $response;
+    }
+
+    private function setPerformanceHeaders(Request $request, ?Response $response): void
+    {
+        if ($response === null) {
+            return;
+        }
+
         $queryTime = (float) $request->attributes->get('db_query_time_ms', 0.0);
-        $querySignatures = $request->attributes->get('db_query_signatures', []);
-        $duplicateQueryCount = collect($querySignatures)
-            ->sum(fn (int $count): int => max(0, $count - 1));
-        $slowRequestThreshold = (int) config('database.slow_query_ms', 500);
-
+        $queryCount = (int) $request->attributes->get('db_query_count', 0);
+        $duplicateQueryCount = collect($request->attributes->get('db_query_signatures', []))
+            ->sum(fn (mixed $count): int => max(0, (int) $count - 1));
         $response->headers->set('X-DB-Query-Count', (string) $queryCount);
         $response->headers->set('X-DB-Query-Time-ms', (string) round($queryTime, 2));
         $response->headers->set('X-DB-Duplicate-Query-Count', (string) $duplicateQueryCount);
         $response->headers->set('Server-Timing', 'db;dur='.round($queryTime, 2));
-
-        if ($queryTime >= $slowRequestThreshold || $requestDuration >= $slowRequestThreshold) {
-            Log::warning('performance.slow_request', [
-                'request_id' => $request->attributes->get('request_id'),
-                'route' => $request->route()?->getName(),
-                'method' => $request->method(),
-                'path' => '/'.ltrim($request->path(), '/'),
-                'status' => $response->getStatusCode(),
-                'duration_ms' => round($requestDuration, 2),
-                'db_time_ms' => round($queryTime, 2),
-                'db_query_count' => $queryCount,
-                'duplicate_query_count' => $duplicateQueryCount,
-            ]);
-        }
-
-        return $response;
     }
 }

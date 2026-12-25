@@ -21,11 +21,14 @@ use App\Services\ConfigurationService;
 use App\Services\SuperAdminService;
 use App\Support\WorkspaceRegistry;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -38,6 +41,31 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::share('hasViteAssets', file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')));
+
+        Queue::looping(function (): void {
+            static $lastHeartbeat = 0;
+
+            $now = time();
+            $interval = max(1, (int) config('deployment.queue_heartbeat_interval_seconds', 30));
+
+            if ($now - $lastHeartbeat < $interval) {
+                return;
+            }
+
+            try {
+                Cache::put(
+                    (string) config('deployment.queue_heartbeat_key', 'deployment:queue-worker:heartbeat'),
+                    $now,
+                    max(1, (int) config('deployment.queue_heartbeat_ttl_seconds', 120)),
+                );
+                $lastHeartbeat = $now;
+            } catch (Throwable $exception) {
+                Log::warning('deployment.queue_worker_heartbeat_failed', [
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+        });
 
         Event::listen(QueryExecuted::class, function (QueryExecuted $query): void {
             if (! app()->bound('request')) {
@@ -61,6 +89,14 @@ class AppServiceProvider extends ServiceProvider
 
             $threshold = (int) config('database.slow_query_ms', 500);
             if ($query->time >= $threshold) {
+                $slowQueries = $request->attributes->get('slow_queries', []);
+                $slowQueries[] = [
+                    'signature' => $query->connectionName.'|'.$signature,
+                    'duration_ms' => round($query->time, 2),
+                ];
+                usort($slowQueries, fn (array $left, array $right): int => $right['duration_ms'] <=> $left['duration_ms']);
+                $request->attributes->set('slow_queries', array_slice($slowQueries, 0, 10));
+
                 Log::warning('performance.slow_query', [
                     'request_id' => $request->attributes->get('request_id'),
                     'route' => $request->route()?->getName(),

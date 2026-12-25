@@ -74,6 +74,7 @@
         "lint:fix": "@php vendor/bin/pint --format agent",
         "static:analyse": "@php vendor/bin/phpstan analyse --no-progress",
         "security:audit": "@php composer audit",
+        "deployment:validate": "@php artisan deployment:validate",
         "test:pest": "@php vendor/bin/pest --compact tests/Pest",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
