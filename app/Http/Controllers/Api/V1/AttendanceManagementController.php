@@ -469,12 +469,7 @@ class AttendanceManagementController extends Controller
             ->where('status', 'ABSENT')
             ->whereIn('attendance_session_id', $sessionIds)
             ->get();
-        $queued = $records->sum(function (StudentAttendance $attendance) use ($school): int {
-            $student = $attendance->getRelationValue('student');
-            abort_unless($student instanceof Student, 404, 'Student record not found.');
-
-            return $this->notifyParent($school, $student, $attendance);
-        });
+        $queued = $records->sum(fn (mixed $attendance): int => $this->queueParentReminder($school, $attendance));
         $audit->record($school, 'attendance.absence_reminders_sent', StudentAttendance::class, null, ['date' => $data['date'], 'absences' => $records->count(), 'queued' => $queued]);
 
         return response()->json(['data' => ['date' => $data['date'], 'absences' => $records->count(), 'queued' => $queued]]);
@@ -530,12 +525,15 @@ class AttendanceManagementController extends Controller
             ->whereIn('student_id', $this->allowedStudentIds($school, $request->user(), $permissions))
             ->whereIn('attendance_session_id', AttendanceSession::query()->whereBetween('session_date', [$from->toDateString(), $to->toDateString()])->where('session_type', 'student')->pluck('id'))
             ->select(['id', 'attendance_session_id', 'status'])
-            ->with('session:id,session_date')
             ->get();
-        $months = $records->groupBy(fn (StudentAttendance $record): string => $record->session->session_date->format('Y-m'))->map(function (Collection $monthRecords, string $month): array {
-            $present = $monthRecords->filter(fn (StudentAttendance $record): bool => in_array($this->normalizedStatus($record->status), ['PRESENT', 'LATE'], true))->count();
+        $months = $records->groupBy(function (mixed $record): string {
+            $date = data_get($record, 'session.session_date');
 
-            return ['month' => $month, 'records' => $monthRecords->count(), 'present' => $present, 'absent' => $monthRecords->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ABSENT')->count(), 'leave' => $monthRecords->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ON_LEAVE')->count(), 'attendance_rate' => $monthRecords->count() > 0 ? round(($present / $monthRecords->count()) * 100, 2) : 0];
+            return $date instanceof \DateTimeInterface ? $date->format('Y-m') : 'unknown';
+        })->map(function (Collection $monthRecords, string $month): array {
+            $present = $monthRecords->filter(fn (mixed $record): bool => in_array($this->normalizedStatus((string) data_get($record, 'status')), ['PRESENT', 'LATE'], true))->count();
+
+            return ['month' => $month, 'records' => $monthRecords->count(), 'present' => $present, 'absent' => $monthRecords->filter(fn (mixed $record): bool => $this->normalizedStatus((string) data_get($record, 'status')) === 'ABSENT')->count(), 'leave' => $monthRecords->filter(fn (mixed $record): bool => $this->normalizedStatus((string) data_get($record, 'status')) === 'ON_LEAVE')->count(), 'attendance_rate' => $monthRecords->count() > 0 ? round(($present / $monthRecords->count()) * 100, 2) : 0];
         })->sortKeys()->values();
 
         return response()->json(['data' => ['year' => (int) $data['year'], 'months' => $months, 'records' => $records->count()]]);
@@ -745,6 +743,20 @@ class AttendanceManagementController extends Controller
         }
 
         return $queued;
+    }
+
+    private function queueParentReminder(School $school, mixed $attendance): int
+    {
+        if (! $attendance instanceof StudentAttendance) {
+            return 0;
+        }
+
+        $student = $attendance->getAttribute('student');
+        if (! $student instanceof Student) {
+            return 0;
+        }
+
+        return $this->notifyParent($school, $student, $attendance);
     }
 
     private function allowedStudentIds(School $school, User $user, PermissionService $permissions): Builder
