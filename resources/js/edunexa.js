@@ -6,7 +6,7 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startGlobalSearch, { once: true });
 } else {
     startGlobalSearch();
-}
+};
 
 /* EduNexa shell behaviour: sidebar, menus, search shortcut, KPI counters. */
 

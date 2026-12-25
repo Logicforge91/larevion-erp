@@ -20,7 +20,10 @@ use App\Repositories\TenantRepository;
 use App\Services\ConfigurationService;
 use App\Services\SuperAdminService;
 use App\Support\WorkspaceRegistry;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -35,6 +38,40 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::share('hasViteAssets', file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')));
+
+        Event::listen(QueryExecuted::class, function (QueryExecuted $query): void {
+            if (! app()->bound('request')) {
+                return;
+            }
+
+            $request = request();
+            $request->attributes->set(
+                'db_query_count',
+                (int) $request->attributes->get('db_query_count', 0) + 1,
+            );
+            $request->attributes->set(
+                'db_query_time_ms',
+                (float) $request->attributes->get('db_query_time_ms', 0.0) + $query->time,
+            );
+
+            $signature = (string) preg_replace('/\s+/', ' ', trim($query->sql));
+            $signatures = $request->attributes->get('db_query_signatures', []);
+            $signatures[$query->connectionName.'|'.$signature] = ($signatures[$query->connectionName.'|'.$signature] ?? 0) + 1;
+            $request->attributes->set('db_query_signatures', $signatures);
+
+            $threshold = (int) config('database.slow_query_ms', 500);
+            if ($query->time >= $threshold) {
+                Log::warning('performance.slow_query', [
+                    'request_id' => $request->attributes->get('request_id'),
+                    'route' => $request->route()?->getName(),
+                    'method' => $request->method(),
+                    'path' => '/'.ltrim($request->path(), '/'),
+                    'connection' => $query->connectionName,
+                    'duration_ms' => round($query->time, 2),
+                    'sql' => $signature,
+                ]);
+            }
+        });
 
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(ApprovalRequest::class, ApprovalRequestPolicy::class);
