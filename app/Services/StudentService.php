@@ -10,13 +10,14 @@ use Illuminate\Support\Facades\DB;
 
 class StudentService
 {
-    public function __construct(private readonly StudentEnrollmentService $enrollments) {}
+    public function __construct(private readonly StudentEnrollmentService $enrollments, private readonly CustomFieldService $customFields) {}
 
     public function create(School $school, array $data, User $actor): Student
     {
         return DB::transaction(function () use ($school, $data, $actor): Student {
             $profile = $data['profile'] ?? null;
             $addresses = $data['addresses'] ?? [];
+            $data = $this->withCustomFields($school, $data);
             unset($data['profile'], $data['addresses']);
             $data['admission_number'] = $this->nextAdmissionNumber($school);
             $student = $school->students()->create($data + ['status' => 'active']);
@@ -39,6 +40,7 @@ class StudentService
             $student = $school->students()->lockForUpdate()->findOrFail($student->id);
             $profile = $data['profile'] ?? null;
             $addresses = $data['addresses'] ?? null;
+            $data = $this->withCustomFields($school, $data, $student->metadata ?? []);
             unset($data['profile'], $data['addresses']);
             $placementKeys = ['branch_id', 'academic_year_id', 'class_name', 'section'];
             $placement = collect($data)->only($placementKeys)->all();
@@ -94,5 +96,25 @@ class StudentService
         foreach ($addresses as $address) {
             $student->addresses()->create($address + ['school_id' => $school->id]);
         }
+    }
+
+    /** @param array<string, mixed> $data */
+    /** @param array<string, mixed> $existingMetadata */
+    private function withCustomFields(School $school, array $data, array $existingMetadata = []): array
+    {
+        if (! array_key_exists('custom_fields', $data)) {
+            return $data;
+        }
+
+        $values = [];
+        foreach ($this->customFields->definitions($school, 'student') as $definition) {
+            if (array_key_exists($definition->key, $data['custom_fields'])) {
+                $values[$definition->key] = $this->customFields->inputValue($definition, $data['custom_fields'][$definition->key]);
+            }
+        }
+        unset($data['custom_fields']);
+        $data['metadata'] = [...$existingMetadata, ...($data['metadata'] ?? []), 'custom_fields' => [...($existingMetadata['custom_fields'] ?? []), ...$values]];
+
+        return $data;
     }
 }

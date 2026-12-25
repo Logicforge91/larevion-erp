@@ -9,6 +9,7 @@ use App\Models\AttendanceNotificationLog;
 use App\Models\AttendancePolicy;
 use App\Models\AttendanceSession;
 use App\Models\EmployeeAttendance;
+use App\Models\Guardian;
 use App\Models\LeaveApplication;
 use App\Models\School;
 use App\Models\Student;
@@ -17,6 +18,7 @@ use App\Models\StudentGuardian;
 use App\Models\User;
 use App\Notifications\StudentAbsenceNotification;
 use App\Services\GuardianService;
+use App\Services\NotificationCenterService;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Services\TeacherScopeService;
@@ -427,6 +429,7 @@ class AttendanceManagementController extends Controller
         $school = $this->school($request, $context);
         $data = $request->validate(['date' => ['required', 'date']]);
         $records = StudentAttendance::query()
+            ->with(['student', 'session'])
             ->where('school_id', $school->id)
             ->whereIn('student_id', $this->allowedStudentIds($school, $request->user(), $permissions))
             ->whereHas('session', fn ($query) => $query->whereDate('session_date', $data['date'])->where('session_type', 'student')->whereIn('workflow_status', ['submitted', 'approved']))
@@ -443,6 +446,79 @@ class AttendanceManagementController extends Controller
         return response()->json(['data' => ['date' => $data['date'], 'records' => $records->count(), 'present' => $present, 'absent' => $records->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ABSENT')->count(), 'leave' => $records->filter(fn (StudentAttendance $record): bool => $this->normalizedStatus($record->status) === 'ON_LEAVE')->count(), 'attendance_rate' => $records->count() > 0 ? round(($present / $records->count()) * 100, 1) : 0, 'classes' => $classes]]);
     }
 
+    public function sendReminders(Request $request, TenantContext $context, PermissionService $permissions, AuditService $audit): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $data = $request->validate([
+            'date' => ['required', 'date'],
+            'class_name' => ['nullable', 'string', 'max:120'],
+            'section' => ['nullable', 'string', 'max:120'],
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->getKey())],
+        ]);
+        $sessionIds = AttendanceSession::query()
+            ->whereDate('session_date', $data['date'])
+            ->where('session_type', 'student')
+            ->whereIn('workflow_status', ['submitted', 'approved'])
+            ->when($data['class_name'] ?? null, fn ($query, string $class) => $query->where('class_name', $class))
+            ->when($data['section'] ?? null, fn ($query, string $section) => $query->where('section', $section))
+            ->when($data['branch_id'] ?? null, fn ($query, int $branchId) => $query->where('branch_id', $branchId))
+            ->pluck('id');
+        $records = StudentAttendance::query()
+            ->where('school_id', $school->getKey())
+            ->whereIn('student_id', $this->allowedStudentIds($school, $request->user(), $permissions))
+            ->where('status', 'ABSENT')
+            ->whereIn('attendance_session_id', $sessionIds)
+            ->get();
+        $queued = $records->sum(function (StudentAttendance $attendance) use ($school): int {
+            $student = $attendance->getRelationValue('student');
+            abort_unless($student instanceof Student, 404, 'Student record not found.');
+
+            return $this->notifyParent($school, $student, $attendance);
+        });
+        $audit->record($school, 'attendance.absence_reminders_sent', StudentAttendance::class, null, ['date' => $data['date'], 'absences' => $records->count(), 'queued' => $queued]);
+
+        return response()->json(['data' => ['date' => $data['date'], 'absences' => $records->count(), 'queued' => $queued]]);
+    }
+
+    public function sendNotification(Request $request, TenantContext $context, PermissionService $permissions, NotificationCenterService $notifications, AuditService $audit): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:180'],
+            'message' => ['required', 'string', 'max:2000'],
+            'student_ids' => ['nullable', 'array'],
+            'student_ids.*' => ['integer'],
+        ]);
+        $studentIds = $this->allowedStudentIds($school, $request->user(), $permissions);
+        $guardianIds = StudentGuardian::query()
+            ->where('school_id', $school->getKey())
+            ->whereIn('student_id', $studentIds)
+            ->where('authorized_for_portal', true)
+            ->where('receives_academic_notices', true)
+            ->when($data['student_ids'] ?? null, fn ($query, array $ids) => $query->whereIn('student_id', $ids))
+            ->pluck('guardian_id');
+        $userIds = Guardian::query()->whereIn('id', $guardianIds)->whereNotNull('user_id')->pluck('user_id');
+        $recipientCount = 0;
+        $deliveries = 0;
+        foreach ($userIds->unique() as $userId) {
+            $recipient = User::query()->whereKey($userId)->first();
+            if (! $recipient instanceof User) {
+                continue;
+            }
+
+            $recipientCount++;
+            $deliveries += $notifications->send($recipient, 'attendance', [
+                'title' => $data['title'],
+                'message' => $data['message'],
+                'action_url' => '/attendance/notification-history',
+                'action_label' => 'View attendance notices',
+            ], ['in_app', 'email'], $school)->count();
+        }
+        $audit->record($school, 'attendance.notification_sent', StudentGuardian::class, null, ['recipients' => $recipientCount, 'deliveries' => $deliveries]);
+
+        return response()->json(['data' => ['recipients' => $recipientCount, 'deliveries' => $deliveries]]);
+    }
+
     public function yearlyReport(Request $request, TenantContext $context, PermissionService $permissions): JsonResponse
     {
         $school = $this->school($request, $context);
@@ -450,9 +526,9 @@ class AttendanceManagementController extends Controller
         $from = CarbonImmutable::create((int) $data['year'], 1, 1)->startOfYear();
         $to = $from->endOfYear();
         $records = StudentAttendance::query()
-            ->where('school_id', $school->id)
+            ->where('school_id', $school->getKey())
             ->whereIn('student_id', $this->allowedStudentIds($school, $request->user(), $permissions))
-            ->whereHas('session', fn ($query) => $query->whereBetween('session_date', [$from->toDateString(), $to->toDateString()])->where('session_type', 'student'))
+            ->whereIn('attendance_session_id', AttendanceSession::query()->whereBetween('session_date', [$from->toDateString(), $to->toDateString()])->where('session_type', 'student')->pluck('id'))
             ->select(['id', 'attendance_session_id', 'status'])
             ->with('session:id,session_date')
             ->get();
@@ -628,26 +704,30 @@ class AttendanceManagementController extends Controller
         return 0.0;
     }
 
-    private function notifyParent(School $school, Student $student, StudentAttendance $attendance): void
+    private function notifyParent(School $school, Student $student, StudentAttendance $attendance): int
     {
         $attendance->loadMissing(['session']);
         $guardians = StudentGuardian::query()
-            ->where('student_id', $student->id)
-            ->where('school_id', $school->id)
+            ->where('student_id', $student->getKey())
+            ->where('school_id', $school->getKey())
             ->where('authorized_for_portal', true)
             ->where('receives_academic_notices', true)
             ->with(['guardian:id,email,user_id', 'guardian.user:id,email'])
             ->get();
-        $addresses = collect();
+        $recipients = collect();
         foreach ($guardians as $guardian) {
-            if ($guardian->guardian?->email) {
-                $addresses->push($guardian->guardian->email);
+            $guardianRecord = $guardian->getRelationValue('guardian');
+            if ($guardianRecord instanceof Guardian && $guardianRecord->getAttribute('email')) {
+                $recipients->push(['address' => $guardianRecord->getAttribute('email'), 'user_id' => $guardianRecord->getAttribute('user_id')]);
             }
-            if ($guardian->guardian?->user?->email) {
-                $addresses->push($guardian->guardian->user->email);
+            $guardianUser = $guardianRecord instanceof Guardian ? $guardianRecord->getRelationValue('user') : null;
+            if ($guardianUser instanceof User && $guardianUser->getAttribute('email')) {
+                $recipients->push(['address' => $guardianUser->getAttribute('email'), 'user_id' => $guardianRecord->getAttribute('user_id')]);
             }
         }
-        foreach ($addresses->unique() as $address) {
+        $queued = 0;
+        foreach ($recipients->unique('address') as $recipient) {
+            $address = $recipient['address'];
             if (AttendanceNotificationLog::query()
                 ->where('student_attendance_id', $attendance->id)
                 ->where('recipient', $address)
@@ -657,17 +737,20 @@ class AttendanceManagementController extends Controller
                 continue;
             }
             $notificationLog = AttendanceNotificationLog::query()->create([
-                'tenant_id' => $attendance->tenant_id, 'school_id' => $school->id, 'student_attendance_id' => $attendance->id,
-                'recipient_user_id' => $guardians->first(fn ($guardian): bool => $guardian->email === $address || $guardian->user_email === $address)?->user_id, 'recipient' => $address, 'channel' => 'mail', 'status' => 'queued',
+                'tenant_id' => $attendance->tenant_id, 'school_id' => $school->getKey(), 'student_attendance_id' => $attendance->id,
+                'recipient_user_id' => $recipient['user_id'], 'recipient' => $address, 'channel' => 'mail', 'status' => 'queued',
             ]);
             Notification::route('mail', $address)->notify(new StudentAbsenceNotification($student->full_name, $attendance->session->session_date->toDateString(), $notificationLog->id));
+            $queued++;
         }
+
+        return $queued;
     }
 
     private function allowedStudentIds(School $school, User $user, PermissionService $permissions): Builder
     {
         $students = $school->students()->select('students.id');
-        $permissions->restrictStudentQuery($students, $user, $school->id);
+        $permissions->restrictStudentQuery($students, $user, $school->getKey());
 
         return $students;
     }

@@ -105,7 +105,7 @@ return new class extends Migration
                     ['label' => 'Payroll', 'icon' => 'calculator', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'payroll']],
                     ['label' => 'Hostel', 'icon' => 'school', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'hostel']],
                     ['label' => 'Inventory', 'icon' => 'store', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'inventory']],
-                    ['label' => 'Learning management', 'icon' => 'book', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'lms']],
+                    ['label' => 'Learning management', 'icon' => 'book', 'route' => 'school-admin.lms.index', 'params' => []],
                     ['label' => 'Health', 'icon' => 'heart', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'health']],
                     ['label' => 'Reports', 'icon' => 'chart', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'reports']],
                     ['label' => 'Help desk', 'icon' => 'question', 'route' => 'school-admin.operations.index', 'params' => ['module' => 'help-desk']],

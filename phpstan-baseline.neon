@@ -5911,12 +5911,6 @@ parameters:
 			path: app/Http/Controllers/OperationsController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Tenant\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Tenant\>\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/OperationsController.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\User\:\:\$role\.$#'
 			identifier: property.notFound
 			count: 2
@@ -5926,12 +5920,6 @@ parameters:
 			message: '#^Access to an undefined property App\\Models\\User\:\:\$school_id\.$#'
 			identifier: property.notFound
 			count: 2
-			path: app/Http/Controllers/OperationsController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 1
 			path: app/Http/Controllers/OperationsController.php
 
 		-
@@ -6271,18 +6259,6 @@ parameters:
 			path: app/Http/Controllers/StudentController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Student\:\:\$admission_number\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/StudentController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Student\:\:\$class_name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/StudentController.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\Student\:\:\$full_name\.$#'
 			identifier: property.notFound
 			count: 2
@@ -6304,18 +6280,6 @@ parameters:
 			message: '#^Access to an undefined property App\\Models\\Student\:\:\$guardian_phone\.$#'
 			identifier: property.notFound
 			count: 1
-			path: app/Http/Controllers/StudentController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Student\:\:\$section\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/StudentController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Student\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 2
 			path: app/Http/Controllers/StudentController.php
 
 		-
@@ -6519,12 +6483,6 @@ parameters:
 		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:feeInvoices\(\)\.$#'
 			identifier: method.notFound
-			count: 1
-			path: app/Http/Controllers/StudentController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\StudentController\:\:render\(\) should return Illuminate\\View\\View but returns Illuminate\\Contracts\\View\\View\.$#'
-			identifier: return.type
 			count: 1
 			path: app/Http/Controllers/StudentController.php
 
@@ -12607,31 +12565,13 @@ parameters:
 			path: app/Services/FrontOfficeService.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Guardian\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/GuardianService.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\School\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 3
 			path: app/Services/GuardianService.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Student\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Services/GuardianService.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\Student\:\:\$school_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/GuardianService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\User\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Services/GuardianService.php
@@ -12657,18 +12597,6 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\|Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
-			count: 1
-			path: app/Services/GuardianService.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\|Illuminate\\Database\\Eloquent\\Model\:\:guardians\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Services/GuardianService.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Query\\Builder\:\:findOrFail\(\)\.$#'
-			identifier: method.notFound
 			count: 1
 			path: app/Services/GuardianService.php
 
@@ -17113,12 +17041,6 @@ parameters:
 			path: app/Services/PaymentManagementService.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$confirmed_by\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/PaymentManagementService.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$currency\.$#'
 			identifier: property.notFound
 			count: 6
@@ -17155,12 +17077,6 @@ parameters:
 			path: app/Services/PaymentManagementService.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$provider_payment_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/PaymentManagementService.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$school\.$#'
 			identifier: property.notFound
 			count: 1
@@ -17176,12 +17092,6 @@ parameters:
 			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$status\.$#'
 			identifier: property.notFound
 			count: 2
-			path: app/Services/PaymentManagementService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$transaction_reference\.$#'
-			identifier: property.notFound
-			count: 1
 			path: app/Services/PaymentManagementService.php
 
 		-
@@ -18809,12 +18719,6 @@ parameters:
 			identifier: property.notFound
 			count: 1
 			path: app/Services/SchoolAdmin/AuditService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\School\:\:\$tenant_id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Services/SchoolAdmin/ReportService.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\StudentAttendance\:\:\$status\.$#'
