@@ -116,7 +116,9 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
     Route::post('payments/verify', [ApiPaymentController::class, 'verify'])->middleware(['permission', 'subscription.feature:finance'])->name('api.payments.verify');
     Route::get('payments/reconciliation', [ApiPaymentController::class, 'reconciliation'])->middleware(['permission', 'subscription.feature:finance'])->name('api.payments.reconciliation');
     Route::post('payments/reconciliation', [ApiPaymentController::class, 'storeReconciliation'])->middleware(['permission', 'subscription.feature:finance'])->name('api.payments.reconciliation.store');
+    Route::post('payments/reconciliation/auto-match', [ApiPaymentController::class, 'autoMatchReconciliation'])->middleware(['permission', 'subscription.feature:finance'])->name('api.payments.reconciliation.auto-match');
     Route::post('payments/reconciliation/{reconciliation}/match', [ApiPaymentController::class, 'matchReconciliation'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('reconciliation')->name('api.payments.reconciliation.match');
+    Route::post('finance/reminders', [ApiPaymentController::class, 'sendOutstandingReminders'])->middleware(['permission', 'subscription.feature:finance'])->name('api.finance.reminders');
     Route::get('payments/{payment}', [ApiPaymentController::class, 'show'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('payment')->name('api.payments.show');
     Route::post('payments/{payment}/retry', [ApiPaymentController::class, 'retry'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('payment')->name('api.payments.retry');
     Route::get('payments/{payment}/receipt', [ApiPaymentController::class, 'receipt'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('payment')->name('api.payments.receipt');

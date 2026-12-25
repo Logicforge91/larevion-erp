@@ -139,6 +139,16 @@ class School extends Model
         return $this->hasMany(PaymentGatewayAccount::class);
     }
 
+    public function customFieldDefinitions(): HasMany
+    {
+        return $this->hasMany(CustomFieldDefinition::class);
+    }
+
+    public function integrations(): HasMany
+    {
+        return $this->hasMany(SchoolIntegration::class);
+    }
+
     public function refundRequests(): HasMany
     {
         return $this->hasMany(RefundRequest::class);

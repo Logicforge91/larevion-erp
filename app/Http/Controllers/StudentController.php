@@ -2,27 +2,38 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicClass;
+use App\Models\AcademicSection;
 use App\Models\AuditLog;
 use App\Models\BookLoan;
 use App\Models\Guardian;
 use App\Models\HostelAllocation;
+use App\Models\ReportCard;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\StudentGuardian;
 use App\Models\StudentResult;
 use App\Models\StudentTransportAllocation;
 use App\Models\SubjectAllocation;
+use App\Models\Timetable;
+use App\Models\TimetableEntry;
 use App\Models\User;
+use App\Services\ExaminationService;
+use App\Services\GuardianService;
+use App\Services\ReportCardPdfService;
 use App\Services\SchoolAdmin\AuditService;
 use App\Services\StudentService;
 use App\Services\TenantService;
 use App\Support\CurrencySymbol;
 use App\Support\Percentage;
 use App\Support\SchoolWorkspace;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentController extends Controller
 {
@@ -90,7 +101,7 @@ class StudentController extends Controller
             throw $exception;
         }
 
-        $audit->record($school, 'student.created', Student::class, $student->getKey(), ['admission_number' => $student->admission_number]);
+        $audit->record($school, 'student.created', Student::class, $student->getKey(), ['admission_number' => $student->getAttribute('admission_number')]);
 
         return redirect()->route('school-admin.students.index')->with('status', 'Student registered successfully.');
     }
@@ -103,6 +114,208 @@ class StudentController extends Controller
             'student' => $student,
             'studentManagementData' => $this->studentManagementData($student),
         ]);
+    }
+
+    public function storeGuardian(Request $request, string $admissionNumber, GuardianService $guardians, AuditService $audit): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        $student = $this->studentRecord($school, $admissionNumber);
+        $link = $guardians->attach($school, $student, $this->guardianData($request));
+        $audit->record($school, 'student.guardian.attached', StudentGuardian::class, $link->getKey(), [
+            'student_id' => $student->getKey(),
+            'guardian_id' => $link->getAttribute('guardian_id'),
+        ]);
+
+        return redirect()->route('school-admin.students.show', ['admissionNumber' => $student->getAttribute('admission_number')])->with('status', 'Guardian added successfully.');
+    }
+
+    public function updateGuardian(Request $request, string $admissionNumber, int $guardian, GuardianService $guardians, AuditService $audit): RedirectResponse
+    {
+        $school = $this->workspace->current();
+        $student = $this->studentRecord($school, $admissionNumber);
+        $data = $this->guardianData($request);
+        $link = $guardian > 0 ? StudentGuardian::query()
+            ->where('student_id', $student->getKey())
+            ->whereKey($guardian)
+            ->with('guardian')
+            ->firstOrFail() : null;
+
+        if ($link instanceof StudentGuardian) {
+            $link = $guardians->update($school, $student, $link, $data);
+        } else {
+            $link = $guardians->attach($school, $student, $data);
+        }
+
+        $audit->record($school, 'student.guardian.updated', StudentGuardian::class, $link->getKey(), [
+            'student_id' => $student->getKey(),
+            'guardian_id' => $link->getAttribute('guardian_id'),
+        ]);
+
+        return redirect()->route('school-admin.students.show', ['admissionNumber' => $student->getAttribute('admission_number')])->with('status', 'Guardian updated successfully.');
+    }
+
+    public function downloadReportCard(string $admissionNumber, ExaminationService $examinations, ReportCardPdfService $pdf): Response
+    {
+        $school = $this->workspace->current();
+        $student = $this->studentRecord($school, $admissionNumber);
+        $reportCard = $examinations->studentReportCards($school, $student->getKey(), false)->first();
+        abort_unless($reportCard instanceof ReportCard, 404, 'No published report card is available for this student.');
+        $exam = $reportCard->getRelationValue('exam');
+        $filename = str($student->getAttribute('admission_number').'-'.data_get($exam, 'name'))->slug('-').'-report-card.pdf';
+
+        return response($pdf->render($reportCard), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function showResult(string $admissionNumber, int $result): View
+    {
+        $school = $this->workspace->current();
+        $student = $this->studentRecord($school, $admissionNumber);
+        $record = StudentResult::query()
+            ->where('school_id', $school->getKey())
+            ->where('student_id', $student->getKey())
+            ->where('status', 'published')
+            ->with(['exam', 'items.subject'])
+            ->findOrFail($result);
+
+        return view('student.report', [
+            'school' => $school,
+            'activeSidebarKey' => 'students',
+            'student' => $student,
+            'result' => $record,
+        ]);
+    }
+
+    public function previewDocument(string $admissionNumber, int $document): StreamedResponse
+    {
+        $school = $this->workspace->current();
+        $student = $this->studentRecord($school, $admissionNumber);
+        $record = $student->documents()->findOrFail($document);
+        $disk = (string) $record->getAttribute('disk');
+        $path = (string) $record->getAttribute('path');
+        $originalName = (string) $record->getAttribute('original_name');
+        $mimeType = $record->getAttribute('mime_type');
+        abort_unless(Storage::disk($disk)->exists($path), 404, 'The document file is no longer available.');
+        $stream = Storage::disk($disk)->readStream($path);
+        abort_unless(is_resource($stream), 404, 'The document file could not be opened.');
+        $filename = str_replace('"', '', basename($originalName));
+
+        return response()->stream(function () use ($stream): void {
+            fpassthru($stream);
+            fclose($stream);
+        }, 200, [
+            'Content-Type' => $mimeType ?: 'application/octet-stream',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function exportActivity(string $admissionNumber): StreamedResponse
+    {
+        $school = $this->workspace->current();
+        $student = $this->studentRecord($school, $admissionNumber);
+        $filename = str($student->getAttribute('admission_number').'-activity')->slug('-').'.csv';
+
+        return response()->streamDownload(function () use ($school, $student): void {
+            $handle = fopen('php://output', 'wb');
+            fputcsv($handle, ['Date', 'Action', 'Description', 'User']);
+
+            AuditLog::query()
+                ->with('user:id,name')
+                ->where('school_id', $school->getKey())
+                ->where('entity_type', Student::class)
+                ->where('entity_id', $student->getKey())
+                ->orderBy('id')
+                ->cursor()
+                ->each(function (mixed $log) use ($handle): void {
+                    $createdAt = data_get($log, 'created_at');
+                    fputcsv($handle, [
+                        $createdAt instanceof \DateTimeInterface ? $createdAt->format('Y-m-d H:i:s') : '',
+                        data_get($log, 'action'),
+                        data_get(data_get($log, 'metadata'), 'description', 'Student record updated.'),
+                        data_get($log, 'user.name', 'System') ?: 'System',
+                    ]);
+                });
+
+            fclose($handle);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function timetable(string $admissionNumber): View
+    {
+        $school = $this->workspace->current();
+        $student = $this->studentRecord($school, $admissionNumber);
+        $year = $this->workspace->academicYear($school);
+        $className = $student->getAttribute('class_name');
+        $sectionName = $student->getAttribute('section');
+        $class = $year ? AcademicClass::query()->where('school_id', $school->getKey())->where('academic_year_id', $year->getKey())->where('name', $className)->first() : null;
+        $section = $class && $sectionName ? AcademicSection::query()->where('school_id', $school->getKey())->where('academic_class_id', $class->getKey())->where('name', $sectionName)->first() : null;
+        $branchId = $this->workspace->selectedBranchId($school);
+        $selectedTimetable = $year ? Timetable::query()
+            ->where('school_id', $school->getKey())
+            ->where('academic_year_id', $year->getKey())
+            ->where('status', 'published')
+            ->where(function ($query) use ($branchId): void {
+                $query->whereNull('branch_id');
+                if ($branchId) {
+                    $query->orWhere('branch_id', $branchId);
+                }
+            })
+            ->latest('published_at')
+            ->latest('id')
+            ->first() : null;
+        $entries = $selectedTimetable && $class ? TimetableEntry::query()
+            ->where('timetable_id', $selectedTimetable->getKey())
+            ->where('academic_class_id', $class->getKey())
+            ->when($section, fn ($query) => $query->where('section_id', $section->getKey()))
+            ->with(['period', 'subject', 'teacher:id,name', 'classroom'])
+            ->get()
+            ->sortBy(function (TimetableEntry $entry): string {
+                $period = $entry->getRelationValue('period');
+
+                return str_pad((string) $entry->getAttribute('day_of_week'), 2, '0', STR_PAD_LEFT).str_pad((string) data_get($period, 'period_number', 999), 3, '0', STR_PAD_LEFT);
+            })
+            ->values() : collect();
+
+        return view('student.timetable', [
+            'school' => $school,
+            'activeSidebarKey' => 'students',
+            'student' => $student,
+            'academicYear' => $year,
+            'timetable' => $selectedTimetable,
+            'entries' => $entries,
+        ]);
+    }
+
+    private function studentRecord(School $school, string $admissionNumber): Student
+    {
+        abort_unless($school->exists, 409, 'Select an active school workspace first.');
+
+        return Student::query()->where('school_id', $school->getKey())->where('admission_number', $admissionNumber)->firstOrFail();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function guardianData(Request $request): array
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'relationship' => ['nullable', 'string', 'max:80'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'national_id' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        return $data + [
+            'is_primary' => $request->boolean('is_primary'),
+            'authorized_for_portal' => false,
+            'receives_academic_notices' => true,
+            'receives_financial_notices' => false,
+        ];
     }
 
     private function render(string $screen, array $extra = []): View
@@ -127,7 +340,8 @@ class StudentController extends Controller
             return [];
         }
 
-        return $school->students()
+        return Student::query()
+            ->where('school_id', $school->getKey())
             ->select(['id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section', 'roll_number', 'status', 'updated_at'])
             ->orderBy('last_name')
             ->orderBy('first_name')
@@ -135,13 +349,13 @@ class StudentController extends Controller
             ->map(fn (Student $student): array => [
                 'name' => $student->full_name,
                 'initials' => $this->initials($student->full_name),
-                'admission_number' => $student->admission_number,
-                'class_name' => $student->class_name ?: 'Unassigned',
-                'class' => trim(($student->class_name ?? '').($student->section ? '-'.$student->section : '')) ?: 'Unassigned',
-                'status' => ucfirst($student->status),
-                'tone' => $this->statusTone($student->status),
-                'roll_number' => (string) ($student->roll_number ?? '—'),
-                'updated' => $student->updated_at?->format('d M Y') ?? '—',
+                'admission_number' => $student->getAttribute('admission_number'),
+                'class_name' => $student->getAttribute('class_name') ?: 'Unassigned',
+                'class' => trim(($student->getAttribute('class_name') ?? '').($student->getAttribute('section') ? '-'.$student->getAttribute('section') : '')) ?: 'Unassigned',
+                'status' => ucfirst((string) $student->getAttribute('status')),
+                'tone' => $this->statusTone((string) $student->getAttribute('status')),
+                'roll_number' => (string) ($student->getAttribute('roll_number') ?? '—'),
+                'updated' => $student->getAttribute('updated_at')?->format('d M Y') ?? '—',
             ])->all();
     }
 
@@ -298,6 +512,7 @@ class StudentController extends Controller
                 ];
             })->all(),
             'exams' => $publishedResults->map(fn (StudentResult $result): array => [
+                'id' => $result->getKey(),
                 'name' => $result->exam?->name ?: '—',
                 'date' => $this->date($result->exam?->starts_on),
                 'marks' => $result->total_marks !== null && $result->maximum_marks !== null
@@ -316,6 +531,7 @@ class StudentController extends Controller
             'total_billed' => $this->money($invoices->sum('total'), $school),
             'total_paid' => $this->money($invoices->sum('amount_paid'), $school),
             'documents' => $documents->map(fn ($document): array => [
+                'id' => $document->getKey(),
                 'name' => $document->original_name,
                 'type' => $document->type,
                 'updated' => $document->created_at?->format('d M Y') ?? '—',
@@ -343,6 +559,7 @@ class StudentController extends Controller
         return [
             'id' => $student['id'] ?? null,
             'schoolId' => $student['school_id'] ?? null,
+            'admissionNumber' => $student['admission_number'] ?? '',
             'firstName' => $student['first_name'] ?? '',
             'lastName' => $student['last_name'] ?? '',
             'dateOfBirth' => $student['date_of_birth_value'] ?? '',
@@ -456,22 +673,29 @@ class StudentController extends Controller
 
     private function guardians(Student $student): array
     {
-        $linkedGuardians = $student->guardians()
+        $linkedGuardians = StudentGuardian::query()
+            ->where('student_id', $student->getKey())
             ->with('guardian')
             ->orderByDesc('is_primary')
             ->orderBy('id')
             ->get()
-            ->filter(fn ($link): bool => $link->guardian !== null);
+            ->filter(fn (mixed $link): bool => data_get($link, 'guardian') instanceof Guardian);
 
         if ($linkedGuardians->isNotEmpty()) {
-            return $linkedGuardians->map(fn ($link): array => [
-                'name' => $link->guardian->name,
-                'initials' => $this->initials($link->guardian->name),
-                'relationship' => $link->relationship ?: 'Guardian',
-                'phone' => $link->guardian->phone ?: '—',
-                'email' => $link->guardian->email ?: '—',
-                'primary' => (bool) $link->is_primary,
-            ])->values()->all();
+            return $linkedGuardians->map(function (mixed $link): array {
+                $guardian = data_get($link, 'guardian');
+                abort_unless($guardian instanceof Guardian, 404, 'Guardian record not found.');
+
+                return [
+                    'id' => data_get($link, 'id'),
+                    'name' => $guardian->getAttribute('name'),
+                    'initials' => $this->initials((string) $guardian->getAttribute('name')),
+                    'relationship' => data_get($link, 'relationship') ?: 'Guardian',
+                    'phone' => $guardian->getAttribute('phone') ?: '—',
+                    'email' => $guardian->getAttribute('email') ?: '—',
+                    'primary' => (bool) data_get($link, 'is_primary'),
+                ];
+            })->values()->all();
         }
 
         if (! $student->guardian_name) {
@@ -479,6 +703,7 @@ class StudentController extends Controller
         }
 
         return [[
+            'id' => null,
             'name' => $student->guardian_name,
             'initials' => $this->initials($student->guardian_name),
             'relationship' => 'Guardian',

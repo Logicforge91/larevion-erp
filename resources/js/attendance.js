@@ -31,6 +31,146 @@ import { debounce } from './api-client.js';
             return result.data;
         };
 
+        const downloadAttendanceCsv = (filename, rows) => {
+            if (!rows.length) {
+                toast('There is no attendance data to export.', 'warning');
+                return;
+            }
+            const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+            const csv = [columns, ...rows.map((row) => columns.map((column) => row[column] ?? ''))]
+                .map((row) => row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(','))
+                .join('\n');
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            link.download = filename;
+            link.click();
+            URL.revokeObjectURL(link.href);
+        };
+
+        const currentAttendanceDate = () => document.querySelector('[data-attendance-date]')?.value
+            || document.querySelector('#daily-date')?.value
+            || new URL(window.location.href).searchParams.get('date')
+            || new Date().toISOString().slice(0, 10);
+
+        const exportAttendanceReport = async () => {
+            const screen = window.location.pathname.split('/').pop();
+            const date = currentAttendanceDate();
+            const endpoint = screen === 'corrections'
+                ? '/api/v1/attendance/corrections'
+                : screen === 'notification-history'
+                    ? '/api/v1/attendance/notification-logs'
+                    : screen === 'leave-approvals'
+                        ? '/api/v1/attendance/leaves'
+                        : screen === 'monthly' || screen === 'reports'
+                ? '/api/v1/attendance/reports/monthly?month=' + date.slice(0, 7)
+                : screen === 'staff'
+                    ? '/api/v1/attendance/employees?date=' + date
+                    : '/api/v1/attendance/reports/daily?date=' + date;
+            const payload = await attendanceRequest(endpoint, 'GET');
+            const rows = Array.isArray(payload)
+                ? payload
+                : Array.isArray(payload?.students)
+                    ? payload.students
+                    : Array.isArray(payload?.records)
+                        ? payload.records
+                        : Array.isArray(payload?.employees)
+                            ? payload.employees
+                            : Array.isArray(payload?.data)
+                                ? payload.data
+                                : [payload];
+            downloadAttendanceCsv('attendance-' + screen + '-' + date + '.csv', rows);
+            toast('Attendance report downloaded.', 'success');
+        };
+
+        const sendAttendanceReminders = async (button) => {
+            button.disabled = true;
+            try {
+                const result = await attendanceRequest('/api/v1/attendance/reminders', 'POST', { date: currentAttendanceDate() });
+                toast((result.queued ?? 0) + ' absence reminder(s) queued.', 'success');
+            } catch (error) {
+                toast(error.message, 'error');
+            } finally {
+                button.disabled = false;
+            }
+        };
+
+        const openNotificationComposer = () => {
+            const modal = document.createElement('div');
+            modal.className = 'timetable-modal';
+            modal.innerHTML = '<div class="timetable-modal-backdrop" data-close-notification></div><section class="timetable-modal-dialog" role="dialog" aria-modal="true"><div class="timetable-modal-heading"><div><span>Attendance management</span><h2>Send parent notification</h2><span>Only authorised guardians with attendance notices enabled will receive it.</span></div><button type="button" data-close-notification aria-label="Close">×</button></div><form data-notification-form><label class="timetable-modal-field"><span>Title</span><input name="title" maxlength="180" required value="Attendance update"></label><label class="timetable-modal-field"><span>Message</span><textarea name="message" rows="5" maxlength="2000" required></textarea></label><div class="timetable-modal-actions"><button class="ui-button ui-button--quiet" type="button" data-close-notification>Cancel</button><button class="ui-button ui-button--primary" type="submit">Send notification</button></div></form></section>';
+            const close = () => modal.remove();
+            modal.querySelectorAll('[data-close-notification]').forEach((button) => button.addEventListener('click', close));
+            modal.querySelector('form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const submit = form.querySelector('[type="submit"]');
+                submit.disabled = true;
+                try {
+                    const result = await attendanceRequest('/api/v1/attendance/notifications', 'POST', Object.fromEntries(new FormData(form)));
+                    close();
+                    toast((result.recipients ?? 0) + ' parent notification(s) queued.', 'success');
+                } catch (error) {
+                    toast(error.message, 'error');
+                    submit.disabled = false;
+                }
+            });
+            document.body.appendChild(modal);
+        };
+
+        const shiftAttendanceMonth = (direction) => {
+            const date = new Date(currentAttendanceDate().slice(0, 7) + '-01T00:00:00');
+            date.setMonth(date.getMonth() + direction);
+            const next = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-01';
+            const url = new URL(window.location.href);
+            url.searchParams.set('date', next);
+            window.location.assign(url.toString());
+        };
+
+        const handleAttendanceToast = async (button) => {
+            const message = (button.dataset.attendanceToast ?? '').toLowerCase();
+            if (message.includes('reminder')) {
+                await sendAttendanceReminders(button);
+                return;
+            }
+            if (message.includes('notification composer')) {
+                openNotificationComposer();
+                return;
+            }
+            if (message.includes('refresh')) {
+                window.location.reload();
+                return;
+            }
+            if (message.includes('scheduled')) {
+                window.location.assign('/reports/export');
+                return;
+            }
+            if (message.includes('export') || message.includes('report')) {
+                button.disabled = true;
+                try {
+                    await exportAttendanceReport();
+                } catch (error) {
+                    toast(error.message, 'error');
+                } finally {
+                    button.disabled = false;
+                }
+                return;
+            }
+            if (message.includes('previous month')) {
+                shiftAttendanceMonth(-1);
+                return;
+            }
+            if (message.includes('next month')) {
+                shiftAttendanceMonth(1);
+                return;
+            }
+            if (/^\d{1,2} attendance details/.test(message)) {
+                const day = message.match(/^\d{1,2}/)[0].padStart(2, '0');
+                window.location.assign('/attendance/daily?date=' + currentAttendanceDate().slice(0, 7) + '-' + day);
+                return;
+            }
+            toast(button.dataset.attendanceToast);
+        };
+
         const saveAttendance = async () => {
             const className = document.querySelector('#attendance-class')?.value;
             const section = document.querySelector('#attendance-section')?.value || '';
@@ -241,7 +381,9 @@ import { debounce } from './api-client.js';
             }
         }));
 
-        document.querySelectorAll('[data-attendance-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.attendanceToast)));
+        document.querySelectorAll('[data-attendance-toast]').forEach((button) => button.addEventListener('click', () => {
+            handleAttendanceToast(button).catch((error) => toast(error.message, 'error'));
+        }));
 
         const search = document.querySelector('[data-attendance-search]');
         const filters = [...document.querySelectorAll('[data-attendance-filter]')];

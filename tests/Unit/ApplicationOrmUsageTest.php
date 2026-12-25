@@ -36,6 +36,24 @@ final class ApplicationOrmUsageTest extends TestCase
                 "SUM(CASE WHEN screen IN ('catalogue', 'add-book', 'book-copies')",
                 "SUM(CASE WHEN screen = 'route-builder'",
             ],
+            'Services/SchoolAdmin/ReportService.php' => [
+                'selectRaw("TRIM(CONCAT(COALESCE(students.first_name',
+                'selectRaw("TRIM(CONCAT(COALESCE(students.class_name',
+                'selectRaw("COALESCE(exams.name,',
+                'selectRaw("COALESCE(years.name,',
+                "selectRaw('COALESCE(results.result_status",
+                'selectRaw("CONCAT(period_year,',
+                'selectRaw("COALESCE(routes.name,',
+                'selectRaw("COALESCE(vehicles.registration_number,',
+                'selectRaw("COALESCE(stops.name,',
+                'selectRaw("COALESCE(categories.name,',
+                'selectRaw("COALESCE(warehouses.name,',
+                "selectRaw('COALESCE((SELECT SUM(m.quantity)",
+                'selectRaw("CASE WHEN items.is_active',
+                "selectRaw('vendor_orders.subtotal_minor / 100",
+                "selectRaw('vendor_orders.commission_minor / 100",
+                "selectRaw('vendor_orders.vendor_total_minor / 100",
+            ],
         ];
         $backupCommand = base_path('app/Console/Commands/BackupDatabase.php');
         $violations = [];
