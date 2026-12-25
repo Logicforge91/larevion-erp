@@ -36,6 +36,19 @@ import { debounce } from '../api-client.js';
 
     const list = document.querySelector('[data-operations-list]');
     const rows = [...document.querySelectorAll('[data-operations-row]')];
+    const rowSearchText = new WeakMap();
+    const searchableValues = (value) => {
+        if (Array.isArray(value)) return value.flatMap(searchableValues);
+        if (value && typeof value === 'object') return Object.values(value).flatMap(searchableValues);
+        return value === null || value === undefined ? [] : [String(value)];
+    };
+    rows.forEach((row) => {
+        try {
+            rowSearchText.set(row, searchableValues(JSON.parse(row.dataset.recordDetail || '{}')).join(' ').toLowerCase());
+        } catch {
+            rowSearchText.set(row, row.textContent.toLowerCase());
+        }
+    });
     const search = document.querySelector('[data-operations-search]');
     const status = document.querySelector('[data-operations-status]');
     const count = document.querySelector('[data-operations-count]');
@@ -98,7 +111,7 @@ import { debounce } from '../api-client.js';
     const filterRows = () => {
         const query = search?.value.toLowerCase().trim() || '';
         const selectedStatus = status?.value.toLowerCase().trim() || '';
-        filteredRows = rows.filter((row) => (!query || row.dataset.search.includes(query)) && (!selectedStatus || row.dataset.status === selectedStatus));
+        filteredRows = rows.filter((row) => (!query || rowSearchText.get(row).includes(query)) && (!selectedStatus || row.dataset.status === selectedStatus));
         currentPage = 1;
         if (reset) reset.hidden = !query && !selectedStatus;
         renderPage();

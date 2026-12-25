@@ -22,7 +22,7 @@
     @include('partials.head-fonts')
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560;1,9..144,650&display=swap" rel="stylesheet">
     @if ($hasViteAssets)
-        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/home.css', 'resources/js/home.js'])
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/public.css', 'resources/css/home.css', 'resources/js/home.js'])
     @endif
     <script type="application/ld+json">
         {!! json_encode([
