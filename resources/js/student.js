@@ -109,4 +109,37 @@ import { debounce } from './api-client.js';
             }
         };
         document.querySelectorAll('[data-edit-student]').forEach((button) => button.addEventListener('click', () => editStudent(button)));
+
+        const submitGuardian = (action, method, values) => {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = action;
+            form.hidden = true;
+            const fields = { ...values, _token: document.querySelector('meta[name="csrf-token"]')?.content ?? '' };
+            if (method !== 'POST') fields._method = method;
+            Object.entries(fields).forEach(([name, value]) => {
+                const input = document.createElement('input');
+                input.name = name;
+                input.value = value ?? '';
+                form.appendChild(input);
+            });
+            document.body.appendChild(form);
+            form.submit();
+        };
+        const guardianForm = async (button, editing = false) => {
+            const values = await window.EdunexaUI?.form({
+                heading: editing ? 'Edit guardian' : 'Add guardian',
+                fields: [
+                    { name: 'name', label: 'Full name', value: button.dataset.guardianName || '', required: true },
+                    { name: 'relationship', label: 'Relationship', value: button.dataset.guardianRelationship || '', placeholder: 'Parent, guardian, etc.' },
+                    { name: 'phone', label: 'Phone', value: button.dataset.guardianPhone || '', type: 'tel' },
+                    { name: 'email', label: 'Email', value: button.dataset.guardianEmail || '', type: 'email' },
+                ],
+            });
+            if (!values) return;
+            button.disabled = true;
+            submitGuardian(button.dataset.guardianUrl, editing ? 'PATCH' : 'POST', values);
+        };
+        document.querySelectorAll('[data-add-guardian]').forEach((button) => button.addEventListener('click', () => guardianForm(button)));
+        document.querySelectorAll('[data-edit-guardian]').forEach((button) => button.addEventListener('click', () => guardianForm(button, true)));
     })();

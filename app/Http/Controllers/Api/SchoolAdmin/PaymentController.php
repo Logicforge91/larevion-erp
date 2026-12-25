@@ -14,11 +14,16 @@ use App\Http\Resources\PaymentReceiptResource;
 use App\Http\Resources\PaymentResource;
 use App\Http\Resources\RefundRequestResource;
 use App\Http\Resources\RefundResource;
+use App\Models\FeeInvoice;
+use App\Models\Guardian;
 use App\Models\Payment;
 use App\Models\PaymentReconciliation;
 use App\Models\RefundRequest;
 use App\Models\School;
+use App\Models\StudentGuardian;
+use App\Models\User;
 use App\Services\GuardianService;
+use App\Services\NotificationCenterService;
 use App\Services\PaymentManagementService;
 use App\Services\PermissionService;
 use App\Services\SchoolAdmin\AuditService;
@@ -220,6 +225,54 @@ class PaymentController extends ApiController
         $audit->record($school, 'payment.reconciliation_matched', PaymentReconciliation::class, $record->getKey(), ['payment_id' => $record->payment_id]);
 
         return response()->json(['data' => $record]);
+    }
+
+    public function autoMatchReconciliation(Request $request, School $school, PaymentManagementService $payments, AuditService $audit): JsonResponse
+    {
+        $matched = $payments->autoMatchReconciliations($school, $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'payment.reconciliation_auto_matched', PaymentReconciliation::class, null, ['matched' => $matched]);
+
+        return response()->json(['data' => ['matched' => $matched]]);
+    }
+
+    public function sendOutstandingReminders(Request $request, School $school, NotificationCenterService $notifications, AuditService $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'invoice_ids' => ['nullable', 'array'],
+            'invoice_ids.*' => ['integer'],
+        ]);
+        $invoices = FeeInvoice::query()
+            ->where('school_id', $school->getKey())
+            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->whereColumn('total', '>', 'amount_paid')
+            ->when($data['invoice_ids'] ?? null, fn ($query, array $ids) => $query->whereIn('id', $ids))
+            ->get();
+        $guardianIds = StudentGuardian::query()
+            ->whereIn('student_id', $invoices->pluck('student_id')->filter()->all())
+            ->where('school_id', $school->getKey())
+            ->where('authorized_for_portal', true)
+            ->where('receives_financial_notices', true)
+            ->pluck('guardian_id');
+        $userIds = Guardian::query()->whereIn('id', $guardianIds)->whereNotNull('user_id')->pluck('user_id');
+        $deliveries = 0;
+        $recipientCount = 0;
+        foreach ($userIds->unique() as $userId) {
+            $recipient = User::query()->whereKey($userId)->first();
+            if (! $recipient instanceof User) {
+                continue;
+            }
+
+            $recipientCount++;
+            $deliveries += $notifications->send($recipient, 'billing', [
+                'title' => 'Outstanding fee reminder',
+                'message' => 'Please review and settle your outstanding school fee balance.',
+                'action_url' => '/finance/outstanding',
+                'action_label' => 'Review balance',
+            ], ['in_app', 'email'], $school)->count();
+        }
+        $audit->record($school, 'finance.outstanding_reminders_sent', FeeInvoice::class, null, ['invoices' => $invoices->count(), 'recipients' => $recipientCount, 'deliveries' => $deliveries]);
+
+        return response()->json(['data' => ['invoices' => $invoices->count(), 'recipients' => $recipientCount, 'deliveries' => $deliveries]]);
     }
 
     public function gatewayAccounts(School $school, PaymentManagementService $payments): JsonResponse

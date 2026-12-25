@@ -6,6 +6,26 @@ import { debounce } from './api-client.js';
         const handleFinanceAction = (button) => {
             const message = (button.dataset.financeToast ?? '').toLowerCase();
             const label = button.textContent.toLowerCase();
+            if (message.includes('statement upload')) {
+                openReconciliationImport();
+                return;
+            }
+            if (message.includes('matching rules')) {
+                autoMatchReconciliations(button);
+                return;
+            }
+            if (message.includes('reminder')) {
+                sendOutstandingReminders(button);
+                return;
+            }
+            if (message.includes('download') || message.includes('export')) {
+                downloadFinanceReport(button);
+                return;
+            }
+            if (message.includes('custom report') || message.includes('schedule')) {
+                window.location.assign('/reports/export');
+                return;
+            }
             const createTypes = [
                 ['account', 'account'],
                 ['expense', 'expense'],
@@ -60,6 +80,108 @@ import { debounce } from './api-client.js';
             const payload = await window.EdunexaUI.readApiResponse(response, 'The finance request failed.');
 
             return payload.data ?? payload;
+        };
+
+        const downloadCsv = (filename, rows) => {
+            if (!rows.length) {
+                toast('There is no data to export.', 'warning');
+                return;
+            }
+            const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+            const csv = [columns, ...rows.map((row) => columns.map((column) => row[column] ?? ''))]
+                .map((row) => row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(','))
+                .join('\n');
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            link.download = filename;
+            link.click();
+            URL.revokeObjectURL(link.href);
+        };
+
+        const openReconciliationImport = () => {
+            const modal = createModal('Import bank statement', [
+                '<form class="finance-form" data-reconciliation-form>',
+                '<label>Provider<input name="provider" required maxlength="40" placeholder="Bank or gateway"></label>',
+                '<label>External reference<input name="external_reference" required maxlength="180"></label>',
+                '<label>Statement date<input name="statement_date" type="date" required value="' + today() + '"></label>',
+                '<label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label>',
+                '<label>Currency<input name="currency" value="LKR" maxlength="3" required></label>',
+                '<label>Notes<textarea name="notes" rows="3"></textarea></label>',
+                '<p class="form-error" data-finance-form-error hidden></p>',
+                '<div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-finance-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">Import transaction</button></div>',
+                '</form>',
+            ].join(''));
+            modal.querySelectorAll('[data-finance-modal-close]').forEach((button) => button.addEventListener('click', () => closeModal(modal)));
+            modal.querySelector('form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const submit = form.querySelector('[type="submit"]');
+                submit.disabled = true;
+                try {
+                    await apiRequest('/payments/reconciliation', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+                    closeModal(modal);
+                    toast('Bank transaction imported.', 'success');
+                    window.setTimeout(() => window.location.reload(), 500);
+                } catch (error) {
+                    form.querySelector('[data-finance-form-error]').textContent = error.message;
+                    form.querySelector('[data-finance-form-error]').hidden = false;
+                    submit.disabled = false;
+                }
+            });
+        };
+
+        const autoMatchReconciliations = async (button) => {
+            const restore = setButtonLoading(button, 'Matching…');
+            try {
+                const result = await apiRequest('/payments/reconciliation/auto-match', { method: 'POST' });
+                toast((result.matched ?? 0) + ' reconciliation transaction(s) matched.', 'success');
+                window.setTimeout(() => window.location.reload(), 500);
+            } catch (error) {
+                toast(error.message, 'error');
+            } finally {
+                restore();
+            }
+        };
+
+        const sendOutstandingReminders = async (button) => {
+            const restore = setButtonLoading(button, 'Sending…');
+            try {
+                const result = await apiRequest('/finance/reminders', { method: 'POST' });
+                toast((result.recipients ?? 0) + ' parent reminder(s) queued.', 'success');
+            } catch (error) {
+                toast(error.message, 'error');
+            } finally {
+                restore();
+            }
+        };
+
+        const downloadFinanceReport = async (button) => {
+            const restore = setButtonLoading(button, 'Preparing…');
+            const path = window.location.pathname;
+            const label = button.textContent.toLowerCase();
+            const endpoint = label.includes('fee collection') ? '/fees/collection-summary'
+                : label.includes('income statement') ? '/finance/profit-loss'
+                : label.includes('general ledger') ? '/finance/general-ledger'
+                : label.includes('bank reconciliation') ? '/payments/reconciliation'
+                : path.includes('/expenses') ? '/finance/expenses'
+                : path.includes('/income') ? '/finance/income'
+                : path.includes('/accounts') ? '/finance/general-ledger'
+                : path.includes('/reconciliation') ? '/payments/reconciliation'
+                : path.includes('/outstanding') ? '/fees/outstanding'
+                    : path.includes('/collection') ? '/fees/collection-summary'
+                        : path.includes('/invoice') ? '/fee-invoices'
+                                : path.includes('/refunds') ? '/refund-requests'
+                                    : '/finance/profit-loss';
+            try {
+                const payload = await apiRequest(endpoint, { method: 'GET' });
+                const rows = listData(payload);
+                downloadCsv('finance-' + endpoint.split('/').pop() + '-' + today() + '.csv', rows.length ? rows : [payload]);
+                toast('Finance report downloaded.', 'success');
+            } catch (error) {
+                toast(error.message, 'error');
+            } finally {
+                restore();
+            }
         };
 
         const closeModal = (modal) => {

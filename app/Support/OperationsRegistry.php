@@ -6,12 +6,31 @@ use App\Models\WorkspaceRecord;
 
 class OperationsRegistry
 {
+    private static ?array $catalog = null;
+
+    private static ?array $modules = null;
+
+    private static ?array $specializedScreens = null;
+
     public static function modules(): array
     {
-        return ['front-office', 'hr', 'payroll', 'library', 'transport', 'hostel', 'inventory', 'lms', 'communication', 'health', 'events', 'certificates', 'id-cards', 'reports', 'help-desk', 'settings'];
+        return self::$modules ??= array_keys(self::catalog());
     }
 
     public static function moduleConfig(string $module): array
+    {
+        $catalog = self::catalog();
+        abort_unless(isset($catalog[$module]), 404);
+
+        return $catalog[$module];
+    }
+
+    private static function catalog(): array
+    {
+        return self::$catalog ??= self::buildCatalog();
+    }
+
+    private static function buildCatalog(): array
     {
         $catalog = [
             'front-office' => ['label' => 'Front Office', 'icon' => 'briefcase', 'default' => 'enquiries', 'screens' => ['enquiries' => 'Enquiries', 'visitors' => 'Visitors', 'appointments' => 'Appointments', 'complaints' => 'Complaints', 'correspondence' => 'Correspondence', 'pickup-authorization' => ['Pickup authorization', 'workflow']]],
@@ -31,10 +50,11 @@ class OperationsRegistry
             'help-desk' => ['label' => 'Help desk', 'icon' => 'question', 'default' => 'tickets', 'screens' => ['tickets' => 'Ticket list', 'create-ticket' => ['Create ticket', 'form'], 'replies' => ['Replies', 'detail'], 'attachments' => 'Attachments', 'resolution' => ['Resolution', 'workflow']]],
             'settings' => ['label' => 'Settings', 'icon' => 'settings', 'default' => 'profile', 'screens' => ['profile' => ['Profile', 'form'], 'branding' => ['Branding', 'form'], 'branches' => 'Branch management', 'academic' => 'Academic settings', 'general' => 'General settings', 'roles' => 'Roles', 'permissions' => 'Permissions', 'users' => 'User management', 'payment' => 'Payment settings', 'notifications' => 'Notification settings', 'documents' => 'Document templates', 'custom-fields' => 'Custom fields', 'subscription' => 'Subscription', 'security' => 'Security', 'data-management' => 'Data management', 'audit-logs' => 'Audit logs', 'integrations' => 'Integrations']],
         ];
-        abort_unless(isset($catalog[$module]), 404);
-        $catalog[$module]['screens'] = collect($catalog[$module]['screens'])->mapWithKeys(fn ($screen, $key) => [$key => is_array($screen) ? self::screen($screen[0], $screen[1]) : self::screen($screen)])->all();
+        foreach ($catalog as $module => $config) {
+            $catalog[$module]['screens'] = collect($config['screens'])->mapWithKeys(fn ($screen, $key) => [$key => is_array($screen) ? self::screen($screen[0], $screen[1]) : self::screen($screen)])->all();
+        }
 
-        return $catalog[$module];
+        return $catalog;
     }
 
     private static function screen(string $label, string $kind = 'list'): array
@@ -67,7 +87,12 @@ class OperationsRegistry
 
     public static function usesGenericRecords(string $module, string $screen): bool
     {
-        return ! in_array($module.'|'.$screen, [
+        return ! in_array($module.'|'.$screen, self::specializedScreens(), true);
+    }
+
+    private static function specializedScreens(): array
+    {
+        return self::$specializedScreens ??= [
             'front-office|enquiries',
             'front-office|visitors',
             'front-office|appointments',
@@ -119,11 +144,24 @@ class OperationsRegistry
             'settings|notifications',
             'settings|security',
             'settings|audit-logs',
+            'settings|payment',
+            'settings|documents',
+            'settings|custom-fields',
+            'settings|subscription',
+            'settings|data-management',
+            'settings|integrations',
             'reports|categories',
             'reports|filters',
             'reports|student-reports',
             'reports|attendance-reports',
+            'reports|academic-reports',
             'reports|financial-reports',
+            'reports|hr-payroll',
+            'reports|transport-reports',
+            'reports|inventory-reports',
+            'reports|vendor-reports',
+            'reports|preview',
+            'reports|export',
             'library|catalogue',
             'library|add-book',
             'library|book-copies',
@@ -159,7 +197,14 @@ class OperationsRegistry
             'hostel|attendance',
             'hostel|mess',
             'hostel|complaints',
-        ], true);
+            'lms|courses',
+            'lms|lessons',
+            'lms|study-materials',
+            'lms|homework',
+            'lms|quizzes',
+            'lms|question-bank',
+            'lms|submissions',
+        ];
     }
 
     /**

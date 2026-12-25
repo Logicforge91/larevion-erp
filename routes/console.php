@@ -34,6 +34,9 @@ Schedule::command('fees:generate-invoices')
 Schedule::command('fees:send-reminders')
     ->daily()->name('fees.send-reminders')
     ->onOneServer()->withoutOverlapping(180);
+Schedule::command('app:dispatch-scheduled-reports')
+    ->everyMinute()->name('reports.dispatch-scheduled')
+    ->onOneServer()->withoutOverlapping(10);
 
 // Queue observability: alert (non-zero exit) when failures spike,
 // and prune the failed_jobs table so it cannot grow unbounded.

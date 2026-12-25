@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\SchoolAdmin;
 
 use App\Models\School;
+use App\Services\CustomFieldService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,7 @@ class StudentManagementRequest extends FormRequest
             'guardian_phone' => ['sometimes', 'nullable', 'string', 'max:40'],
             'guardian_email' => ['sometimes', 'nullable', 'email', 'max:150'],
             'metadata' => ['sometimes', 'nullable', 'array'],
+            'custom_fields' => ['sometimes', 'array'],
             'profile' => ['sometimes', 'array'],
             'profile.national_id' => ['nullable', 'string', 'max:80'],
             'profile.preferred_name' => ['nullable', 'string', 'max:120'],
@@ -50,7 +52,7 @@ class StudentManagementRequest extends FormRequest
             'addresses.*.postal_code' => ['nullable', 'string', 'max:30'],
             'addresses.*.country' => ['nullable', 'string', 'max:100'],
             'addresses.*.is_primary' => ['sometimes', 'boolean'],
-        ];
+        ] + app(CustomFieldService::class)->validationRules(app(CustomFieldService::class)->definitions($school, 'student'));
     }
 
     private function school(): School

@@ -389,6 +389,59 @@ class PaymentManagementService
         });
     }
 
+    public function autoMatchReconciliations(School $school, ?int $actorId = null): int
+    {
+        return DB::transaction(function () use ($school, $actorId): int {
+            $recordIds = PaymentReconciliation::query()
+                ->where('school_id', $school->getKey())
+                ->where('status', 'unmatched')
+                ->lockForUpdate()
+                ->pluck('id');
+            $records = PaymentReconciliation::query()->whereKey($recordIds)->get();
+            $matched = 0;
+
+            foreach ($records as $record) {
+                $candidates = Payment::query()
+                    ->where('school_id', $school->getKey())
+                    ->where('amount_minor', $record->getAttribute('amount_minor'))
+                    ->where('currency', $record->getAttribute('currency'))
+                    ->where('status', 'succeeded')
+                    ->whereDoesntHave('reconciliations', fn ($query) => $query->where('status', 'matched'))
+                    ->get();
+                $reference = trim((string) $record->getAttribute('external_reference'));
+                $statementDate = $record->getAttribute('statement_date');
+                $referenceMatches = $candidates->filter(fn (mixed $payment): bool => $reference !== '' && in_array($reference, array_filter([
+                    data_get($payment, 'payment_number'),
+                    data_get($payment, 'transaction_reference'),
+                    data_get($payment, 'provider_payment_id'),
+                ]), true));
+                $dateMatches = $candidates->filter(fn (mixed $payment): bool => collect([
+                    data_get($payment, 'confirmed_at'),
+                    data_get($payment, 'initiated_at'),
+                ])
+                    ->filter()
+                    ->contains(fn (mixed $date): bool => $date instanceof \DateTimeInterface && $statementDate instanceof \DateTimeInterface && $date->format('Y-m-d') === $statementDate->format('Y-m-d')));
+                $candidate = $referenceMatches->count() === 1
+                    ? $referenceMatches->first()
+                    : ($dateMatches->count() === 1 ? $dateMatches->first() : null);
+
+                if (! $candidate) {
+                    continue;
+                }
+
+                $record->update([
+                    'payment_id' => data_get($candidate, 'id'),
+                    'status' => 'matched',
+                    'matched_by' => $actorId,
+                    'matched_at' => now(),
+                ]);
+                $matched++;
+            }
+
+            return $matched;
+        });
+    }
+
     public function createGatewayAccount(School $school, array $data): PaymentGatewayAccount
     {
         return $school->paymentGatewayAccounts()->updateOrCreate(
@@ -516,7 +569,7 @@ class PaymentManagementService
                 'receipt_number' => $receiptNumber,
                 'amount' => Money::fromMinor($data['amount_minor']),
                 'payment_method' => $payment->payment_method,
-                'reference' => $data['transaction_reference'] ?? $payment->provider_payment_id,
+                'reference' => $data['transaction_reference'] ?? $payment->getAttribute('provider_payment_id'),
                 'paid_at' => $data['paid_at'] ?? now(),
                 'received_by' => $data['confirmed_by'] ?? $payment->initiated_by,
             ]);
@@ -527,8 +580,8 @@ class PaymentManagementService
         $payment->update([
             'status' => 'succeeded',
             'provider_payment_id' => $data['provider_payment_id'] ?? null,
-            'transaction_reference' => $data['transaction_reference'] ?? $payment->transaction_reference,
-            'confirmed_by' => $data['confirmed_by'] ?? $payment->confirmed_by,
+            'transaction_reference' => $data['transaction_reference'] ?? $payment->getAttribute('transaction_reference'),
+            'confirmed_by' => $data['confirmed_by'] ?? $payment->getAttribute('confirmed_by'),
             'confirmed_at' => now(),
         ]);
         $tenantId = School::withoutGlobalScopes()->whereKey($payment->school_id)->value('tenant_id');

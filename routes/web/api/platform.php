@@ -201,6 +201,8 @@ Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'te
     Route::get('/attendance/reports/daily', [AttendanceManagementController::class, 'dailyReport'])->middleware(['permission', 'subscription.feature:attendance']);
     Route::get('/attendance/dashboard', [AttendanceManagementController::class, 'dailyReport'])->middleware(['permission', 'subscription.feature:attendance']);
     Route::get('/attendance/reports/yearly', [AttendanceManagementController::class, 'yearlyReport'])->middleware(['permission', 'subscription.feature:attendance']);
+    Route::post('/attendance/reminders', [AttendanceManagementController::class, 'sendReminders'])->middleware(['permission', 'subscription.feature:attendance'])->name('api.attendance.reminders');
+    Route::post('/attendance/notifications', [AttendanceManagementController::class, 'sendNotification'])->middleware(['permission', 'subscription.feature:attendance'])->name('api.attendance.notifications');
     Route::get('/attendance/policy', [AttendanceManagementController::class, 'policy'])->middleware(['permission', 'subscription.feature:attendance']);
     Route::put('/attendance/policy', [AttendanceManagementController::class, 'updatePolicy'])->middleware(['permission', 'subscription.feature:attendance']);
     Route::get('/attendance/leaves', [AttendanceManagementController::class, 'leaves'])->middleware(['permission', 'subscription.feature:attendance']);
