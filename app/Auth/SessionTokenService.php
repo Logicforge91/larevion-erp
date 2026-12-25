@@ -2,13 +2,15 @@
 
 namespace App\Auth;
 
+use App\Models\PersonalAccessToken;
+use App\Models\SessionRecord;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\UserDevice;
 use App\Services\AuthenticationAuditService;
 use App\Services\ConfigurationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -36,22 +38,20 @@ class SessionTokenService
     public function issueToken(Request $request, User $user, ?Tenant $tenant = null): array
     {
         $plain = Str::random(64);
-        $id = (int) DB::table('personal_access_tokens')->insertGetId([
+        $token = PersonalAccessToken::query()->create([
             'user_id' => $user->getKey(),
             'tenant_id' => ($tenant ?? $this->tenants->forUser($user))?->getKey(),
             'name' => $request->userAgent() ?: 'Session',
             'token_hash' => hash('sha256', $plain),
             'expires_at' => now()->addDays($this->config->tokenTtlDays()),
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
 
-        return ['id' => $id, 'plain' => $plain];
+        return ['id' => (int) $token->getKey(), 'plain' => $plain];
     }
 
     public function findToken(string $plainToken): ?object
     {
-        return DB::table('personal_access_tokens')
+        return PersonalAccessToken::query()
             ->where('token_hash', hash('sha256', $plainToken))
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->first();
@@ -61,7 +61,7 @@ class SessionTokenService
     {
         // Avoid a write on every authenticated request: only refresh
         // last_used_at when it is missing or stale by more than 5 minutes.
-        DB::table('personal_access_tokens')
+        PersonalAccessToken::query()
             ->where('id', $tokenId)
             ->where(fn ($query) => $query->whereNull('last_used_at')->orWhere('last_used_at', '<', now()->subMinutes(5)))
             ->update(['last_used_at' => now()]);
@@ -69,7 +69,7 @@ class SessionTokenService
 
     public function retargetTokenTenant(int $tokenId, int $userId, ?int $tenantId): void
     {
-        DB::table('personal_access_tokens')->where('id', $tokenId)->where('user_id', $userId)->update(['tenant_id' => $tenantId]);
+        PersonalAccessToken::query()->where('id', $tokenId)->where('user_id', $userId)->update(['tenant_id' => $tenantId]);
     }
 
     public function establishWebSession(Request $request, User $user, bool $remember = false): void
@@ -133,18 +133,18 @@ class SessionTokenService
 
     public function revokeAll(User $user): void
     {
-        DB::table('sessions')->where('user_id', $user->getKey())->delete();
+        SessionRecord::query()->where('user_id', $user->getKey())->delete();
         $this->revokeAllTokens($user);
     }
 
     public function revokeAllTokens(User $user): void
     {
-        DB::table('personal_access_tokens')->where('user_id', $user->getKey())->delete();
+        PersonalAccessToken::query()->where('user_id', $user->getKey())->delete();
     }
 
     public function revokeTokenById(int $tokenId, int $userId): void
     {
-        DB::table('personal_access_tokens')->where('id', $tokenId)->where('user_id', $userId)->delete();
+        PersonalAccessToken::query()->where('id', $tokenId)->where('user_id', $userId)->delete();
     }
 
     /**
@@ -153,10 +153,10 @@ class SessionTokenService
      */
     public function revokeOthers(User $user, ?string $currentSessionId, ?int $currentTokenId = null): void
     {
-        DB::table('sessions')->where('user_id', $user->getKey())
+        SessionRecord::query()->where('user_id', $user->getKey())
             ->when($currentSessionId, fn ($query) => $query->where('id', '!=', $currentSessionId))
             ->delete();
-        DB::table('personal_access_tokens')->where('user_id', $user->getKey())
+        PersonalAccessToken::query()->where('user_id', $user->getKey())
             ->when($currentTokenId, fn ($query) => $query->where('id', '!=', $currentTokenId))
             ->delete();
     }
@@ -166,8 +166,8 @@ class SessionTokenService
      */
     public function forUser(User $user): array
     {
-        $sessions = DB::table('sessions')->where('user_id', $user->getKey())->orderByDesc('last_activity')->get(['id', 'ip_address', 'user_agent', 'last_activity'])->map(fn (object $session): array => ['id' => $session->id, 'type' => 'session', 'ip_address' => $session->ip_address, 'user_agent' => $session->user_agent, 'last_activity' => $session->last_activity]);
-        $tokens = DB::table('personal_access_tokens')->where('user_id', $user->getKey())->orderByDesc('last_used_at')->get(['id', 'name', 'last_used_at', 'expires_at'])->map(fn (object $token): array => ['id' => 'token-'.$token->id, 'type' => 'token', 'name' => $token->name, 'last_activity' => $token->last_used_at, 'expires_at' => $token->expires_at]);
+        $sessions = SessionRecord::query()->where('user_id', $user->getKey())->orderByDesc('last_activity')->get(['id', 'ip_address', 'user_agent', 'last_activity'])->map(fn (SessionRecord $session): array => ['id' => $session->id, 'type' => 'session', 'ip_address' => $session->ip_address, 'user_agent' => $session->user_agent, 'last_activity' => $session->last_activity]);
+        $tokens = PersonalAccessToken::query()->where('user_id', $user->getKey())->orderByDesc('last_used_at')->get(['id', 'name', 'last_used_at', 'expires_at'])->map(fn (PersonalAccessToken $token): array => ['id' => 'token-'.$token->id, 'type' => 'token', 'name' => $token->name, 'last_activity' => $token->last_used_at, 'expires_at' => $token->expires_at]);
 
         return $sessions->concat($tokens)->all();
     }
@@ -175,17 +175,20 @@ class SessionTokenService
     public function revoke(User $user, string $id): void
     {
         if (str_starts_with($id, 'token-')) {
-            DB::table('personal_access_tokens')->where('user_id', $user->getKey())->where('id', substr($id, 6))->delete();
+            PersonalAccessToken::query()->where('user_id', $user->getKey())->where('id', substr($id, 6))->delete();
 
             return;
         }
-        DB::table('sessions')->where('user_id', $user->getKey())->where('id', $id)->delete();
+        SessionRecord::query()->where('user_id', $user->getKey())->where('id', $id)->delete();
     }
 
     public function recordDevice(Request $request, User $user): void
     {
         $key = hash('sha256', $user->getKey().'|'.(string) $request->userAgent().'|'.$request->ip());
-        DB::table('user_devices')->updateOrInsert(['user_id' => $user->getKey(), 'device_key' => $key], ['name' => substr((string) $request->userAgent(), 0, 255), 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'last_seen_at' => now(), 'updated_at' => now(), 'created_at' => now()]);
+        UserDevice::query()->updateOrCreate(
+            ['user_id' => $user->getKey(), 'device_key' => $key],
+            ['name' => substr((string) $request->userAgent(), 0, 255), 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'last_seen_at' => now()],
+        );
     }
 
     private function afterEstablish(Request $request, User $user, string $channel): void

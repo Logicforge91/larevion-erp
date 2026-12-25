@@ -37,11 +37,11 @@ class LibraryManagementController extends Controller
             'active_loans' => BookLoan::query()->where('school_id', $school->getKey())->whereIn('status', BookLoan::ACTIVE_STATUSES)->count(),
             'overdue_loans' => BookLoan::query()->where('school_id', $school->getKey())->where('status', BookLoan::STATUS_OVERDUE)->count(),
             'waiting_reservations' => BookReservation::query()->where('school_id', $school->getKey())->where('status', BookReservation::STATUS_WAITING)->count(),
-            'outstanding_fines' => BookLoan::query()
+            'outstanding_fines' => (float) BookLoan::query()
                 ->where('school_id', $school->getKey())
                 ->where('fine_waived', false)
-                ->selectRaw('COALESCE(SUM(fine_amount - fine_paid_amount), 0) as total')
-                ->value('total'),
+                ->selectRaw('COALESCE(SUM(CASE WHEN fine_amount > fine_paid_amount THEN fine_amount - fine_paid_amount ELSE 0 END), 0) AS outstanding_fines')
+                ->value('outstanding_fines'),
             'fine_per_day' => $this->library->finePerDay($school),
         ]]);
     }
@@ -166,6 +166,7 @@ class LibraryManagementController extends Controller
 
         $query = BookLoan::query()
             ->where('school_id', $school->getKey())
+            ->select(['id', 'school_id', 'book_copy_id', 'borrower_type', 'borrower_id', 'borrower_name', 'issued_at', 'due_at', 'returned_at', 'status', 'fine_amount', 'fine_paid_amount', 'fine_waived', 'created_at', 'updated_at'])
             ->with(['copy.book'])
             ->orderByDesc('issued_at');
 

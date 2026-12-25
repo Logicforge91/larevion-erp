@@ -2,6 +2,7 @@
 
 namespace App\Auth;
 
+use App\Models\MfaRecoveryCode;
 use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Notifications\LoginOtpNotification;
@@ -62,11 +63,11 @@ class MfaChallengeService
     {
         $codes = [];
         DB::transaction(function () use ($user, &$codes): void {
-            DB::table('mfa_recovery_codes')->where('user_id', $user->id)->delete();
+            MfaRecoveryCode::query()->where('user_id', $user->id)->delete();
             foreach (range(1, 8) as $_) {
                 $code = strtoupper(bin2hex(random_bytes(5)));
                 $codes[] = $code;
-                DB::table('mfa_recovery_codes')->insert(['user_id' => $user->id, 'code_hash' => hash('sha256', $code), 'created_at' => now(), 'updated_at' => now()]);
+                MfaRecoveryCode::query()->create(['user_id' => $user->id, 'code_hash' => hash('sha256', $code)]);
             }
             $user->forceFill(['mfa_enabled' => true])->save();
         });
@@ -79,11 +80,13 @@ class MfaChallengeService
     {
         $hash = hash('sha256', strtoupper(trim($code)));
 
-        $verified = DB::table('mfa_recovery_codes')
+        $recoveryCode = MfaRecoveryCode::query()
             ->where('user_id', $user->id)
             ->where('code_hash', $hash)
             ->whereNull('used_at')
-            ->update(['used_at' => now(), 'updated_at' => now()]) === 1;
+            ->first();
+        $verified = $recoveryCode !== null;
+        $recoveryCode?->update(['used_at' => now()]);
         if ($verified) {
             $this->audit->record('auth.mfa.recovery_code_used', $user);
         }

@@ -6,7 +6,7 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startGlobalSearch, { once: true });
 } else {
     startGlobalSearch();
-}
+};
 
 /* EduNexa shell behaviour: sidebar, menus, search shortcut, KPI counters. */
 
@@ -611,7 +611,7 @@ document.querySelectorAll('[data-cc-open-palette]').forEach((button) => {
     button.addEventListener('click', () => openCommandPalette());
 });
 
-})(); // End DOMContentLoaded
+}); // End DOMContentLoaded
 
 /* Keyboard shortcuts help panel (Shift+? or Ctrl+Shift+?) */
 const shortcutsPanel = document.querySelector('[data-cc-shortcuts-panel]');

@@ -16,6 +16,8 @@ use App\Http\Middleware\EnsureSupportedApiVersion;
 use App\Http\Middleware\EnsureTenantMembershipMiddleware;
 use App\Http\Middleware\EnsureVendorAccess;
 use App\Http\Middleware\NormalizeApiResponse;
+use App\Http\Middleware\RecordPerformanceTelemetry;
+use App\Http\Middleware\RequestCorrelationId;
 use App\Http\Middleware\ResolveTenantMiddleware;
 use App\Http\Middleware\TrackLegacyRouteUsage;
 use App\Support\HttpErrorResponse;
@@ -36,10 +38,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prependToGroup('web', RequestCorrelationId::class);
+        $middleware->prependToGroup('api', RequestCorrelationId::class);
         $middleware->appendToGroup('web', AddPerformanceHeaders::class);
+        $middleware->appendToGroup('web', RecordPerformanceTelemetry::class);
         $middleware->appendToGroup('web', EnsureActiveAccount::class);
         $middleware->appendToGroup('web', TrackLegacyRouteUsage::class);
         $middleware->appendToGroup('api', EnsureSupportedApiVersion::class);
+        $middleware->appendToGroup('api', RecordPerformanceTelemetry::class);
         $middleware->appendToGroup('api', NormalizeApiResponse::class);
         $middleware->appendToGroup('api', 'throttle:api');
         $middleware->prependToPriorityList(AuthenticatesRequests::class, AuthenticateAccessToken::class);

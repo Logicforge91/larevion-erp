@@ -3,7 +3,9 @@
 
 .ex-shell--neo {
   min-height: 100dvh;
-  background: #f3f7fb;
+  background:
+    radial-gradient(760px 360px at 88% 0%, rgba(49, 112, 157, 0.055), transparent 68%),
+    #f3f7fb;
 }
 
 .ex-shell--neo .ex-sidebar--neo {
@@ -135,16 +137,42 @@ body.ex-sidebar-collapsed .ex-shell--neo .ex-sidebar__account > .icon {
   margin-left: auto;
 }
 
+.ex-shell--neo .ex-content {
+  padding: 30px 36px 88px;
+}
+
 .ex-shell--neo :is(.operations-page-heading, .page-heading, .portal-screen-heading,
   .vendor-page-heading, .marketplace-page-heading) {
-  margin-bottom: 22px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-line) 78%, transparent);
 }
 
 .ex-shell--neo :is(.operations-page-heading h1, .page-heading h1,
   .portal-screen-heading h1, .vendor-page-heading h1,
   .marketplace-page-heading h1) {
+  margin-bottom: 6px;
   color: #142f4a;
+  font-size: clamp(1.55rem, 2vw, 2rem);
   letter-spacing: -0.045em;
+  line-height: 1.12;
+}
+
+.ex-shell--neo :is(.operations-page-heading p, .page-heading p, .portal-screen-heading p,
+  .vendor-page-heading p, .marketplace-page-heading p) {
+  max-width: 68ch;
+  margin-bottom: 0;
+  color: #667d92;
+  line-height: 1.6;
+}
+
+.ex-shell--neo :is(.module-card, .panel, .card, .portal-panel,
+  .vendor-list-card, .marketplace-panel, .operations-settings-card,
+  .listing-shell, .management-card) {
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 .ex-shell--neo :is(.module-card, .panel, .card, .portal-panel,
@@ -153,6 +181,14 @@ body.ex-sidebar-collapsed .ex-shell--neo .ex-sidebar__account > .icon {
   border-color: #dce7f0;
   border-radius: 16px;
   box-shadow: 0 10px 28px rgba(31, 62, 93, 0.055);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.ex-shell--neo :is(.module-card, .panel, .card, .portal-panel,
+  .vendor-list-card, .marketplace-panel, .operations-settings-card,
+  .listing-shell, .management-card):hover {
+  border-color: #cbdbe8;
+  box-shadow: 0 14px 34px rgba(31, 62, 93, 0.09);
 }
 
 .ex-shell--neo :is(.module-card__heading, .panel-heading,
@@ -211,6 +247,10 @@ body.ex-sidebar-collapsed .ex-shell--neo .ex-sidebar__account > .icon {
 }
 
 @media (max-width: 900px) {
+  .ex-shell--neo .ex-content {
+    padding: 26px 24px 84px;
+  }
+
   .ex-shell--neo :is(.operations-settings-grid, .operations-detail-layout,
     .operations-form-layout, .exam-form-layout, .exam-performance-layout,
     .exam-publishing-layout, .finance-list-layout, .finance-account-layout,
@@ -222,6 +262,18 @@ body.ex-sidebar-collapsed .ex-shell--neo .ex-sidebar__account > .icon {
 }
 
 @media (max-width: 560px) {
+  .ex-shell--neo .ex-content {
+    padding: 22px 16px 68px;
+  }
+
+  .ex-shell--neo :is(.operations-page-heading, .page-heading, .portal-screen-heading,
+    .vendor-page-heading, .marketplace-page-heading) {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    padding-bottom: 14px;
+  }
+
   .ex-shell--neo .ex-topbar__controls > [data-background-tasks],
   .ex-shell--neo .ex-topbar__controls > [data-theme-toggle] {
     display: none;
@@ -247,6 +299,23 @@ body.ex-sidebar-collapsed .ex-shell--neo .ex-sidebar__account > .icon {
    a user chooses dark mode instead of leaving fixed light cards behind. */
 :root[data-theme="dark"] .ex-shell--neo {
   background: radial-gradient(900px 500px at 100% -10%, rgba(92, 118, 190, 0.14), transparent 66%), var(--ui-canvas);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.operations-page-heading, .page-heading,
+  .portal-screen-heading, .vendor-page-heading, .marketplace-page-heading) {
+  border-bottom-color: var(--ui-line);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.operations-page-heading p, .page-heading p,
+  .portal-screen-heading p, .vendor-page-heading p, .marketplace-page-heading p) {
+  color: var(--ui-muted);
+}
+
+:root[data-theme="dark"] .ex-shell--neo :is(.module-card, .panel, .card, .portal-panel,
+  .vendor-list-card, .marketplace-panel, .operations-settings-card, .listing-shell,
+  .management-card):hover {
+  border-color: var(--ui-line-strong);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24);
 }
 
 :root[data-theme="dark"] .ex-shell--neo .ex-topbar--neo {

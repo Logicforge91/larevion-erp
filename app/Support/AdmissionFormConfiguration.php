@@ -21,8 +21,8 @@ class AdmissionFormConfiguration
                     ['name' => 'gender', 'label' => 'Gender', 'type' => 'select', 'placeholder' => 'Select gender', 'options' => ['Female', 'Male', 'Non-binary', 'Prefer not to say'], 'required' => false, 'visible' => true],
                     ['name' => 'blood_group', 'label' => 'Blood group', 'type' => 'select', 'placeholder' => 'Select blood group', 'options' => ['A+', 'A−', 'B+', 'B−', 'AB+', 'AB−', 'O+', 'O−'], 'required' => false, 'visible' => true, 'optional' => true],
                     ['name' => 'admission_date', 'label' => 'Admission date', 'type' => 'date', 'required' => true, 'visible' => true],
-                    ['name' => 'class', 'label' => 'Class', 'type' => 'select', 'placeholder' => 'Select class', 'options' => ['Early Years', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8'], 'required' => true, 'visible' => true],
-                    ['name' => 'section', 'label' => 'Section', 'type' => 'select', 'placeholder' => 'Select section', 'options' => ['A', 'B', 'C'], 'required' => false, 'visible' => true],
+                    ['name' => 'class', 'label' => 'Class', 'type' => 'select', 'placeholder' => 'Select class', 'options' => [], 'required' => true, 'visible' => true],
+                    ['name' => 'section', 'label' => 'Section', 'type' => 'select', 'placeholder' => 'Select section', 'options' => [], 'required' => false, 'visible' => true],
                 ],
             ],
             [
@@ -43,9 +43,9 @@ class AdmissionFormConfiguration
                 'description' => 'Previous education and placement preferences.',
                 'fields' => [
                     ['name' => 'previous_school', 'label' => 'Previous school', 'type' => 'text', 'placeholder' => 'Enter previous school', 'required' => false, 'visible' => true],
-                    ['name' => 'previous_grade', 'label' => 'Last grade completed', 'type' => 'select', 'placeholder' => 'Select grade', 'options' => ['Early Years', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7'], 'required' => false, 'visible' => true],
-                    ['name' => 'curriculum', 'label' => 'Curriculum', 'type' => 'select', 'placeholder' => 'Select curriculum', 'options' => ['National curriculum', 'Cambridge', 'Edexcel', 'International Baccalaureate'], 'required' => true, 'visible' => true],
-                    ['name' => 'learning_support', 'label' => 'Learning support required', 'type' => 'select', 'placeholder' => 'Select an option', 'options' => ['No', 'Yes — details to follow'], 'required' => true, 'visible' => true],
+                    ['name' => 'previous_grade', 'label' => 'Last grade completed', 'type' => 'text', 'placeholder' => 'Enter last grade completed', 'required' => false, 'visible' => true],
+                    ['name' => 'curriculum', 'label' => 'Curriculum', 'type' => 'text', 'placeholder' => 'Enter curriculum', 'required' => true, 'visible' => true],
+                    ['name' => 'learning_support', 'label' => 'Learning support required', 'type' => 'text', 'placeholder' => 'Describe any learning support needs', 'required' => true, 'visible' => true],
                     ['name' => 'academic_notes', 'label' => 'Academic notes', 'type' => 'textarea', 'placeholder' => 'Add any context for the admissions team', 'required' => false, 'visible' => true, 'wide' => true],
                 ],
             ],

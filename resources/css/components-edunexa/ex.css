@@ -712,6 +712,10 @@ body.ex-sidebar-collapsed .ex-main {
   display: grid; width: 24px; height: 24px; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--ui-muted); cursor: pointer; transition: color 160ms ease;
 }
 
+.ex-search__clear[hidden] {
+  display: none;
+}
+
 .ex-search__clear:hover {
   color: var(--ui-primary);
 }

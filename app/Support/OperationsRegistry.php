@@ -54,9 +54,15 @@ class OperationsRegistry
         return [['label' => 'Name or title', 'type' => 'text', 'placeholder' => 'Enter a name'], ['label' => 'Owner or audience', 'type' => 'text', 'placeholder' => 'Select or enter an owner'], ['label' => 'Effective date', 'type' => 'date', 'placeholder' => 'Select a date'], ['label' => 'Status', 'type' => 'select', 'options' => ['Draft', 'Active', 'Pending approval']], ['label' => 'Notes', 'type' => 'textarea', 'placeholder' => 'Add supporting context']];
     }
 
-    public static function detailBlocks(string $module, string $screen): array
+    /** @param array<string, mixed>|null $record */
+    public static function detailBlocks(string $module, string $screen, ?array $record = null): array
     {
-        return [['label' => 'Record', 'value' => ucfirst(str_replace('-', ' ', $screen))], ['label' => 'Owner', 'value' => 'School operations team'], ['label' => 'Last updated', 'value' => '—'], ['label' => 'Audit trail', 'value' => 'Available to permitted users']];
+        return [
+            ['label' => 'Record', 'value' => (string) ($record['name'] ?? ucfirst(str_replace('-', ' ', $screen)))],
+            ['label' => 'Owner', 'value' => (string) ($record['owner'] ?? '—')],
+            ['label' => 'Last updated', 'value' => (string) ($record['updated'] ?? '—')],
+            ['label' => 'Status', 'value' => (string) ($record['status'] ?? 'No records yet')],
+        ];
     }
 
     public static function usesGenericRecords(string $module, string $screen): bool

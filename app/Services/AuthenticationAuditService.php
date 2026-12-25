@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
+use App\Models\School;
+use App\Models\Scopes\TenantScope;
 use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class AuthenticationAuditService
 {
@@ -21,19 +23,17 @@ class AuthenticationAuditService
         $tenantId = app(TenantContext::class)->id();
 
         if (! $schoolId && $tenantId) {
-            $schoolId = DB::table('schools')->where('tenant_id', $tenantId)->orderBy('id')->value('id');
+            $schoolId = School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenantId)->orderBy('id')->value('id');
         }
 
-        DB::table('audit_logs')->insert([
+        AuditLog::withoutGlobalScopes()->create([
             'school_id' => $schoolId,
             'user_id' => $user?->getKey(),
             'action' => $action,
             'entity_type' => User::class,
             'entity_id' => $user?->getKey(),
-            'metadata' => $metadata === [] ? null : json_encode($metadata, JSON_THROW_ON_ERROR),
+            'metadata' => $metadata === [] ? null : $metadata,
             'ip_address' => $request?->ip(),
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
     }
 }

@@ -3,13 +3,13 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Models\School;
 use App\Models\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AuditActivityService
@@ -59,7 +59,7 @@ class AuditActivityService
     ): AuditLog {
         $tenantId ??= $schoolId === null
             ? null
-            : $this->nullableInt(DB::table('schools')->where('id', $schoolId)->value('tenant_id'));
+            : $this->nullableInt(School::withoutGlobalScopes()->whereKey($schoolId)->value('tenant_id'));
 
         return AuditLog::withoutGlobalScopes()->create([
             'tenant_id' => $tenantId,
@@ -169,7 +169,7 @@ class AuditActivityService
             return null;
         }
 
-        return $this->nullableInt(DB::table('schools')->where('id', $schoolId)->value('tenant_id'));
+        return $this->nullableInt(School::withoutGlobalScopes()->whereKey($schoolId)->value('tenant_id'));
     }
 
     private function fallbackModule(string $subject): string

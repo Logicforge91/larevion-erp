@@ -11,7 +11,6 @@ use App\Services\ConfigurationService;
 use App\Services\PermissionService;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The one tenant-resolution mechanism.
@@ -157,7 +156,7 @@ class TenantResolutionService
             return null;
         }
 
-        $tenantId = DB::table('schools')->where('id', $schoolId)->value('tenant_id');
+        $tenantId = School::withoutGlobalScope(TenantScope::class)->whereKey($schoolId)->value('tenant_id');
 
         return $tenantId ? Tenant::query()->find($tenantId) : null;
     }

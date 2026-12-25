@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Concerns\AssertsSchoolTenancy;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\SalaryStructure;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 class PayrollService
 {
+    use AssertsSchoolTenancy;
+
     /** Roles treated as employees for payroll. */
     public const EMPLOYEE_ROLES = ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin', 'school_owner'];
 
@@ -286,13 +289,7 @@ class PayrollService
         abort_unless(in_array($employee->role, self::EMPLOYEE_ROLES, true), 422, 'Salary structures can only be assigned to staff employees.');
     }
 
-    private function assertSchool(School $school, object $model): void
-    {
-        abort_unless((int) $model->school_id === (int) $school->getKey(), 404);
-    }
-
     /**
-     * @param  mixed  $lines
      * @return list<array{name: string, amount: float}>
      */
     private function normalizeLines(mixed $lines): array

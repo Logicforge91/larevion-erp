@@ -26,7 +26,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -93,7 +92,7 @@ class UnifiedDashboardController extends Controller
         $workspaceConfig = WorkspaceRegistry::edunexaWorkspace($requested);
         abort_unless(is_array($workspaceConfig), 404, 'Unknown workspace.');
         abort_unless(
-            $requested === 'platform' ? $platformAccess : ($workspaceConfig['role'] ?? null) === $user->role,
+            $authorization->canUseWorkspace($user, $requested),
             403,
             'You do not have access to this workspace. Sign in with an authorised account.',
         );
@@ -235,9 +234,8 @@ class UnifiedDashboardController extends Controller
     private function assertOwnWorkspace(User $user, string $workspaceKey): void
     {
         $authorization = app(AuthorizationService::class);
-        $ownKey = $authorization->hasPlatformAccess($user) ? 'platform' : WorkspaceRegistry::edunexaKeyForRole($user->role);
 
-        abort_unless($ownKey === $workspaceKey, 403, 'You do not have access to customize this workspace.');
+        abort_unless($authorization->canUseWorkspace($user, $workspaceKey), 403, 'You do not have access to customize this workspace.');
     }
 
     private function filteredSchoolQuery(Builder|Relation $query, array $filters, bool $applyBranch = true, bool $applyRole = false): Builder|Relation
@@ -261,23 +259,25 @@ class UnifiedDashboardController extends Controller
      */
     private function payloadFor(User $user, School $school, string $key, array $filters): array
     {
-        return $key === 'platform' ? [$this->platformPayload($school, $filters), collect(), null] : match ($user->role) {
+        $workspaceRole = WorkspaceRegistry::edunexaWorkspace($key)['role'] ?? $user->role;
+
+        return $key === 'platform' ? [$this->platformPayload($school, $filters), collect(), null] : match ($workspaceRole) {
             'super_admin' => [$this->platformPayload($school, $filters), collect(), null],
             'teacher', 'principal', 'accountant', 'hr' => [
-                $this->roleDashboards->portalDashboard($user->role, $school, $user, null, [], []),
+                $this->roleDashboards->portalDashboard($workspaceRole, $school, $user, null, [], []),
                 collect(), null,
             ],
-            'student', 'parent' => $this->familyPayload($user, $school),
+            'student', 'parent' => $this->familyPayload($user, $school, $workspaceRole),
             'librarian', 'transport_manager', 'school_owner', 'school_admin' => [
-                $this->workspacePayload($user, $school, $filters),
+                $this->workspacePayload($user, $school, $filters, $workspaceRole),
                 collect(), null,
             ],
-            default => [$this->roleDashboards->portalDashboard($user->role, $school, $user, null, [], []), collect(), null],
+            default => [$this->roleDashboards->portalDashboard($workspaceRole, $school, $user, null, [], []), collect(), null],
         };
     }
 
     /** @return array<string, mixed> */
-    private function workspacePayload(User $user, School $school, array $filters): array
+    private function workspacePayload(User $user, School $school, array $filters, string $workspaceRole): array
     {
         $base = ['students' => 0, 'staff' => 0, 'branches' => 0, 'applications' => 0];
         try {
@@ -297,7 +297,7 @@ class UnifiedDashboardController extends Controller
             // Dashboard stays renderable with honest zeroes when data is unavailable.
         }
 
-        $payload = $this->roleDashboards->workspaceDashboard($user->role, $school, $base, $filters);
+        $payload = $this->roleDashboards->workspaceDashboard($workspaceRole, $school, $base, $filters);
 
         if (empty($payload['metrics'])) {
             $finance = $payload['finance'] ?? ['collected' => '—', 'outstanding' => '—'];
@@ -313,10 +313,10 @@ class UnifiedDashboardController extends Controller
     }
 
     /** @return array{0: array<string, mixed>, 1: Collection, 2: ?Student} */
-    private function familyPayload(User $user, School $school): array
+    private function familyPayload(User $user, School $school, string $workspaceRole): array
     {
         try {
-            if ($user->role === 'student') {
+            if ($workspaceRole === 'student') {
                 $linked = Student::query()->with(['school', 'branch', 'academicYear'])
                     ->where('user_id', $user->getKey())->orderBy('first_name')->orderBy('id')->get();
             } else {
@@ -338,8 +338,8 @@ class UnifiedDashboardController extends Controller
 
         $parentData = $this->parentData($selected, $school);
         $payload = $selected
-            ? $this->roleDashboards->portalDashboard($user->role, $selected->school ?: $school, $user, $selected, [], $parentData)
-            : $this->roleDashboards->portalDashboard($user->role, $school, $user, null, [], $parentData);
+            ? $this->roleDashboards->portalDashboard($workspaceRole, $selected->school ?: $school, $user, $selected, [], $parentData)
+            : $this->roleDashboards->portalDashboard($workspaceRole, $school, $user, null, [], $parentData);
 
         return [$payload, $linked, $selected];
     }
@@ -487,11 +487,9 @@ class UnifiedDashboardController extends Controller
             $countsQuery = School::withoutGlobalScope(TenantScope::class)
                 ->when($filters['date_from'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '>=', $date))
                 ->when($filters['date_to'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '<=', $date));
-            $counts = $countsQuery->toBase()
-                ->selectRaw("COUNT(*) AS total, COUNT(CASE WHEN status IN ('active','approved') THEN 1 END) AS active")
-                ->first();
-            $schoolCount = (int) ($counts->total ?? 0);
-            $activeSchools = (int) ($counts->active ?? 0);
+            $schools = $countsQuery->get(['status']);
+            $schoolCount = $schools->count();
+            $activeSchools = $schools->whereIn('status', ['active', 'approved'])->count();
             $pendingApprovalsQuery = SchoolApproval::withoutGlobalScope(TenantScope::class)
                 ->whereIn('status', ['pending', 'submitted', 'under_review']);
             $this->applyDateFilter($pendingApprovalsQuery, $filters);
@@ -546,26 +544,21 @@ class UnifiedDashboardController extends Controller
                 $pastDueQuery = Subscription::withoutGlobalScope(TenantScope::class)->where('status', 'past_due');
                 $this->applyDateFilter($pastDueQuery, $filters);
                 $pastDueCount = $pastDueQuery->count();
-                $subscriptionsQuery = DB::table('subscriptions')
-                    ->join('subscription_plans', 'subscription_plans.id', '=', 'subscriptions.subscription_plan_id')
-                    ->whereIn('subscriptions.status', ['active', 'trialing'])
-                    ->when($filters['date_from'] ?? null, fn ($query, $date) => $query->whereDate('subscriptions.created_at', '>=', $date))
-                    ->when($filters['date_to'] ?? null, fn ($query, $date) => $query->whereDate('subscriptions.created_at', '<=', $date))
-                    ->groupBy('subscription_plans.currency')
-                    ->selectRaw('subscription_plans.currency AS currency, SUM(subscription_plans.monthly_price) AS mrr_cents');
-                $mrrByCurrency = $subscriptionsQuery->get()
-                    ->pluck('mrr_cents', 'currency')
-                    ->map(fn ($cents): int => (int) $cents)
-                    ->all();
-                $distribution = DB::table('subscriptions')
-                    ->join('subscription_plans', 'subscription_plans.id', '=', 'subscriptions.subscription_plan_id')
-                    ->whereIn('subscriptions.status', ['active', 'trialing'])
-                    ->when($filters['date_from'] ?? null, fn ($query, $date) => $query->whereDate('subscriptions.created_at', '>=', $date))
-                    ->when($filters['date_to'] ?? null, fn ($query, $date) => $query->whereDate('subscriptions.created_at', '<=', $date))
-                    ->groupBy('subscription_plans.id', 'subscription_plans.name')
-                    ->selectRaw('subscription_plans.name AS label, COUNT(*) AS aggregate_count')
-                    ->orderByDesc('aggregate_count')
+                $subscriptions = Subscription::withoutGlobalScope(TenantScope::class)
+                    ->with('plan')
+                    ->whereIn('status', ['active', 'trialing'])
+                    ->when($filters['date_from'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '>=', $date))
+                    ->when($filters['date_to'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '<=', $date))
                     ->get();
+                $mrrByCurrency = $subscriptions
+                    ->groupBy(fn (Subscription $subscription): string => (string) $subscription->plan?->currency)
+                    ->map(fn (Collection $items): int => (int) $items->sum(fn (Subscription $subscription): int => (int) ($subscription->plan?->monthly_price ?? 0)))
+                    ->all();
+                $distribution = $subscriptions
+                    ->groupBy(fn (Subscription $subscription): string => (string) $subscription->plan?->name)
+                    ->map(fn (Collection $items, string $label): object => (object) ['label' => $label, 'aggregate_count' => $items->count()])
+                    ->sortByDesc('aggregate_count')
+                    ->values();
                 $distributionMax = (int) ($distribution->max('aggregate_count') ?: 1);
                 $planDistribution = $distribution->map(fn ($row): array => [
                     'label' => (string) $row->label,
@@ -583,15 +576,16 @@ class UnifiedDashboardController extends Controller
         $tickets = (int) ($payload['openTickets'] ?? 0);
         $schoolName = $scoped ? (string) $school->name : null;
         $mrrCents = 0;
-        $mrrCurrency = 'INR';
+        $mrrCurrency = null;
         foreach ($mrrByCurrency as $currency => $cents) {
             if ($cents > $mrrCents) {
                 $mrrCents = $cents;
                 $mrrCurrency = (string) $currency;
             }
         }
-        $mrrSymbol = CurrencySymbol::forCode($mrrCurrency);
-        $mrrFormatted = $mrrSymbol.number_format($mrrCents / 100);
+        $mrrFormatted = $mrrCurrency
+            ? CurrencySymbol::forCode($mrrCurrency).number_format($mrrCents / 100)
+            : '—';
 
         $payload['metrics'] = $scoped ? [
             ['icon' => 'student', 'tone' => 'blue', 'value' => number_format($scopedStudents), 'label' => 'Students', 'hint' => 'In '.$schoolName, 'detailId' => 'metric-students'],
@@ -602,7 +596,7 @@ class UnifiedDashboardController extends Controller
             ['icon' => 'school', 'tone' => 'blue', 'value' => number_format($schoolCount), 'label' => 'Total schools', 'hint' => $activeSchools.' active on the platform'.($newSchools30d ? ' · +'.$newSchools30d.' new (30d)' : ''), 'detailId' => 'metric-schools'],
             ['icon' => 'store', 'tone' => 'purple', 'value' => number_format($activeVendors), 'label' => 'Active vendors', 'hint' => 'Approved vendors on the marketplace', 'detailId' => 'metric-vendors'],
             ['icon' => 'chart', 'tone' => 'teal', 'value' => number_format($activeSubscriptions), 'label' => 'Subscriptions', 'hint' => number_format($trialCount).' trials running · '.number_format($pastDueCount).' past due', 'detailId' => 'metric-subscriptions'],
-            ['icon' => 'calculator', 'tone' => 'green', 'value' => $mrrFormatted, 'label' => 'Revenue', 'hint' => 'Monthly recurring revenue · '.$mrrCurrency, 'detailId' => 'metric-mrr'],
+            ['icon' => 'calculator', 'tone' => 'green', 'value' => $mrrFormatted, 'label' => 'Revenue', 'hint' => $mrrCurrency ? 'Monthly recurring revenue · '.$mrrCurrency : 'No subscription revenue recorded', 'detailId' => 'metric-mrr'],
             ['icon' => 'check', 'tone' => 'orange', 'value' => number_format($pendingApprovals), 'label' => 'Pending approvals', 'hint' => 'School onboarding reviews', 'detailId' => 'metric-approvals'],
             ['icon' => 'question', 'tone' => 'red', 'value' => number_format($tickets), 'label' => 'Support tickets', 'hint' => 'Open platform support tickets', 'detailId' => 'metric-tickets'],
         ];

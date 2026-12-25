@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\BookLoan;
 use App\Models\Guardian;
+use App\Models\HostelAllocation;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\StudentResult;
+use App\Models\StudentTransportAllocation;
 use App\Models\SubjectAllocation;
 use App\Models\User;
 use App\Services\SchoolAdmin\AuditService;
@@ -93,7 +97,12 @@ class StudentController extends Controller
 
     public function show(string $admissionNumber): View
     {
-        return $this->render('profile', ['student' => $this->profile($this->workspace->current(), $admissionNumber)]);
+        $student = $this->profile($this->workspace->current(), $admissionNumber);
+
+        return $this->render('profile', [
+            'student' => $student,
+            'studentManagementData' => $this->studentManagementData($student),
+        ]);
     }
 
     private function render(string $screen, array $extra = []): View
@@ -176,12 +185,18 @@ class StudentController extends Controller
     private function sectionOptions(School $school): array
     {
         if (! $school->exists) {
-            return ['A', 'B', 'C'];
+            return [];
         }
 
-        $sections = $school->academicClasses()->with('sections:id,academic_class_id,name')->get()->flatMap(fn ($class) => $class->sections->pluck('name'))->filter()->unique()->sort()->values()->all();
-
-        return $sections ?: ['A', 'B', 'C'];
+        return $school->academicClasses()
+            ->with('sections:id,academic_class_id,name')
+            ->get()
+            ->flatMap(fn ($class) => $class->sections->pluck('name'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
     }
 
     private function profile(School $school, string $admissionNumber): array
@@ -202,10 +217,35 @@ class StudentController extends Controller
         $allocations = SubjectAllocation::query()
             ->where('school_id', $school->getKey())
             ->whereHas('academicClass', fn ($query) => $query->where('name', $record->class_name))
-            ->with('subject:id,name,maximum_marks')
+            ->with(['subject:id,name,maximum_marks', 'teacher:id,name'])
             ->get();
+        $publishedResults = StudentResult::query()
+            ->where('school_id', $school->getKey())
+            ->where('student_id', $record->getKey())
+            ->where('status', 'published')
+            ->with(['exam:id,name,starts_on', 'items.subject:id,name'])
+            ->latest('published_at')
+            ->get();
+        $latestItemsBySubject = $publishedResults
+            ->flatMap(fn (StudentResult $result) => $result->items)
+            ->filter(fn ($item): bool => $item->subject !== null)
+            ->unique('subject_id')
+            ->keyBy('subject_id');
+        $primaryAddress = $record->addresses()->where('is_primary', true)->latest('id')->first()
+            ?? $record->addresses()->latest('id')->first();
+        $documents = $record->documents()->latest('created_at')->get();
+        $classHistory = $record->enrollments()->with('academicYear')->get()->map(fn ($enrollment): array => [
+            'year' => $enrollment->academicYear?->name ?: '—',
+            'class' => trim(($enrollment->class_name ?? '').($enrollment->section ? '-'.$enrollment->section : '')) ?: 'Unassigned',
+            'status' => $enrollment->status === 'active' ? 'Current' : ucfirst(str_replace('_', ' ', (string) $enrollment->status)),
+        ])->all();
+        $latestResult = $publishedResults->first();
 
         return [
+            'id' => $record->getKey(),
+            'school_id' => $school->getKey(),
+            'first_name' => $record->first_name,
+            'last_name' => $record->last_name,
             'name' => $record->full_name,
             'initials' => $this->initials($record->full_name),
             'admission_number' => $record->admission_number,
@@ -216,12 +256,15 @@ class StudentController extends Controller
             'status' => ucfirst($record->status),
             'tone' => $this->statusTone($record->status),
             'date_of_birth' => $this->date($record->date_of_birth),
+            'date_of_birth_value' => $record->date_of_birth?->format('Y-m-d') ?: '',
             'gender' => $record->gender ?: '—',
             'blood_group' => $record->blood_group ?: '—',
             'admission_date' => $this->date($record->admission_date),
             'phone' => $record->guardian_phone ?: '—',
             'email' => $record->guardian_email ?: '—',
-            'address' => data_get($record->metadata, 'address', '—'),
+            'address' => $primaryAddress
+                ? collect([$primaryAddress->line_1, $primaryAddress->line_2, $primaryAddress->city, $primaryAddress->region, $primaryAddress->postal_code, $primaryAddress->country])->filter()->implode(', ')
+                : data_get($record->metadata, 'address', '—'),
             'attendance' => $totalAttendance > 0 ? round(($present / $totalAttendance) * 100, 1).'%' : '—',
             'attendance_present' => $present,
             'attendance_absent' => $absent,
@@ -233,22 +276,35 @@ class StudentController extends Controller
 
                 return ['month' => $name, 'present' => $monthPresent, 'absent' => $month->where('status', 'absent')->count(), 'rate' => Percentage::format($monthPresent, $monthTotal)];
             })->values()->all(),
-            'average' => data_get($record->metadata, 'academic_average', '—'),
+            'average' => $latestResult?->percentage !== null
+                ? number_format((float) $latestResult->percentage, 1).'%'
+                : data_get($record->metadata, 'academic_average', '—'),
             'outstanding' => $this->money($outstanding, $school),
             'rank' => data_get($record->metadata, 'class_rank', '—'),
             'guardians' => $this->guardians($record),
-            'classHistory' => $record->academicYear ? [[
+            'classHistory' => $classHistory !== [] ? $classHistory : ($record->academicYear ? [[
                 'year' => $record->academicYear->name,
                 'class' => trim(($record->class_name ?? '').($record->section ? '-'.$record->section : '')) ?: 'Unassigned',
                 'status' => 'Current',
-            ]] : [],
-            'subjects' => $allocations->map(fn (SubjectAllocation $allocation): array => [
-                'name' => $allocation->subject?->name ?? 'Unknown subject',
-                'teacher' => $allocation->teacher_id ? 'Assigned teacher' : 'Not assigned',
-                'grade' => '—',
-                'score' => '—',
+            ]] : []),
+            'subjects' => $allocations->map(function (SubjectAllocation $allocation) use ($latestItemsBySubject): array {
+                $result = $allocation->subject_id ? $latestItemsBySubject->get($allocation->subject_id) : null;
+
+                return [
+                    'name' => $allocation->subject?->name ?? 'Unknown subject',
+                    'teacher' => $allocation->teacher?->name ?: '—',
+                    'grade' => $result?->grade ?: '—',
+                    'score' => $result?->marks !== null ? ((float) $result->marks).' / '.((float) $result->maximum_marks) : '—',
+                ];
+            })->all(),
+            'exams' => $publishedResults->map(fn (StudentResult $result): array => [
+                'name' => $result->exam?->name ?: '—',
+                'date' => $this->date($result->exam?->starts_on),
+                'marks' => $result->total_marks !== null && $result->maximum_marks !== null
+                    ? ((float) $result->total_marks).' / '.((float) $result->maximum_marks)
+                    : '—',
+                'grade' => $result->grade ?: '—',
             ])->all(),
-            'exams' => [],
             'invoices' => $invoices->map(fn ($invoice): array => [
                 'number' => $invoice->invoice_number,
                 'description' => data_get($invoice->items, '0.name', 'Fee invoice'),
@@ -259,29 +315,133 @@ class StudentController extends Controller
             ])->all(),
             'total_billed' => $this->money($invoices->sum('total'), $school),
             'total_paid' => $this->money($invoices->sum('amount_paid'), $school),
-            'documents' => collect(data_get($record->metadata, 'documents', []))->map(fn (array $document): array => [
-                'name' => $document['name'] ?? 'Document',
-                'type' => $document['type'] ?? 'File',
-                'updated' => $document['updated'] ?? '—',
-                'status' => $document['status'] ?? 'Uploaded',
-                'tone' => 'information',
+            'documents' => $documents->map(fn ($document): array => [
+                'name' => $document->original_name,
+                'type' => $document->type,
+                'updated' => $document->created_at?->format('d M Y') ?? '—',
+                'status' => $document->expires_on?->isPast() ? 'Expired' : 'Uploaded',
+                'tone' => $document->expires_on?->isPast() ? 'inactive' : 'information',
             ])->all(),
-            'transport' => ['route' => 'Not assigned', 'pickup' => '—', 'dropoff' => '—', 'vehicle' => '—', 'status' => 'Not assigned'],
-            'hostel' => ['status' => 'Not allocated', 'hostel' => 'Not allocated', 'room' => '—', 'bed' => '—'],
-            'library' => ['books' => [], 'fines' => $this->money(0, $school)],
-            'activity' => AuditLog::query()->where('school_id', $school->getKey())->where('entity_type', Student::class)->where('entity_id', $record->getKey())->latest()->limit(10)->get()->map(fn (AuditLog $log): array => [
+            'transport' => $this->transportDetails($school, $record),
+            'hostel' => $this->hostelDetails($school, $record),
+            'library' => $this->libraryDetails($school, $record),
+            'activity' => AuditLog::query()->with('user:id,name')->where('school_id', $school->getKey())->where('entity_type', Student::class)->where('entity_id', $record->getKey())->latest()->limit(10)->get()->map(fn (AuditLog $log): array => [
                 'date' => $log->created_at?->format('d M Y H:i'),
                 'title' => $log->action,
-                'copy' => 'Record activity',
-                'user' => 'System user',
+                'copy' => data_get($log->metadata, 'description', 'Student record updated.'),
+                'user' => $log->user?->name ?: 'System',
             ])->all(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $student
+     * @return array<string, mixed>
+     */
+    private function studentManagementData(array $student): array
+    {
+        return [
+            'id' => $student['id'] ?? null,
+            'schoolId' => $student['school_id'] ?? null,
+            'firstName' => $student['first_name'] ?? '',
+            'lastName' => $student['last_name'] ?? '',
+            'dateOfBirth' => $student['date_of_birth_value'] ?? '',
+            'gender' => ($student['gender'] ?? '—') !== '—' ? $student['gender'] : '',
+            'bloodGroup' => ($student['blood_group'] ?? '—') !== '—' ? $student['blood_group'] : '',
+            'guardianName' => $student['guardians'][0]['name'] ?? '',
+            'guardianPhone' => ($student['phone'] ?? '—') !== '—' ? $student['phone'] : '',
+            'guardianEmail' => ($student['email'] ?? '—') !== '—' ? $student['email'] : '',
+        ];
+    }
+
+    /**
+     * @return array{route: string, pickup: string, dropoff: string, vehicle: string, status: string}
+     */
+    private function transportDetails(School $school, Student $student): array
+    {
+        $allocation = StudentTransportAllocation::query()
+            ->where('school_id', $school->getKey())
+            ->where('student_id', $student->getKey())
+            ->where('status', StudentTransportAllocation::STATUS_ACTIVE)
+            ->with(['transportRoute.vehicle', 'routeStop'])
+            ->latest('starts_on')
+            ->latest('id')
+            ->first();
+
+        if (! $allocation) {
+            return ['route' => 'Not assigned', 'pickup' => '—', 'dropoff' => '—', 'vehicle' => '—', 'status' => 'Not assigned'];
+        }
+
+        return [
+            'route' => $allocation->transportRoute?->name ?: ($allocation->transportRoute?->code ?: '—'),
+            'pickup' => $allocation->pickup_address ?: ($allocation->routeStop?->name ?: '—'),
+            'dropoff' => $allocation->drop_address ?: ($allocation->transportRoute?->end_point ?: '—'),
+            'vehicle' => $allocation->transportRoute?->vehicle?->registration_number ?: '—',
+            'status' => ucfirst(str_replace('_', ' ', (string) $allocation->status)),
+        ];
+    }
+
+    /**
+     * @return array{status: string, hostel: string, room: string, bed: string}
+     */
+    private function hostelDetails(School $school, Student $student): array
+    {
+        $allocation = HostelAllocation::query()
+            ->where('school_id', $school->getKey())
+            ->where('student_id', $student->getKey())
+            ->where('status', HostelAllocation::STATUS_ACTIVE)
+            ->with(['hostel', 'room'])
+            ->latest('allocated_on')
+            ->latest('id')
+            ->first();
+
+        if (! $allocation) {
+            return ['status' => 'Not allocated', 'hostel' => 'Not allocated', 'room' => '—', 'bed' => '—'];
+        }
+
+        return [
+            'status' => ucfirst(str_replace('_', ' ', (string) $allocation->status)),
+            'hostel' => $allocation->hostel?->name ?: '—',
+            'room' => $allocation->room?->room_number ?: '—',
+            'bed' => $allocation->bed_label ?: '—',
+        ];
+    }
+
+    /**
+     * @return array{books: list<array{title: string, issued: string, due: string, status: string}>, fines: string}
+     */
+    private function libraryDetails(School $school, Student $student): array
+    {
+        $loans = BookLoan::query()
+            ->where('school_id', $school->getKey())
+            ->where('borrower_type', BookLoan::BORROWER_STUDENT)
+            ->where('borrower_id', $student->getKey())
+            ->with('book')
+            ->latest('issued_at')
+            ->get();
+        $activeLoans = $loans->whereIn('status', BookLoan::ACTIVE_STATUSES);
+        $fine = $loans->sum(fn (BookLoan $loan): float => (float) $loan->fine_outstanding);
+
+        return [
+            'books' => $activeLoans->map(fn (BookLoan $loan): array => [
+                'title' => $loan->book?->title ?: '—',
+                'issued' => $loan->issued_at?->format('d M Y') ?: '—',
+                'due' => $loan->due_at?->format('d M Y') ?: '—',
+                'status' => ucfirst(str_replace('_', ' ', (string) $loan->status)),
+            ])->values()->all(),
+            'fines' => $this->money($fine, $school),
         ];
     }
 
     private function emptyProfile(string $admissionNumber): array
     {
         return [
+            'id' => null,
+            'school_id' => null,
+            'first_name' => '',
+            'last_name' => '',
             'name' => 'Student record', 'initials' => '—', 'admission_number' => $admissionNumber,
+            'date_of_birth_value' => '',
             'class' => 'Unassigned', 'section' => '—', 'roll_number' => '—', 'academic_year' => '—',
             'status' => 'Unavailable', 'tone' => 'inactive', 'date_of_birth' => '—', 'gender' => '—',
             'blood_group' => '—', 'admission_date' => '—', 'phone' => '—', 'email' => '—', 'address' => '—',
@@ -296,6 +456,24 @@ class StudentController extends Controller
 
     private function guardians(Student $student): array
     {
+        $linkedGuardians = $student->guardians()
+            ->with('guardian')
+            ->orderByDesc('is_primary')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn ($link): bool => $link->guardian !== null);
+
+        if ($linkedGuardians->isNotEmpty()) {
+            return $linkedGuardians->map(fn ($link): array => [
+                'name' => $link->guardian->name,
+                'initials' => $this->initials($link->guardian->name),
+                'relationship' => $link->relationship ?: 'Guardian',
+                'phone' => $link->guardian->phone ?: '—',
+                'email' => $link->guardian->email ?: '—',
+                'primary' => (bool) $link->is_primary,
+            ])->values()->all();
+        }
+
         if (! $student->guardian_name) {
             return [];
         }

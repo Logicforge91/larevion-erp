@@ -13,6 +13,7 @@ use App\Models\LeaveApplication;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentAttendance;
+use App\Models\StudentGuardian;
 use App\Models\User;
 use App\Notifications\StudentAbsenceNotification;
 use App\Services\GuardianService;
@@ -401,9 +402,9 @@ class AttendanceManagementController extends Controller
         $start = CarbonImmutable::createFromFormat('Y-m', $data['month'])->startOfMonth();
         $end = $start->endOfMonth();
         $allowedStudentIds = $this->allowedStudentIds($school, $request->user(), $permissions);
-        $attendanceByStudent = StudentAttendance::query()->where('school_id', $school->id)->whereIn('student_id', $allowedStudentIds)->whereHas('session', fn ($query) => $query->whereBetween('session_date', [$start->toDateString(), $end->toDateString()])->where('session_type', 'student'))->with('session:id,session_date')->get()->groupBy('student_id');
+        $attendanceByStudent = StudentAttendance::query()->where('school_id', $school->id)->whereIn('student_id', $allowedStudentIds)->whereHas('session', fn ($query) => $query->whereBetween('session_date', [$start->toDateString(), $end->toDateString()])->where('session_type', 'student'))->select(['id', 'student_id', 'attendance_session_id', 'status'])->with('session:id,session_date')->get()->groupBy('student_id');
         $students = $school->students()->whereIn('id', $allowedStudentIds)->orderBy('last_name')->orderBy('first_name')->get(['id', 'school_id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section']);
-        $leaveByStudent = LeaveApplication::query()->where('school_id', $school->id)->whereIn('student_id', $students->pluck('id'))->where('status', 'approved')->whereDate('starts_on', '<=', $end)->whereDate('ends_on', '>=', $start)->get()->groupBy('student_id');
+        $leaveByStudent = LeaveApplication::query()->where('school_id', $school->id)->whereIn('student_id', $students->pluck('id'))->where('status', 'approved')->whereDate('starts_on', '<=', $end)->whereDate('ends_on', '>=', $start)->select(['id', 'student_id', 'starts_on', 'ends_on', 'status'])->get()->groupBy('student_id');
         $policy = $this->attendancePolicy($school, (int) $context->id());
         $workingDays = $this->workingDays($start, $end, $policy);
         $workingDateKeys = array_flip($this->workingDateKeys($start, $end, $policy));
@@ -429,6 +430,7 @@ class AttendanceManagementController extends Controller
             ->where('school_id', $school->id)
             ->whereIn('student_id', $this->allowedStudentIds($school, $request->user(), $permissions))
             ->whereHas('session', fn ($query) => $query->whereDate('session_date', $data['date'])->where('session_type', 'student')->whereIn('workflow_status', ['submitted', 'approved']))
+            ->select(['id', 'student_id', 'attendance_session_id', 'status'])
             ->with(['student:id,first_name,last_name,class_name,section', 'session:id,class_name,section,period,subject_id,workflow_status'])
             ->get();
         $present = $records->filter(fn (StudentAttendance $record): bool => in_array($this->normalizedStatus($record->status), ['PRESENT', 'LATE'], true))->count();
@@ -451,6 +453,7 @@ class AttendanceManagementController extends Controller
             ->where('school_id', $school->id)
             ->whereIn('student_id', $this->allowedStudentIds($school, $request->user(), $permissions))
             ->whereHas('session', fn ($query) => $query->whereBetween('session_date', [$from->toDateString(), $to->toDateString()])->where('session_type', 'student'))
+            ->select(['id', 'attendance_session_id', 'status'])
             ->with('session:id,session_date')
             ->get();
         $months = $records->groupBy(fn (StudentAttendance $record): string => $record->session->session_date->format('Y-m'))->map(function (Collection $monthRecords, string $month): array {
@@ -628,21 +631,20 @@ class AttendanceManagementController extends Controller
     private function notifyParent(School $school, Student $student, StudentAttendance $attendance): void
     {
         $attendance->loadMissing(['session']);
-        $guardians = DB::table('student_guardians')
-            ->join('guardians', 'guardians.id', '=', 'student_guardians.guardian_id')
-            ->leftJoin('users', 'users.id', '=', 'guardians.user_id')
-            ->where('student_guardians.student_id', $student->id)
-            ->where('student_guardians.school_id', $school->id)
-            ->where('student_guardians.authorized_for_portal', true)
-            ->where('student_guardians.receives_academic_notices', true)
-            ->get(['guardians.email', 'guardians.user_id', 'users.email as user_email']);
+        $guardians = StudentGuardian::query()
+            ->where('student_id', $student->id)
+            ->where('school_id', $school->id)
+            ->where('authorized_for_portal', true)
+            ->where('receives_academic_notices', true)
+            ->with(['guardian:id,email,user_id', 'guardian.user:id,email'])
+            ->get();
         $addresses = collect();
         foreach ($guardians as $guardian) {
-            if ($guardian->email) {
-                $addresses->push($guardian->email);
+            if ($guardian->guardian?->email) {
+                $addresses->push($guardian->guardian->email);
             }
-            if ($guardian->user_email) {
-                $addresses->push($guardian->user_email);
+            if ($guardian->guardian?->user?->email) {
+                $addresses->push($guardian->guardian->user->email);
             }
         }
         foreach ($addresses->unique() as $address) {

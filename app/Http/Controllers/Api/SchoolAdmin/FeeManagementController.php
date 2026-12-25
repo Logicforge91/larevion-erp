@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\SchoolAdmin;
 
+use App\Http\Requests\Api\SchoolAdmin\FeeCategoryFilterRequest;
 use App\Http\Resources\FeeInvoiceResource;
 use App\Models\FeeCategory;
 use App\Models\FeeInvoice;
@@ -19,11 +20,12 @@ use Illuminate\Validation\Rule;
 
 class FeeManagementController extends ApiController
 {
-    public function categories(Request $request, School $school): JsonResponse
+    public function categories(FeeCategoryFilterRequest $request, School $school): JsonResponse
     {
+        $validated = $request->validated();
         $categories = FeeCategory::query()
             ->where('school_id', $school->getKey())
-            ->when($request->filled('active'), fn ($query) => $query->where('is_active', $request->boolean('active')))
+            ->when(data_get($validated, 'active') !== null, fn ($query) => $query->where('is_active', data_get($validated, 'active')))
             ->withCount('feeTypes')
             ->orderBy('name')
             ->get();

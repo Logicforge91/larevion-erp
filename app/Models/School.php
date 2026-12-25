@@ -44,6 +44,11 @@ class School extends Model
         return $this->belongsTo(SubscriptionPlan::class, 'requested_plan_id');
     }
 
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
     public function branches(): HasMany
     {
         return $this->hasMany(Branch::class);

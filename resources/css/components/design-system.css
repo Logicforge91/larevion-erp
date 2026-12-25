@@ -2,12 +2,6 @@
    Legacy component names are intentionally included so existing screens
    render with the same foundation while they migrate to ui-* components. */
 
-body {
-  font-family: var(--ui-font);
-  font-size: var(--ui-font-size-md);
-  line-height: var(--ui-leading-normal);
-}
-
 :is(.btn, .ui-button, .ex-btn, .edunexa-home-button, .public-school-button, .operations-page-button, .vendor-page-button) {
   min-height: var(--ui-control-h);
   padding: 0 var(--ui-control-padding-x);
@@ -773,4 +767,47 @@ textarea {
   :where(.portal-card, .portal-quick-card, .portal-learning-card, .portal-role-card, .portal-course-card, .portal-material-card, .ui-card, .ex-card):hover {
     transform: none;
   }
+}
+
+/* Consistent finishing layer for common application widgets across modules. */
+:is(.ui-card, .ui-card-metric, .ui-chart-card, .ui-table-card, .ui-stepper-card,
+  .ui-kit-card, .ui-navigation-card, .ui-empty-card, .module-card, .portal-panel,
+  .vendor-list-card, .marketplace-panel, .operations-settings-card, .management-card) {
+  border-color: var(--ui-line);
+  background-color: var(--ui-surface);
+}
+
+:is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table,
+  .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table,
+  .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table,
+  .expense-table, .operations-report-table) tbody tr:nth-child(even) {
+  background-color: color-mix(in srgb, var(--ui-surface-soft) 24%, var(--ui-surface));
+}
+
+:is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table,
+  .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table,
+  .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table,
+  .expense-table, .operations-report-table) tbody tr:hover {
+  background-color: color-mix(in srgb, var(--ui-primary-soft) 62%, var(--ui-surface));
+}
+
+:is(.ui-table, .ex-table, .data-table, .module-table, .portal-table, .vendor-table,
+  .finance-table, .exam-table, .academic-table, .attendance-table, .super-admin-table,
+  .collection-table, .invoice-table, .outstanding-table, .marks-table, .grade-table,
+  .expense-table, .operations-report-table) :is(th, td) {
+  font-variant-numeric: tabular-nums;
+}
+
+:is(input, select, textarea)[aria-invalid="true"]:focus-visible,
+.has-error :is(input, select, textarea):focus-visible {
+  border-color: var(--ui-red);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-red) 22%, transparent);
+}
+
+:is(button, input, select, textarea)[disabled],
+:is(button, a, [role="button"])[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.58;
+  box-shadow: none;
+  transform: none;
 }

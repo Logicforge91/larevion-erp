@@ -185,9 +185,9 @@ class SubscriptionService
     {
         $schoolIds = School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->pluck('id');
         $current = [
-            'students' => DB::table('students')->whereIn('school_id', $schoolIds)->count(),
+            'students' => Student::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
             'branches' => Branch::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
-            'users' => DB::table('users')->whereIn('school_id', $schoolIds)->count(),
+            'users' => User::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
         ];
 
         return collect($current)->map(fn (int $quantity, string $metric): array => [
@@ -203,7 +203,7 @@ class SubscriptionService
             foreach ($tenants as $tenant) {
                 $schoolIds = $tenant->schools->modelKeys();
                 foreach ([
-                    'students' => DB::table('students')->whereIn('school_id', $schoolIds)->count(),
+                    'students' => Student::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
                     'branches' => Branch::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
                     'users' => User::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
                 ] as $metric => $quantity) {
@@ -425,7 +425,7 @@ class SubscriptionService
 
     private function resolveCoupon(string $code): SubscriptionCoupon
     {
-        $coupon = SubscriptionCoupon::query()->whereRaw('LOWER(code) = ?', [Str::lower($code)])->lockForUpdate()->first();
+        $coupon = SubscriptionCoupon::query()->whereLike('code', Str::lower($code))->lockForUpdate()->first();
         abort_unless($coupon && $coupon->is_active && (! $coupon->starts_at || $coupon->starts_at <= now()) && (! $coupon->expires_at || $coupon->expires_at > now()) && (! $coupon->max_redemptions || $coupon->redemptions < $coupon->max_redemptions), 422, 'This coupon is invalid or expired.');
 
         return $coupon;
@@ -462,9 +462,9 @@ class SubscriptionService
     {
         $schoolIds = School::withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->pluck('id');
         $usage = [
-            'students' => DB::table('students')->whereIn('school_id', $schoolIds)->count(),
+            'students' => Student::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
             'branches' => Branch::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
-            'users' => DB::table('users')->whereIn('school_id', $schoolIds)->count(),
+            'users' => User::withoutGlobalScope(TenantScope::class)->whereIn('school_id', $schoolIds)->count(),
         ];
         $total = 0;
         $items = [];
