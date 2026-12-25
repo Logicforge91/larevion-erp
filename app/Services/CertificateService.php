@@ -16,6 +16,9 @@ use Illuminate\Support\Str;
 
 class CertificateService
 {
+    /** @var list<string> */
+    public const TYPES = ['character', 'transfer', 'completion'];
+
     public function generate(School $school, Student $student, User $actor, array $attributes): Certificate
     {
         $verificationCode = Str::random(64);

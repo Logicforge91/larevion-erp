@@ -49,7 +49,15 @@ return [
 
     'auth_suffixes' => ['login', 'register'],
 
-    'exact_uris' => ['workspace', 'platform', 'ui-kit'],
+    'exact_uris' => [
+        'workspace',
+        'platform',
+        'platform/schools',
+        'register-school',
+        'ui-kit',
+    ],
+
+    'deprecated_path_prefixes' => ['workspace/modules'],
 
     // Route names that must no longer be registered once the flag is off.
     // Kept here so the telemetry report and LegacyRemovalTest share one list.

@@ -6,7 +6,7 @@
     <title>Student ID cards · {{ $school->name }}</title>
     @include('partials.favicon')
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-        @vite(['resources/css/app.css'])
+        @vite(['resources/css/app.css', 'resources/css/documents.css'])
     @endif
 </head>
 <body class="document-print document-print--id-cards">

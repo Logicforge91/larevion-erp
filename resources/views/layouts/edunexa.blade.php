@@ -66,8 +66,30 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     @include('partials.workspace-theme', ['schoolBranding' => $schoolBranding])
     @if ($hasViteAssets)
-        {{-- edunexa.js imports the shell stylesheet; loading it here as well duplicates the bundle. --}}
-        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/edunexa.js'])
+        @php
+            $moduleCss = match (true) {
+                request()->routeIs('dashboard*') => 'resources/css/dashboard.css',
+                request()->routeIs('school-admin.academics.*') => 'resources/css/academic.css',
+                request()->routeIs('school-admin.attendance.*') => 'resources/css/attendance.css',
+                request()->routeIs('school-admin.admissions.*') => 'resources/css/admission.css',
+                request()->routeIs('school-admin.finance.*') => 'resources/css/finance.css',
+                request()->routeIs('school-admin.examinations.*') => 'resources/css/examination.css',
+                request()->routeIs('school-admin.timetable.*') => 'resources/css/timetable.css',
+                request()->routeIs('school-admin.students.*') => 'resources/css/student.css',
+                request()->routeIs('school-admin.documents.*', 'school-admin.id-cards.*') => 'resources/css/documents.css',
+                request()->routeIs('import-center.*') => 'resources/css/import-center.css',
+                request()->routeIs('marketplace.*') => 'resources/css/marketplace.css',
+                request()->routeIs('vendor.*') => 'resources/css/vendor.css',
+                request()->routeIs('super-admin.*') => 'resources/css/operations.css',
+                request()->routeIs('school-admin.*') => 'resources/css/operations.css',
+                default => null,
+            };
+            $viteEntries = ['resources/css/app.css', 'resources/js/app.js', 'resources/js/edunexa.js'];
+            if ($moduleCss) {
+                $viteEntries[] = $moduleCss;
+            }
+        @endphp
+        @vite($viteEntries)
     @endif
     @stack('vite')
 </head>

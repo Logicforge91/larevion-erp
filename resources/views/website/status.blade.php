@@ -16,7 +16,7 @@
     @include('partials.head-fonts')
     <script>document.documentElement.classList.add('js');</script>
     @if ($hasViteAssets)
-        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/home.css', 'resources/css/site.css', 'resources/js/site.js'])
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/public.css', 'resources/css/home.css', 'resources/css/site.css', 'resources/js/site.js'])
     @endif
 </head>
 <body class="edunexa-site" data-section="status">

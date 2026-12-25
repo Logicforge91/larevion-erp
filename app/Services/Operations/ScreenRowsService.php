@@ -39,6 +39,7 @@ use App\Models\MessageDelivery;
 use App\Models\MessageTemplate;
 use App\Models\MessMenu;
 use App\Models\NotificationDeliveryLog;
+use App\Models\OnboardingTask;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\PickupChangeRequest;
@@ -67,12 +68,19 @@ use App\Models\WorkspaceRecord;
 use App\Services\LibraryService;
 use App\Services\PermissionService;
 use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
 
 class ScreenRowsService
 {
+    public function __construct(
+        private readonly PermissionService $permissions,
+        private readonly LibraryService $library,
+    ) {}
+
     /** @var list<string> */
     private const STAFF_USER_ROLES = ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'];
 
@@ -86,50 +94,68 @@ class ScreenRowsService
         if ($module === 'settings' && $screen === 'users') {
             $query = $school->users()->whereIn('role', self::STAFF_USER_ROLES);
 
-            return [$query->count(), (clone $query)->where('is_active', true)->count(), 0, 0];
+            return $this->booleanTotals($query, 'is_active');
         }
 
         if ($module === 'hr' && $screen === 'employee-list') {
             $query = User::query()->where('school_id', $school->getKey())->whereIn('role', self::STAFF_USER_ROLES);
 
-            return [$query->count(), (clone $query)->where('is_active', true)->count(), 0, 0];
+            return $this->booleanTotals($query, 'is_active');
         }
 
         if ($module === 'library' && in_array($screen, ['catalogue', 'add-book'], true)) {
             $query = Book::query()->where('school_id', $school->getKey());
 
-            return [$query->count(), (clone $query)->where('is_active', true)->count(), 0, 0];
+            return $this->booleanTotals($query, 'is_active');
         }
 
         if ($module === 'reports' && $screen === 'student-reports') {
             $query = Student::query()->where('school_id', $school->getKey());
 
-            return [$query->count(), (clone $query)->where('status', 'active')->count(), 0, 0];
+            return $this->statusTotals($query, 'status', ['active']);
         }
 
         if ($module === 'reports' && $screen === 'attendance-reports') {
             $query = AttendanceRecord::query()->where('school_id', $school->getKey());
 
-            return [
-                $query->count(),
-                (clone $query)->whereIn('workflow_status', ['approved', 'recorded'])->count(),
-                (clone $query)->whereIn('workflow_status', ['pending', 'submitted', 'open'])->count(),
-                (clone $query)->whereIn('workflow_status', ['completed', 'paid', 'closed'])->count(),
-            ];
+            return $this->statusTotals($query, 'workflow_status', ['approved', 'recorded'], ['pending', 'submitted', 'open'], ['completed', 'paid', 'closed']);
         }
 
         if ($module === 'reports' && $screen === 'financial-reports') {
             $query = FeeInvoice::query()->where('school_id', $school->getKey());
 
-            return [
-                $query->count(),
-                (clone $query)->whereIn('status', ['active', 'approved', 'recorded'])->count(),
-                (clone $query)->whereIn('status', ['pending', 'submitted', 'open'])->count(),
-                (clone $query)->whereIn('status', ['completed', 'paid', 'closed'])->count(),
-            ];
+            return $this->statusTotals($query, 'status', ['active', 'approved', 'recorded'], ['pending', 'submitted', 'open'], ['completed', 'paid', 'closed']);
         }
 
         return null;
+    }
+
+    /** @return list<int> [total, active, pending, completed] */
+    private function booleanTotals(Builder|Relation $query, string $column): array
+    {
+        $totals = $query
+            ->selectRaw("COUNT(*) AS total, SUM(CASE WHEN {$column} = 1 THEN 1 ELSE 0 END) AS active")
+            ->first();
+
+        return [(int) ($totals?->total ?? 0), (int) ($totals?->active ?? 0), 0, 0];
+    }
+
+    /** @param array<string> ...$groups */
+    private function statusTotals(Builder|Relation $query, string $column, array ...$groups): array
+    {
+        $expressions = ['COUNT(*) AS total'];
+        foreach ($groups as $index => $statuses) {
+            $quotedStatuses = collect($statuses)->map(fn (string $status): string => "'".str_replace("'", "''", $status)."'")->implode(', ');
+            $expressions[] = "SUM(CASE WHEN {$column} IN ({$quotedStatuses}) THEN 1 ELSE 0 END) AS status_{$index}";
+        }
+        $totals = $query->selectRaw(implode(', ', $expressions))->first();
+
+        return [
+            (int) ($totals?->total ?? 0),
+            (int) ($totals?->status_0 ?? 0),
+            (int) ($totals?->status_1 ?? 0),
+            (int) ($totals?->status_2 ?? 0),
+        ];
     }
 
     public function rows(string $module, string $screen, $school): array|Paginator
@@ -139,7 +165,7 @@ class ScreenRowsService
         }
 
         $canManageUsers = auth()->user() instanceof User
-            && app(PermissionService::class)->allowsForAction(auth()->user(), 'App\\Http\\Controllers\\OperationsController::rows / settings update');
+            && $this->permissions->allowsForAction(auth()->user(), 'App\\Http\\Controllers\\OperationsController::rows / settings update');
 
         try {
             return match (true) {
@@ -390,7 +416,7 @@ class ScreenRowsService
                     'status' => $user->is_active ? 'Active' : 'Disabled',
                     'can_disable' => $canManageUsers
                         && ! auth()->user()->is($user)
-                        && ($user->role !== 'school_admin' || app(PermissionService::class)->hasPlatformAccess(auth()->user())),
+                        && ($user->role !== 'school_admin' || $this->permissions->hasPlatformAccess(auth()->user())),
                 ]),
                 $module === 'hr' && $screen === 'departments' => $school->departments()->withCount(['users' => fn ($query) => $query->whereIn('role', ['teacher', 'principal', 'accountant', 'hr', 'librarian', 'transport_manager', 'school_admin'])])->orderBy('name')->limit(100)->get()->map(fn (Department $department): array => [
                     'id' => $department->id,
@@ -409,11 +435,15 @@ class ScreenRowsService
                     'updated' => optional($designation->updated_at)->format('d M Y') ?: '—',
                     'status' => $designation->is_active ? 'Active' : 'Inactive',
                 ])->all(),
-                $module === 'hr' && $screen === 'onboarding' => EmployeeOnboarding::query()->where('school_id', $school->getKey())->with(['user', 'mentor'])->withCount('tasks')->latest('start_date')->limit(100)->get()->map(fn (EmployeeOnboarding $onboarding): array => [
+                $module === 'hr' && $screen === 'onboarding' => EmployeeOnboarding::query()->where('school_id', $school->getKey())->with(['user', 'mentor'])->withCount([
+                    'tasks',
+                    'tasks as required_tasks_count' => fn ($query) => $query->where('is_required', true),
+                    'tasks as completed_required_tasks_count' => fn ($query) => $query->where('is_required', true)->where('status', OnboardingTask::STATUS_COMPLETED),
+                ])->latest('start_date')->limit(100)->get()->map(fn (EmployeeOnboarding $onboarding): array => [
                     'id' => $onboarding->id,
                     'name' => $onboarding->user?->name ?? 'Employee',
                     'detail' => 'Starts '.($onboarding->start_date?->format('d M Y') ?: '—').($onboarding->mentor ? ' · Mentor '.$onboarding->mentor->name : ''),
-                    'owner' => $onboarding->tasks_count.' tasks · '.$onboarding->completedRequiredTasks().'/'.$onboarding->requiredTasksTotal().' required done',
+                    'owner' => $onboarding->tasks_count.' tasks · '.$onboarding->completed_required_tasks_count.'/'.$onboarding->required_tasks_count.' required done',
                     'updated' => optional($onboarding->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst(str_replace('_', ' ', $onboarding->status)),
                 ])->all(),
@@ -425,7 +455,7 @@ class ScreenRowsService
                     'updated' => optional($opening->updated_at)->format('d M Y') ?: '—',
                     'status' => ucfirst($opening->status),
                 ])->all(),
-                $module === 'hr' && $screen === 'offboarding' => EmployeeOffboarding::query()->where('school_id', $school->getKey())->with('user')->latest('last_working_day')->limit(100)->get()->map(fn (EmployeeOffboarding $offboarding): array => [
+                $module === 'hr' && $screen === 'offboarding' => EmployeeOffboarding::query()->where('school_id', $school->getKey())->with('user.department')->latest('last_working_day')->limit(100)->get()->map(fn (EmployeeOffboarding $offboarding): array => [
                     'id' => $offboarding->id,
                     'name' => $offboarding->user?->name ?? 'Employee',
                     'detail' => $offboarding->reason.' · Last day '.($offboarding->last_working_day?->format('d M Y') ?: '—'),
@@ -449,24 +479,7 @@ class ScreenRowsService
                     'updated' => $leave->starts_on?->format('d M Y') ?: '—',
                     'status' => ucfirst($leave->status),
                 ])->all(),
-                $module === 'settings' && $screen === 'users' => $school->users()->whereIn('role', self::STAFF_USER_ROLES)->orderBy('name')->paginate(25)->through(fn (User $user): array => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'detail' => $user->email,
-                    'owner' => ucfirst(str_replace('_', ' ', $user->role)),
-                    'updated' => $user->last_login_at?->format('d M Y H:i') ?: 'Never',
-                    'status' => $user->is_active ? 'Active' : 'Disabled',
-                    'can_disable' => $canManageUsers
-                        && ! auth()->user()->is($user)
-                        && ($user->role !== 'school_admin' || app(PermissionService::class)->hasPlatformAccess(auth()->user())),
-                    'role_ids' => UserRole::withoutGlobalScope(TenantScope::class)
-                        ->where('tenant_id', $school->tenant_id)
-                        ->where('user_id', $user->id)
-                        ->pluck('role_id')
-                        ->map(fn ($id): int => (int) $id)
-                        ->all(),
-                    'role_slug' => $user->role,
-                ]),
+                $module === 'settings' && $screen === 'users' => $this->settingsUsers($school, $canManageUsers),
                 $module === 'settings' && $screen === 'branches' => $school->branches()->latest('name')->limit(100)->get()->map(fn ($branch): array => [
                     'id' => $branch->id,
                     'name' => $branch->name,
@@ -547,7 +560,7 @@ class ScreenRowsService
                     'id' => $loan->id,
                     'name' => $loan->borrower_name,
                     'detail' => trim(($loan->copy?->book?->title ?: 'Unknown book').' · '.($loan->copy?->accession_number ?: '')),
-                    'owner' => 'Due '.($loan->due_at?->format('d M Y') ?: '—').' · Fine so far '.number_format(app(LibraryService::class)->calculateFine($school, $loan), 2),
+                    'owner' => 'Due '.($loan->due_at?->format('d M Y') ?: '—').' · Fine so far '.number_format($this->library->calculateFine($school, $loan), 2),
                     'updated' => optional($loan->issued_at)->format('d M Y') ?: '—',
                     'status' => 'Overdue',
                 ])->all(),
@@ -774,6 +787,43 @@ class ScreenRowsService
 
             return [];
         }
+    }
+
+    /** Build the settings users table with one role-assignment query per page. */
+    private function settingsUsers(School $school, bool $canManageUsers): Paginator
+    {
+        $users = $school->users()
+            ->whereIn('role', self::STAFF_USER_ROLES)
+            ->orderBy('name')
+            ->paginate(25);
+        $userIds = collect($users->items())
+            ->map(fn (User $user): int => (int) $user->getKey())
+            ->all();
+        $roleIdsByUser = $userIds === []
+            ? collect()
+            : UserRole::withoutGlobalScope(TenantScope::class)
+                ->where('tenant_id', $school->tenant_id)
+                ->whereIn('user_id', $userIds)
+                ->get(['user_id', 'role_id'])
+                ->groupBy('user_id')
+                ->map(fn ($assignments): array => $assignments->pluck('role_id')->map(fn ($id): int => (int) $id)->all());
+        $actor = auth()->user();
+        $canManageSchoolAdministrators = $actor instanceof User && $this->permissions->hasPlatformAccess($actor);
+
+        return $users->through(fn (User $user): array => [
+            'id' => $user->id,
+            'name' => $user->name,
+            'detail' => $user->email,
+            'owner' => ucfirst(str_replace('_', ' ', $user->role)),
+            'updated' => $user->last_login_at?->format('d M Y H:i') ?: 'Never',
+            'status' => $user->is_active ? 'Active' : 'Disabled',
+            'can_disable' => $canManageUsers
+                && $actor instanceof User
+                && ! $actor->is($user)
+                && ($user->role !== 'school_admin' || $canManageSchoolAdministrators),
+            'role_ids' => $roleIdsByUser->get($user->getKey(), []),
+            'role_slug' => $user->role,
+        ]);
     }
 
     /** @return list<array<string, mixed>> */

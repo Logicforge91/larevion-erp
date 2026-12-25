@@ -13,6 +13,11 @@ use Illuminate\Support\Str;
 
 class RoleService
 {
+    public function __construct(
+        private readonly PermissionAuditService $audit,
+        private readonly PermissionService $permissions,
+    ) {}
+
     public function create(Tenant $tenant, array $data, User $actor): Role
     {
         abort_if(Role::query()->where('tenant_id', $tenant->id)->where('name', $data['name'])->exists(), 422, 'A role with this name already exists.');
@@ -22,7 +27,7 @@ class RoleService
             $slug = $slugBase.'-'.$suffix;
         }
         $role = $tenant->roles()->create(['name' => $data['name'], 'slug' => $slug, 'description' => $data['description'] ?? null]);
-        app(PermissionAuditService::class)->record($tenant->id, $actor->id, 'role.created', ['role_id' => $role->id]);
+        $this->audit->record($tenant->id, $actor->id, 'role.created', ['role_id' => $role->id]);
 
         return $role;
     }
@@ -40,7 +45,7 @@ class RoleService
             $data['slug'] = $slug;
         }
         $role->fill($data)->save();
-        app(PermissionAuditService::class)->record($tenant->id, $actor->id, 'role.updated', ['role_id' => $role->id, 'fields' => array_keys($data)]);
+        $this->audit->record($tenant->id, $actor->id, 'role.updated', ['role_id' => $role->id, 'fields' => array_keys($data)]);
 
         return $role->refresh();
     }
@@ -55,10 +60,8 @@ class RoleService
         DB::transaction(function () use ($role, $ids): void {
             $role->permissions()->sync($ids);
         });
-        app(PermissionAuditService::class)->record($tenant->id, $actor->id, 'role.permissions.updated', ['role_id' => $role->id, 'before' => $before, 'after' => $permissionNames]);
-        foreach ($role->users()->get() as $user) {
-            app(PermissionService::class)->clear($user, $tenant->id);
-        }
+        $this->audit->record($tenant->id, $actor->id, 'role.permissions.updated', ['role_id' => $role->id, 'before' => $before, 'after' => $permissionNames]);
+        $this->clearRoleUsers($role, $tenant);
 
         return $role->load('permissions');
     }
@@ -68,7 +71,7 @@ class RoleService
         abort_unless($user->tenantMemberships()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->where('status', 'active')->exists(), 404, 'User is not a member of this tenant.');
         $roles = Role::query()->whereIn('id', $roleIds)->where(fn ($query) => $query->where('tenant_id', $tenant->id)->orWhereNull('tenant_id'))->get();
         abort_unless($roles->count() === count(array_unique($roleIds)), 422, 'A role is unavailable in this tenant.');
-        abort_if(! app(PermissionService::class)->hasPlatformAccess($actor) && $roles->contains(fn (Role $role): bool => $role->slug === 'super_admin'), 403, 'Only a platform administrator can assign the platform role.');
+        abort_if(! $this->permissions->hasPlatformAccess($actor) && $roles->contains(fn (Role $role): bool => $role->slug === 'super_admin'), 403, 'Only a platform administrator can assign the platform role.');
         DB::transaction(function () use ($tenant, $user, $roles, $actor): void {
             UserRole::withoutGlobalScope(TenantScope::class)
                 ->where('tenant_id', $tenant->id)
@@ -83,19 +86,24 @@ class RoleService
                 ]);
             }
         });
-        app(PermissionAuditService::class)->record($tenant->id, $actor->id, 'user.roles.updated', ['user_id' => $user->id, 'role_ids' => $roles->modelKeys()]);
-        app(PermissionService::class)->clear($user, $tenant->id);
+        $this->audit->record($tenant->id, $actor->id, 'user.roles.updated', ['user_id' => $user->id, 'role_ids' => $roles->modelKeys()]);
+        $this->permissions->clear($user, $tenant->id);
     }
 
     public function delete(Tenant $tenant, Role $role, User $actor): void
     {
         $this->assertTenantRole($tenant, $role);
         abort_if($role->is_system, 403, 'System roles cannot be deleted.');
-        foreach ($role->users()->get() as $user) {
-            app(PermissionService::class)->clear($user, $tenant->id);
-        }
-        app(PermissionAuditService::class)->record($tenant->id, $actor->id, 'role.deleted', ['role_id' => $role->id]);
+        $this->clearRoleUsers($role, $tenant);
+        $this->audit->record($tenant->id, $actor->id, 'role.deleted', ['role_id' => $role->id]);
         $role->delete();
+    }
+
+    private function clearRoleUsers(Role $role, Tenant $tenant): void
+    {
+        $role->users()->cursor()->each(function (User $user) use ($tenant): void {
+            $this->permissions->clear($user, $tenant->id);
+        });
     }
 
     private function assertTenantRole(Tenant $tenant, Role $role): void
