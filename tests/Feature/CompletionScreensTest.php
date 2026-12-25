@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Course;
 use App\Models\Hostel;
 use App\Models\MessMenu;
 use App\Models\School;
+use App\Models\SchoolIntegration;
 use App\Models\Student;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
@@ -106,6 +108,276 @@ class CompletionScreensTest extends TestCase
             }
             $response->assertOk()->assertSee($screen['text']);
         }
+    }
+
+    public function test_lms_course_workflow_covers_validation_success_and_authorization(): void
+    {
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.lms.courses.store'), ['visibility' => 'school'])
+            ->assertSessionHasErrors(['title']);
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.lms.courses.store'), [
+                'title' => 'Grade 8 Mathematics',
+                'code' => 'MATH-08',
+                'visibility' => 'school',
+            ])
+            ->assertRedirect(route('school-admin.lms.screen', ['screen' => 'courses']));
+
+        $course = Course::query()->where('school_id', $this->school->id)->where('code', 'MATH-08')->firstOrFail();
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.lms.courses.publish', ['course' => $course->id]))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('courses', [
+            'id' => $course->id,
+            'school_id' => $this->school->id,
+            'status' => 'published',
+        ]);
+
+        $student = User::forceCreate([
+            'name' => 'Learner',
+            'email' => 'learner@completion.test',
+            'password' => 'password',
+            'role' => 'student',
+            'school_id' => $this->school->id,
+            'is_active' => true,
+        ]);
+        TenantMembership::forceCreate([
+            'tenant_id' => $this->tenant->id,
+            'user_id' => $student->id,
+            'role' => 'student',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($student)
+            ->post(route('school-admin.lms.courses.store'), [
+                'title' => 'Unauthorized course',
+                'visibility' => 'school',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_report_export_and_schedule_cover_success_validation_and_authorization(): void
+    {
+        $pdf = $this->actingAs($this->superAdmin)
+            ->get(route('school-admin.reports.export', ['screen' => 'academic-reports', 'format' => 'pdf']));
+
+        $pdf->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertSee('%PDF', false);
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.reports.schedules.store'), [
+                'screen' => 'academic-reports',
+                'format' => 'pdf',
+                'frequency' => 'weekly',
+            ])
+            ->assertSessionHasErrors(['next_run_at']);
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.reports.schedules.store'), [
+                'screen' => 'academic-reports',
+                'format' => 'excel',
+                'frequency' => 'weekly',
+                'next_run_at' => now()->addDay()->toDateTimeString(),
+                'email' => 'reports@completion.test',
+                'search' => 'Grade 8',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('report_schedules', [
+            'school_id' => $this->school->id,
+            'created_by' => $this->superAdmin->id,
+            'screen' => 'academic-reports',
+            'format' => 'excel',
+            'frequency' => 'weekly',
+            'email' => 'reports@completion.test',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('school-admin.reports.export', [
+                'screen' => 'academic-reports',
+                'format' => 'pdf',
+                'date_from' => '2026-12-31',
+                'date_to' => '2026-01-01',
+            ]))
+            ->assertStatus(422);
+
+        $student = User::forceCreate([
+            'name' => 'Report Learner',
+            'email' => 'report-learner@completion.test',
+            'password' => 'password',
+            'role' => 'student',
+            'school_id' => $this->school->id,
+            'is_active' => true,
+        ]);
+        TenantMembership::forceCreate([
+            'tenant_id' => $this->tenant->id,
+            'user_id' => $student->id,
+            'role' => 'student',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($student)
+            ->get(route('school-admin.reports.screen', ['screen' => 'academic-reports']))
+            ->assertForbidden();
+    }
+
+    public function test_settings_workflows_persist_records_and_reject_invalid_or_unauthorized_requests(): void
+    {
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.settings.gateways.store'), [
+                'account_key' => 'stripe-main',
+                'display_name' => 'Stripe',
+                'mode' => 'test',
+            ])
+            ->assertSessionHasErrors(['provider']);
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.settings.gateways.store'), [
+                'account_key' => 'stripe-main',
+                'provider' => 'stripe',
+                'display_name' => 'Stripe',
+                'mode' => 'test',
+                'merchant_id' => 'merchant-completion',
+                'api_key' => 'key-completion',
+                'api_secret' => 'secret-completion',
+                'webhook_secret' => 'webhook-completion',
+                'is_active' => '1',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('payment_gateway_accounts', [
+            'school_id' => $this->school->id,
+            'account_key' => 'stripe-main',
+            'provider' => 'stripe',
+            'display_name' => 'Stripe',
+        ]);
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.settings.templates.store'), [
+                'code' => 'completion-certificate',
+                'name' => 'Completion Certificate',
+                'type' => 'certificate',
+                'content' => ['title' => 'Certificate of completion', 'body' => 'Awarded to {student_name}', 'footer' => 'Greenwood Academy'],
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('document_templates', [
+            'school_id' => $this->school->id,
+            'code' => 'completion-certificate',
+            'version' => 1,
+        ]);
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.settings.custom-fields.store'), [
+                'entity' => 'student',
+                'key' => 'emergency_contact',
+                'label' => 'Emergency contact',
+                'field_type' => 'text',
+                'is_active' => '1',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('custom_field_definitions', [
+            'school_id' => $this->school->id,
+            'entity' => 'student',
+            'key' => 'emergency_contact',
+            'field_type' => 'text',
+        ]);
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.settings.integrations.store'), [
+                'provider' => 'school_sync',
+                'name' => 'School Sync',
+                'endpoint_url' => 'https://example.test/sync',
+                'webhook_secret' => 'sync-secret',
+                'events' => "student.created\nstudent.updated",
+                'is_active' => '1',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('school_integrations', [
+            'school_id' => $this->school->id,
+            'provider' => 'school_sync',
+            'name' => 'School Sync',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('school-admin.settings.custom-fields.store'), [
+                'entity' => 'invalid',
+                'key' => 'bad-field',
+                'label' => 'Bad field',
+                'field_type' => 'text',
+            ])
+            ->assertSessionHasErrors(['entity']);
+
+        $student = User::forceCreate([
+            'name' => 'Settings Learner',
+            'email' => 'settings-learner@completion.test',
+            'password' => 'password',
+            'role' => 'student',
+            'school_id' => $this->school->id,
+            'is_active' => true,
+        ]);
+        TenantMembership::forceCreate([
+            'tenant_id' => $this->tenant->id,
+            'user_id' => $student->id,
+            'role' => 'student',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($student)
+            ->post(route('school-admin.settings.integrations.store'), [
+                'provider' => 'blocked',
+                'name' => 'Blocked',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_integration_webhook_rejects_bad_signatures_and_accepts_valid_events(): void
+    {
+        $integration = SchoolIntegration::forceCreate([
+            'tenant_id' => $this->tenant->id,
+            'school_id' => $this->school->id,
+            'provider' => 'school_sync',
+            'name' => 'School Sync',
+            'credentials' => [],
+            'settings' => [],
+            'webhook_secret' => 'sync-secret',
+            'events' => ['student.created'],
+            'is_active' => true,
+        ]);
+        $payload = ['type' => 'student.created', 'student_id' => 42];
+        $rawPayload = json_encode($payload, JSON_THROW_ON_ERROR);
+
+        $this->postJson(route('school-admin.integrations.webhook', [
+            'school' => $this->school->id,
+            'integration' => $integration->id,
+        ]), $payload, ['X-Integration-Signature' => 'sha256=invalid'])
+            ->assertStatus(422);
+
+        $signature = hash_hmac('sha256', $rawPayload, 'sync-secret');
+        $this->postJson(route('school-admin.integrations.webhook', [
+            'school' => $this->school->id,
+            'integration' => $integration->id,
+        ]), $payload, [
+            'X-Integration-Signature' => 'sha256='.$signature,
+            'X-Event-ID' => 'completion-event-1',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.event_id', 'completion-event-1')
+            ->assertJsonPath('data.status', 'received');
+
+        $this->assertDatabaseHas('integration_webhook_events', [
+            'school_integration_id' => $integration->id,
+            'event_id' => 'completion-event-1',
+            'event_type' => 'student.created',
+        ]);
     }
 
     public function test_certificate_verification_public_endpoint(): void

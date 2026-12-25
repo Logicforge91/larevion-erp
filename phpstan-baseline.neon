@@ -2511,7 +2511,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property App\\Models\\School\:\:\$id\.$#'
 			identifier: property.notFound
-			count: 38
+			count: 34
 			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
 
 		-
@@ -2535,7 +2535,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property App\\Models\\Student\:\:\$id\.$#'
 			identifier: property.notFound
-			count: 4
+			count: 3
 			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
 
 		-
@@ -2553,13 +2553,13 @@ parameters:
 		-
 			message: '#^Access to an undefined property App\\Models\\StudentAttendance\:\:\$session\.$#'
 			identifier: property.notFound
-			count: 4
+			count: 3
 			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\StudentAttendance\:\:\$status\.$#'
 			identifier: property.notFound
-			count: 12
+			count: 9
 			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
 
 		-
@@ -2570,30 +2570,6 @@ parameters:
 
 		-
 			message: '#^Access to an undefined property App\\Models\\StudentAttendance\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\StudentAttendance\>\:\:\$session\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\StudentGuardian\:\:\$email\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\StudentGuardian\:\:\$guardian\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\StudentGuardian\:\:\$user_email\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\StudentGuardian\:\:\$user_id\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
@@ -2625,7 +2601,7 @@ parameters:
 		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Query\\Builder\:\:whereHas\(\)\.$#'
 			identifier: method.notFound
-			count: 3
+			count: 2
 			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
 
 		-
@@ -2710,12 +2686,6 @@ parameters:
 			message: '#^Parameter \#3 \$resource of method App\\Services\\PermissionService\:\:allowsResourceForAction\(\) expects Illuminate\\Database\\Eloquent\\Model, stdClass given\.$#'
 			identifier: argument.type
 			count: 1
-			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between mixed and \*NEVER\* will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 2
 			path: app/Http/Controllers/Api/V1/AttendanceManagementController.php
 
 		-
