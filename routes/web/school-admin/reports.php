@@ -12,12 +12,12 @@ Route::middleware([
         ->middleware('module.permission:reports')
         ->name('school-admin.reports.index');
     Route::get('/reports/{screen}', [ReportController::class, 'show'])
-        ->whereIn('screen', ['academic-reports', 'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports', 'preview', 'export'])
+        ->whereIn('screen', ['attendance-reports', 'academic-reports', 'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports', 'preview', 'export'])
         ->defaults('module', 'reports')
         ->middleware('module.permission:reports')
         ->name('school-admin.reports.screen');
     Route::get('/reports/{screen}/export/{format}', [ReportController::class, 'export'])
-        ->whereIn('screen', ['academic-reports', 'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports'])
+        ->whereIn('screen', ['attendance-reports', 'academic-reports', 'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports'])
         ->whereIn('format', ['pdf', 'excel'])
         ->defaults('module', 'reports')
         ->middleware('module.permission:reports')

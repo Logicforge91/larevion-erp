@@ -18,6 +18,7 @@ use App\Models\SubjectAllocation;
 use App\Models\Timetable;
 use App\Models\TimetableEntry;
 use App\Models\User;
+use App\Services\CustomFieldService;
 use App\Services\ExaminationService;
 use App\Services\GuardianService;
 use App\Services\ReportCardPdfService;
@@ -30,6 +31,7 @@ use App\Support\SchoolWorkspace;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
@@ -53,8 +55,11 @@ class StudentController extends Controller
 
     public function guardianIndex(): View
     {
+        $school = $this->workspace->current();
+
         return $this->render('guardians', [
-            'guardians' => $this->guardianRecords($this->workspace->current()),
+            'guardians' => $this->guardianRecords($school),
+            'guardianStudents' => $this->guardianStudents($school),
         ]);
     }
 
@@ -79,7 +84,8 @@ class StudentController extends Controller
             'guardian_phone' => ['required', 'string', 'max:40'],
             'guardian_email' => ['nullable', 'email', 'max:150'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ]);
+            'custom_fields' => ['sometimes', 'array'],
+        ] + app(CustomFieldService::class)->validationRules(app(CustomFieldService::class)->definitions($school, 'student')));
 
         $data['academic_year_id'] = $school->academicYears()->where('is_current', true)->value('id');
         $data['branch_id'] = $school->branches()->where('is_active', true)->value('id');
@@ -330,6 +336,7 @@ class StudentController extends Controller
             'students' => $this->students($school),
             'classOptions' => $this->classOptions($school),
             'sectionOptions' => $this->sectionOptions($school),
+            'customFieldDefinitions' => $school->exists ? app(CustomFieldService::class)->definitions($school, 'student') : collect(),
             'statusOptions' => $school->exists ? $school->students()->whereNotNull('status')->distinct()->orderBy('status')->pluck('status')->map(fn (string $status): string => ucfirst($status))->all() : [],
         ], $extra));
     }
@@ -384,6 +391,7 @@ class StudentController extends Controller
                 $groups = $guardian->studentLinks->map(fn ($link): string => trim(($link->student?->class_name ?? '').($link->student?->section ? '-'.$link->student->section : '')))->filter()->unique();
 
                 return [
+                    'id' => $guardian->getKey(),
                     'name' => $guardian->name,
                     'reference' => $guardian->email ?: ($guardian->phone ?: 'No contact recorded'),
                     'group' => $groups->implode(', ') ?: 'Current scope',
@@ -394,6 +402,21 @@ class StudentController extends Controller
                 ];
             })
             ->all();
+    }
+
+    private function guardianStudents(School $school): Collection
+    {
+        if (! $school->exists) {
+            return collect();
+        }
+
+        return Student::query()
+            ->where('school_id', $school->getKey())
+            ->select(['id', 'admission_number', 'first_name', 'last_name', 'class_name', 'section'])
+            ->whereIn('status', ['active', 'pending'])
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get();
     }
 
     private function sectionOptions(School $school): array
@@ -633,7 +656,7 @@ class StudentController extends Controller
             ->where('school_id', $school->getKey())
             ->where('borrower_type', BookLoan::BORROWER_STUDENT)
             ->where('borrower_id', $student->getKey())
-            ->with('book')
+            ->with(['book', 'copy'])
             ->latest('issued_at')
             ->get();
         $activeLoans = $loans->whereIn('status', BookLoan::ACTIVE_STATUSES);
@@ -641,10 +664,14 @@ class StudentController extends Controller
 
         return [
             'books' => $activeLoans->map(fn (BookLoan $loan): array => [
+                'id' => $loan->getKey(),
                 'title' => $loan->book?->title ?: '—',
+                'accession' => $loan->copy?->accession_number ?: '—',
                 'issued' => $loan->issued_at?->format('d M Y') ?: '—',
                 'due' => $loan->due_at?->format('d M Y') ?: '—',
                 'status' => ucfirst(str_replace('_', ' ', (string) $loan->status)),
+                'fine' => $this->money((float) $loan->fine_outstanding, $school),
+                'notes' => $loan->notes ?: 'No loan notes recorded.',
             ])->values()->all(),
             'fines' => $this->money($fine, $school),
         ];

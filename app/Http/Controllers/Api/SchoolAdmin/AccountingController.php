@@ -35,6 +35,7 @@ use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\Rule;
 
 class AccountingController extends ApiController
 {
@@ -49,6 +50,22 @@ class AccountingController extends ApiController
         $audit->record($school, 'finance.account_created', ChartOfAccount::class, $account->getKey(), ['code' => $account->code]);
 
         return response()->json(['data' => $this->accountData($account)], 201);
+    }
+
+    public function updateAccount(Request $request, School $school, int $account, FinanceManagementService $finance, AuditService $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'account_group_id' => ['required', 'integer', Rule::exists('account_groups', 'id')->where('school_id', $school->getKey())],
+            'parent_id' => ['nullable', 'integer', Rule::exists('chart_of_accounts', 'id')->where('school_id', $school->getKey())],
+            'name' => ['required', 'string', 'max:150'],
+            'code' => ['required', 'string', 'max:30', Rule::unique('chart_of_accounts', 'code')->where('school_id', $school->getKey())->ignore($account)],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        $record = $finance->updateAccount($school, $account, $data);
+        $audit->record($school, 'finance.account_updated', ChartOfAccount::class, $record->getKey(), ['code' => $record->code]);
+
+        return response()->json(['data' => $this->accountData($record)]);
     }
 
     public function accountGroups(School $school, FinanceManagementService $finance): JsonResponse
@@ -77,6 +94,21 @@ class AccountingController extends ApiController
         return response()->json(['data' => $category], 201);
     }
 
+    public function updateIncomeCategory(Request $request, School $school, int $category, FinanceManagementService $finance, AuditService $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'chart_of_account_id' => ['nullable', 'integer', Rule::exists('chart_of_accounts', 'id')->where('school_id', $school->getKey())],
+            'name' => ['required', 'string', 'max:100'],
+            'code' => ['required', 'string', 'max:30', Rule::unique('income_categories', 'code')->where('school_id', $school->getKey())->ignore($category)],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        $record = $finance->updateIncomeCategory($school, $category, $data);
+        $audit->record($school, 'finance.income_category_updated', IncomeCategory::class, $record->getKey(), ['code' => $record->code]);
+
+        return response()->json(['data' => $record]);
+    }
+
     public function expenseCategories(School $school, FinanceManagementService $finance): JsonResponse
     {
         return response()->json(['data' => $finance->expenseCategories($school)->map(fn (ExpenseCategory $category): array => ['id' => $category->id, 'name' => $category->name, 'code' => $category->code, 'account' => $category->account?->only(['id', 'name', 'code'])])->all()]);
@@ -88,6 +120,21 @@ class AccountingController extends ApiController
         $audit->record($school, 'finance.expense_category_created', ExpenseCategory::class, $category->getKey(), ['code' => $category->code]);
 
         return response()->json(['data' => $category], 201);
+    }
+
+    public function updateExpenseCategory(Request $request, School $school, int $category, FinanceManagementService $finance, AuditService $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'chart_of_account_id' => ['nullable', 'integer', Rule::exists('chart_of_accounts', 'id')->where('school_id', $school->getKey())],
+            'name' => ['required', 'string', 'max:100'],
+            'code' => ['required', 'string', 'max:30', Rule::unique('expense_categories', 'code')->where('school_id', $school->getKey())->ignore($category)],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        $record = $finance->updateExpenseCategory($school, $category, $data);
+        $audit->record($school, 'finance.expense_category_updated', ExpenseCategory::class, $record->getKey(), ['code' => $record->code]);
+
+        return response()->json(['data' => $record]);
     }
 
     public function financialYears(Request $request, School $school, FinanceManagementService $finance): JsonResponse
@@ -258,7 +305,7 @@ class AccountingController extends ApiController
 
     private function accountData(ChartOfAccount $account): array
     {
-        return ['id' => $account->id, 'code' => $account->code, 'name' => $account->name, 'account_type' => $account->account_type, 'normal_balance' => $account->normal_balance, 'is_active' => $account->is_active, 'group' => $account->group?->only(['id', 'name', 'code']), 'parent' => $account->parent?->only(['id', 'name', 'code'])];
+        return ['id' => $account->id, 'code' => $account->code, 'name' => $account->name, 'description' => $account->description, 'account_type' => $account->account_type, 'normal_balance' => $account->normal_balance, 'is_active' => $account->is_active, 'group' => $account->group?->only(['id', 'name', 'code']), 'parent' => $account->parent?->only(['id', 'name', 'code'])];
     }
 
     private function financialYearData(FinancialYear $year): array

@@ -18,12 +18,96 @@ import { debounce } from './api-client.js';
                 sendOutstandingReminders(button);
                 return;
             }
+            if (message.includes('account detail')) {
+                openAccountEditor(button).catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('category editor')) {
+                openFeeCategoryEditor(button).catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('invoice import')) {
+                openInvoiceImport();
+                return;
+            }
+            if (message.includes('refund review')) {
+                openRefundReview(button).catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('refund approved')) {
+                approveRefund(button);
+                return;
+            }
+            if (message.includes('scholarship approval')) {
+                document.querySelectorAll('[data-finance-row]').forEach((row) => {
+                    row.hidden = !row.dataset.status?.includes('pending');
+                });
+                return;
+            }
+            if (message.includes('scholarship detail')) {
+                openScholarshipReview(button);
+                return;
+            }
+            if (message.includes('fee structure editor')) {
+                openStructureEditor(button).catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('bulk publish')) {
+                bulkPublishStructures(button).catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('transaction matching')) {
+                openReconciliationMatcher(button).catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('expense detail')) {
+                openAccountingDetail(button, 'expense').catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('income entry')) {
+                openAccountingDetail(button, 'income').catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('expense approval')) {
+                openAccountingQueue('expense').catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('income draft')) {
+                openCreateAction('income').catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('category breakdown')) {
+                openCategoryBreakdown().catch((error) => toast(error.message, 'error'));
+                return;
+            }
+            if (message.includes('ledger filters')) {
+                openLedgerFilters();
+                return;
+            }
+            if (message.includes('class reminder list')) {
+                openFinanceRowDetails(button.closest('tr'));
+                return;
+            }
+            if (message.includes('reconciliation saved')) {
+                openReconciliationImport();
+                return;
+            }
+            if (message.includes('pending filter')) {
+                document.querySelectorAll('[data-finance-row]').forEach((row) => {
+                    row.hidden = !row.dataset.status?.includes('pending');
+                });
+                return;
+            }
+            if (message.includes('report filters')) {
+                applyReportFilters();
+                return;
+            }
             if (message.includes('download') || message.includes('export')) {
                 downloadFinanceReport(button);
                 return;
             }
             if (message.includes('custom report') || message.includes('schedule')) {
-                window.location.assign('/reports/export');
+                window.location.assign('/reports/export#schedule-report');
                 return;
             }
             const createTypes = [
@@ -173,7 +257,8 @@ import { debounce } from './api-client.js';
                                 : path.includes('/refunds') ? '/refund-requests'
                                     : '/finance/profit-loss';
             try {
-                const payload = await apiRequest(endpoint, { method: 'GET' });
+                const filterQuery = document.body.dataset.financeFilterQuery ? `?${document.body.dataset.financeFilterQuery}` : '';
+                const payload = await apiRequest(`${endpoint}${filterQuery}`, { method: 'GET' });
                 const rows = listData(payload);
                 downloadCsv('finance-' + endpoint.split('/').pop() + '-' + today() + '.csv', rows.length ? rows : [payload]);
                 toast('Finance report downloaded.', 'success');
@@ -182,6 +267,16 @@ import { debounce } from './api-client.js';
             } finally {
                 restore();
             }
+        };
+
+        const applyReportFilters = () => {
+            const filter = document.querySelector('.finance-report-filter');
+            if (!filter) return;
+            const values = [...filter.querySelectorAll('input, select')]
+                .map((field) => [field.name || field.closest('label')?.firstChild?.textContent?.trim().toLowerCase().replaceAll(' ', '_'), field.value])
+                .filter(([name, value]) => name && value && !value.toLowerCase().startsWith('all'));
+            document.body.dataset.financeFilterQuery = new URLSearchParams(values).toString();
+            toast('Report filters applied to the next export.', 'success');
         };
 
         const closeModal = (modal) => {
@@ -223,21 +318,21 @@ import { debounce } from './api-client.js';
         const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#039;', '"': '&quot;' }[character]));
         const today = () => new Date().toISOString().slice(0, 10);
         const listData = (payload) => Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : []);
-        const optionMarkup = (options) => options.map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`).join('');
+        const optionMarkup = (options, selectedValue = '') => options.map((option) => `<option value="${escapeHtml(option.value)}"${String(option.value) === String(selectedValue) ? ' selected' : ''}>${escapeHtml(option.label)}</option>`).join('');
 
-        const openCreateForm = ({ title, path, fields, transform = (values) => values, successMessage }) => {
+        const openCreateForm = ({ title, path, fields, transform = (values) => values, successMessage, method = 'POST', submitLabel = 'Save' }) => {
             const content = `<form class="finance-form" data-finance-create-form>${fields.map((field) => {
                 const required = field.required ? ' required' : '';
                 const value = field.value ?? '';
                 if (field.type === 'select') {
-                    return `<label>${escapeHtml(field.label)}<select name="${escapeHtml(field.name)}"${required}><option value="">Select ${escapeHtml(field.label.toLowerCase())}</option>${optionMarkup(field.options ?? [])}</select></label>`;
+                    return `<label>${escapeHtml(field.label)}<select name="${escapeHtml(field.name)}"${required}><option value="">Select ${escapeHtml(field.label.toLowerCase())}</option>${optionMarkup(field.options ?? [], value)}</select></label>`;
                 }
                 if (field.type === 'textarea') {
                     return `<label>${escapeHtml(field.label)}<textarea name="${escapeHtml(field.name)}" rows="3"${required} placeholder="${escapeHtml(field.placeholder ?? '')}">${escapeHtml(value)}</textarea></label>`;
                 }
 
                 return `<label>${escapeHtml(field.label)}<input name="${escapeHtml(field.name)}" type="${escapeHtml(field.type ?? 'text')}" value="${escapeHtml(value)}"${field.min !== undefined ? ` min="${escapeHtml(field.min)}"` : ''}${field.step !== undefined ? ` step="${escapeHtml(field.step)}"` : ''}${required} placeholder="${escapeHtml(field.placeholder ?? '')}"></label>`;
-            }).join('')}<p class="form-error" data-finance-form-error hidden></p><div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-finance-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">Save</button></div></form>`;
+            }).join('')}<p class="form-error" data-finance-form-error hidden></p><div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-finance-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">${escapeHtml(submitLabel)}</button></div></form>`;
             const modal = createModal(title, content);
             const form = modal.querySelector('[data-finance-create-form]');
             const error = form.querySelector('[data-finance-form-error]');
@@ -247,7 +342,7 @@ import { debounce } from './api-client.js';
                 const restoreSubmit = setButtonLoading(submit, 'Saving…');
                 error.hidden = true;
                 try {
-                    await apiRequest(path, { method: 'POST', body: JSON.stringify(transform(Object.fromEntries(new FormData(form)))) });
+                    await apiRequest(path, { method, body: JSON.stringify(transform(Object.fromEntries(new FormData(form)))) });
                     closeModal(modal);
                     toast(successMessage, 'success');
                     window.setTimeout(() => window.location.reload(), 650);
@@ -309,12 +404,14 @@ import { debounce } from './api-client.js';
             }
 
             if (type === 'invoice') {
-                const students = listData(await apiRequest('/students?per_page=100&status=active'));
+                const [students, structures] = await Promise.all([apiRequest('/students?per_page=100&status=active'), apiRequest('/fee-structures')]);
                 openCreateForm({
                     title: 'Generate invoice',
-                    path: '/fee-invoices',
+                    path: '/fee-invoices/generate',
+                    transform: (values) => ({ ...values, items: [{ description: 'Invoice charge', amount: values.subtotal }] }),
                     fields: [
                         { name: 'student_id', label: 'Student', type: 'select', required: true, options: students.map((student) => ({ value: student.id, label: `${student.first_name ?? ''} ${student.last_name ?? ''} · ${student.admission_number ?? ''}`.trim() })) },
+                        { name: 'fee_structure_id', label: 'Fee structure', type: 'select', options: listData(structures).map((structure) => ({ value: structure.id, label: `${structure.name} · ${structure.status}` })) },
                         { name: 'invoice_number', label: 'Invoice number', required: true, value: `INV-${Date.now()}` },
                         { name: 'due_date', label: 'Due date', type: 'date', required: true, value: today() },
                         { name: 'subtotal', label: 'Subtotal', type: 'number', required: true, min: '0', step: '0.01' },
@@ -379,6 +476,238 @@ import { debounce } from './api-client.js';
                     successMessage: 'Fee structure saved successfully.',
                 });
             }
+        };
+
+        const openAccountEditor = async (button) => {
+            const [accounts, groups] = await Promise.all([
+                apiRequest(`/finance/accounts?search=${encodeURIComponent(button.dataset.accountCode ?? '')}&per_page=100`),
+                apiRequest('/finance/account-groups'),
+            ]);
+            const account = listData(accounts).find((item) => String(item.id) === String(button.dataset.accountId));
+            if (!account) throw new Error('The account could not be found in this workspace.');
+            openCreateForm({
+                title: `Edit account · ${account.code}`,
+                path: `/finance/accounts/${account.id}`,
+                method: 'PUT',
+                submitLabel: 'Update account',
+                successMessage: 'Account updated successfully.',
+                fields: [
+                    { name: 'account_group_id', label: 'Account group', type: 'select', required: true, value: account.group?.id, options: listData(groups).map((group) => ({ value: group.id, label: `${group.name} (${group.code})` })) },
+                    { name: 'name', label: 'Account name', required: true, value: account.name },
+                    { name: 'code', label: 'Account code', required: true, value: account.code },
+                    { name: 'description', label: 'Description', type: 'textarea', value: account.description },
+                    { name: 'is_active', label: 'Active', type: 'select', value: account.is_active ? '1' : '0', options: [{ value: '1', label: 'Active' }, { value: '0', label: 'Inactive' }] },
+                ],
+                transform: (values) => ({ ...values, is_active: values.is_active === '1' }),
+            });
+        };
+
+        const openFeeCategoryEditor = async (button) => {
+            const categories = listData(await apiRequest('/fee-categories'));
+            const category = categories.find((item) => String(item.id) === String(button.dataset.categoryId));
+            if (!category) throw new Error('The fee category could not be found in this workspace.');
+            openCreateForm({
+                title: `Edit category · ${category.name}`,
+                path: `/fee-categories/${category.id}`,
+                method: 'PUT',
+                submitLabel: 'Update category',
+                successMessage: 'Fee category updated successfully.',
+                fields: [
+                    { name: 'name', label: 'Fee name', required: true, value: category.name },
+                    { name: 'code', label: 'Code', required: true, value: category.code },
+                    { name: 'description', label: 'Description', type: 'textarea', value: category.description },
+                    { name: 'is_active', label: 'Status', type: 'select', value: category.is_active ? '1' : '0', options: [{ value: '1', label: 'Active' }, { value: '0', label: 'Inactive' }] },
+                ],
+                transform: (values) => ({ ...values, is_active: values.is_active === '1' }),
+            });
+        };
+
+        const openInvoiceImport = () => {
+            const modal = createModal('Import invoices', '<form class="finance-form" data-finance-import-form><p class="modal-copy">Paste one invoice per line using <code>student_id,invoice_number,due_date,description,amount</code>. The import validates every row through the same invoice-generation API.</p><label>CSV rows<textarea name="rows" rows="8" required placeholder="12,INV-1001,2026-12-31,Tuition,25000"></textarea></label><p class="form-error" data-finance-form-error hidden></p><div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-finance-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">Import invoices</button></div></form>');
+            const form = modal.querySelector('[data-finance-import-form]');
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const submit = form.querySelector('[type="submit"]');
+                const error = form.querySelector('[data-finance-form-error]');
+                const restore = setButtonLoading(submit, 'Importing…');
+                try {
+                    const rows = form.elements.rows.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).filter((line) => !line.toLowerCase().startsWith('student_id,'));
+                    if (!rows.length) throw new Error('Add at least one invoice row.');
+                    const failures = [];
+                    for (const [index, row] of rows.entries()) {
+                        const [studentId, invoiceNumber, dueDate, description, amount] = row.split(',').map((value) => value.trim());
+                        if (!studentId || !dueDate || !description || !amount) {
+                            failures.push(`Row ${index + 1}: student_id, due_date, description and amount are required.`);
+                            continue;
+                        }
+                        try {
+                            await apiRequest('/fee-invoices/generate', { method: 'POST', body: JSON.stringify({ student_id: Number(studentId), invoice_number: invoiceNumber || undefined, due_date: dueDate, items: [{ description, amount }], status: 'issued' }) });
+                        } catch (requestError) {
+                            failures.push(`Row ${index + 1}: ${requestError.message}`);
+                        }
+                    }
+                    if (failures.length) throw new Error(`${rows.length - failures.length} imported. ${failures.join(' ')}`);
+                    closeModal(modal);
+                    toast(`${rows.length} invoice(s) imported successfully.`, 'success');
+                    window.setTimeout(() => window.location.reload(), 650);
+                } catch (requestError) {
+                    error.textContent = requestError.message;
+                    error.hidden = false;
+                    restore();
+                }
+            });
+        };
+
+        const approveRefund = async (button) => {
+            const restore = setButtonLoading(button, 'Approving…');
+            try {
+                const refund = await apiRequest(`/refund-requests/${button.dataset.refundRequestId}/approve`, { method: 'POST' });
+                if (refund.status === 'pending' && refund.id) {
+                    await apiRequest(`/refunds/${refund.id}/process`, { method: 'POST' });
+                }
+                toast('Refund approved and processed.', 'success');
+                window.setTimeout(() => window.location.reload(), 650);
+            } catch (error) {
+                toast(error.message, 'error');
+                restore();
+            }
+        };
+
+        const openRefundReview = async (button) => {
+            const modal = createModal('Refund review', '<div class="ui-state ui-state--loading ui-loading-state ui-loading-state--card">Loading refund details…</div>');
+            try {
+                const requests = listData(await apiRequest('/refund-requests?per_page=100'));
+                const request = requests.find((item) => String(item.id) === String(button.dataset.refundRequestId));
+                if (!request) throw new Error('The refund request could not be found.');
+                const status = request.status ?? request.refund?.status ?? 'pending';
+                const actions = status === 'pending' ? `<div class="ui-modal__actions"><button class="ui-button ui-button--primary" type="button" data-refund-review-approve>Approve refund</button></div>` : '';
+                modal.querySelector('.ui-modal__dialog').insertAdjacentHTML('beforeend', `<div class="finance-detail-list"><div class="finance-detail-row"><strong>Request</strong><span>RR-${escapeHtml(request.id)}</span></div><div class="finance-detail-row"><strong>Student</strong><span>${escapeHtml(request.payment?.student?.name ?? '—')}</span></div><div class="finance-detail-row"><strong>Amount</strong><span>${escapeHtml(request.amount ?? request.amount_minor ?? '—')} ${escapeHtml(request.currency ?? '')}</span></div><div class="finance-detail-row"><strong>Reason</strong><span>${escapeHtml(request.reason)}</span></div><div class="finance-detail-row"><strong>Status</strong><span>${escapeHtml(status)}</span></div></div>${actions}`);
+                const approveAction = modal.querySelector('[data-refund-review-approve]');
+                if (approveAction) {
+                    approveAction.dataset.refundRequestId = request.id;
+                    approveAction.addEventListener('click', () => approveRefund(approveAction));
+                }
+            } catch (error) {
+                modal.querySelector('.ui-modal__dialog').insertAdjacentHTML('beforeend', `<p class="form-error">${escapeHtml(error.message)}</p>`);
+            }
+        };
+
+        const openScholarshipReview = (button) => {
+            const status = (button.dataset.scholarshipStatus ?? '').toLowerCase();
+            const actions = status === 'pending' ? '<div class="ui-modal__actions"><button class="ui-button ui-button--primary" type="button" data-scholarship-review="approved">Approve</button><button class="ui-button ui-button--outline" type="button" data-scholarship-review="rejected">Reject</button></div>' : '';
+            const modal = createModal('Scholarship review', `<div class="finance-detail-list"><div class="finance-detail-row"><strong>Student</strong><span>${escapeHtml(button.dataset.scholarshipStudent)}</span></div><div class="finance-detail-row"><strong>Scholarship</strong><span>${escapeHtml(button.dataset.scholarshipName)}</span></div><div class="finance-detail-row"><strong>Eligibility</strong><span>${escapeHtml(button.dataset.scholarshipEligibility)}</span></div><div class="finance-detail-row"><strong>Discount</strong><span>${escapeHtml(button.dataset.scholarshipDiscount)}</span></div><div class="finance-detail-row"><strong>Status</strong><span>${escapeHtml(button.dataset.scholarshipStatus)}</span></div></div>${actions}`);
+            modal.querySelectorAll('[data-scholarship-review]').forEach((action) => action.addEventListener('click', async () => {
+                action.disabled = true;
+                try {
+                    await apiRequest(`/scholarships/${button.dataset.scholarshipId}/review`, { method: 'POST', body: JSON.stringify({ status: action.dataset.scholarshipReview }) });
+                    closeModal(modal);
+                    toast(`Scholarship ${action.dataset.scholarshipReview}.`, 'success');
+                    window.setTimeout(() => window.location.reload(), 650);
+                } catch (error) {
+                    action.disabled = false;
+                    toast(error.message, 'error');
+                }
+            }));
+        };
+
+        const openStructureEditor = async (button) => {
+            const structures = listData(await apiRequest('/fee-structures'));
+            const structure = structures.find((item) => String(item.id) === String(button.dataset.structureId));
+            if (!structure) throw new Error('The fee structure could not be found.');
+            openCreateForm({
+                title: `Edit structure · ${structure.name}`,
+                path: `/fee-structures/${structure.id}`,
+                method: 'PUT',
+                submitLabel: 'Update structure',
+                successMessage: 'Fee structure updated successfully.',
+                fields: [
+                    { name: 'name', label: 'Structure name', required: true, value: structure.name },
+                    { name: 'code', label: 'Structure code', required: true, value: structure.code },
+                    { name: 'billing_cycle', label: 'Billing cycle', type: 'select', required: true, value: structure.billing_cycle, options: [{ value: 'monthly', label: 'Monthly' }, { value: 'term', label: 'Term' }, { value: 'annual', label: 'Annual' }] },
+                    { name: 'status', label: 'Status', type: 'select', required: true, value: structure.status, options: [{ value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }] },
+                ],
+            });
+        };
+
+        const bulkPublishStructures = async (button) => {
+            const structures = listData(await apiRequest('/fee-structures'));
+            const drafts = structures.filter((structure) => structure.status === 'draft');
+            if (!drafts.length) {
+                toast('There are no draft fee structures to publish.', 'info');
+                return;
+            }
+            if (!window.confirm(`Publish ${drafts.length} draft fee structure(s)?`)) return;
+            const restore = setButtonLoading(button, 'Publishing…');
+            try {
+                for (const structure of drafts) await apiRequest(`/fee-structures/${structure.id}/publish`, { method: 'POST' });
+                toast(`${drafts.length} fee structure(s) published.`, 'success');
+                window.setTimeout(() => window.location.reload(), 650);
+            } catch (error) {
+                toast(error.message, 'error');
+                restore();
+            }
+        };
+
+        const openReconciliationMatcher = async (button) => {
+            const records = listData(await apiRequest('/payments/reconciliation?per_page=100'));
+            const row = button.closest('tr');
+            const reference = row?.querySelector('td:nth-child(4)')?.textContent.trim();
+            const record = records.find((item) => item.external_reference === reference);
+            if (!record) throw new Error('The reconciliation transaction could not be found.');
+            const payments = listData(await apiRequest('/payments?status=succeeded&per_page=100'));
+            openCreateForm({
+                title: 'Match bank transaction',
+                path: `/payments/reconciliation/${record.id}/match`,
+                successMessage: 'Reconciliation match saved.',
+                fields: [{ name: 'payment_id', label: 'ERP payment', type: 'select', required: true, options: payments.map((payment) => ({ value: payment.id, label: `${payment.payment_number ?? payment.id} · ${payment.amount ?? ''}` })) }],
+            });
+        };
+
+        const openAccountingDetail = async (button, type) => {
+            const rows = listData(await apiRequest(`/finance/${type === 'expense' ? 'expenses' : 'income'}?per_page=100`));
+            const row = button.closest('tr');
+            const reference = row?.querySelector(type === 'expense' ? 'td:nth-child(5)' : 'td:nth-child(2)')?.textContent.trim();
+            const record = rows.find((item) => (type === 'expense' ? item.expense_number : item.income_number) === reference);
+            if (!record) throw new Error('The finance record could not be found.');
+            const category = record.category?.name ?? 'Uncategorised';
+            createModal(`${type === 'expense' ? 'Expense' : 'Income'} detail`, `<div class="finance-detail-list"><div class="finance-detail-row"><strong>Reference</strong><span>${escapeHtml(reference)}</span></div><div class="finance-detail-row"><strong>Category</strong><span>${escapeHtml(category)}</span></div><div class="finance-detail-row"><strong>Description</strong><span>${escapeHtml(record.description)}</span></div><div class="finance-detail-row"><strong>Amount</strong><span>${escapeHtml(record.amount)}</span></div><div class="finance-detail-row"><strong>Date</strong><span>${escapeHtml(record.expense_date ?? record.income_date ?? '—')}</span></div><div class="finance-detail-row"><strong>Status</strong><span>${escapeHtml(record.status)}</span></div></div>`);
+        };
+
+        const openAccountingQueue = async (type) => {
+            const rows = listData(await apiRequest(`/finance/${type === 'expense' ? 'expenses' : 'income'}?status=${type === 'expense' ? 'pending' : 'draft'}&per_page=100`));
+            const details = rows.map((record) => `<div class="finance-detail-row"><strong>${escapeHtml(record.expense_number ?? record.income_number)}</strong><span>${escapeHtml(record.amount)} · ${escapeHtml(record.status)}</span></div>`).join('');
+            createModal(`${type === 'expense' ? 'Expense approvals' : 'Income drafts'}`, `<div class="finance-detail-list">${details || '<p class="modal-copy">No records are waiting in this queue.</p>'}</div>`);
+        };
+
+        const openCategoryBreakdown = async () => {
+            const invoices = listData(await apiRequest('/fee-invoices?per_page=100'));
+            const totals = new Map();
+            invoices.forEach((invoice) => (invoice.items ?? []).forEach((item) => {
+                const name = item.description ?? item.name ?? 'Other';
+                totals.set(name, (totals.get(name) ?? 0) + Number(item.amount ?? 0));
+            }));
+            const categories = [...totals.entries()].map(([name, amount]) => ({ name, amount: amount.toFixed(2) }));
+            const details = categories.map((category) => `<div class="finance-detail-row"><strong>${escapeHtml(category.name ?? category.category ?? 'Category')}</strong><span>${escapeHtml(category.amount ?? category.total ?? '—')}</span></div>`).join('');
+            createModal('Fee collection by category', `<div class="finance-detail-list">${details || '<p class="modal-copy">No category totals are available.</p>'}</div>`);
+        };
+
+        const openLedgerFilters = () => {
+            const modal = createModal('Filter ledger', '<form class="finance-form" data-ledger-filter-form><label>Date from<input type="date" name="date_from"></label><label>Date to<input type="date" name="date_to"></label><p class="form-error" data-finance-form-error hidden></p><div class="ui-modal__actions"><button class="ui-button ui-button--outline" type="button" data-finance-modal-close>Cancel</button><button class="ui-button ui-button--primary" type="submit">Apply filters</button></div></form>');
+            modal.querySelector('form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const error = form.querySelector('[data-finance-form-error]');
+                try {
+                    const values = Object.fromEntries(new FormData(form));
+                    const query = new URLSearchParams(Object.entries(values).filter(([, value]) => value));
+                    const records = listData(await apiRequest(`/finance/general-ledger?${query.toString()}`));
+                    const details = records.slice(0, 100).map((record) => `<div class="finance-detail-row"><strong>${escapeHtml(record.entry?.entry_number ?? 'Entry')}</strong><span>${escapeHtml(record.description)} · Debit ${escapeHtml(record.debit)} · Credit ${escapeHtml(record.credit)}</span></div>`).join('');
+                    form.outerHTML = `<div class="finance-detail-list">${details || '<p class="modal-copy">No ledger entries match these filters.</p>'}</div>`;
+                } catch (requestError) {
+                    error.textContent = requestError.message;
+                    error.hidden = false;
+                }
+            });
         };
 
         const downloadFinanceData = (button) => {

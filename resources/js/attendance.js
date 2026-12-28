@@ -31,6 +31,19 @@ import { debounce } from './api-client.js';
             return result.data;
         };
 
+        const responseRows = (payload) => {
+            if (Array.isArray(payload)) return payload;
+            if (Array.isArray(payload?.data)) return payload.data;
+            return [];
+        };
+
+        const escapeHtml = (value) => String(value ?? '—')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#039;');
+
         const downloadAttendanceCsv = (filename, rows) => {
             if (!rows.length) {
                 toast('There is no attendance data to export.', 'warning');
@@ -52,6 +65,78 @@ import { debounce } from './api-client.js';
             || new URL(window.location.href).searchParams.get('date')
             || new Date().toISOString().slice(0, 10);
 
+        const openNotificationDetails = async (button) => {
+            const notificationId = button.dataset.notificationId;
+            if (!notificationId) throw new Error('This notification no longer has a detail record.');
+            const modal = document.createElement('div');
+            modal.className = 'timetable-modal';
+            modal.innerHTML = '<div class="timetable-modal-backdrop" data-close-attendance-detail></div><section class="timetable-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="attendance-detail-title"><div class="timetable-modal-heading"><div><span>Attendance management</span><h2 id="attendance-detail-title">Notification details</h2><span>Delivery and attendance context from the notification log.</span></div><button type="button" data-close-attendance-detail aria-label="Close">×</button></div><div class="timetable-modal-body" data-attendance-detail-body>Loading notification details…</div></section>';
+            const close = () => modal.remove();
+            modal.querySelectorAll('[data-close-attendance-detail]').forEach((closeButton) => closeButton.addEventListener('click', close));
+            document.body.appendChild(modal);
+            try {
+                const notification = await attendanceRequest(`/api/v1/attendance/notification-logs/${notificationId}`, 'GET');
+                const attendance = notification.attendance ?? {};
+                const student = attendance.student?.full_name
+                    || [attendance.student?.first_name, attendance.student?.last_name].filter(Boolean).join(' ')
+                    || 'Student attendance record';
+                const sessionDate = attendance.session?.session_date ?? '—';
+                modal.querySelector('[data-attendance-detail-body]').innerHTML = `<div class="finance-detail-list"><div class="finance-detail-row"><strong>Recipient</strong><span>${escapeHtml(notification.recipient)}</span></div><div class="finance-detail-row"><strong>Channel</strong><span>${escapeHtml(notification.channel)}</span></div><div class="finance-detail-row"><strong>Status</strong><span>${escapeHtml(notification.status)}</span></div><div class="finance-detail-row"><strong>Sent at</strong><span>${escapeHtml(notification.sent_at ?? 'Not sent')}</span></div><div class="finance-detail-row"><strong>Failure reason</strong><span>${escapeHtml(notification.failure_reason ?? '—')}</span></div><div class="finance-detail-row"><strong>Student</strong><span>${escapeHtml(student)}</span></div><div class="finance-detail-row"><strong>Attendance date</strong><span>${escapeHtml(sessionDate)}</span></div></div>`;
+            } catch (error) {
+                modal.querySelector('[data-attendance-detail-body]').innerHTML = `<p class="form-error">${escapeHtml(error.message)}</p>`;
+            }
+        };
+
+        const openAttendanceHistory = () => {
+            const studentRows = rows.map((row) => ({
+                id: row.dataset.studentId,
+                name: row.querySelector('.attendance-student strong')?.textContent?.trim() || `Student ${row.dataset.studentId}`,
+                className: row.dataset.className || '',
+                section: row.dataset.section || '',
+                hidden: row.hidden,
+            })).filter((student) => student.id);
+            if (!studentRows.length) {
+                toast('No students are available for attendance history.', 'warning');
+                return;
+            }
+            const attendanceDate = currentAttendanceDate();
+            const from = attendanceDate.slice(0, 8) + '01';
+            const selectedStudentId = studentRows.find((student) => !student.hidden)?.id ?? studentRows[0].id;
+            const modal = document.createElement('div');
+            modal.className = 'timetable-modal';
+            modal.innerHTML = `<div class="timetable-modal-backdrop" data-close-attendance-history></div><section class="timetable-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="attendance-history-title"><div class="timetable-modal-heading"><div><span>Attendance management</span><h2 id="attendance-history-title">Attendance history</h2><span>Review the selected student’s saved records for a date range.</span></div><button type="button" data-close-attendance-history aria-label="Close">×</button></div><form data-attendance-history-form><label class="timetable-modal-field"><span>Student</span><select name="student_id" required>${studentRows.map((student) => `<option value="${escapeHtml(student.id)}" ${student.id === selectedStudentId ? 'selected' : ''}>${escapeHtml(student.name)} · ${escapeHtml(student.className)} ${escapeHtml(student.section)}</option>`).join('')}</select></label><div class="attendance-toolbar-card"><label class="timetable-modal-field"><span>From</span><input name="from" type="date" value="${from}" required></label><label class="timetable-modal-field"><span>To</span><input name="to" type="date" value="${attendanceDate}" required></label></div><div class="timetable-modal-actions"><button class="ui-button ui-button--quiet" type="button" data-close-attendance-history>Cancel</button><button class="ui-button ui-button--primary" type="submit">Load history</button></div></form><div class="timetable-modal-body" data-attendance-history-results hidden></div></section>`;
+            const close = () => modal.remove();
+            modal.querySelectorAll('[data-close-attendance-history]').forEach((closeButton) => closeButton.addEventListener('click', close));
+            modal.querySelector('form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const submit = form.querySelector('[type="submit"]');
+                const results = modal.querySelector('[data-attendance-history-results]');
+                if (form.elements.to.value < form.elements.from.value) {
+                    toast('The end date must be on or after the start date.', 'warning');
+                    return;
+                }
+                submit.disabled = true;
+                results.hidden = false;
+                results.textContent = 'Loading attendance history…';
+                try {
+                    const query = new URLSearchParams({ from: form.elements.from.value, to: form.elements.to.value });
+                    const payload = await attendanceRequest(`/api/v1/attendance/students/${form.elements.student_id.value}/history?${query}`, 'GET');
+                    const records = payload.records ?? [];
+                    const present = records.filter((record) => ['PRESENT', 'LATE', 'HALF_DAY'].includes(record.status)).length;
+                    const absent = records.filter((record) => record.status === 'ABSENT').length;
+                    const leave = records.filter((record) => record.status === 'ON_LEAVE').length;
+                    const rowsMarkup = records.map((record) => `<tr><td>${escapeHtml(record.date)}</td><td>${escapeHtml(record.period || 'Full day')}</td><td>${escapeHtml(record.status)}</td><td>${escapeHtml(record.remarks)}</td><td>${escapeHtml(record.workflow_status || record.approval_status)}</td></tr>`).join('');
+                    results.innerHTML = `<div class="attendance-summary-grid attendance-summary-grid--daily"><article class="is-present"><strong>${present}</strong><small>Present / late</small></article><article class="is-absent"><strong>${absent}</strong><small>Absent</small></article><article class="is-leave"><strong>${leave}</strong><small>Leave</small></article></div><div class="attendance-table-wrap"><table class="data-table attendance-extra-table"><thead><tr><th>Date</th><th>Period</th><th>Status</th><th>Remarks</th><th>Workflow</th></tr></thead><tbody>${rowsMarkup || '<tr><td colspan="5">No attendance records found for this range.</td></tr>'}</tbody></table></div>`;
+                } catch (error) {
+                    results.innerHTML = `<p class="form-error">${escapeHtml(error.message)}</p>`;
+                } finally {
+                    submit.disabled = false;
+                }
+            });
+            document.body.appendChild(modal);
+        };
+
         const exportAttendanceReport = async () => {
             const screen = window.location.pathname.split('/').pop();
             const date = currentAttendanceDate();
@@ -67,7 +152,7 @@ import { debounce } from './api-client.js';
                     ? '/api/v1/attendance/employees?date=' + date
                     : '/api/v1/attendance/reports/daily?date=' + date;
             const payload = await attendanceRequest(endpoint, 'GET');
-            const rows = Array.isArray(payload)
+            let rows = Array.isArray(payload)
                 ? payload
                 : Array.isArray(payload?.students)
                     ? payload.students
@@ -75,9 +160,18 @@ import { debounce } from './api-client.js';
                         ? payload.records
                         : Array.isArray(payload?.employees)
                             ? payload.employees
-                            : Array.isArray(payload?.data)
-                                ? payload.data
-                                : [payload];
+                            : responseRows(payload);
+            if (!rows.length && payload && !Array.isArray(payload)) rows = [payload];
+            if (screen === 'staff') {
+                rows = rows.map((record) => ({
+                    employee: record.employee?.name ?? record.employee_name ?? '—',
+                    date: record.session?.session_date ?? date,
+                    status: record.status ?? '—',
+                    arrival_time: record.arrival_time ?? '—',
+                    departure_time: record.departure_time ?? '—',
+                    remarks: record.remarks ?? '—',
+                }));
+            }
             downloadAttendanceCsv('attendance-' + screen + '-' + date + '.csv', rows);
             toast('Attendance report downloaded.', 'success');
         };
@@ -136,12 +230,20 @@ import { debounce } from './api-client.js';
                 openNotificationComposer();
                 return;
             }
+            if (message.includes('notification details')) {
+                await openNotificationDetails(button);
+                return;
+            }
+            if (message.includes('attendance history')) {
+                openAttendanceHistory();
+                return;
+            }
             if (message.includes('refresh')) {
                 window.location.reload();
                 return;
             }
             if (message.includes('scheduled')) {
-                window.location.assign('/reports/export');
+                window.location.assign('/reports/export?screen=attendance-reports#schedule-report');
                 return;
             }
             if (message.includes('export') || message.includes('report')) {

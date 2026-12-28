@@ -10,8 +10,11 @@ use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Services\NotificationCenterService;
+use App\Services\NotificationProviderService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -165,6 +168,56 @@ class NotificationCenterTest extends TestCase
         ], ['in_app'], $this->school);
     }
 
+    public function test_sms_delivery_job_sends_through_twilio_and_persists_provider_message_id(): void
+    {
+        config([
+            'services.notifications.sms.driver' => 'twilio',
+            'services.notifications.sms.account_sid' => 'AC123',
+            'services.notifications.sms.auth_token' => 'secret-token',
+            'services.notifications.sms.from' => '+15550000000',
+            'services.notifications.sms.endpoint' => 'https://twilio.test/Messages.json',
+        ]);
+        Http::fake([
+            'https://twilio.test/Messages.json' => Http::response(['sid' => 'SM123'], 201),
+        ]);
+        $delivery = $this->queuedDelivery('sms');
+
+        (new SendNotificationDeliveryJob($delivery->id, $this->tenant->id))
+            ->handle(app(NotificationProviderService::class));
+
+        $delivery->refresh();
+        $this->assertSame(NotificationDeliveryLog::STATUS_SENT, $delivery->status);
+        $this->assertSame('twilio', $delivery->provider);
+        $this->assertSame('SM123', $delivery->provider_message_id);
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://twilio.test/Messages.json');
+    }
+
+    public function test_whatsapp_delivery_job_sends_through_meta_and_persists_provider_message_id(): void
+    {
+        config([
+            'services.notifications.whatsapp.driver' => 'meta_whatsapp',
+            'services.notifications.whatsapp.token' => 'meta-token',
+            'services.notifications.whatsapp.phone_number_id' => '987654',
+            'services.notifications.whatsapp.api_version' => 'v21.0',
+            'services.notifications.whatsapp.endpoint' => 'https://graph.test/messages',
+            'services.notifications.whatsapp.template_name' => 'school_notice',
+            'services.notifications.whatsapp.template_language' => 'en_US',
+        ]);
+        Http::fake([
+            'https://graph.test/messages' => Http::response(['messages' => [['id' => 'wamid.123']]], 200),
+        ]);
+        $delivery = $this->queuedDelivery('whatsapp', ['template_parameters' => ['Asha']]);
+
+        (new SendNotificationDeliveryJob($delivery->id, $this->tenant->id))
+            ->handle(app(NotificationProviderService::class));
+
+        $delivery->refresh();
+        $this->assertSame(NotificationDeliveryLog::STATUS_SENT, $delivery->status);
+        $this->assertSame('meta_whatsapp', $delivery->provider);
+        $this->assertSame('wamid.123', $delivery->provider_message_id);
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://graph.test/messages');
+    }
+
     public function test_api_can_filter_and_change_read_state_and_preferences(): void
     {
         $notification = $this->user->notifications()->create([
@@ -203,5 +256,25 @@ class NotificationCenterTest extends TestCase
             'is_enabled' => 1,
         ]);
 
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function queuedDelivery(string $channel, array $payload = []): NotificationDeliveryLog
+    {
+        return NotificationDeliveryLog::withoutGlobalScopes()->create([
+            'tenant_id' => $this->tenant->id,
+            'school_id' => $this->school->id,
+            'user_id' => $this->user->id,
+            'channel' => $channel,
+            'category' => 'communication',
+            'recipient' => $this->user->phone,
+            'subject' => 'Provider test',
+            'message' => 'Provider integration test',
+            'payload' => $payload,
+            'status' => NotificationDeliveryLog::STATUS_QUEUED,
+            'queued_at' => now(),
+        ]);
     }
 }

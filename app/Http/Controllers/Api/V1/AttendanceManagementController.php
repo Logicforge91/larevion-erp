@@ -202,6 +202,45 @@ class AttendanceManagementController extends Controller
         ]]);
     }
 
+    public function studentHistory(Request $request, string $id, TenantContext $context, PermissionService $permissions): JsonResponse
+    {
+        $school = $this->school($request, $context);
+        $student = $school->students()->findOrFail($id);
+        abort_unless($permissions->allowsResourceForAction($request->user(), __CLASS__.'::studentHistory / attendance view', $student, 'branch'), 403, 'Permission denied for this student.');
+        $data = $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after_or_equal:from']]);
+
+        $records = StudentAttendance::query()
+            ->where('school_id', $school->id)
+            ->where('student_id', $student->id)
+            ->whereHas('session', fn ($query) => $query
+                ->whereBetween('session_date', [$data['from'], $data['to']])
+                ->where('session_type', 'student'))
+            ->with('session:id,session_date,class_name,section,period,subject_id,subject_key,workflow_status')
+            ->latest('id')
+            ->get()
+            ->map(fn (StudentAttendance $record): array => [
+                'id' => $record->id,
+                'date' => $record->session?->session_date?->toDateString(),
+                'class_name' => $record->session?->class_name,
+                'section' => $record->session?->section,
+                'period' => $record->session?->period,
+                'subject' => $record->session?->subject_key,
+                'status' => $record->status,
+                'remarks' => $record->remarks,
+                'arrival_time' => $record->arrival_time,
+                'departure_time' => $record->departure_time,
+                'approval_status' => $record->approval_status,
+                'workflow_status' => $record->session?->workflow_status,
+            ])->values();
+
+        return response()->json(['data' => [
+            'student' => ['id' => $student->id, 'name' => $student->full_name, 'admission_number' => $student->admission_number],
+            'from' => $data['from'],
+            'to' => $data['to'],
+            'records' => $records,
+        ]]);
+    }
+
     public function employees(Request $request, TenantContext $context): JsonResponse
     {
         $school = $this->school($request, $context);
@@ -618,6 +657,18 @@ class AttendanceManagementController extends Controller
         $school = $this->school($request, $context);
 
         return response()->json(AttendanceNotificationLog::query()->where('school_id', $school->id)->latest()->paginate($this->perPage($request)));
+    }
+
+    public function notificationLog(Request $request, string $id, TenantContext $context): JsonResponse
+    {
+        $this->ensureEmployeeAttendanceManager($request->user());
+        $school = $this->school($request, $context);
+        $notification = AttendanceNotificationLog::query()
+            ->where('school_id', $school->id)
+            ->with(['attendance.student:id,first_name,last_name', 'attendance.session:id,session_date,class_name,section,period'])
+            ->findOrFail($id);
+
+        return response()->json(['data' => $notification]);
     }
 
     private function school(Request $request, TenantContext $context): School

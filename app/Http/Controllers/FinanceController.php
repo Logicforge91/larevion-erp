@@ -172,6 +172,7 @@ class FinanceController extends Controller
             $balance = in_array($account->account_type, ['income', 'liability', 'equity'], true) ? $credit - $debit : $debit - $credit;
 
             return [
+                'id' => $account->getKey(),
                 'code' => $account->code,
                 'name' => $account->name,
                 'type' => ucfirst($account->account_type),
@@ -272,6 +273,8 @@ class FinanceController extends Controller
             $documents = $refund->metadata['documents'] ?? [];
 
             return [
+                'id' => $refund->getKey(),
+                'refund_id' => $refund->refund?->getKey(),
                 'request' => 'RR-'.$refund->getKey(),
                 'student' => $refund->payment?->student?->full_name ?: '—',
                 'reason' => $refund->reason,
@@ -440,6 +443,7 @@ class FinanceController extends Controller
         }
 
         return FeeCategory::query()->withCount('feeTypes')->where('school_id', $school->getKey())->orderBy('name')->get()->map(fn (FeeCategory $category): array => [
+            'id' => $category->getKey(),
             'name' => $category->name,
             'type' => 'Category',
             'description' => $category->description ?: 'Reusable fee category',
@@ -459,6 +463,7 @@ class FinanceController extends Controller
             $total = $structure->items->sum(fn ($item): int => Money::toMinor($item->amount));
 
             return [
+                'id' => $structure->getKey(),
                 'name' => $structure->name,
                 'year' => $structure->academicYear?->name ?: '—',
                 'classes' => $structure->academicClass?->name ?: ($structure->branch?->name ?: 'All classes'),
@@ -483,6 +488,7 @@ class FinanceController extends Controller
                 : $this->money(Money::toMinor($scholarship->discount_value), $school);
 
             return [
+                'id' => $scholarship->getKey(),
                 'student' => $scholarship->student?->full_name ?: '—',
                 'initials' => $this->initials($scholarship->student?->full_name ?: ''),
                 'class' => trim(($scholarship->student?->class_name ?: '').($scholarship->student?->section ? '-'.$scholarship->student->section : '')) ?: '—',

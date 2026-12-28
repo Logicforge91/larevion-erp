@@ -41,7 +41,7 @@ return [
             'driver' => env('NOTIFICATIONS_SMS_DRIVER', 'log'),
             'endpoint' => env('NOTIFICATIONS_SMS_ENDPOINT'),
             'token' => env('NOTIFICATIONS_SMS_TOKEN'),
-            'from' => env('NOTIFICATIONS_SMS_FROM'),
+            'from' => env('TWILIO_FROM', env('NOTIFICATIONS_SMS_FROM')),
             'account_sid' => env('TWILIO_ACCOUNT_SID', env('NOTIFICATIONS_SMS_ACCOUNT_SID')),
             'auth_token' => env('TWILIO_AUTH_TOKEN', env('NOTIFICATIONS_SMS_AUTH_TOKEN')),
             'messaging_service_sid' => env('TWILIO_MESSAGING_SERVICE_SID'),

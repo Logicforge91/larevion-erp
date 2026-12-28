@@ -35,12 +35,23 @@ class ReportExportService
      */
     public function renderPdf(School $school, array $definition, iterable $rows): string
     {
-        $lines = [(string) $school->getAttribute('name').' — '.$definition['title'], 'Generated '.now()->format('d M Y H:i')];
+        $title = (string) $school->getAttribute('name').' — '.$definition['title'];
+        $pages = [];
+        $page = [$title, 'Generated '.now()->format('d M Y H:i')];
+
         foreach ($rows as $row) {
-            $lines[] = implode(' | ', $this->values($row, $definition));
+            $page[] = implode(' | ', $this->values($row, $definition));
+            if (count($page) >= 38) {
+                $pages[] = $page;
+                $page = [$title.' (continued)'];
+            }
         }
 
-        return $this->buildPdf($lines);
+        if (count($page) > 1 || $pages === []) {
+            $pages[] = $page;
+        }
+
+        return $this->buildPdf($pages);
     }
 
     /** @param array<string, mixed> $definition
@@ -50,6 +61,7 @@ class ReportExportService
     public function values(array $row, array $definition): array
     {
         $keys = match ($definition['title']) {
+            'Attendance Reports' => ['student', 'admission_number', 'date', 'class', 'section', 'period', 'status', 'remarks'],
             'Academic Reports' => ['student', 'admission_number', 'class', 'exam', 'academic_year', 'percentage', 'grade', 'status'],
             'HR & Payroll' => ['period', 'employee_count', 'gross_total', 'deductions_total', 'net_total', 'status', 'paid_at'],
             'Transport Reports' => ['student', 'admission_number', 'route', 'vehicle', 'stop', 'starts_on', 'ends_on', 'status'],
@@ -68,23 +80,26 @@ class ReportExportService
         }, $keys);
     }
 
-    /** @param list<string> $lines */
-    private function buildPdf(array $lines): string
+    /** @param list<list<string>> $pages */
+    private function buildPdf(array $pages): string
     {
-        $commands = ['BT', '/F1 14 Tf', '50 750 Td', '('.$this->escapePdf($lines[0] ?? 'Report').') Tj', '/F1 9 Tf'];
-        foreach (array_slice($lines, 1, 38) as $line) {
-            $commands[] = '0 -18 Td';
-            $commands[] = '('.$this->escapePdf(mb_substr($line, 0, 120)).') Tj';
-        }
-        $commands[] = 'ET';
-        $stream = implode("\n", $commands);
         $objects = [
             '<< /Type /Catalog /Pages 2 0 R >>',
-            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
-            '<< /Length '.strlen($stream).' >>'."\nstream\n".$stream."\nendstream",
+            '',
             '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
         ];
+        $pageReferences = [];
+
+        foreach ($pages as $page) {
+            $stream = $this->pdfPageStream($page);
+            $pageNumber = count($objects) + 1;
+            $contentNumber = $pageNumber + 1;
+            $pageReferences[] = $pageNumber;
+            $objects[] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents '.$contentNumber.' 0 R >>';
+            $objects[] = '<< /Length '.strlen($stream).' >>'."\nstream\n".$stream."\nendstream";
+        }
+        $objects[1] = '<< /Type /Pages /Kids ['.implode(' 0 R ', $pageReferences).' 0 R] /Count '.count($pageReferences).' >>';
+
         $pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
         $offsets = [0];
 
@@ -101,6 +116,19 @@ class ReportExportService
         }
 
         return $pdf."trailer\n<< /Size ".(count($objects) + 1)." /Root 1 0 R >>\nstartxref\n".$xrefOffset."\n%%EOF";
+    }
+
+    /** @param list<string> $lines */
+    private function pdfPageStream(array $lines): string
+    {
+        $commands = ['BT', '/F1 14 Tf', '50 750 Td', '('.$this->escapePdf($lines[0] ?? 'Report').') Tj', '/F1 9 Tf'];
+        foreach (array_slice($lines, 1, 37) as $line) {
+            $commands[] = '0 -18 Td';
+            $commands[] = '('.$this->escapePdf(mb_substr($line, 0, 120)).') Tj';
+        }
+        $commands[] = 'ET';
+
+        return implode("\n", $commands);
     }
 
     private function escape(string $value): string

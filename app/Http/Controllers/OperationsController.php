@@ -149,6 +149,10 @@ class OperationsController extends Controller
 
     public function show(string $module, string $screen): View|RedirectResponse
     {
+        if ($module === 'settings' && in_array($screen, ['payment', 'documents', 'custom-fields', 'subscription', 'data-management', 'integrations'], true)) {
+            return redirect()->route('school-admin.settings.workflow', ['screen' => $screen]);
+        }
+
         if ($module === 'settings' && $screen === 'roles-permissions') {
             $user = auth()->user();
             $target = $user instanceof User && $this->permissions->allowsAnyScopeForAction($user, __CLASS__.'::show / roles view')

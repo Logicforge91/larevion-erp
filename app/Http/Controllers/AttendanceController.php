@@ -417,6 +417,7 @@ class AttendanceController extends Controller
                 };
 
                 return [
+                    'id' => $notification->id,
                     'title' => 'Absence alert · '.($notification->attendance?->student?->full_name ?? 'Student'),
                     'recipient' => $notification->recipient ?? '—',
                     'channel' => str($notification->channel)->title()->toString(),

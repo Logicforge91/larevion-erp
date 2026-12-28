@@ -69,6 +69,30 @@ class FinanceManagementService
         ])->load(['group', 'parent']);
     }
 
+    public function updateAccount(School $school, int $accountId, array $data): ChartOfAccount
+    {
+        $account = $school->chartOfAccounts()->findOrFail($accountId);
+        abort_if($account->is_system, 422, 'System accounts cannot be edited.');
+
+        $group = $school->accountGroups()->findOrFail($data['account_group_id']);
+        $parent = ! empty($data['parent_id']) ? $school->chartOfAccounts()->findOrFail($data['parent_id']) : null;
+        abort_if($parent && $parent->account_type !== $group->account_type, 422, 'The parent account type must match the account group.');
+        abort_if($parent && $parent->is($account), 422, 'An account cannot be its own parent.');
+
+        $account->update([
+            'account_group_id' => $group->getKey(),
+            'parent_id' => $parent?->getKey(),
+            'name' => $data['name'],
+            'code' => $data['code'],
+            'account_type' => $group->account_type,
+            'normal_balance' => $group->normal_balance,
+            'is_active' => $data['is_active'] ?? $account->is_active,
+            'description' => $data['description'] ?? null,
+        ]);
+
+        return $account->refresh()->load(['group', 'parent']);
+    }
+
     public function accountGroups(School $school): Collection
     {
         return $school->accountGroups()->withCount('accounts')->orderBy('code')->get();
@@ -104,6 +128,18 @@ class FinanceManagementService
         return $school->incomeCategories()->create($data + ['is_active' => true]);
     }
 
+    public function updateIncomeCategory(School $school, int $categoryId, array $data): IncomeCategory
+    {
+        $category = $school->incomeCategories()->findOrFail($categoryId);
+        if (! empty($data['chart_of_account_id'])) {
+            $school->chartOfAccounts()->whereKey($data['chart_of_account_id'])->where('account_type', 'income')->firstOrFail();
+        }
+
+        $category->update($data);
+
+        return $category->refresh()->load('account:id,name,code');
+    }
+
     public function expenseCategories(School $school): Collection
     {
         return $school->expenseCategories()->with('account:id,name,code')->where('is_active', true)->orderBy('name')->get();
@@ -116,6 +152,18 @@ class FinanceManagementService
         }
 
         return $school->expenseCategories()->create($data + ['is_active' => true]);
+    }
+
+    public function updateExpenseCategory(School $school, int $categoryId, array $data): ExpenseCategory
+    {
+        $category = $school->expenseCategories()->findOrFail($categoryId);
+        if (! empty($data['chart_of_account_id'])) {
+            $school->chartOfAccounts()->whereKey($data['chart_of_account_id'])->where('account_type', 'expense')->firstOrFail();
+        }
+
+        $category->update($data);
+
+        return $category->refresh()->load('account:id,name,code');
     }
 
     public function financialYears(School $school, array $filters): Collection

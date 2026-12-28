@@ -6,7 +6,9 @@ use App\Http\Requests\Api\SchoolAdmin\FeeCategoryFilterRequest;
 use App\Http\Resources\FeeInvoiceResource;
 use App\Models\FeeCategory;
 use App\Models\FeeInvoice;
+use App\Models\FeeStructure;
 use App\Models\FeeType;
+use App\Models\Scholarship;
 use App\Models\School;
 use App\Models\Student;
 use App\Services\FeeManagementService;
@@ -44,6 +46,22 @@ class FeeManagementController extends ApiController
         ]);
 
         return response()->json(['data' => $fees->createCategory($school, $data)], 201);
+    }
+
+    public function updateCategory(Request $request, School $school, int $category, FeeManagementService $fees, AuditService $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->getKey())],
+            'name' => ['required', 'string', 'max:100'],
+            'code' => ['required', 'string', 'max:50', Rule::unique('fee_categories', 'code')->where('school_id', $school->getKey())->ignore($category)],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $record = $fees->updateCategory($school, $category, $data);
+        $audit->record($school, 'fee_category.updated', FeeCategory::class, $record->getKey(), ['code' => $record->code]);
+
+        return response()->json(['data' => $record]);
     }
 
     public function types(School $school, FeeManagementService $fees): JsonResponse
@@ -134,6 +152,28 @@ class FeeManagementController extends ApiController
         ]);
 
         return response()->json(['data' => $fees->createStructure($school, $data, $request->user()?->getAuthIdentifier())], 201);
+    }
+
+    public function updateStructure(Request $request, School $school, int $structure, FeeManagementService $fees, AuditService $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'code' => ['sometimes', 'required', 'string', 'max:50', Rule::unique('fee_structures', 'code')->where('school_id', $school->getKey())->ignore($structure)],
+            'billing_cycle' => ['sometimes', Rule::in(['monthly', 'term', 'annual'])],
+            'status' => ['sometimes', Rule::in(['draft', 'published'])],
+        ]);
+        $record = $fees->updateStructure($school, $structure, $data, $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'fee_structure.updated', FeeStructure::class, $record->getKey(), ['status' => $record->status]);
+
+        return response()->json(['data' => $record]);
+    }
+
+    public function publishStructure(Request $request, School $school, int $structure, FeeManagementService $fees, AuditService $audit): JsonResponse
+    {
+        $record = $fees->publishStructure($school, $structure, $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'fee_structure.published', FeeStructure::class, $record->getKey(), []);
+
+        return response()->json(['data' => $record]);
     }
 
     public function assign(Request $request, School $school, int $structure, FeeManagementService $fees, AuditService $audit, PermissionService $permissions): JsonResponse
@@ -247,6 +287,15 @@ class FeeManagementController extends ApiController
         $audit->record($school, 'scholarship.created', get_class($scholarship), $scholarship->getKey(), ['student_id' => $scholarship->student_id]);
 
         return response()->json(['data' => $scholarship], 201);
+    }
+
+    public function reviewScholarship(Request $request, School $school, int $scholarship, FeeManagementService $fees, AuditService $audit): JsonResponse
+    {
+        $data = $request->validate(['status' => ['required', Rule::in(['approved', 'rejected'])]]);
+        $record = $fees->reviewScholarship($school, $scholarship, $data['status'], $request->user()?->getAuthIdentifier());
+        $audit->record($school, 'scholarship.reviewed', Scholarship::class, $record->getKey(), ['status' => $record->status]);
+
+        return response()->json(['data' => $record]);
     }
 
     public function storeAdjustment(Request $request, School $school, int $invoice, FeeManagementService $fees, AuditService $audit): JsonResponse

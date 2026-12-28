@@ -40,6 +40,8 @@
                 <label class="operations-field"><span>To</span><input type="date" name="date_to" value="{{ $filters['date_to'] }}"></label>
                 <label class="operations-field"><span>Branch</span><select name="branch_id"><option value="">All branches</option>@foreach(($filterOptions['branches'] ?? []) as $branch)<option value="{{ $branch->id }}" @selected((string) request('branch_id') === (string) $branch->id)>{{ $branch->name }}</option>@endforeach</select></label>
                 <label class="operations-field"><span>Academic year</span><select name="academic_year_id"><option value="">All years</option>@foreach(($filterOptions['academicYears'] ?? []) as $year)<option value="{{ $year->id }}" @selected((string) request('academic_year_id') === (string) $year->id)>{{ $year->name }}</option>@endforeach</select></label>
+                <label class="operations-field"><span>Class</span><select name="class_name"><option value="">All classes</option>@foreach(($filterOptions['academicClasses'] ?? []) as $class)<option value="{{ $class->name }}" @selected(request('class_name') === $class->name)>{{ $class->name }}</option>@endforeach</select></label>
+                <label class="operations-field"><span>Section</span><select name="section"><option value="">All sections</option>@foreach(($filterOptions['sections'] ?? []) as $section)<option value="{{ $section->name }}" @selected(request('section') === $section->name)>{{ $section->name }}</option>@endforeach</select></label>
                 <label class="operations-field"><span>Status</span><select name="status"><option value="">All statuses</option>@foreach(($filterOptions['statuses'] ?? []) as $status)<option value="{{ $status }}" @selected(request('status') === $status)>{{ ucfirst($status) }}</option>@endforeach</select></label>
                 <label class="operations-field"><span>Search</span><input name="search" value="{{ request('search') }}" placeholder="Student, order, SKU or vendor"></label>
             </div>
@@ -76,13 +78,14 @@
             <form class="operations-form" method="POST" action="{{ route('school-admin.reports.schedules.store') }}">
                 @csrf
                 <div class="operations-field-grid">
-                    <label class="operations-field"><span>Report</span><select name="screen" required>@foreach($definitions as $key => $item)<option value="{{ $key }}">{{ $item['title'] }}</option>@endforeach</select></label>
+                    <label class="operations-field"><span>Report</span><select name="screen" required>@foreach($definitions as $key => $item)<option value="{{ $key }}" @selected(request('screen') === $key)>{{ $item['title'] }}</option>@endforeach</select></label>
                     <label class="operations-field"><span>Format</span><select name="format"><option value="excel">Excel</option><option value="pdf">PDF</option></select></label>
                     <label class="operations-field"><span>Frequency</span><select name="frequency"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
                     <label class="operations-field"><span>First run</span><input type="datetime-local" name="next_run_at" value="{{ now()->addDay()->format('Y-m-d\TH:i') }}" required></label>
                     <label class="operations-field"><span>Notification email (optional)</span><input type="email" name="email" placeholder="reports@example.com"></label>
                 </div>
                 <input type="hidden" name="date_from" value="{{ $filters['date_from'] }}"><input type="hidden" name="date_to" value="{{ $filters['date_to'] }}">
+                <input type="hidden" name="branch_id" value="{{ $filters['branch_id'] }}"><input type="hidden" name="academic_year_id" value="{{ $filters['academic_year_id'] }}"><input type="hidden" name="class_name" value="{{ $filters['class_name'] }}"><input type="hidden" name="section" value="{{ $filters['section'] }}"><input type="hidden" name="status" value="{{ $filters['status'] }}"><input type="hidden" name="search" value="{{ $filters['search'] }}">
                 <div class="operations-form-footer"><span>Recipients are stored with the schedule for delivery integration.</span><button class="ui-button ui-button--primary" type="submit">Create schedule</button></div>
             </form>
         </section>
@@ -93,7 +96,7 @@
             </tbody></table></div>
         </section>
     @else
-        @php($keys = match($screen) { 'academic-reports' => ['student', 'admission_number', 'class', 'exam', 'academic_year', 'percentage', 'grade', 'status'], 'hr-payroll' => ['period', 'employee_count', 'gross_total', 'deductions_total', 'net_total', 'status', 'paid_at'], 'transport-reports' => ['student', 'admission_number', 'route', 'vehicle', 'stop', 'starts_on', 'ends_on', 'status'], 'inventory-reports' => ['sku', 'name', 'category', 'warehouse', 'on_hand', 'reorder_level', 'unit_cost', 'stock_value', 'status'], 'vendor-reports' => ['order', 'vendor', 'status', 'subtotal', 'commission', 'vendor_total', 'created'], default => [] })
+        @php($keys = match($screen) { 'attendance-reports' => ['student', 'admission_number', 'date', 'class', 'section', 'period', 'status', 'remarks'], 'academic-reports' => ['student', 'admission_number', 'class', 'exam', 'academic_year', 'percentage', 'grade', 'status'], 'hr-payroll' => ['period', 'employee_count', 'gross_total', 'deductions_total', 'net_total', 'status', 'paid_at'], 'transport-reports' => ['student', 'admission_number', 'route', 'vehicle', 'stop', 'starts_on', 'ends_on', 'status'], 'inventory-reports' => ['sku', 'name', 'category', 'warehouse', 'on_hand', 'reorder_level', 'unit_cost', 'stock_value', 'status'], 'vendor-reports' => ['order', 'vendor', 'status', 'subtotal', 'commission', 'vendor_total', 'created'], default => [] })
         <section class="module-card operations-list-card">
             <div class="module-card__heading"><div><span class="operations-eyebrow">Query result</span><h2>{{ number_format($total) }} matching rows</h2><p>Showing up to {{ count($rows) }} rows in this preview.</p></div></div>
             <div class="operations-table-wrap"><table class="data-table operations-table"><thead><tr>@foreach($definition['columns'] as $column)<th>{{ $column }}</th>@endforeach</tr></thead><tbody>

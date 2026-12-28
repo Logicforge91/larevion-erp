@@ -59,10 +59,13 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
         Route::post('account-groups', [ApiAccountingController::class, 'storeAccountGroup'])->middleware('permission')->name('api.finance.account-groups.store');
         Route::get('accounts', [ApiAccountingController::class, 'accounts'])->middleware('permission')->name('api.finance.accounts.index');
         Route::post('accounts', [ApiAccountingController::class, 'storeAccount'])->middleware('permission')->name('api.finance.accounts.store');
+        Route::put('accounts/{account}', [ApiAccountingController::class, 'updateAccount'])->middleware('permission')->whereNumber('account')->name('api.finance.accounts.update');
         Route::get('income-categories', [ApiAccountingController::class, 'incomeCategories'])->middleware('permission')->name('api.finance.income-categories.index');
         Route::post('income-categories', [ApiAccountingController::class, 'storeIncomeCategory'])->middleware('permission')->name('api.finance.income-categories.store');
+        Route::put('income-categories/{category}', [ApiAccountingController::class, 'updateIncomeCategory'])->middleware('permission')->whereNumber('category')->name('api.finance.income-categories.update');
         Route::get('expense-categories', [ApiAccountingController::class, 'expenseCategories'])->middleware('permission')->name('api.finance.expense-categories.index');
         Route::post('expense-categories', [ApiAccountingController::class, 'storeExpenseCategory'])->middleware('permission')->name('api.finance.expense-categories.store');
+        Route::put('expense-categories/{category}', [ApiAccountingController::class, 'updateExpenseCategory'])->middleware('permission')->whereNumber('category')->name('api.finance.expense-categories.update');
         Route::get('financial-years', [ApiAccountingController::class, 'financialYears'])->middleware('permission')->name('api.finance.financial-years.index');
         Route::post('financial-years', [ApiAccountingController::class, 'storeFinancialYear'])->middleware('permission')->name('api.finance.financial-years.store');
         Route::get('periods', [ApiAccountingController::class, 'periods'])->middleware('permission')->name('api.finance.periods.index');
@@ -93,15 +96,19 @@ Route::prefix('/api/v1/schools/{school}')->whereNumber('school')->middleware(['a
 
     Route::get('fee-categories', [ApiFeeManagementController::class, 'categories'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fee-categories.index');
     Route::post('fee-categories', [ApiFeeManagementController::class, 'storeCategory'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fee-categories.store');
+    Route::put('fee-categories/{category}', [ApiFeeManagementController::class, 'updateCategory'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('category')->name('api.fee-categories.update');
     Route::get('fee-types', [ApiFeeManagementController::class, 'types'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fee-types.index');
     Route::post('fee-types', [ApiFeeManagementController::class, 'storeType'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fee-types.store');
     Route::get('fee-structures', [ApiFeeManagementController::class, 'structures'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fee-structures.index');
     Route::post('fee-structures', [ApiFeeManagementController::class, 'storeStructure'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fee-structures.store');
+    Route::put('fee-structures/{structure}', [ApiFeeManagementController::class, 'updateStructure'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('structure')->name('api.fee-structures.update');
+    Route::post('fee-structures/{structure}/publish', [ApiFeeManagementController::class, 'publishStructure'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('structure')->name('api.fee-structures.publish');
     Route::post('fee-structures/{structure}/assign', [ApiFeeManagementController::class, 'assign'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('structure')->name('api.fee-structures.assign');
     Route::post('fee-invoices/generate', [ApiFeeManagementController::class, 'generateInvoice'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fee-invoices.generate');
     Route::get('students/{student}/fees', [ApiFeeManagementController::class, 'studentFees'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('student')->name('api.students.fees');
     Route::post('fee-discounts', [ApiFeeManagementController::class, 'storeDiscount'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fee-discounts.store');
     Route::post('scholarships', [ApiFeeManagementController::class, 'storeScholarship'])->middleware(['permission', 'subscription.feature:finance'])->name('api.scholarships.store');
+    Route::post('scholarships/{scholarship}/review', [ApiFeeManagementController::class, 'reviewScholarship'])->middleware(['permission', 'subscription.feature:finance'])->whereNumber('scholarship')->name('api.scholarships.review');
     Route::get('fees/outstanding', [ApiFeeManagementController::class, 'outstanding'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fees.outstanding');
     Route::get('fees/collection-summary', [ApiFeeManagementController::class, 'collectionSummary'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fees.collection-summary');
     Route::get('fee-invoices', [ApiFinanceController::class, 'index'])->middleware(['permission', 'subscription.feature:finance'])->name('api.fee-invoices.index');

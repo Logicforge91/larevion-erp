@@ -850,14 +850,20 @@ class ScreenRowsService
             ->latest()
             ->limit(100)
             ->get()
-            ->map(fn (NotificationDeliveryLog $delivery): array => [
-                'id' => 'notification-'.$delivery->id,
-                'name' => $delivery->user?->name ?: $delivery->recipient ?: 'Notification recipient',
-                'detail' => ($delivery->subject ?: 'Notification').' · '.ucfirst(str_replace('_', ' ', $delivery->channel)),
-                'owner' => $delivery->failure_reason ?: ($delivery->template_key ?: 'Automated notification'),
-                'updated' => ($delivery->sent_at ?: $delivery->created_at)?->format('d M Y') ?: '—',
-                'status' => ucfirst($delivery->status),
-            ]);
+            ->map(function (mixed $delivery): array {
+                $sentAt = data_get($delivery, 'sent_at');
+                $createdAt = data_get($delivery, 'created_at');
+                $updatedAt = $sentAt ?: $createdAt;
+
+                return [
+                    'id' => 'notification-'.(string) data_get($delivery, 'id'),
+                    'name' => data_get($delivery, 'user.name') ?: data_get($delivery, 'recipient') ?: 'Notification recipient',
+                    'detail' => ((string) (data_get($delivery, 'subject') ?: 'Notification')).' · '.ucfirst(str_replace('_', ' ', (string) data_get($delivery, 'channel'))),
+                    'owner' => data_get($delivery, 'failure_reason') ?: (data_get($delivery, 'template_key') ?: 'Automated notification'),
+                    'updated' => $updatedAt instanceof \DateTimeInterface ? $updatedAt->format('d M Y') : '—',
+                    'status' => ucfirst((string) data_get($delivery, 'status')),
+                ];
+            });
 
         return $messageDeliveries->concat($notificationDeliveries)
             ->sortByDesc('updated')
