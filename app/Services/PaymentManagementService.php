@@ -444,19 +444,27 @@ class PaymentManagementService
 
     public function createGatewayAccount(School $school, array $data): PaymentGatewayAccount
     {
+        $attributes = [
+            'branch_id' => $data['branch_id'] ?? null,
+            'provider' => $data['provider'],
+            'display_name' => $data['display_name'],
+            'mode' => $data['mode'] ?? 'test',
+            'merchant_id' => $data['merchant_id'] ?? null,
+            'is_active' => $data['is_active'] ?? true,
+        ];
+        if (array_key_exists('credentials', $data) && $data['credentials'] !== []) {
+            $attributes['credentials'] = $data['credentials'];
+        }
+        if (array_key_exists('webhook_secret', $data) && filled($data['webhook_secret'])) {
+            $attributes['webhook_secret'] = $data['webhook_secret'];
+        }
+        if (array_key_exists('settings', $data)) {
+            $attributes['settings'] = $data['settings'];
+        }
+
         return $school->paymentGatewayAccounts()->updateOrCreate(
             ['account_key' => $data['account_key']],
-            [
-                'branch_id' => $data['branch_id'] ?? null,
-                'provider' => $data['provider'],
-                'display_name' => $data['display_name'],
-                'mode' => $data['mode'] ?? 'test',
-                'merchant_id' => $data['merchant_id'] ?? null,
-                'credentials' => $data['credentials'] ?? null,
-                'webhook_secret' => $data['webhook_secret'] ?? null,
-                'settings' => $data['settings'] ?? null,
-                'is_active' => $data['is_active'] ?? true,
-            ],
+            $attributes,
         );
     }
 

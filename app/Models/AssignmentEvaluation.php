@@ -9,6 +9,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property string|int|float|null $marks
+ * @property string|null $feedback
+ * @property string $status
+ */
 #[ScopedBy([TenantScope::class])]
 class AssignmentEvaluation extends Model
 {

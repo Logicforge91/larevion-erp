@@ -18,7 +18,8 @@ erp-2026 school-admin-portal operations-module operations-module--{{ $module }}
         @if ($screen === 'profile')
             <section class="operations-settings-grid" aria-label="Settings sections">
                 @foreach ($settingsSections as $section)
-                    <a class="module-card operations-settings-card" href="{{ route('school-admin.operations.screen', ['module' => 'settings', 'screen' => $section['key']], false) }}">
+                    @php($settingsWorkflowScreens = ['payment', 'documents', 'custom-fields', 'subscription', 'data-management', 'integrations'])
+                    <a class="module-card operations-settings-card" href="{{ in_array($section['key'], $settingsWorkflowScreens, true) ? route('school-admin.settings.workflow', ['screen' => $section['key']], false) : route('school-admin.operations.screen', ['module' => 'settings', 'screen' => $section['key']], false) }}">
                         <span class="operations-eyebrow">{{ $section['status'] }}</span>
                         <span>{{ $section['title'] }}</span>
                         <small>{{ $section['description'] }}</small>

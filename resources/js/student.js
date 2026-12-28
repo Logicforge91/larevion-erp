@@ -2,6 +2,32 @@ import { debounce } from './api-client.js';
 
 (() => {
         const toast = (message, type = 'info') => window.EdunexaUI?.toast(message, type);
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            "'": '&#039;',
+            '"': '&quot;',
+        }[character]));
+        const closeModal = (modal) => {
+            modal?.remove();
+            document.body.classList.remove('modal-open');
+        };
+        const generatedModal = ({ eyebrow, title, content, actions = '' }) => {
+            const modal = document.createElement('div');
+            modal.className = 'ui-modal is-open';
+            modal.setAttribute('aria-hidden', 'false');
+            modal.innerHTML = `<div class="ui-modal__backdrop" data-generated-modal-close></div><div class="ui-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="generated-modal-title"><div class="ui-modal__header"><div><p class="eyebrow">${escapeHtml(eyebrow)}</p><h2 id="generated-modal-title">${escapeHtml(title)}</h2></div><button class="ui-button ui-button--icon" type="button" data-generated-modal-close aria-label="Close dialog"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div><div class="modal-copy">${content}</div>${actions ? `<div class="ui-modal__actions">${actions}</div>` : ''}</div>`;
+            document.body.appendChild(modal);
+            document.body.classList.add('modal-open');
+            modal.querySelectorAll('[data-generated-modal-close]').forEach((element) => element.addEventListener('click', () => closeModal(modal)));
+            modal.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') closeModal(modal);
+            });
+            modal.tabIndex = -1;
+            modal.focus();
+            return modal;
+        };
 
         const search = document.querySelector('[data-student-search]');
         const filters = [...document.querySelectorAll('[data-student-filter]')];
@@ -142,4 +168,91 @@ import { debounce } from './api-client.js';
         };
         document.querySelectorAll('[data-add-guardian]').forEach((button) => button.addEventListener('click', () => guardianForm(button)));
         document.querySelectorAll('[data-edit-guardian]').forEach((button) => button.addEventListener('click', () => guardianForm(button, true)));
+
+        const guardianCreateModal = document.querySelector('[data-guardian-create-modal]');
+        const guardianCreateForm = document.querySelector('[data-guardian-create-form]');
+        const guardianStudentSelect = guardianCreateForm?.querySelector('[data-guardian-student]');
+        if (guardianCreateForm && guardianStudentSelect) {
+            guardianCreateForm.dataset.routeTemplate = guardianCreateForm.action;
+            const updateGuardianAction = () => {
+                const admissionNumber = guardianStudentSelect.value;
+                guardianCreateForm.action = guardianCreateForm.dataset.routeTemplate.replace('__ADMISSION__', encodeURIComponent(admissionNumber));
+            };
+            guardianStudentSelect.addEventListener('change', updateGuardianAction);
+            guardianCreateForm.addEventListener('submit', (event) => {
+                if (!guardianStudentSelect.value) {
+                    event.preventDefault();
+                    toast('Select a student before saving the guardian.', 'error');
+                    guardianStudentSelect.focus();
+                    return;
+                }
+                updateGuardianAction();
+            });
+        }
+        const openGuardianCreateModal = () => {
+            if (!guardianCreateModal) return;
+            guardianCreateModal.hidden = false;
+            guardianCreateModal.classList.add('is-open');
+            guardianCreateModal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('modal-open');
+            guardianCreateModal.querySelector('[name="name"]')?.focus();
+        };
+        const closeGuardianCreateModal = () => {
+            if (!guardianCreateModal) return;
+            guardianCreateModal.classList.remove('is-open');
+            guardianCreateModal.setAttribute('aria-hidden', 'true');
+            guardianCreateModal.hidden = true;
+            document.body.classList.remove('modal-open');
+        };
+        document.querySelector('[data-guardian-new]')?.addEventListener('click', openGuardianCreateModal);
+        guardianCreateModal?.querySelectorAll('[data-guardian-modal-close]').forEach((element) => element.addEventListener('click', closeGuardianCreateModal));
+
+        document.querySelectorAll('[data-guardian-view]').forEach((button) => button.addEventListener('click', () => {
+            generatedModal({
+                eyebrow: 'Guardian record',
+                title: button.dataset.guardianName || 'Guardian details',
+                content: `<div class="ui-stack"><div><strong>Contact</strong><p>${escapeHtml(button.dataset.guardianReference || 'No contact recorded')}</p></div><div><strong>Linked students</strong><p>${escapeHtml(button.dataset.guardianStudents || 'No linked students')}</p></div><div><strong>Class / group</strong><p>${escapeHtml(button.dataset.guardianGroup || 'Current scope')}</p></div><div><strong>Status</strong><p>${escapeHtml(button.dataset.guardianStatus || 'Unknown')} · Updated ${escapeHtml(button.dataset.guardianUpdated || '—')}</p></div></div>`,
+                actions: '<button class="ui-button ui-button--outline" type="button" data-generated-modal-close>Close</button>',
+            });
+        }));
+
+        document.querySelectorAll('[data-view-loan]').forEach((button) => button.addEventListener('click', () => {
+            generatedModal({
+                eyebrow: 'Library loan',
+                title: button.dataset.loanTitle || 'Loan details',
+                content: `<div class="ui-stack"><div><strong>Accession number</strong><p>${escapeHtml(button.dataset.loanAccession || '—')}</p></div><div><strong>Issued</strong><p>${escapeHtml(button.dataset.loanIssued || '—')}</p></div><div><strong>Due</strong><p>${escapeHtml(button.dataset.loanDue || '—')}</p></div><div><strong>Status</strong><p>${escapeHtml(button.dataset.loanStatus || '—')}</p></div><div><strong>Outstanding fine</strong><p>${escapeHtml(button.dataset.loanFine || '—')}</p></div><div><strong>Notes</strong><p>${escapeHtml(button.dataset.loanNotes || 'No loan notes recorded.')}</p></div></div>`,
+                actions: '<button class="ui-button ui-button--outline" type="button" data-generated-modal-close>Close</button>',
+            });
+        }));
+
+        document.querySelector('[data-student-more]')?.addEventListener('click', (button) => {
+            const trigger = button.currentTarget;
+            const editAction = '<button class="ui-button ui-button--outline" type="button" data-more-edit>Edit student</button>';
+            const modal = generatedModal({
+                eyebrow: 'Student profile',
+                title: 'More actions',
+                content: `<div class="ui-stack"><button class="ui-button ui-button--outline" type="button" data-more-print>Print profile</button><a class="ui-button ui-button--outline" href="${escapeHtml(trigger.dataset.studentReportCardUrl)}">Download report card</a><a class="ui-button ui-button--outline" href="${escapeHtml(trigger.dataset.studentActivityUrl)}">Export activity</a><a class="ui-button ui-button--outline" href="${escapeHtml(trigger.dataset.studentTimetableUrl)}">View timetable</a><a class="ui-button ui-button--outline" href="${escapeHtml(trigger.dataset.studentProfileUrl)}">Open profile</a></div>`,
+                actions: `${editAction}<button class="ui-button ui-button--primary" type="button" data-generated-modal-close>Done</button>`,
+            });
+            modal?.querySelector('[data-more-edit]')?.addEventListener('click', () => {
+                closeModal(modal);
+                document.querySelector('[data-edit-student]')?.click();
+            });
+            modal?.querySelector('[data-more-print]')?.addEventListener('click', () => {
+                closeModal(modal);
+                window.print();
+            });
+        });
+
+        document.querySelectorAll('[data-mobile-menu]').forEach((button) => button.addEventListener('click', () => {
+            generatedModal({
+                eyebrow: 'EduNexa navigation',
+                title: 'Mobile menu',
+                content: `<nav class="ui-stack" aria-label="Mobile navigation"><a class="ui-button ui-button--outline" href="${escapeHtml(button.closest('.figma-mobile-screen')?.querySelector('nav a')?.href || '#')}">Home</a><a class="ui-button ui-button--outline" href="${escapeHtml(document.querySelector('[data-mobile-students-url]')?.dataset.mobileStudentsUrl || '/students')}">Students</a><a class="ui-button ui-button--outline" href="${escapeHtml(document.querySelector('[data-mobile-guardians-url]')?.dataset.mobileGuardiansUrl || '/guardians')}">Guardians</a><a class="ui-button ui-button--outline" href="${escapeHtml(document.querySelector('[data-mobile-alerts-url]')?.dataset.mobileAlertsUrl || '/account/notifications')}">Alerts</a><a class="ui-button ui-button--outline" href="${escapeHtml(document.querySelector('[data-mobile-profile-url]')?.dataset.mobileProfileUrl || '/account/profile')}">Profile</a></nav>`,
+                actions: '<button class="ui-button ui-button--primary" type="button" data-generated-modal-close>Close</button>',
+            });
+        }));
+        document.querySelectorAll('[data-mobile-profile]').forEach((button) => button.addEventListener('click', () => {
+            if (button.dataset.mobileProfileUrl) window.location.assign(button.dataset.mobileProfileUrl);
+        }));
     })();

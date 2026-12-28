@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|Carbon|null $failed_at
  * @property CarbonImmutable|Carbon $created_at
  * @property CarbonImmutable|Carbon $updated_at
+ * @property-read User|null $user
  */
 #[Fillable([
     'tenant_id', 'school_id', 'user_id', 'notification_id', 'idempotency_key', 'channel', 'category', 'template_key',

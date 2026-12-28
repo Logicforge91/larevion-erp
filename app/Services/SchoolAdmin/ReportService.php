@@ -2,6 +2,7 @@
 
 namespace App\Services\SchoolAdmin;
 
+use App\Models\AcademicSection;
 use App\Models\AcademicYear;
 use App\Models\Branch;
 use App\Models\FeeInvoice;
@@ -16,14 +17,14 @@ use App\Models\VendorOrder;
 use App\Support\TenantCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class ReportService
 {
     /** @var list<string> */
     public const REPORT_SCREENS = [
-        'academic-reports', 'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports',
+        'attendance-reports', 'academic-reports', 'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports',
     ];
 
     public const CATEGORIES = [
@@ -84,6 +85,11 @@ class ReportService
     public function definitions(): array
     {
         return [
+            'attendance-reports' => [
+                'title' => 'Attendance Reports',
+                'description' => 'Student attendance records, status, class context and approval state.',
+                'columns' => ['Student', 'Admission number', 'Date', 'Class', 'Section', 'Period', 'Status', 'Remarks'],
+            ],
             'academic-reports' => [
                 'title' => 'Academic Reports',
                 'description' => 'Exam outcomes, class performance, grades and publication status.',
@@ -118,6 +124,8 @@ class ReportService
         return [
             'branches' => Branch::query()->where('school_id', $school->getKey())->orderBy('name')->get(['id', 'name']),
             'academicYears' => AcademicYear::query()->where('school_id', $school->getKey())->orderByDesc('starts_on')->get(['id', 'name']),
+            'academicClasses' => $school->academicClasses()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'sections' => AcademicSection::query()->where('school_id', $school->getKey())->orderBy('name')->get(['id', 'name']),
             'statuses' => ['active', 'approved', 'generated', 'paid', 'pending', 'draft', 'cancelled', 'suspended'],
         ];
     }
@@ -141,11 +149,12 @@ class ReportService
     }
 
     /** @param array<string, mixed> $filters */
-    public function query(School $school, string $screen, array $filters = []): Builder
+    public function query(School $school, string $screen, array $filters = []): EloquentBuilder
     {
         $filters = $this->normaliseReportFilters($filters);
 
         return match ($screen) {
+            'attendance-reports' => $this->attendanceQuery($school, $filters),
             'academic-reports' => $this->academicQuery($school, $filters),
             'hr-payroll' => $this->payrollQuery($school, $filters),
             'transport-reports' => $this->transportQuery($school, $filters),
@@ -160,22 +169,26 @@ class ReportService
      */
     public function normaliseReportFilters(array $filters): array
     {
-        $from = CarbonImmutable::parse((string) ($filters['date_from'] ?? now()->startOfMonth()->toDateString()));
-        $to = CarbonImmutable::parse((string) ($filters['date_to'] ?? now()->toDateString()));
-        abort_if($from->gt($to), 422, 'date_from must be before date_to.');
+        $from = $this->parseReportDate($filters['date_from'] ?? now()->startOfMonth()->toDateString(), 'date_from');
+        $to = $this->parseReportDate($filters['date_to'] ?? now()->toDateString(), 'date_to');
+        if ($from->gt($to)) {
+            throw ValidationException::withMessages(['date_from' => 'The start date must be before or equal to the end date.']);
+        }
 
         return [
             'date_from' => $from->toDateString(),
             'date_to' => $to->toDateString(),
             'branch_id' => filled($filters['branch_id'] ?? null) ? (int) $filters['branch_id'] : null,
             'academic_year_id' => filled($filters['academic_year_id'] ?? null) ? (int) $filters['academic_year_id'] : null,
+            'class_name' => filled($filters['class_name'] ?? null) ? trim((string) $filters['class_name']) : null,
+            'section' => filled($filters['section'] ?? null) ? trim((string) $filters['section']) : null,
             'status' => filled($filters['status'] ?? null) ? strtolower(trim((string) $filters['status'])) : null,
             'search' => filled($filters['search'] ?? null) ? trim((string) $filters['search']) : null,
         ];
     }
 
     /** @param array<string, mixed> $filters */
-    private function academicQuery(School $school, array $filters): Builder
+    private function academicQuery(School $school, array $filters): EloquentBuilder
     {
         $query = StudentResult::query()
             ->from('student_results as results')
@@ -200,16 +213,16 @@ class ReportService
         $this->applyStudentJoinFilters($query, $filters);
 
         if ($filters['search'] !== null) {
-            $query->where(function (Builder $search) use ($filters): void {
+            $query->where(function (EloquentBuilder $search) use ($filters): void {
                 $search->where('students.first_name', 'like', '%'.$filters['search'].'%')
                     ->orWhere('students.last_name', 'like', '%'.$filters['search'].'%')
                     ->orWhere('students.admission_number', 'like', '%'.$filters['search'].'%');
             });
         }
         if ($filters['status'] !== null) {
-            $query->where(function (Builder $statusQuery) use ($filters): void {
+            $query->where(function (EloquentBuilder $statusQuery) use ($filters): void {
                 $statusQuery->where('results.result_status', $filters['status'])
-                    ->orWhere(function (Builder $fallbackQuery) use ($filters): void {
+                    ->orWhere(function (EloquentBuilder $fallbackQuery) use ($filters): void {
                         $fallbackQuery->whereNull('results.result_status')
                             ->where('results.status', $filters['status']);
                     });
@@ -220,11 +233,75 @@ class ReportService
     }
 
     /** @param array<string, mixed> $filters */
-    private function payrollQuery(School $school, array $filters): Builder
+    private function attendanceQuery(School $school, array $filters): EloquentBuilder
     {
+        $query = StudentAttendance::query()
+            ->join('attendance_sessions as sessions', 'sessions.id', '=', 'student_attendance.attendance_session_id')
+            ->join('students', 'students.id', '=', 'student_attendance.student_id')
+            ->where('student_attendance.school_id', $school->getKey())
+            ->where('sessions.session_type', 'student')
+            ->whereBetween('sessions.session_date', [$filters['date_from'], $filters['date_to']])
+            ->select('student_attendance.id', 'student_attendance.remarks')
+            ->selectRaw("TRIM(CONCAT(COALESCE(students.first_name, ''), ' ', COALESCE(students.last_name, ''))) as student")
+            ->selectRaw("COALESCE(students.admission_number, '—') as admission_number")
+            ->selectRaw("COALESCE(sessions.session_date, '—') as date")
+            ->selectRaw("COALESCE(sessions.class_name, students.class_name, '—') as class")
+            ->selectRaw("COALESCE(sessions.section, students.section, '—') as section")
+            ->selectRaw("COALESCE(sessions.period, 'full-day') as period")
+            ->selectRaw("COALESCE(student_attendance.status, 'NOT_MARKED') as status")
+            ->orderByDesc('sessions.session_date')
+            ->orderBy('students.last_name')
+            ->orderBy('students.first_name');
+
+        if ($filters['branch_id'] !== null) {
+            $query->where('student_attendance.branch_id', $filters['branch_id']);
+        }
+        if ($filters['academic_year_id'] !== null) {
+            $query->where('students.academic_year_id', $filters['academic_year_id']);
+        }
+        if ($filters['class_name'] !== null) {
+            $query->where(function (EloquentBuilder $classQuery) use ($filters): void {
+                $classQuery->where('sessions.class_name', $filters['class_name'])->orWhere('students.class_name', $filters['class_name']);
+            });
+        }
+        if ($filters['section'] !== null) {
+            $query->where(function (EloquentBuilder $sectionQuery) use ($filters): void {
+                $sectionQuery->where('sessions.section', $filters['section'])->orWhere('students.section', $filters['section']);
+            });
+        }
+        if ($filters['status'] !== null) {
+            $query->where('student_attendance.status', strtoupper($filters['status']));
+        }
+        if ($filters['search'] !== null) {
+            $query->where(function (EloquentBuilder $searchQuery) use ($filters): void {
+                $searchQuery->where('students.first_name', 'like', '%'.$filters['search'].'%')
+                    ->orWhere('students.last_name', 'like', '%'.$filters['search'].'%')
+                    ->orWhere('students.admission_number', 'like', '%'.$filters['search'].'%');
+            });
+        }
+
+        return $query;
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function payrollQuery(School $school, array $filters): EloquentBuilder
+    {
+        $from = CarbonImmutable::parse($filters['date_from']);
+        $to = CarbonImmutable::parse($filters['date_to']);
         $query = PayrollRun::query()
             ->where('school_id', $school->getKey())
-            ->whereBetween('created_at', [$filters['date_from'].' 00:00:00', $filters['date_to'].' 23:59:59'])
+            ->where(function (EloquentBuilder $period) use ($from): void {
+                $period->where('period_year', '>', $from->year)
+                    ->orWhere(function (EloquentBuilder $sameYear) use ($from): void {
+                        $sameYear->where('period_year', $from->year)->where('period_month', '>=', $from->month);
+                    });
+            })
+            ->where(function (EloquentBuilder $period) use ($to): void {
+                $period->where('period_year', '<', $to->year)
+                    ->orWhere(function (EloquentBuilder $sameYear) use ($to): void {
+                        $sameYear->where('period_year', $to->year)->where('period_month', '<=', $to->month);
+                    });
+            })
             ->select([
                 'id',
                 'employee_count', 'gross_total', 'deductions_total', 'net_total', 'status', 'paid_at',
@@ -238,7 +315,7 @@ class ReportService
     }
 
     /** @param array<string, mixed> $filters */
-    private function transportQuery(School $school, array $filters): Builder
+    private function transportQuery(School $school, array $filters): EloquentBuilder
     {
         $query = StudentTransportAllocation::query()
             ->from('student_transport_allocations as allocations')
@@ -247,10 +324,12 @@ class ReportService
             ->leftJoin('vehicles', 'vehicles.id', '=', 'routes.vehicle_id')
             ->leftJoin('route_stops as stops', 'stops.id', '=', 'allocations.route_stop_id')
             ->where('allocations.school_id', $school->getKey())
-            ->where(function (Builder $date) use ($filters): void {
-                $date->whereBetween('allocations.starts_on', [$filters['date_from'], $filters['date_to']])
-                    ->orWhereNull('allocations.starts_on')
-                    ->orWhere('allocations.ends_on', '>=', $filters['date_from']);
+            ->where(function (EloquentBuilder $date) use ($filters): void {
+                $date->where(function (EloquentBuilder $starts) use ($filters): void {
+                    $starts->whereNull('allocations.starts_on')->orWhere('allocations.starts_on', '<=', $filters['date_to']);
+                })->where(function (EloquentBuilder $ends) use ($filters): void {
+                    $ends->whereNull('allocations.ends_on')->orWhere('allocations.ends_on', '>=', $filters['date_from']);
+                });
             })
             ->select([
                 'allocations.id',
@@ -265,12 +344,21 @@ class ReportService
 
         $this->applyStudentJoinFilters($query, $filters);
         $this->applyCommonFilters($query, $filters, 'allocations');
+        if ($filters['search'] !== null) {
+            $query->where(function (EloquentBuilder $search) use ($filters): void {
+                $search->where('students.first_name', 'like', '%'.$filters['search'].'%')
+                    ->orWhere('students.last_name', 'like', '%'.$filters['search'].'%')
+                    ->orWhere('students.admission_number', 'like', '%'.$filters['search'].'%')
+                    ->orWhere('routes.name', 'like', '%'.$filters['search'].'%')
+                    ->orWhere('vehicles.registration_number', 'like', '%'.$filters['search'].'%');
+            });
+        }
 
         return $query;
     }
 
     /** @param array<string, mixed> $filters */
-    private function inventoryQuery(School $school, array $filters): Builder
+    private function inventoryQuery(School $school, array $filters): EloquentBuilder
     {
         $query = InventoryItem::query()
             ->from('inventory_items as items')
@@ -285,13 +373,13 @@ class ReportService
             ])
             ->selectRaw("COALESCE(categories.name, '—') as category")
             ->selectRaw("COALESCE(warehouses.name, '—') as warehouse")
-            ->selectRaw('COALESCE((SELECT SUM(m.quantity) FROM stock_movements m WHERE m.inventory_item_id = items.id), 0) as on_hand')
-            ->selectRaw('COALESCE((SELECT SUM(m.quantity) FROM stock_movements m WHERE m.inventory_item_id = items.id), 0) * items.unit_cost as stock_value')
+            ->selectRaw('COALESCE((SELECT SUM(m.quantity) FROM stock_movements m WHERE m.inventory_item_id = items.id AND m.school_id = items.school_id), 0) as on_hand')
+            ->selectRaw('COALESCE((SELECT SUM(m.quantity) FROM stock_movements m WHERE m.inventory_item_id = items.id AND m.school_id = items.school_id), 0) * items.unit_cost as stock_value')
             ->selectRaw("CASE WHEN items.is_active = 1 THEN 'active' ELSE 'inactive' END as status")
             ->orderBy('items.name');
 
         if ($filters['search'] !== null) {
-            $query->where(function (Builder $search) use ($filters): void {
+            $query->where(function (EloquentBuilder $search) use ($filters): void {
                 $search->where('items.name', 'like', '%'.$filters['search'].'%')->orWhere('items.sku', 'like', '%'.$filters['search'].'%');
             });
         }
@@ -303,7 +391,7 @@ class ReportService
     }
 
     /** @param array<string, mixed> $filters */
-    private function vendorQuery(School $school, array $filters): Builder
+    private function vendorQuery(School $school, array $filters): EloquentBuilder
     {
         $query = VendorOrder::query()
             ->from('vendor_orders as vendor_orders')
@@ -322,7 +410,7 @@ class ReportService
 
         $this->applyCommonFilters($query, $filters, 'vendor_orders');
         if ($filters['search'] !== null) {
-            $query->where(function (Builder $search) use ($filters): void {
+            $query->where(function (EloquentBuilder $search) use ($filters): void {
                 $search->where('vendors.business_name', 'like', '%'.$filters['search'].'%')->orWhere('orders.order_number', 'like', '%'.$filters['search'].'%');
             });
         }
@@ -331,7 +419,7 @@ class ReportService
     }
 
     /** @param array<string, mixed> $filters */
-    private function applyStudentJoinFilters(Builder $query, array $filters): void
+    private function applyStudentJoinFilters(EloquentBuilder $query, array $filters): void
     {
         if ($filters['branch_id'] !== null) {
             $query->where('students.branch_id', $filters['branch_id']);
@@ -339,10 +427,16 @@ class ReportService
         if ($filters['academic_year_id'] !== null) {
             $query->where('students.academic_year_id', $filters['academic_year_id']);
         }
+        if ($filters['class_name'] !== null) {
+            $query->where('students.class_name', $filters['class_name']);
+        }
+        if ($filters['section'] !== null) {
+            $query->where('students.section', $filters['section']);
+        }
     }
 
     /** @param array<string, mixed> $filters */
-    private function applyCommonFilters(Builder $query, array $filters, string $table): void
+    private function applyCommonFilters(EloquentBuilder $query, array $filters, string $table): void
     {
         if ($filters['status'] !== null) {
             $query->where($table.'.status', $filters['status']);
@@ -418,9 +512,11 @@ class ReportService
 
     private function dateRange(): array
     {
-        $from = CarbonImmutable::parse($this->request->input('date_from', now()->startOfMonth()->toDateString()));
-        $to = CarbonImmutable::parse($this->request->input('date_to', now()->toDateString()));
-        abort_if($from->gt($to), 422, 'date_from must be before date_to.');
+        $from = $this->parseReportDate($this->request->input('date_from', now()->startOfMonth()->toDateString()), 'date_from');
+        $to = $this->parseReportDate($this->request->input('date_to', now()->toDateString()), 'date_to');
+        if ($from->gt($to)) {
+            throw ValidationException::withMessages(['date_from' => 'The start date must be before or equal to the end date.']);
+        }
 
         return [$from, $to];
     }
@@ -460,7 +556,7 @@ class ReportService
         }
     }
 
-    private function applyFinanceFilters(Builder|EloquentBuilder $query, array $filters): void
+    private function applyFinanceFilters(EloquentBuilder $query, array $filters): void
     {
         foreach (['branch_id', 'academic_year_id'] as $filter) {
             if ($filters[$filter] !== null) {
@@ -471,6 +567,15 @@ class ReportService
             $query->whereHas('student', function ($studentQuery) use ($filters): void {
                 $this->applyStudentFilters($studentQuery, $filters);
             });
+        }
+    }
+
+    private function parseReportDate(mixed $value, string $field): CarbonImmutable
+    {
+        try {
+            return CarbonImmutable::parse((string) $value);
+        } catch (\Throwable) {
+            throw ValidationException::withMessages([$field => 'Enter a valid date.']);
         }
     }
 }

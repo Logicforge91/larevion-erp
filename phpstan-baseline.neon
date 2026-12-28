@@ -6775,13 +6775,13 @@ parameters:
 			path: app/Http/Controllers/UnifiedDashboardController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$submissions\.$#'
+			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$title\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Http/Controllers/UnifiedDashboardController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$title\.$#'
+			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$submissions\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Http/Controllers/UnifiedDashboardController.php
@@ -7375,12 +7375,6 @@ parameters:
 			path: app/Http/Controllers/WorkspaceScreenController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$submissions\.$#'
-			identifier: property.notFound
-			count: 6
-			path: app/Http/Controllers/WorkspaceScreenController.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$submissions_count\.$#'
 			identifier: property.notFound
 			count: 1
@@ -7390,6 +7384,12 @@ parameters:
 			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$title\.$#'
 			identifier: property.notFound
 			count: 2
+			path: app/Http/Controllers/WorkspaceScreenController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$submissions\.$#'
+			identifier: property.notFound
+			count: 6
 			path: app/Http/Controllers/WorkspaceScreenController.php
 
 		-
@@ -9853,12 +9853,6 @@ parameters:
 			path: app/Jobs/SendAssignmentEvaluatedNotifications.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\AssignmentEvaluation\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Jobs/SendAssignmentEvaluatedNotifications.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\AssignmentEvaluation\:\:\$submission\.$#'
 			identifier: property.notFound
 			count: 1
@@ -9965,12 +9959,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Jobs/SendFeeReminder.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Jobs/SendNotificationDeliveryJob.php
 
 		-
 			message: '#^Method App\\Models\\ApprovalAction\:\:actor\(\) should return Illuminate\\Database\\Eloquent\\Relations\\BelongsTo but returns Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\User\>\.$#'
@@ -11083,12 +11071,6 @@ parameters:
 			path: app/Services/AssignmentService.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$submissions\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/AssignmentService.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$teacher_id\.$#'
 			identifier: property.notFound
 			count: 2
@@ -11096,6 +11078,12 @@ parameters:
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$title\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AssignmentService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Assignment\:\:\$submissions\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Services/AssignmentService.php
@@ -13747,12 +13735,6 @@ parameters:
 			path: app/Services/MenuService.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$payload\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/NotificationCenterService.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\NotificationPreference\:\:\$category\.$#'
 			identifier: property.notFound
 			count: 1
@@ -15391,66 +15373,6 @@ parameters:
 			path: app/Services/Operations/ScreenRowsService.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$channel\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$created_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$failure_reason\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$recipient\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$sent_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$subject\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$template_key\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\NotificationDeliveryLog\:\:\$user\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\PayrollRun\:\:\$employee_count\.$#'
 			identifier: property.notFound
 			count: 2
@@ -16509,7 +16431,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,stdClass\>\:\:map\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
-			count: 62
+			count: 61
 			path: app/Services/Operations/ScreenRowsService.php
 
 		-
@@ -16861,12 +16783,6 @@ parameters:
 			path: app/Services/Operations/ScreenRowsService.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,stdClass\>\:\:map\(\) expects callable\(stdClass, int\)\: array\{id\: non\-falsy\-string, name\: mixed, detail\: non\-falsy\-string, owner\: mixed, updated\: mixed, status\: string\}, Closure\(App\\Models\\NotificationDeliveryLog\)\: array\{id\: non\-falsy\-string, name\: mixed, detail\: non\-falsy\-string, owner\: mixed, updated\: mixed, status\: string\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/Operations/ScreenRowsService.php
-
-		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,stdClass\>\:\:map\(\) expects callable\(stdClass, int\)\: array\{id\: non\-falsy\-string, name\: mixed, detail\: non\-falsy\-string, owner\: string, updated\: mixed, status\: ''Scheduled'', sort_key\: mixed\}, Closure\(App\\Models\\AcademicHoliday\)\: array\{id\: non\-falsy\-string, name\: mixed, detail\: non\-falsy\-string, owner\: string, updated\: mixed, status\: ''Scheduled'', sort_key\: mixed\} given\.$#'
 			identifier: argument.type
 			count: 1
@@ -16881,7 +16797,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$source of method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:concat\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
-			count: 2
+			count: 1
 			path: app/Services/Operations/ScreenRowsService.php
 
 		-

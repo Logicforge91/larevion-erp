@@ -191,7 +191,7 @@ class WorkspaceMenuSeeder extends Seeder
             $this->canonicalItem('school-owner.vendors', 'Vendor Management', 'store', 'school-admin.operations.screen', ['module' => 'inventory', 'screen' => 'purchase-orders', 'view' => 'vendors'], 'Procurement', 'school_owner.inventory.view'),
             $this->canonicalItem('school-owner.procurement', 'Procurement', 'store', 'school-admin.operations.screen', ['module' => 'inventory', 'screen' => 'purchase-orders'], 'Procurement', 'school_owner.inventory.view'),
             $this->canonicalItem('school-owner.subscription', 'Subscription & Billing', 'calculator', 'account.subscription', [], 'Administration', 'school_owner.settings.view'),
-            $this->canonicalItem('school-owner.reports', 'Reports', 'chart', 'super-admin.module', ['module' => 'reports'], 'Insights', 'school_owner.reports.view'),
+            $this->canonicalItem('school-owner.reports', 'Reports', 'chart', 'school-admin.reports.index', [], 'Insights', 'school_owner.reports.view'),
             $this->canonicalItem('school-owner.settings', 'School Settings', 'settings', 'school-admin.operations.screen', ['module' => 'settings', 'screen' => 'profile'], 'Administration', 'school_owner.settings.manage'),
             $this->canonicalItem('school-owner.audit', 'Audit Logs', 'report', 'school-admin.operations.screen', ['module' => 'reports', 'screen' => 'preview'], 'Insights', 'school_owner.audit.view'),
         ];
@@ -219,7 +219,7 @@ class WorkspaceMenuSeeder extends Seeder
             $this->canonicalItem('school-admin.certificates', 'Certificates', 'graduation', 'school-admin.documents.index', [], 'Administration', 'school_admin.documents.view'),
             $this->canonicalItem('school-admin.import-center', 'Import Center', 'upload', 'import-center.index', [], 'Administration', 'school_admin.settings.manage'),
             $this->canonicalItem('school-admin.roles-permissions', 'Roles & Permissions', 'shield', 'school-admin.operations.screen', ['module' => 'settings', 'screen' => 'roles-permissions'], 'Administration', 'school_admin.roles.view'),
-            $this->canonicalItem('school-admin.reports', 'Reports', 'chart', 'super-admin.module', ['module' => 'reports'], 'Insights', 'school_admin.reports.view'),
+            $this->canonicalItem('school-admin.reports', 'Reports', 'chart', 'school-admin.reports.index', [], 'Insights', 'school_admin.reports.view'),
             $this->canonicalItem('school-admin.settings', 'School Settings', 'settings', 'school-admin.operations.screen', ['module' => 'settings', 'screen' => 'profile'], 'Administration', 'school_admin.settings.manage'),
         ];
 
@@ -241,7 +241,7 @@ class WorkspaceMenuSeeder extends Seeder
             $this->canonicalItem('principal.discipline', 'Discipline', 'shield', 'super-admin.module', ['module' => 'help-desk', 'screen' => 'tickets'], 'Operations', 'principal.front_office.view'),
             $this->canonicalItem('principal.parent-meetings', 'Parent Meetings', 'users', 'super-admin.module', ['module' => 'events', 'screen' => 'participants'], 'Operations', 'principal.events.view'),
             $this->canonicalItem('principal.announcements', 'Announcements', 'bell', 'super-admin.module', ['module' => 'communication', 'screen' => 'announcements'], 'Operations', 'principal.communication.view'),
-            $this->canonicalItem('principal.reports', 'Academic Reports', 'chart', 'super-admin.module', ['module' => 'reports', 'screen' => 'academic-reports'], 'Insights', 'principal.reports.view'),
+            $this->canonicalItem('principal.reports', 'Academic Reports', 'chart', 'school-admin.reports.screen', ['screen' => 'academic-reports'], 'Insights', 'principal.reports.view'),
         ];
 
         $teacher = [
@@ -275,7 +275,7 @@ class WorkspaceMenuSeeder extends Seeder
             $this->canonicalItem('student.timetable', 'Timetable', 'calendar', 'student.screen', ['screen' => 'timetable'], 'Learning', 'student.timetable.view'),
             $this->canonicalItem('student.attendance', 'Attendance', 'check', 'student.screen', ['screen' => 'calendar'], 'Learning', 'student.calendar.view'),
             $this->canonicalItem('student.homework', 'Homework', 'book', 'student.screen', ['screen' => 'homework'], 'Learning', 'student.assignments.view'),
-            $this->canonicalItem('student.assignments', 'Assignments', 'report', 'student.screen', ['screen' => 'assignment-submission'], 'Learning', 'student.assignments.view'),
+            $this->canonicalItem('student.assignments', 'Assignments', 'report', 'student.lms.assignments.index', [], 'Learning', 'student.assignments.view'),
             $this->canonicalItem('student.materials', 'Study Materials', 'report', 'student.screen', ['screen' => 'study-materials'], 'Learning', 'student.study_materials.view'),
             $this->canonicalItem('student.online-classes', 'Online Classes', 'video', 'student.screen', ['screen' => 'courses'], 'Learning', 'student.courses.view'),
             $this->canonicalItem('student.exam-schedule', 'Exam Schedule', 'clock', 'student.screen', ['screen' => 'online-examination'], 'Examinations', 'student.online_examination.view'),
@@ -353,7 +353,7 @@ class WorkspaceMenuSeeder extends Seeder
             $this->canonicalItem('hr.training', 'Training', 'graduation', 'super-admin.module', ['module' => 'hr', 'screen' => 'onboarding', 'view' => 'training'], 'People', 'hr.employees.view'),
             $this->canonicalItem('hr.resignations', 'Resignations', 'report', 'super-admin.module', ['module' => 'hr', 'screen' => 'offboarding'], 'People', 'hr.employees.view'),
             $this->canonicalItem('hr.offboarding', 'Employee Offboarding', 'report', 'super-admin.module', ['module' => 'hr', 'screen' => 'offboarding'], 'People', 'hr.employees.view'),
-            $this->canonicalItem('hr.reports', 'HR Reports', 'chart', 'super-admin.module', ['module' => 'reports', 'workspace' => 'hr'], 'Insights', 'hr.reports.view'),
+            $this->canonicalItem('hr.reports', 'HR Reports', 'chart', 'school-admin.reports.screen', ['screen' => 'hr-payroll'], 'Insights', 'hr.reports.view'),
         ];
 
         $librarian = [
@@ -395,7 +395,7 @@ class WorkspaceMenuSeeder extends Seeder
             $this->canonicalItem('transport.incidents', 'Incident Reports', 'question', 'super-admin.module', ['module' => 'transport', 'screen' => 'maintenance', 'view' => 'incidents'], 'Operations', 'transport_manager.fleet.view'),
             $this->canonicalItem('transport.vendors', 'Transport Vendors', 'store', 'super-admin.module', ['module' => 'transport', 'screen' => 'vehicles', 'view' => 'vendors'], 'Operations', 'transport_manager.fleet.view'),
             $this->canonicalItem('transport.communication', 'Communication', 'bell', 'super-admin.module', ['module' => 'communication'], 'Operations', 'transport_manager.communication.view'),
-            $this->canonicalItem('transport.reports', 'Transport Reports', 'chart', 'super-admin.module', ['module' => 'reports', 'workspace' => 'transport_manager'], 'Insights', 'transport_manager.reports.view'),
+            $this->canonicalItem('transport.reports', 'Transport Reports', 'chart', 'school-admin.reports.screen', ['screen' => 'transport-reports'], 'Insights', 'transport_manager.reports.view'),
         ];
 
         $vendor = [
@@ -533,7 +533,7 @@ class WorkspaceMenuSeeder extends Seeder
                     ['label' => 'Dashboard', 'icon' => 'grid', 'route' => 'dashboard', 'params' => ['workspace' => 'school_owner'], 'sort_order' => 1, 'section' => 'Dashboard', 'permission' => 'school_owner.dashboard.view'],
                     ['label' => 'Approvals Queue', 'icon' => 'check', 'route' => 'dashboard', 'params' => ['workspace' => 'school_owner'], 'primary' => true, 'sort_order' => 2, 'section' => 'Dashboard', 'permission' => 'school_owner.approvals.view'],
                     ['label' => 'Campuses & Branches', 'icon' => 'branch', 'route' => 'super-admin.module', 'params' => ['module' => 'settings'], 'sort_order' => 3, 'section' => 'Campuses', 'permission' => 'school_owner.campuses.view'],
-                    ['label' => 'Operating Reports', 'icon' => 'chart', 'route' => 'super-admin.module', 'params' => ['module' => 'reports'], 'sort_order' => 4, 'section' => 'Reports', 'permission' => 'school_owner.reports.view'],
+                    ['label' => 'Operating Reports', 'icon' => 'chart', 'route' => 'school-admin.reports.index', 'params' => [], 'sort_order' => 4, 'section' => 'Reports', 'permission' => 'school_owner.reports.view'],
                     ['label' => 'Users & Leaders', 'icon' => 'users', 'route' => 'school-admin.users.index', 'sort_order' => 5, 'section' => 'People', 'permission' => 'school_owner.users.view'],
                     ['label' => 'HR', 'icon' => 'briefcase', 'route' => 'super-admin.module', 'params' => ['module' => 'hr'], 'sort_order' => 6, 'section' => 'People', 'permission' => 'school_owner.hr.view'],
                     ['label' => 'Payroll', 'icon' => 'calculator', 'route' => 'super-admin.module', 'params' => ['module' => 'payroll'], 'sort_order' => 7, 'section' => 'People', 'permission' => 'school_owner.payroll.view'],
@@ -550,7 +550,7 @@ class WorkspaceMenuSeeder extends Seeder
                 ],
                 'quick_actions' => [
                     ['label' => 'Review Approvals', 'icon' => 'check', 'route' => 'dashboard', 'params' => ['workspace' => 'school_owner'], 'sort_order' => 1, 'permission' => 'school_owner.approvals.view'],
-                    ['label' => 'Operating Reports', 'icon' => 'chart', 'route' => 'super-admin.module', 'params' => ['module' => 'reports'], 'sort_order' => 2, 'permission' => 'school_owner.reports.view'],
+                    ['label' => 'Operating Reports', 'icon' => 'chart', 'route' => 'school-admin.reports.index', 'params' => [], 'sort_order' => 2, 'permission' => 'school_owner.reports.view'],
                 ],
             ],
             'school_admin' => [
@@ -571,7 +571,7 @@ class WorkspaceMenuSeeder extends Seeder
                     ['label' => 'Inventory', 'icon' => 'store', 'route' => 'super-admin.module', 'params' => ['module' => 'inventory'], 'sort_order' => 14, 'section' => 'Operations', 'permission' => 'school_admin.inventory.view'],
                     ['label' => 'Learning Management', 'icon' => 'book', 'route' => 'school-admin.lms.index', 'sort_order' => 15, 'section' => 'Academics', 'permission' => 'school_admin.lms.view'],
                     ['label' => 'Health', 'icon' => 'heart', 'route' => 'super-admin.module', 'params' => ['module' => 'health'], 'sort_order' => 16, 'section' => 'Operations', 'permission' => 'school_admin.health.view'],
-                    ['label' => 'Reports', 'icon' => 'chart', 'route' => 'super-admin.module', 'params' => ['module' => 'reports'], 'sort_order' => 17, 'section' => 'Reports', 'permission' => 'school_admin.reports.view'],
+                    ['label' => 'Reports', 'icon' => 'chart', 'route' => 'school-admin.reports.index', 'params' => [], 'sort_order' => 17, 'section' => 'Reports', 'permission' => 'school_admin.reports.view'],
                     ['label' => 'Help Desk', 'icon' => 'question', 'route' => 'super-admin.module', 'params' => ['module' => 'help-desk'], 'sort_order' => 18, 'section' => 'Operations', 'permission' => 'school_admin.help_desk.view'],
                     ['label' => 'Library', 'icon' => 'book', 'route' => 'super-admin.module', 'params' => ['module' => 'library'], 'sort_order' => 19, 'section' => 'Operations', 'permission' => 'school_admin.library.view'],
                     ['label' => 'Transport', 'icon' => 'branch', 'route' => 'super-admin.module', 'params' => ['module' => 'transport'], 'sort_order' => 20, 'section' => 'Operations', 'permission' => 'school_admin.transport.view'],
@@ -609,7 +609,7 @@ class WorkspaceMenuSeeder extends Seeder
                     ['label' => 'Hostel', 'icon' => 'school', 'route' => 'super-admin.module', 'params' => ['module' => 'hostel'], 'sort_order' => 15, 'section' => 'Operations', 'permission' => 'principal.hostel.view'],
                     ['label' => 'Inventory', 'icon' => 'store', 'route' => 'super-admin.module', 'params' => ['module' => 'inventory'], 'sort_order' => 16, 'section' => 'Operations', 'permission' => 'principal.inventory.view'],
                     ['label' => 'Health', 'icon' => 'heart', 'route' => 'super-admin.module', 'params' => ['module' => 'health'], 'sort_order' => 17, 'section' => 'Operations', 'permission' => 'principal.health.view'],
-                    ['label' => 'Reports', 'icon' => 'chart', 'route' => 'super-admin.module', 'params' => ['module' => 'reports'], 'sort_order' => 18, 'section' => 'Reports', 'permission' => 'principal.reports.view'],
+                    ['label' => 'Reports', 'icon' => 'chart', 'route' => 'school-admin.reports.screen', 'params' => ['screen' => 'academic-reports'], 'sort_order' => 18, 'section' => 'Reports', 'permission' => 'principal.reports.view'],
                 ],
                 'quick_actions' => [
                     ['label' => 'Review Results', 'icon' => 'chart', 'route' => 'school-admin.examinations.screen', 'params' => ['screen' => 'publishing'], 'sort_order' => 1, 'permission' => 'principal.examinations.manage'],
@@ -640,8 +640,8 @@ class WorkspaceMenuSeeder extends Seeder
             'student' => [
                 'nav' => [
                     ['label' => 'Dashboard', 'icon' => 'grid', 'route' => 'dashboard', 'params' => ['workspace' => 'student'], 'sort_order' => 1, 'section' => 'Dashboard', 'permission' => 'student.dashboard.view'],
-                    ['label' => 'Assignments', 'icon' => 'book', 'route' => 'student.screen', 'params' => ['screen' => 'homework'], 'primary' => true, 'sort_order' => 2, 'section' => 'Learning', 'permission' => 'student.assignments.view'],
-                    ['label' => 'Submit Work', 'icon' => 'upload', 'route' => 'student.screen', 'params' => ['screen' => 'assignment-submission'], 'sort_order' => 3, 'section' => 'Learning', 'permission' => 'student.assignments.manage'],
+                    ['label' => 'Assignments', 'icon' => 'book', 'route' => 'student.lms.assignments.index', 'params' => [], 'primary' => true, 'sort_order' => 2, 'section' => 'Learning', 'permission' => 'student.assignments.view'],
+                    ['label' => 'Submit Work', 'icon' => 'upload', 'route' => 'student.lms.assignments.index', 'params' => [], 'sort_order' => 3, 'section' => 'Learning', 'permission' => 'student.assignments.manage'],
                     ['label' => 'My Timetable', 'icon' => 'calendar', 'route' => 'student.screen', 'params' => ['screen' => 'timetable'], 'sort_order' => 4, 'section' => 'Learning', 'permission' => 'student.timetable.view'],
                     ['label' => 'Courses', 'icon' => 'graduation', 'route' => 'student.screen', 'params' => ['screen' => 'courses'], 'sort_order' => 5, 'section' => 'Learning', 'permission' => 'student.courses.view'],
                     ['label' => 'Study Materials', 'icon' => 'report', 'route' => 'student.screen', 'params' => ['screen' => 'study-materials'], 'sort_order' => 6, 'section' => 'Learning', 'permission' => 'student.study_materials.view'],
@@ -653,7 +653,7 @@ class WorkspaceMenuSeeder extends Seeder
                     ['label' => 'Profile', 'icon' => 'student', 'route' => 'student.screen', 'params' => ['screen' => 'profile'], 'sort_order' => 12, 'section' => 'Account', 'permission' => 'student.profile.view'],
                 ],
                 'quick_actions' => [
-                    ['label' => 'Submit Assignment', 'icon' => 'upload', 'route' => 'student.screen', 'params' => ['screen' => 'assignment-submission'], 'sort_order' => 1, 'permission' => 'student.assignments.manage'],
+                    ['label' => 'Submit Assignment', 'icon' => 'upload', 'route' => 'student.lms.assignments.index', 'params' => [], 'sort_order' => 1, 'permission' => 'student.assignments.manage'],
                     ['label' => 'View Results', 'icon' => 'chart', 'route' => 'student.screen', 'params' => ['screen' => 'results'], 'sort_order' => 2, 'permission' => 'student.results.view'],
                 ],
             ],
@@ -710,7 +710,7 @@ class WorkspaceMenuSeeder extends Seeder
                     ['label' => 'Communication', 'icon' => 'bell', 'route' => 'super-admin.module', 'params' => ['module' => 'communication'], 'sort_order' => 7, 'section' => 'Operations', 'permission' => 'hr.communication.view'],
                     ['label' => 'Front Office', 'icon' => 'phone', 'route' => 'super-admin.module', 'params' => ['module' => 'front-office'], 'sort_order' => 8, 'section' => 'Operations', 'permission' => 'hr.front_office.view'],
                     ['label' => 'Events & Calendar', 'icon' => 'calendar', 'route' => 'super-admin.module', 'params' => ['module' => 'events'], 'sort_order' => 9, 'section' => 'Operations', 'permission' => 'hr.events.view'],
-                    ['label' => 'Reports', 'icon' => 'chart', 'route' => 'super-admin.module', 'params' => ['module' => 'reports'], 'sort_order' => 10, 'section' => 'Reports', 'permission' => 'hr.reports.view'],
+                    ['label' => 'Reports', 'icon' => 'chart', 'route' => 'school-admin.reports.screen', 'params' => ['screen' => 'hr-payroll'], 'sort_order' => 10, 'section' => 'Reports', 'permission' => 'hr.reports.view'],
                 ],
                 'quick_actions' => [
                     ['label' => 'Review Leave', 'icon' => 'calendar', 'route' => 'school-admin.attendance.screen', 'params' => ['screen' => 'leave-approvals'], 'sort_order' => 1, 'permission' => 'hr.leave_requests.manage'],
@@ -739,7 +739,7 @@ class WorkspaceMenuSeeder extends Seeder
                     ['label' => 'Routes & Stops', 'icon' => 'branch', 'route' => 'super-admin.module', 'params' => ['module' => 'transport'], 'sort_order' => 4, 'section' => 'Transport', 'permission' => 'transport_manager.routes.view'],
                     ['label' => 'Drivers', 'icon' => 'users', 'route' => 'super-admin.module', 'params' => ['module' => 'transport'], 'sort_order' => 5, 'section' => 'Transport', 'permission' => 'transport_manager.drivers.view'],
                     ['label' => 'Communication', 'icon' => 'bell', 'route' => 'super-admin.module', 'params' => ['module' => 'communication'], 'sort_order' => 6, 'section' => 'Operations', 'permission' => 'transport_manager.communication.view'],
-                    ['label' => 'Reports', 'icon' => 'chart', 'route' => 'super-admin.module', 'params' => ['module' => 'reports'], 'sort_order' => 7, 'section' => 'Reports', 'permission' => 'transport_manager.reports.view'],
+                    ['label' => 'Reports', 'icon' => 'chart', 'route' => 'school-admin.reports.screen', 'params' => ['screen' => 'transport-reports'], 'sort_order' => 7, 'section' => 'Reports', 'permission' => 'transport_manager.reports.view'],
                 ],
                 'quick_actions' => [
                     ['label' => 'Allocate Rider', 'icon' => 'student', 'route' => 'super-admin.module', 'params' => ['module' => 'transport'], 'sort_order' => 1, 'permission' => 'transport_manager.rider_allocation.manage'],

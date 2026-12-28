@@ -9,6 +9,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property string $original_name
+ * @property int|string|null $size
+ * @property string|null $processing_status
+ */
 #[ScopedBy([TenantScope::class])]
 class AssignmentAttachment extends Model
 {

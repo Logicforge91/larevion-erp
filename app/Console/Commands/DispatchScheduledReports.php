@@ -23,9 +23,8 @@ class DispatchScheduledReports extends Command
             ->where('is_active', true)
             ->where('next_run_at', '<=', now())
             ->orderBy('id')
-            ->chunkById(100, function (Collection $rows) use ($tasks, &$queued): void {
-                foreach ($rows as $row) {
-                    $schedule = (new ReportSchedule)->newFromBuilder((array) $row);
+            ->chunkById(100, function (Collection $schedules) use ($tasks, &$queued): void {
+                foreach ($schedules as $schedule) {
                     $task = $tasks->create(
                         'report_export',
                         User::query()->withoutGlobalScopes()->find($schedule->created_by),

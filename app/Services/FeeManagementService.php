@@ -42,6 +42,20 @@ class FeeManagementService
         ]);
     }
 
+    public function updateCategory(School $school, int $categoryId, array $data): FeeCategory
+    {
+        $category = $school->feeCategories()->findOrFail($categoryId);
+        $category->update([
+            'branch_id' => $data['branch_id'] ?? $category->branch_id,
+            'name' => $data['name'],
+            'code' => Str::upper($data['code']),
+            'description' => $data['description'] ?? null,
+            'is_active' => $data['is_active'] ?? $category->is_active,
+        ]);
+
+        return $category->refresh()->loadCount('feeTypes');
+    }
+
     public function createFeeType(School $school, array $data): FeeType
     {
         if (! empty($data['fee_category_id'])) {
@@ -120,6 +134,27 @@ class FeeManagementService
 
             return $structure->refresh()->load(['academicYear', 'academicClass', 'branch', 'items.feeType', 'installments']);
         });
+    }
+
+    public function updateStructure(School $school, int $structureId, array $data, ?int $actorId = null): FeeStructure
+    {
+        $structure = $school->feeStructures()->with(['items', 'installments'])->findOrFail($structureId);
+        $status = $data['status'] ?? $structure->status;
+
+        $structure->update([
+            'name' => $data['name'] ?? $structure->name,
+            'code' => isset($data['code']) ? Str::upper($data['code']) : $structure->code,
+            'billing_cycle' => $data['billing_cycle'] ?? $structure->billing_cycle,
+            'status' => $status,
+            'published_at' => $status === 'published' ? ($structure->published_at ?: now()) : null,
+        ]);
+
+        return $structure->refresh()->load(['academicYear', 'academicClass', 'branch', 'items.feeType', 'installments']);
+    }
+
+    public function publishStructure(School $school, int $structureId, ?int $actorId = null): FeeStructure
+    {
+        return $this->updateStructure($school, $structureId, ['status' => 'published'], $actorId);
     }
 
     public function assignStructure(School $school, array $data, ?int $actorId = null): StudentFeeAssignment
@@ -336,6 +371,20 @@ class FeeManagementService
             'ends_on' => $data['ends_on'] ?? null,
             'created_by' => $actorId,
         ])->load('student');
+    }
+
+    public function reviewScholarship(School $school, int $scholarshipId, string $status, ?int $actorId = null): Scholarship
+    {
+        $scholarship = $school->scholarships()->findOrFail($scholarshipId);
+        abort_if($scholarship->status !== 'pending', 409, 'Only pending scholarships can be reviewed.');
+
+        $scholarship->update([
+            'status' => $status,
+            'approved_by' => $status === 'approved' ? $actorId : null,
+            'approved_at' => $status === 'approved' ? now() : null,
+        ]);
+
+        return $scholarship->refresh()->load('student');
     }
 
     public function addAdjustment(School $school, int $invoiceId, array $data, ?int $actorId = null): FeeAdjustment

@@ -21,7 +21,7 @@ use Illuminate\Validation\Rule;
 class ReportController extends Controller
 {
     /** @var list<string> */
-    private const SCREENS = ['academic-reports', 'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports', 'preview', 'export'];
+    private const SCREENS = ['attendance-reports', 'academic-reports', 'hr-payroll', 'transport-reports', 'inventory-reports', 'vendor-reports', 'preview', 'export'];
 
     public function __construct(
         private readonly SchoolWorkspace $workspace,
@@ -104,6 +104,8 @@ class ReportController extends Controller
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
             'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('school_id', $school->getKey())],
             'academic_year_id' => ['nullable', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $school->getKey())],
+            'class_name' => ['nullable', 'string', 'max:80'],
+            'section' => ['nullable', 'string', 'max:30'],
             'status' => ['nullable', 'string', 'max:30'],
             'search' => ['nullable', 'string', 'max:180'],
         ]);
@@ -156,7 +158,7 @@ class ReportController extends Controller
     private function filters(Request $request): array
     {
         return $this->reports->normaliseReportFilters($request->only([
-            'date_from', 'date_to', 'branch_id', 'academic_year_id', 'status', 'search',
+            'date_from', 'date_to', 'branch_id', 'academic_year_id', 'class_name', 'section', 'status', 'search',
         ]));
     }
 

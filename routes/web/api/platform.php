@@ -189,6 +189,7 @@ Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'te
     Route::get('/attendance/students', [AttendanceManagementController::class, 'students'])->middleware(['permission', 'subscription.feature:attendance']);
     Route::post('/attendance/students/bulk', [AttendanceManagementController::class, 'bulkStudents'])->middleware(['permission', 'subscription.feature:attendance']);
     Route::get('/attendance/students/{id}/summary', [AttendanceManagementController::class, 'studentSummary'])->whereNumber('id')->middleware(['permission', 'subscription.feature:attendance']);
+    Route::get('/attendance/students/{id}/history', [AttendanceManagementController::class, 'studentHistory'])->whereNumber('id')->middleware(['permission', 'subscription.feature:attendance']);
     Route::get('/attendance/employees', [AttendanceManagementController::class, 'employees'])->middleware(['permission', 'subscription.feature:attendance']);
     Route::post('/attendance/employees/bulk', [AttendanceManagementController::class, 'bulkEmployees'])->middleware(['permission', 'subscription.feature:attendance']);
     Route::get('/attendance/corrections', [AttendanceManagementController::class, 'corrections'])->middleware(['permission', 'subscription.feature:attendance']);
@@ -209,6 +210,7 @@ Route::prefix('api/v1')->middleware(['auth.token', 'auth', 'tenant.resolve', 'te
     Route::post('/attendance/leaves', [AttendanceManagementController::class, 'applyLeave'])->middleware(['permission', 'subscription.feature:attendance']);
     Route::post('/attendance/leaves/{id}/review', [AttendanceManagementController::class, 'reviewLeave'])->whereNumber('id')->middleware(['permission', 'subscription.feature:attendance']);
     Route::get('/attendance/notification-logs', [AttendanceManagementController::class, 'notificationLogs'])->middleware(['permission', 'subscription.feature:attendance']);
+    Route::get('/attendance/notification-logs/{id}', [AttendanceManagementController::class, 'notificationLog'])->whereNumber('id')->middleware(['permission', 'subscription.feature:attendance']);
 
     Route::get('/students', [StudentManagementController::class, 'index'])->middleware(['permission', 'subscription.feature:students']);
     Route::post('/students', [StudentManagementController::class, 'store'])->middleware(['permission', 'subscription.feature:students', 'subscription.limit:limit.students']);

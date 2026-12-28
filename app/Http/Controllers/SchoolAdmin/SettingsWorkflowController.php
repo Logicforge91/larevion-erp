@@ -46,10 +46,13 @@ class SettingsWorkflowController extends Controller
         } elseif ($screen === 'custom-fields') {
             $data['definitions'] = $school->exists ? CustomFieldDefinition::query()->where('school_id', $school->getKey())->orderBy('entity')->orderBy('sort_order')->orderBy('label')->get() : collect();
         } elseif ($screen === 'subscription') {
-            $tenant = $school->getRelationValue('tenant');
+            $school->loadMissing('tenant');
+            $tenant = $school->tenant;
             $data['subscription'] = $tenant ? $subscriptions->current($tenant) : null;
             $data['usage'] = $tenant ? $subscriptions->usage($tenant) : [];
-            $data['tenantFeatures'] = $tenant?->features()->where('enabled', true)->orderBy('feature')->get() ?? collect();
+            $data['tenantFeatures'] = $tenant?->features()->orderBy('feature')->get() ?? collect();
+            $data['planFeatures'] = $data['subscription']?->plan?->features?->sortBy('feature')->values() ?? collect();
+            $data['planLimits'] = $data['subscription']?->plan?->limits?->sortBy('metric')->values() ?? collect();
         } elseif ($screen === 'data-management') {
             $data += $this->dataManagement($request, $school);
         } else {
@@ -94,7 +97,7 @@ class SettingsWorkflowController extends Controller
         $school = $this->workspace->current();
         $record = DocumentTemplate::query()->where('school_id', $school->getKey())->findOrFail($template);
         $data = $this->templateData($request, $school, $record->getKey());
-        $record->update(['name' => $data['name'], 'type' => $data['type'], 'content' => $data['content'], 'status' => $request->input('status', 'active'), 'updated_by' => $request->user()->getKey(), 'version' => (int) $record->getAttribute('version') + 1]);
+        $record->update(['name' => $data['name'], 'type' => $data['type'], 'content' => $data['content'], 'status' => $data['status'], 'updated_by' => $request->user()->getKey(), 'version' => (int) $record->getAttribute('version') + 1]);
 
         return back()->with('status', 'Document template updated.');
     }
@@ -131,7 +134,14 @@ class SettingsWorkflowController extends Controller
         $this->authorizeSettings($request, true);
         $school = $this->workspace->current();
         $data = $this->integrationData($request);
-        SchoolIntegration::query()->updateOrCreate(['school_id' => $school->getKey(), 'provider' => $data['provider'], 'name' => $data['name']], ['tenant_id' => $this->tenantId($school), ...$data]);
+        $attributes = ['tenant_id' => $this->tenantId($school), ...$data];
+        if ($attributes['credentials'] === []) {
+            unset($attributes['credentials']);
+        }
+        if (blank($attributes['webhook_secret'])) {
+            unset($attributes['webhook_secret']);
+        }
+        SchoolIntegration::query()->updateOrCreate(['school_id' => $school->getKey(), 'provider' => $data['provider'], 'name' => $data['name']], $attributes);
 
         return back()->with('status', 'Integration configuration saved.');
     }
@@ -173,9 +183,14 @@ class SettingsWorkflowController extends Controller
         $signature = (string) $request->header('X-Integration-Signature', '');
         $webhookSecret = (string) $record->getAttribute('webhook_secret');
         $expected = hash_hmac('sha256', $rawPayload, $webhookSecret);
-        abort_unless($webhookSecret !== '' && hash_equals($expected, preg_replace('/^sha256=/', '', $signature)), 422, 'Webhook signature verification failed.');
+        $providedSignature = preg_replace('/^sha256=/', '', $signature) ?? '';
+        abort_unless($webhookSecret !== '' && $providedSignature !== '' && hash_equals($expected, $providedSignature), 422, 'Webhook signature verification failed.');
         $payload = $request->json()->all();
-        $event = IntegrationWebhookEvent::query()->withoutGlobalScopes()->firstOrCreate(['school_integration_id' => $record->getKey(), 'event_id' => (string) $request->header('X-Event-ID', Str::uuid())], ['tenant_id' => $record->getAttribute('tenant_id'), 'school_id' => $record->getAttribute('school_id'), 'event_type' => data_get($payload, 'type', data_get($payload, 'event')), 'signature' => $signature, 'payload' => $payload, 'status' => 'received', 'attempts' => 1, 'received_at' => now()]);
+        abort_unless(is_array($payload) && $payload !== [], 422, 'Webhook payload must be a non-empty JSON object.');
+        $eventType = (string) data_get($payload, 'type', data_get($payload, 'event', ''));
+        $allowedEvents = $record->getAttribute('events') ?? [];
+        abort_unless($allowedEvents === [] || in_array($eventType, $allowedEvents, true), 422, 'This event is not enabled for the integration.');
+        $event = IntegrationWebhookEvent::query()->withoutGlobalScopes()->firstOrCreate(['school_integration_id' => $record->getKey(), 'event_id' => (string) $request->header('X-Event-ID', Str::uuid())], ['tenant_id' => $record->getAttribute('tenant_id'), 'school_id' => $record->getAttribute('school_id'), 'event_type' => $eventType ?: null, 'signature' => $signature, 'payload' => $payload, 'status' => 'received', 'attempts' => 1, 'received_at' => now()]);
 
         return response()->json(['data' => ['event_id' => $event->getAttribute('event_id'), 'status' => $event->getAttribute('status')]]);
     }
@@ -198,12 +213,12 @@ class SettingsWorkflowController extends Controller
         return ['imports' => $school->exists ? ImportBatch::query()->where('user_id', $request->user()->getKey())->latest()->limit(10)->get() : collect(), 'tasks' => $school->exists ? BackgroundTask::query()->where('school_id', $school->getKey())->latest()->limit(10)->get() : collect(), 'backups' => $backups];
     }
 
-    /** @return array{code: string, name: string, type: string, content: array<string, string>} */
+    /** @return array{code: string, name: string, type: string, status: string, content: array<string, string>} */
     private function templateData(Request $request, School $school, ?int $ignore = null): array
     {
-        $data = $request->validate(['code' => ['required', 'string', 'max:80', 'alpha_dash', Rule::unique('document_templates', 'code')->where('school_id', $school->getKey())->ignore($ignore)], 'name' => ['required', 'string', 'max:150'], 'type' => ['required', 'in:certificate,id-card,receipt,payslip'], 'content.title' => ['required', 'string', 'max:180'], 'content.body' => ['nullable', 'string', 'max:10000'], 'content.footer' => ['nullable', 'string', 'max:500']]);
+        $data = $request->validate(['code' => ['required', 'string', 'max:80', 'alpha_dash', Rule::unique('document_templates', 'code')->where('school_id', $school->getKey())->ignore($ignore)], 'name' => ['required', 'string', 'max:150'], 'type' => ['required', 'in:certificate,id-card,receipt,payslip'], 'status' => ['sometimes', 'in:draft,active,archived'], 'content.title' => ['required', 'string', 'max:180'], 'content.body' => ['nullable', 'string', 'max:10000'], 'content.footer' => ['nullable', 'string', 'max:500']]);
 
-        return ['code' => $data['code'], 'name' => $data['name'], 'type' => $data['type'], 'content' => $data['content']];
+        return ['code' => $data['code'], 'name' => $data['name'], 'type' => $data['type'], 'status' => $data['status'] ?? 'active', 'content' => $data['content']];
     }
 
     /** @return array<string, mixed> */
